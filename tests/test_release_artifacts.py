@@ -102,6 +102,40 @@ class SbomTest(unittest.TestCase):
         for development in json.loads(_read("web/package.json"))["devDependencies"]:
             self.assertNotIn(development, components)
 
+    def check(self, published: dict, lock: dict = LOCK) -> subprocess.CompletedProcess:
+        (self.temp / "package-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        (self.temp / "published.cdx.json").write_text(json.dumps(published), encoding="utf-8")
+        return run_sbom("--lock", str(self.temp / "package-lock.json"), "--wheel", str(self.wheel),
+                        "--check", str(self.temp / "published.cdx.json"))
+
+    def test_check_passes_on_the_sbom_of_the_same_lock_and_wheel_whatever_its_date(self):
+        """Issue #503: the release check proves that the SBOM of a published release lists react and the other runtime
+        packages of the tag's lock with their versions, and describes the wheel it downloaded."""
+        published = self.sbom(LOCK, SOURCE_DATE_EPOCH="1795000000")
+        done = self.check(published)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("3 runtime packages", done.stdout)
+        self.assertIn("react 19.3.1", done.stdout, "the direct dependencies are printed with their versions")
+        self.assertIn(hashlib.sha256(b"wheel bytes").hexdigest(), done.stdout)
+
+    def test_check_names_a_missing_package_a_changed_version_and_another_wheel(self):
+        """Issue #503: an SBOM that leaves out a package, lists another version or describes another wheel fails."""
+        published = self.sbom(LOCK)
+        published["components"] = [item for item in published["components"] if item["name"] != "font"]
+        react = next(item for item in published["components"] if item["name"] == "react")
+        react.update(version="19.3.0", purl="pkg:npm/react@19.3.0", **{"bom-ref": "pkg:npm/react@19.3.0"})
+        published["metadata"]["component"]["hashes"][0]["content"] = "0" * 64
+        done = self.check(published)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        for fact in ("pkg:npm/%40scope/font@1.2.3 is missing", "pkg:npm/react@19.3.1 is missing",
+                     "pkg:npm/react@19.3.0 is not a runtime package of the lock", "main component"):
+            self.assertIn(fact, done.stderr)
+
+    def test_check_refuses_a_file_that_is_not_a_cyclonedx_sbom(self):
+        done = self.check({"bomFormat": "SPDX"})
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("not a CycloneDX 1.5 SBOM", done.stderr)
+
 
 WHEEL_SHA, ZIP_SHA = "a" * 64, "b" * 64
 SUMS = (f"{WHEEL_SHA}  openguildkit-9.8.7-py3-none-any.whl\n{'c' * 64}  openguildkit-9.8.7.tgz\n"

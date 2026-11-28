@@ -2,8 +2,8 @@ name: Release check
 
 # Checks a published release the way a team installs it (docs/install.md): downloads the wheel, the Node
 # archive, SBOM and SHA256SUMS.txt of the release, checks the hashes and the build provenance of every file,
-# installs each file (the wheel also without any index) and runs it on Linux,
-# macOS and Windows, then upgrades a project set up with v0.16.1 to the release (CHANGELOG.md, "Upgrading
+# compares the SBOM with the lock of the tag, installs each file (the wheel also without any index) and runs it
+# on Linux, macOS and Windows, then upgrades a project set up with v0.16.1 to the release (CHANGELOG.md, "Upgrading
 # from 0.16.1"). It builds nothing: the files come from the release. Runs when a release is published, or
 # by hand with the tag (step 7 of GOVERNANCE.md#releases).
 on:
@@ -16,7 +16,7 @@ on:
         required: true
         type: string
       attestations:
-        description: "Verify the build provenance of the files. Untick it for a release that predates the attestations (up to v0.17.0)"
+        description: "Verify the build provenance and the SBOM of the files. Untick it for a release that predates them (up to v0.17.0)"
         type: boolean
         default: true
 
@@ -112,17 +112,32 @@ jobs:
             | grep -F openguildkit/registry/catalog.bundle.json
 
       # What docs/install.md gives to prove where a file comes from: the signature names the repository, the
-      # workflow of the tag and the tag. The attestation covers every file of the release, SHA256SUMS.txt included.
+      # workflow of the tag and the tag. Each of the six files the publish job of release.yml attaches is named, so a
+      # release that lacks one, or its attestation, fails (tests/test_release_jobs.py compares the two lists).
       - name: Verify the build provenance of every file
         if: github.event_name != 'workflow_dispatch' || inputs.attestations
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/release"
-          for file in *; do
+          for file in "openguildkit-$VERSION-py3-none-any.whl" "openguildkit-$VERSION.tgz" "openguildkit-$VERSION.cdx.json" install.sh install.ps1 SHA256SUMS.txt; do
             gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$TAG"
           done
+
+      # The SBOM must list react and every other runtime package of the web interface with its version, as the lock
+      # of the tag gives them (read through the API: the checkout is the branch the run starts from), and describe
+      # the wheel downloaded above. It came with the attestations, so the same input skips both for older releases.
+      - name: Check the SBOM against the lock of the tag and the wheel
+        if: github.event_name != 'workflow_dispatch' || inputs.attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/web/package-lock.json?ref=$TAG" \
+            -H "Accept: application/vnd.github.raw+json" > "$RUNNER_TEMP/package-lock.json"
+          python scripts/make_sbom.py --lock "$RUNNER_TEMP/package-lock.json" \
+            --wheel "$RUNNER_TEMP/release/openguildkit-$VERSION-py3-none-any.whl" \
+            --check "$RUNNER_TEMP/release/openguildkit-$VERSION.cdx.json"
 
       # The "Offline and internal mirror" section of docs/install.md: pip may use nothing but this file.
       - name: Install the wheel without any index

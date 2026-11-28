@@ -2,13 +2,14 @@
 
 Pour : le mainteneur et l'équipe produit qui décident du partage limité d'un livrable.
 
-Proposition de cadrage pour l'issue [#266](https://github.com/Sandbox-podcast/OpenGuildKit/issues/266), à valider par les mainteneurs d'OpenGuildKit et de Documentalist.
-Elle est écrite en français, comme l'issue, pour la discussion.
+Cadrage de l'issue [#266](https://github.com/Sandbox-podcast/OpenGuildKit/issues/266) et décision retenue : un espace privé par livrable (option A, voir « Décision »).
+Il est écrit en français, comme l'issue, pour la discussion.
 Le guide de référence reste [Share a deliverable](documentation.md#share-a-deliverable).
 
-Code lu : [azerothl/documentalist](https://github.com/azerothl/documentalist) à `947429b` (branche `main` au 24 novembre 2026), et la PR [azerothl/documentalist#25](https://github.com/azerothl/documentalist/pull/25) à `8e36a7c`, non fusionnée.
+Code lu : [azerothl/documentalist](https://github.com/azerothl/documentalist) à `947429b` (branche `main` au 24 novembre 2026), et la PR [azerothl/documentalist#25](https://github.com/azerothl/documentalist/pull/25) à `8e36a7c`, fusionnée depuis en `46976a9`.
+Relu le 28 novembre 2026 à `628c497` : `src/lib/portal.ts`, la page du portail, `src/lib/tree.ts`, `PortalView` et `PortalSearch` n'ont pas changé ; `src/lib/auth.ts`, `src/lib/store.ts` et les routes du lien magique ne diffèrent que par l'échéance de la PR #25.
 Les chemins ci-dessous sont ceux de ce dépôt.
-Rien ici n'a été rejoué sur une instance, sauf ce que cite le [rapport du 23 novembre](../examples/documentalist/reports/2026-11-23-space-isolation.md).
+Rejoué sur une instance : le [rapport du 23 novembre](../examples/documentalist/reports/2026-11-23-space-isolation.md), et son [rejeu du 28 novembre](../examples/documentalist/reports/2026-11-28-space-isolation.md) à `628c497`, avec une échéance.
 
 ## Portée actuelle : l'espace
 
@@ -30,8 +31,8 @@ Un lecteur reçoit un espace entier, jamais une page.
 - **Échéance (PR #25).** `allowedEmailExpirations` ajoute un dernier jour par adresse et par espace (`src/lib/portal-invitations.ts`).
   La granularité reste l'espace.
 
-Le README de Documentalist dit seulement que « les adresses invitées sont propres à l'espace ».
-Il ne dit pas qu'un lecteur voit toutes les pages publiées de cet espace.
+Depuis la PR [azerothl/documentalist#26](https://github.com/azerothl/documentalist/pull/26) (fusionnée le 26 novembre 2026 en `d1c1f03`), le README de Documentalist, le parcours Learn « invite-portal-readers » et la page Reference de publication le disent, en français et en anglais : « Un lecteur invité lit toutes les pages publiées non masquées de cet espace, par la navigation, la recherche du portail et un lien direct. »
+C'est ce que fait `publicPortalData` (`src/lib/portal.ts`) : il garde les pages de l'instantané publié qui ne sont pas masquées, ni placées sous un parent masqué, dans la langue demandée.
 
 ## Options
 
@@ -96,16 +97,15 @@ Il faut une nouvelle table, une nouvelle route et une vue réduite.
 
 Elle double le portail pour un cas que l'option A couvre déjà.
 
-## Recommandation
+## Décision
 
-Retenir l'option A pour le pilote : c'est la seule qui ne demande aucun changement dans Documentalist, elle a été vérifiée sur deux espaces, et OpenGuildKit l'enregistre et la protège maintenant avec `--dedicated-space`.
-Rouvrir l'option B si le nombre d'espaces devient une charge pour les équipes, avec la liste de points ci-dessus comme cahier des charges pour Documentalist. Écarter l'option C.
+L'option A est retenue pour le pilote : un espace privé par livrable ([commentaire d'azerothl sur #266](https://github.com/Sandbox-podcast/OpenGuildKit/issues/266)).
+C'est la seule qui ne demande aucun changement dans Documentalist, elle a été vérifiée sur deux espaces, et OpenGuildKit l'enregistre et la protège avec `--dedicated-space`.
+L'option B reste le cahier des charges si le nombre d'espaces devient une charge pour les équipes. L'option C est écartée.
 
-## Ce qui reste à décider
+## Suivi des points ouverts
 
-1. Valider l'option A comme modèle, ou en choisir une autre (premier critère de #266).
-2. Rejouer la recette du 23 novembre sur la version de Documentalist retenue : la révision du build alors utilisé n'est pas connue.
-   Si la PR #25 est fusionnée, la rejouer avec une échéance.
-3. Valider les effets d'un déplacement, d'une nouvelle publication et d'une révocation décrits pour l'option A.
-4. Écrire la portée dans Documentalist (quatrième critère, « dans les deux outils ») : une phrase dans son README et son guide, disant qu'un lecteur invité lit toutes les pages publiées non masquées de l'espace.
-   Cela demande une PR dans `azerothl/documentalist`.
+1. Modèle : option A validée par azerothl, mainteneur de Documentalist (premier critère de #266).
+2. Recette du 23 novembre : rejouée le 28 novembre 2026 sur `628c497`, avec une échéance ; 26 vérifications sur 26 passées ([rapport](../examples/documentalist/reports/2026-11-28-space-isolation.md)).
+3. Déplacement, nouvelle publication et révocation : les effets décrits pour l'option A sont ceux observés par ce rejeu.
+4. Portée écrite dans Documentalist : [PR #26](https://github.com/azerothl/documentalist/pull/26), fusionnée ; dans OpenGuildKit : [Share a deliverable](documentation.md#share-a-deliverable).

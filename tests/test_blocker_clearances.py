@@ -119,6 +119,21 @@ class CheckWarningTests(ApprovalCase):
         self.assertIn("task sx cites evidence a reviewer cannot open from the repository", error)
         self.assertIn("local/proof.txt", error)
 
+    def test_task_verify_prints_the_warning_about_ignored_evidence_as_a_sentence(self):
+        """Issue #256: in a live Codex run, task verify printed this warning as a Python tuple,
+        ('evidence-unshared', 'task ... cites evidence ...', '.openguildkit/tasks/....json')."""
+        self.git("init", "-q", "-b", "main")
+        self.init()
+        (self.root / ".gitignore").write_text("local/\n", encoding="utf-8")
+        (self.root / "local").mkdir()
+        (self.root / "local" / "proof.txt").write_text("Two accounts tested.\n", encoding="utf-8")
+        self.approve("sx", verification_blocker=True)
+        self.run_cli("task", "clear", "sx", "security:1", "--evidence", "local/proof.txt", "--supports",
+                     "Two accounts tested.", "--by", "Camille", typed="sx")
+        _, error = self.run_cli("task", "verify", "sx")
+        self.assertIn("OpenGuildKit: task sx cites evidence a reviewer cannot open from the repository", error)
+        self.assertNotIn("('evidence-unshared'", error)
+
 
 if __name__ == "__main__":
     unittest.main()

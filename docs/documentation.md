@@ -342,5 +342,6 @@ keep working as before: a share recorded without the option is not dedicated, an
    links and sessions for that space only: if the reader has access to other
    spaces, verify those portals remain available.
 
-See the [two-space validation and remaining cases](../examples/documentalist/reports/2026-11-23-space-isolation.md)
-and the [options considered for issue #266](documentalist-sharing-scope.md), with the open questions for the maintainers.
+See the [two-space validation](../examples/documentalist/reports/2026-11-23-space-isolation.md),
+its [replay on Documentalist `628c497` with a reader end date](../examples/documentalist/reports/2026-11-28-space-isolation.md),
+and the [options considered for issue #266](documentalist-sharing-scope.md), where the maintainers chose one space per deliverable.

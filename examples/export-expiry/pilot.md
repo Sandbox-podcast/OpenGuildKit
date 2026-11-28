@@ -44,10 +44,12 @@ run ID, PR SHA, profile SHA, policy SHA and verdict.
 | While another run is in progress, advance the approved policy | The PR SHA stays fixed. The proof with the previous policy stays historical. Only the proof with the active refs can satisfy the current check. |
 
 The automated [watcher test](../../integrations/ci/test/watch.test.mjs) stops
-a real local process during dispatch with a simulated provider. The hosted
-counterpart remains part of [#261](https://github.com/Sandbox-podcast/OpenGuildKit/issues/261).
+a real local process during dispatch with a simulated provider.
 The [local rerun of 24 November 2026](resume-check-2026-11-24.md) repeats
-both checks with the built 0.17.0 archive and a local GitHub stand-in.
+both checks with the built 0.17.0 archive and a local GitHub stand-in. The
+[run of 28 November 2026](resume-check-2026-11-28-github.md) repeats them on
+private GitHub repositories with the real `gh` and GitHub-hosted runners
+([#261](https://github.com/Sandbox-podcast/OpenGuildKit/issues/261)).
 
 ## Compare against a shared GitHub workflow
 
