@@ -101,6 +101,21 @@ class RegistryTests(unittest.TestCase):
         del data["framework_notes"][data["frameworks"][-1]]
         self.assertIn("framework_notes", refused(data))
 
+    def test_a_framework_with_no_cell_filled_says_why_with_the_address_tried_and_the_day(self):
+        """Issue #482: SOC 2 and ISO/IEC 42001 stay to verify; the page must say why, where the text was sought and when,
+        so that the next person knows what reading them needs."""
+        data = controls.load()
+        filled = {entry["reference"] for item in data["controls"] for entry in item["maps_to"]}
+        empty = [name for name in data["frameworks"] if name not in filled]
+        self.assertEqual(sorted(empty), ["iso-iec-42001", "soc-2"])
+        for name in empty:
+            with self.subTest(framework=name):
+                note = data["framework_notes"][name]
+                self.assertTrue(note.startswith("Not read: "), note)
+                self.assertRegex(note, r"https://\S+")
+                self.assertRegex(note, r"\b\d{4}-\d{2}-\d{2}\b")
+                self.assertIn("no account was created" if name == "soc-2" else "without the text", note.lower())
+
     def test_a_reference_the_catalog_knows_must_also_be_one_of_the_frameworks_of_the_page(self):
         # OGK-CONTROL-005
         data = with_mapping({**READ, "reference": "owasp-top-10"})
