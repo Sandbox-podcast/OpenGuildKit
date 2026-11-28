@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- `task verify`, `task result` and `task complete` print the warning about evidence a reviewer cannot open from the repository as a sentence, not as a Python tuple (#256)
 - `task diff-review`: work left uncommitted on the commit the project is at, as when a Codex sandbox keeps `.git` read-only, is reviewed as the working tree, new files included, instead of a diff of 0 files (#256)
 - Web interface: on Windows with Python 3.15 the page reads again only the task files that changed since its last batch, as on other systems; the size, times and inode of a file are now taken by one call whether or not its digest is asked (#557)
 - Support policy: `docs/support.md` proposes, to be confirmed by the maintainers, security fixes for the previous minor version for 30 days and a deprecation notice of at least 2 minor versions and 60 days with a `Warning:` line, and says that `storybook generate --out` and `task show --summary` print no warning yet (#477)
