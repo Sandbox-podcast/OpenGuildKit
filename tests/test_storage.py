@@ -105,3 +105,21 @@ class LinkedOutputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symbolic link"):
             storage.write_json(linked, {"ok": True})
         self.assertEqual(target.read_text(encoding="utf-8"), "{}")
+
+
+class FileSignatureTests(unittest.TestCase):
+    def test_issue_557_the_signature_with_content_starts_with_the_signature_without(self):
+        """Issue #557: on Windows with Python 3.15 os.fstat and Path.stat disagreed on the times, so the kept task
+        records of the page never matched and every opening batch read and hashed every task file."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "task.json"
+            path.write_text("{}", encoding="utf-8")
+            real = os.fstat
+
+            def other_times(fd):  # What Windows answered: the same file, other change times.
+                info = real(fd)
+                return os.stat_result(tuple(info[:10]), {"st_atime_ns": info.st_atime_ns, "st_mtime_ns": info.st_mtime_ns,
+                                                         "st_ctime_ns": info.st_ctime_ns + 1_000_000_000})
+
+            with patch("os.fstat", other_times):
+                self.assertEqual(storage.file_signature(path, content=True)[:4], storage.file_signature(path))

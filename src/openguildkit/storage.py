@@ -95,11 +95,12 @@ def file_signature(path: Path, info: os.stat_result | None = None, *, content: b
     content asks for the digest. None for a file that cannot be read.
     """
     try:
+        # One call for both forms: on Windows os.fstat and Path.stat disagree on the change time (#557). Taken before
+        # the read, so a file written in between differs at the next call and is read again.
+        info = info or path.stat()
         if not content:
-            info = info or path.stat()
             return (info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino)
         with open(path, "rb") as handle:
-            info = os.fstat(handle.fileno())
             digest = hashlib.sha256(handle.read()).hexdigest()
     except OSError:
         return None
