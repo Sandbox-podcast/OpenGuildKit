@@ -384,7 +384,7 @@ def run_outcome(command: TaskCommand) -> int | None:
             result = closing
         held = result.pop("_held", [])
         write_task(task_path(state, args.id), result)
-    for warning in unshared_evidence(root, {args.id: cited_evidence(result)}):
+    for _kind, warning, _path in unshared_evidence(root, {args.id: cited_evidence(result)}):
         print(f"OpenGuildKit: {warning}", file=sys.stderr)
     if action == "complete":
         _print_closing(result, listed=bool(args.by))
