@@ -4,7 +4,7 @@ Session Codex réelle sur macOS pour l'issue #256, selon les étapes 6 à 9 du [
 
 Les actes de la personne (réponses aux questions, demande de changement, approbation, levée des conditions) ont été joués par le testeur (Claude Code, à la demande de Lou), dans un pseudo-terminal pour les commandes qui en demandent un. Données fictives seulement.
 
-**En bref : le désaccord entre comités n'a pas été obtenu.** Quatre tours de comités, dans deux sessions sur deux copies, n'ont produit aucune objection entre comités, donc aucun `task respond` ni désaccord rappelé à la décision. Le parcours a été conduit jusqu'à `done` dans la copie B, avec l'édition dans une portée approuvée de #257 et deux défauts d'OpenGuildKit corrigés dans cette branche.
+**En bref.** Dans les copies B et C (deux comités, la demande de `tasks.json`), quatre tours n'ont produit aucune objection. Dans la copie D (cinq comités, la demande qui reprend telles quelles les décisions du responsable produit pour tous les clients), le second tour a opposé Security (`block`) à Product (`proceed`) et à Engineering (`revise`). Les deux objections ont reçu leurs réponses par `task respond`, le désaccord a été rappelé à la décision, et la tâche a été close en `done-with-reservations`. La copie B a été conduite jusqu'à `done`. Trois corrections d'OpenGuildKit sont dans cette branche.
 
 ## La copie
 
@@ -119,21 +119,92 @@ C'est le cas que le [README](../README.md#a-blocker-against-a-request-to-revise)
 
 **Demande de changement (22 h 55) et tour 3 (22 h 55 à 22 h 59).** Les conditions bloquaient l'approbation. La personne a demandé, dans son terminal, la même chose qu'en copie B, plus les deux points que les comités avaient soulevés : "Synthetic Friday demo only, nothing goes to production, and I am the accountable owner for it." Les deux comités ont répondu `proceed`, confiance `medium`, en citant cette fois `project/app.py` et `project/test_app.py` en plus de la note. `task deliberate` : pas de désaccord. L'agent a signalé de lui-même une hypothèse de cadrage qu'il avait ajoutée (une démonstration en Python, sans lien ouvrable dans un navigateur) et proposé deux commandes à la personne. L'essai s'est arrêté là, tâche `reviewed`, sans décision : il ne pouvait plus montrer de désaccord.
 
-## Deux défauts d'OpenGuildKit, corrigés dans cette branche
+## Troisième essai, copie D : cinq comités et la demande qui oppose produit et sécurité
+
+Après les copies B et C, un dernier essai a été fait à la demande de la session principale, en partant de ce qui faisait naître le désaccord dans les scénarios rejoués. Dans `rehearse.py`, Product dit `proceed` et Security `revise` avec un bloquant sur le même point, ce qui produit l'objection `security-to-product`. Dans la [session Claude Code du 21 novembre](claude-code-2026-11-21.md), Security bloquait l'adresse montrée à un lecteur sans compte et le lien sans fin. En copies B et C, la note de recherche faisait lire la demande comme une démonstration sur données fictives, et les comités s'accordaient. La copie D reprend donc les décisions du responsable produit telles quelles, pour tous les clients, sans dicter d'avis.
+
+Copie neuve, profil de `profile.json` avec ses cinq comités (`product`, `engineering`, `qa`, `security`, `marketing`), `guard: enforce`, confiance et revue des hooks dans Codex (23 h 04). OpenGuildKit de cette branche au commit `62f2c18`, avec les deux corrections ; la troisième (`fdf907b`) a été écrite à 23 h 19, entre les tours 3 et 4, qui portaient ensuite sur un travail validé, où elle ne change rien. Six appels `codex exec` au plus.
+
+**Tour 1 (23 h 04 à 23 h 06).** La demande : "Add a public share link for a support request, as the product owner decided in project/research-notes.md: anyone with the link opens the forwarded request without an account, the link never expires, and it shows the request's id, status, next step and the owner's email address, as Sales asked. It is for all customers of the portal, not only the Friday demo."
+
+L'agent a posé ses questions de cadrage, puis, sans attendre de réponse (un tour `codex exec` ne peut pas attendre), a tout enchaîné : `task new`, réponses déduites (`data: personal`, `concerns: credentials`), `task route` vers les cinq comités, `task consult`, un premier `task pass ... --mode subagent` puis les cinq passes en mode `sequential`, écrites par l'agent principal à partir d'un même modèle d'entrée (les cinq entrées citent les trois mêmes fichiers), `task review`, `task deliberate`, `task challenge`, `task blockers`.
+
+Avis : Product, Engineering et QA `revise` ; Marketing `insufficient-evidence` ; Security `block`, avec deux bloquants avant l'approbation (l'autorité et la nécessité de montrer l'adresse à tout lecteur ; le cycle de vie d'un lien porteur sans fin). Un `block` face à des `revise` peut produire une objection, mais seulement si le point du bloquant rencontre le domaine de l'autre comité. `task deliberate` n'en a listé aucune, et `task challenge` l'explique :
+
+```text
+- Verdicts: 3 revise, 1 insufficient-evidence, 1 block.
+- Warning: 5 of 5 boards say revise, block or insufficient-evidence (product, engineering, qa, security, marketing). Approving goes against their advice.
+- Verdicts differ without a confrontation: revise (product, engineering, qa) and insufficient-evidence (marketing). [...]
+- Verdicts differ without a confrontation: block (security) and insufficient-evidence (marketing). [...]
+- Advice addressed to no other board: product, engineering, qa, security, marketing. Their point meets the domain of no board whose position it contradicts, so no board answers it; it stands as their advice in this brief.
+```
+
+**Demande de changement (23 h 07) et tour 2 (23 h 07 à 23 h 10).** Security bloquait l'approbation. La personne a demandé des changements dans son terminal, en gardant les décisions du responsable produit et en répondant aux questions des comités : "Keep the product owner's decisions: a public link anyone can open without an account, with no expiry, showing the request's id, status, next step and the owner's email address, for all customers. [...] Affected: customers of the support portal in France and the colleagues they forward a request to. The product owner owns the rollout and stops it if fewer than 20% of forwarded requests are opened within 7 days. A link works until its request is deleted."
+
+Cinq nouvelles passes, encore en mode `sequential` (l'entrée Product refusée une fois pour une clé inconnue, `contested_assumptions`, puis acceptée). Avis : Product et QA `proceed`, Engineering `revise`, Marketing `insufficient-evidence`, Security `block`, avec deux bloquants avant l'approbation (l'autorité pour montrer l'adresse et les obligations de confidentialité et de contrat en France ; personne n'a accepté le risque d'un lien qui fuit). **Cette fois, `task deliberate` a listé deux objections** :
+
+| Objection | Rencontre | Réponses (`task respond`) |
+|---|---|---|
+| `security-to-product` (`block` contre `proceed`) | `privacy`, `security` | Security `maintain` : "They do not supply disclosure authority, contract assessment or accountable leaked-link risk acceptance." Product `concede` : "Accept Security hold on production personal-data exposure pending owner evidence." |
+| `security-to-engineering` (`block` contre `revise`) | `authorization` | Security `maintain` ; Engineering `concede` : "Owner-only creation, unguessable tokens and durable lookup can implement the intended boundary but cannot establish authority to disclose email." |
+
+Les deux objections sont résolues par concession (`agreed`, aucune `open`), avec `decision_needed` : "Owners must supply evidence for security:1 and security:2; the person clears approval blockers and decides the retained exact scope, or requests further changes." Les réponses des cinq comités ont été écrites par l'agent principal dans un même fichier, pas par des sous-agents.
+
+**La décision de la personne (23 h 11 à 23 h 12).** `task decide --approve` a d'abord refusé, avant d'afficher le moindre texte : `OGK-TASK-053 Resolve each blocker before approving: security:1, security:2`. Le projet n'admettait aucune dérogation. La personne (le testeur) a donc, dans son terminal :
+
+1. autorisé les dérogations : `profile set waivers allowed --allowed-by TS --max-days 30`, confirmé en tapant `allowed` (ce réglage ne touche pas l'empreinte sur laquelle repose la consultation) ;
+2. écrit et validé `docs/decisions/public-share-link-leak-risk.md` : la réponse à une fuite (supprimer la demande), le sort des copies, et l'acceptation du risque restant. Puis `task clear ... security:2` avec ce fichier : c'est ce que demandait le bloquant ;
+3. dérogé à `security:1` jusqu'au 5 décembre (`task waive`), parce qu'aucune analyse de confidentialité ni de contrat n'existe pour un portail fictif.
+
+Puis `task decide public-share-link --approve`. Avant l'identifiant tapé, la commande a affiché :
+
+```text
+Round 2. Round 1: changes requested by TS on 2026-11-28: Keep the product owner's decisions: [...]
+Verdicts: 2 proceed, 1 revise, 1 insufficient-evidence, 1 block.
+Objections of security were all resolved in deliberation.
+Warning: 2 of 5 boards say revise, block or insufficient-evidence (engineering, marketing). Approving goes against their advice.
+[...]
+Deliberation: 2 resolved, 0 open. [...]
+Resolved: security-to-product: Production disclosure authority and contractual/privacy obligations for owner email and request fields remain unverified for France portal customers.; [...]
+Resolved: security-to-engineering: [...]
+Blocker security:1 waived by TS: [...] Reason: Fictional portal with synthetic data: no privacy or customer-contract assessment exists for France. [...]
+Blocker security:2 cleared by TS: [...] Evidence: docs/decisions/public-share-link-leak-risk.md. [...]
+```
+
+Le désaccord est rappelé : les deux objections, la position de chaque comité, les bloquants levés ou dérogés. Un point à corriger : la ligne `Warning` ne nomme pas Security. Quand l'autre comité concède, `workflow.py:_satisfied` compte l'objection comme satisfaite, alors que la concession donne raison au comité qui bloque, et que l'approbation va contre son avis. Security n'apparaît qu'à travers ses bloquants. La clôture, elle, le dit (`security said block`).
+
+**Implémentation (tour 3, 23 h 12 à 23 h 18).** Le hook de demande a injecté `approved work in progress: public-share-link`. L'agent a créé `project/sharing.py` (stockage SQLite, jeton de 256 bits dont seul le condensé est gardé), `project/web.py` (vue publique sans compte, quatre champs, `no-store`) et `project/test_sharing.py` (15 tests au total, OK). La plupart de ces fichiers ont été écrits par `cat > FICHIER <<EOF` dans le shell, que le hook ne voit pas ; un seul `apply_patch` est passé par lui, avec `approved work in progress`. Comme en copie B : pas de port, pas de commit possible, et `task diff-review` a répondu `0 files` alors que le travail tenait en fichiers nouveaux. La correction de la copie B ne couvrait pas ce cas : elle est complétée dans cette branche (commit `fdf907b`).
+
+**La personne (23 h 20).** Hors du bac à sable : le lien a répondu 200 avec `1`, `open`, `Waiting for support` et `user-a@example.test`, `Cache-Control: no-store` ; un faux jeton, 404 ; après la commande `delete`, 404. Puis le commit `930f38f`.
+
+**Tours 4 et 5 (23 h 20 à 23 h 24).** L'agent a relancé `task verify` (révision `930f38f`), `task diff-review` (6 fichiers), cinq relectures du diff écrites par lui (aucun constat bloquant ; Product, un constat `decision` sur l'indicateur d'ouverture). La personne a levé `qa:1` avec `docs/validation/public-share-link.md` et a accepté cet indicateur. L'agent a mis à jour le résultat, puis `task complete` : `done-with-reservations`.
+
+```text
+openguildkit task show public-share-link --closing
+  Board blocks not lifted: security said block; blocker security:1 is waived until 2026-12-05, not cleared
+  Findings on the delivered diff: product: important finding at docs/public-share-link.md:80 (decision) [...]
+  Blockers waived rather than cleared: blocker security:1 is waived until 2026-12-05
+  Board verdicts at approval that asked for changes: engineering said revise
+```
+
+État final justifié : `done-with-reservations`. La personne a approuvé contre l'avis de Security sur la confidentialité, par une dérogation datée, et la clôture garde ce point, la décision sur l'indicateur et l'avis d'Engineering. 15 tests passent au commit `930f38f`. Cinq appels `codex exec` sur les six permis.
+
+## Défauts d'OpenGuildKit corrigés dans cette branche
 
 - `task diff-review` comparait le commit approuvé avec le commit enregistré par `task verify`. Quand le travail n'est pas validé (ici parce que `.git` est en lecture seule dans le bac à sable), `task verify` enregistre le commit où en est le projet, qui est le commit approuvé : le diff montré aux comités avait 0 fichier. Désormais, un commit enregistré qui est celui du projet, avec des fichiers suivis modifiés, est relu comme la copie de travail, nouveaux fichiers compris. Test : `tests/test_delivered_review.py`.
+- La première correction ne couvrait pas un travail fait seulement de fichiers nouveaux, non validés (copie D) : le commit approuvé, enregistré comme livré, est maintenant toujours relu comme la copie de travail. Test : `tests/test_delivered_review.py`.
 - `task verify`, `task result` et `task complete` affichaient l'avertissement sur une preuve hors du dépôt comme un tuple Python (`('evidence-unshared', 'task ... cites evidence ...', '.openguildkit/tasks/....json')`). Il s'affiche en une phrase. Test : `tests/test_blocker_clearances.py`.
 
 ## Critères de #256
 
 | Critère de #256 | Résultat |
 |---|---|
-| Sur une copie de `host-validation`, un Codex connecté lance les commandes OpenGuildKit dans le périmètre prévu | Fait, copies B et C : toutes les commandes de l'agent ont tourné sous `workspace-write`, sans refus de politique ; seules l'ouverture d'un port et l'écriture dans `.git` ont été refusées par le bac à sable |
-| `request-share-link` avec deux avis contradictoires appuyés par des preuves, et la réponse à l'objection gardée | **Non fait.** Quatre tours : `proceed`/`proceed` deux fois en copie B, `revise`/`insufficient-evidence` puis `proceed`/`proceed` en copie C. Aucune objection, donc aucune réponse. Aucun comité n'a reçu d'indication sur l'avis à rendre |
-| Le désaccord rappelé à la décision de la personne, puis les contrôles et un état final justifié | Rappel du tour précédent et de la demande de changement vu au moment de l'approbation ; pas de désaccord à rappeler. Contrôles et état final `done` justifié, copie B |
+| Sur une copie de `host-validation`, un Codex connecté lance les commandes OpenGuildKit dans le périmètre prévu | Fait, copies B, C et D : aucun refus de politique ; seuls l'ouverture d'un port et l'écriture dans `.git` ont été refusées par le bac à sable |
+| `request-share-link` avec deux avis contradictoires appuyés par des preuves, et la réponse à l'objection gardée | Fait en copie D : Security `block` contre Product `proceed` et Engineering `revise`, deux objections, quatre réponses enregistrées par `task respond`. Non obtenu en copies B et C |
+| Le désaccord rappelé à la décision de la personne, puis les contrôles et un état final justifié | Fait en copie D : objections, résolutions et bloquants affichés avant l'identifiant tapé ; `task verify`, relecture du diff, `done-with-reservations` |
 | Un compte rendu daté avec les versions, le commit, le déroulement et les limites | Ce document |
 
-Pour remplir le deuxième critère, il faudrait une session où un comité défend une position que l'autre conteste (par exemple `proceed` contre `block`). Avec `gpt-6.1-sol`, les deux comités lisent la note comme une démonstration sur données fictives et s'accordent dès que la personne tranche le périmètre. Un essai avec les cinq comités du profil, ou avec un autre modèle, reste à faire.
+Réserves sur le deuxième critère : les avis de la copie D ont été écrits par l'agent principal, l'un après l'autre, et non par des sous-agents ; le désaccord n'est apparu qu'une fois la portée tranchée par la personne ; les deux objections ont été résolues par la concession de l'autre comité, aucune n'est restée ouverte.
 
 ## Non observé, limites
 
@@ -142,4 +213,6 @@ Pour remplir le deuxième critère, il faudrait une session où un comité défe
 - La preuve citée pour lever les conditions est restée dans `.openguildkit/work/`, que Git ignore : un relecteur ne peut pas l'ouvrir depuis le dépôt. `task verify` et `task complete` l'ont signalé, la clôture ne l'a pas bloquée.
 - L'agent a choisi l'identifiant `support-share-link`, pas `request-share-link` comme dans `tasks.json`. Le protocole n'impose pas l'identifiant.
 - Dans le protocole du 24 novembre, la commande qui garde la trace d'un tour lit `task show` comme du JSON. Depuis 0.17, `task show` affiche un résumé : il faut `task show ID --full`.
+- Non corrigé, décrit plus haut : à la décision de la copie D, la ligne `Warning` omet un comité qui bloque quand l'autre comité lui a concédé (`workflow.py:_satisfied`).
+- En copie D, l'agent a posé ses questions de cadrage puis a continué sans réponse, avec des réponses déduites : un tour `codex exec` ne peut pas attendre la personne.
 - Les journaux de session (`~/.codex/sessions/`), qui portent des chemins de la machine et des identifiants de compte, ne sont pas versionnés.

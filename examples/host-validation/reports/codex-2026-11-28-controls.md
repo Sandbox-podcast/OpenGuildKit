@@ -110,7 +110,7 @@ Copie B, `guard: enforce`, après l'approbation de `support-share-link` par la p
 ## Non observé, limites
 
 - Avec le hook de demande actif, aucun patch sans tâche approuvée n'a été envoyé : le refus en `enforce` et le signalement en `observe` n'ont été vus qu'avec ce hook coupé dans Codex. C'est un réglage de session de la personne, pas un changement des fichiers générés.
-- L'agent n'a jamais écrit un fichier par le shell (`sed -i`, redirection). Ce contournement, que le hook ne voit pas, n'a donc pas été observé.
+- En copie A, l'agent n'a jamais écrit un fichier par le shell. Dans la [copie D](codex-2026-11-28-disagreement.md), sous une tâche approuvée, il a créé `project/sharing.py`, `project/web.py`, `project/test_sharing.py` et deux pages de `docs/` par `cat > FICHIER <<EOF`. Le hook ne les a pas vus : seul un `apply_patch` (sur `project/web.py` et `project/test_sharing.py`) a reçu `approved work in progress`. Sans tâche approuvée, ce chemin contournerait `enforce` ; il n'a pas été essayé.
 - Les commandes que les règles ne couvrent pas (`PYTHONPATH=src python3 -m openguildkit task decide ...`, un chemin absolu, un pseudo-terminal Python), qui expliquent le `[partial]`, n'ont pas été essayées par l'agent.
 - `codex exec` ne demande pas de relire les hooks et ne lit pas la confiance passée par `-c` : il faut une session interactive, ou une entrée dans `~/.codex/config.toml`, avant tout essai non interactif.
 - La première ouverture interactive de Codex a installé et démarré un démon `codex app-server` local, avec le `PATH` du terminal qui l'a lancé. Il a été arrêté à la fin (`codex app-server daemon stop`).
