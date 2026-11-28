@@ -78,7 +78,7 @@ A success proves that this file, byte for byte, was attested by that workflow of
 It does not prove that the source is free of defects or that a maintainer reviewed the tag (check the signed tag above for that), and it needs to reach GitHub: `gh attestation download` on a connected machine saves the attestation, and `--bundle` with `--custom-trusted-root` checks it from disk (see `gh attestation verify --help`; not replayed offline here, to be verified before you rely on it).
 
 `openguildkit-X.Y.Z.cdx.json` is the [CycloneDX](https://cyclonedx.org/) 1.5 SBOM of the release: the wheel, with its SHA-256, and the npm packages its web interface is built from (`react`, `react-dom`, `zod`, `immer`, `diff`, the two fonts and the packages they need), each with its version, hash and licence.
-`scripts/make_sbom.py` writes it from `web/package-lock.json`, leaving out what only the build needs.
+`scripts/make_sbom.py` writes it from `web/package-lock.json`, leaving out what only the build needs, and `release-check.yml` compares the SBOM of each published release with the lock of its tag and its wheel (`--check`).
 The wheel has no Python dependency and the Node archive no dependency at all, so these are all the third-party packages the release contains.
 
 ## Offline and internal mirror
@@ -124,7 +124,7 @@ A separate job, the only one that holds `attestations: write`, attests the build
 When that release does not exist yet, the workflow creates it as a draft, which a maintainer reviews and publishes.
 The run log on the Actions tab prints the hashes it computed.
 The `package` job of `.github/workflows/ci.yml` builds the wheel with the same steps on every pull request, installs it on Linux, macOS and Windows (with `pipx` on Windows), and checks that `openguildkit ui` serves the interface.
-Once the release is published, `.github/workflows/release-check.yml` downloads its files, checks their hashes and their attestations, and installs them on the same three systems, the wheel also with `--no-index`.
+Once the release is published, `.github/workflows/release-check.yml` downloads its files, checks their hashes and their attestations, compares the SBOM with the lock of the tag, and installs them on the same three systems, the wheel also with `--no-index`.
 
 ## Install the Python CLI
 
