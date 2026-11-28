@@ -887,90 +887,132 @@ const settingUp = async (page: Page, origin: string, folder: string) => {
   await watch(page);
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(/#\/installation/);
-  await expect(page.getByRole('heading', { name: new RegExp(`Installer la guilde dans ${folder}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bienvenue dans la guilde' })).toBeVisible();
+  await expect(page.getByText(`Tu vas installer le harnais de ${folder}`)).toBeVisible();
 };
 const savedProfile = async (page: Page) =>
   JSON.parse((await api<{ text: string }>(page, './api/files/read', { path: '.openguildkit/project.json' })).body.text);
 const patternIds = (profile: { patterns: (string | { id: string })[] }) => profile.patterns.map((p) => (typeof p === 'string' ? p : p.id));
+const stepTitle = (page: Page) => page.locator('.onb-title');
+const proceed = (page: Page) => page.getByRole('button', { name: 'Continuer' }).click();
+const pick = (page: Page, question: string, choice: string) =>
+  page.locator(`[data-question="${question}"] [data-choice="${choice}"]`).click();
 
-test('sets up a project with personal data once a person accepts the GDPR', async ({ page }) => {
+test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
-  const install = page.getByRole('button', { name: 'Installer la guilde' });
-  const plan = page.getByRole('region', { name: 'Règles qui s’appliqueront' });
-  // The questions and their choices are in French; the CLI's own help stays English, marked so.
-  await expect(page.locator('[data-question="sector"] option[value="healthcare"]')).toHaveText('Santé');
-  await expect(page.locator('[data-question="personal_data"] option[value="yes"]')).toHaveText('Oui');
-  await expect(page.locator('[data-question="personal_data"] .hint [lang="en"]').first()).toContainText('Whether the software stores');
-  await expect(page.getByText(/Sans réponse : the default/)).toHaveCount(0);
+  await page.getByRole('button', { name: /Parcours complet/ }).click();
+  await expect(stepTitle(page)).toHaveText('Ton projet');
+  await expect(page.locator('.onb-intro-list')).toContainText('Le nom du projet');
+  await page.getByRole('button', { name: 'C’est parti' }).click();
+  await expect(stepTitle(page)).toHaveText(/Comment s’appelle ton projet/);
   await page.getByLabel('Nom du projet').fill('Brouillon');
-  await expect(page.locator('[data-norm]').first()).toBeAttached();
-  await expect(install).toBeDisabled();
-  await page.locator('#setup-personal_data').selectOption('yes');
-  const gdpr = page.locator('[data-norm="gdpr-personal-data"]').first();
-  await expect(gdpr).toContainText('Proposée à cause de : données personnelles');
-  await expect(plan.getByText(/Réponds à chaque norme proposée/)).toBeVisible();
-  await expect(install).toBeDisabled();
+  await page.keyboard.press('Enter');
+  // Each choice says why it is asked, and each sector names the laws it proposes.
+  await expect(stepTitle(page)).toHaveText(/Dans quel secteur/);
+  await expect(page.getByText('Pourquoi on te le demande.')).toBeVisible();
+  await expect(page.locator('[data-choice="healthcare"]')).toContainText('Santé');
+  await expect(page.locator('[data-choice="financial-services"]')).toContainText('DORA pour les entités financières');
+  await page.locator('.onb-rail').getByRole('button', { name: 'Données et lois' }).click();
+  await page.getByRole('button', { name: 'C’est parti' }).click();
 
-  // A refusal of the plan reads once, and a plan with many rules says so.
+  // Personal data has no default: the page stays until the person answers.
+  await expect(stepTitle(page)).toHaveText(/données personnelles/);
+  await proceed(page);
+  await expect(page.getByRole('alert')).toContainText('pas de réponse par défaut');
+  await pick(page, 'personal_data', 'yes');
+  await proceed(page);
+  await proceed(page);
+  await expect(stepTitle(page)).toHaveText('RGPD : traitement de données personnelles');
+  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Proposée à cause de : données personnelles');
+  await proceed(page);
+  await expect(page.getByRole('alert')).toContainText('décision d’une personne');
+  await page.getByText('Oui, elle s’applique').click();
+  await expect(page.locator('.onb-live')).toContainText('RGPD : traitement de données personnelles');
+
+  // The seal shows the plan; a refusal of the plan reads once and keeps the install off.
   await page.route('**/api/run', async (route) => {
     if (route.request().postDataJSON()?.argv?.[0] !== 'preview') return route.continue();
     await route.fulfill({ json: { code: 1, stdout: '', stderr: 'OpenGuildKit: Sample refusal of the plan.', json: null } });
   });
-  await gdpr.getByText('Oui, elle s’applique').click();
-  await expect(plan.getByText('Sample refusal of the plan.')).toHaveCount(1);
+  await page.locator('.onb-rail').getByRole('button', { name: 'Le sceau' }).click();
+  const install = page.getByRole('button', { name: 'Installer la guilde' });
   await expect(page.getByText('Sample refusal of the plan.')).toHaveCount(1);
   await expect(install).toBeDisabled();
   await page.unroute('**/api/run');
-  await page.route('**/api/run', async (route) => {
-    if (route.request().postDataJSON()?.argv?.[0] !== 'preview') return route.continue();
-    const response = await route.fetch();
-    const body = await response.json();
-    body.json.rule_warning = '120 rules in force. Decline the patterns that do not concern the project.';
-    await route.fulfill({ response, json: body });
-  });
-  await page.getByLabel('Nom du projet').fill('Brouillon 2');
-  await expect(plan.getByText(/120 rules in force/)).toBeVisible();
-  await page.unroute('**/api/run');
+  await page.getByRole('button', { name: 'Modifier : Ton projet' }).click();
   await page.getByLabel('Nom du projet').fill('Nouveau portail');
-
-  await expect(plan.getByText('GDPR personal data processing')).toBeVisible();
+  await page.locator('.onb-rail').getByRole('button', { name: 'Le sceau' }).click();
+  await expect(page.locator('.onb-recap')).toContainText('Nouveau portail');
+  await expect(page.locator('.onb-review')).toContainText('Lois acceptées');
   await expect(install).toBeEnabled();
   await install.click();
-  await expect(page).toHaveURL(/#\/royaume/);
-  await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
+
+  // The launch follows: the agent, the check, the files to commit, the first request.
+  await expect(page).toHaveURL(/#\/accueil/);
+  await expect(page.getByText('La guilde est installée.')).toBeVisible();
   const profile = await savedProfile(page);
+  expect(profile.name).toBe('Nouveau portail');
   expect(patternIds(profile)).toContain('gdpr-personal-data');
   const agents = await api<{ text: string }>(page, './api/files/read', { path: 'AGENTS.md' });
   expect(agents.body.text).toContain('OpenGuildKit');
+  await page.getByRole('link', { name: 'Passer, entrer dans le royaume' }).click();
+  await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
-test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why', async ({ page }) => {
+test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why, then connects the agent', async ({ page }) => {
   await settingUp(page, STRIPE, 'new-shop');
-  const install = page.getByRole('button', { name: 'Installer la guilde' });
+  await page.getByRole('button', { name: /Parcours express/ }).click();
   await page.getByLabel('Nom du projet').fill('Nouvelle boutique');
-  const pci = page.locator('[data-norm="pci-dss-cardholder-data"]').first();
-  await expect(pci).toContainText('pile : Stripe');
-  await page.locator('#setup-personal_data').selectOption('yes');
-  const gdpr = page.locator('[data-norm="gdpr-personal-data"]').first();
-  await expect(gdpr).toBeVisible();
-  await pci.getByText('Oui, elle s’applique').click();
-  await expect(install).toBeDisabled();
-  await gdpr.getByText('Non', { exact: true }).click();
-  await expect(gdpr.getByText('Un refus dit pourquoi.')).toBeVisible();
-  await expect(install).toBeDisabled();
-  await gdpr.getByLabel('Personne qui refuse').fill('Camille Martin');
-  await gdpr.getByLabel('Pourquoi').fill('The pilot stores company accounts only');
-  await expect(install).toBeEnabled();
+  await proceed(page);
+  await proceed(page);
+  await pick(page, 'personal_data', 'yes');
+  await proceed(page);
+  await proceed(page);
+  // Each proposed law on its own screen, in the order recommend lists them.
+  const decide = async (id: string, answer: 'yes' | 'no') => {
+    await expect(page.locator(`[data-norm="${id}"]`)).toBeVisible();
+    await page.locator(`[data-norm="${id}"] [data-choice="${answer}"]`).click();
+    if (answer === 'no') {
+      await proceed(page);
+      await expect(page.getByRole('alert')).toContainText('qui décide');
+      await page.getByLabel('Personne qui refuse').fill('CM');
+      await page.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
+    }
+    await proceed(page);
+  };
+  await expect(page.locator('.onb-rail')).toContainText('PCI DSS pour les données de carte de paiement');
+  await decide('gdpr-personal-data', 'no');
+  await expect(page.locator('[data-norm="pci-dss-cardholder-data"]')).toContainText('pile : Stripe');
+  await decide('pci-dss-cardholder-data', 'yes');
+  await pick(page, 'host', 'claude-code');
+  await proceed(page);
+  await expect(stepTitle(page)).toHaveText('Relis, puis scelle');
+  await expect(page.locator('.onb-recap')).toContainText('refusée (CM)');
   await expect(page.getByText(/La commande a échoué|n’est pas encore valide/)).toHaveCount(0);
-  await install.click();
-  await expect(page).toHaveURL(/#\/royaume/);
-  // Setup sets the hash before reloading, so wait for the installed project's shell.
-  await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
+  await page.getByRole('button', { name: 'Installer la guilde' }).click();
+  await expect(page).toHaveURL(/#\/accueil/);
   const profile = await savedProfile(page);
+  expect(profile.name).toBe('Nouvelle boutique');
   expect(patternIds(profile)).toContain('pci-dss-cardholder-data');
   expect(profile.declined).toEqual([
-    expect.objectContaining({ id: 'gdpr-personal-data', by: 'Camille Martin', reason: 'The pilot stores company accounts only' }),
+    expect.objectContaining({ id: 'gdpr-personal-data', by: 'CM', reason: 'The pilot stores company accounts only' }),
   ]);
+
+  await page.getByRole('button', { name: 'Installer les réglages de Claude Code' }).click();
+  await expect(page.getByRole('heading', { name: 'Ce que Claude Code fait respecter' })).toBeVisible();
+  await expect(page.locator('.onb-controls')).toContainText('Appliquée par l’hôte');
+  await proceed(page);
+  await page.getByRole('button', { name: 'Lancer la vérification' }).click();
+  await expect(page.getByText(/Tout est en ordre|point\(s\) à reprendre/)).toBeVisible();
+  await proceed(page);
+  await expect(page.locator('.command-line').first()).toContainText('git add .openguildkit AGENTS.md CLAUDE.md .claude');
+  await page.getByRole('button', { name: 'C’est fait' }).click();
+  await page.getByLabel('Que veux-tu changer en premier ?').fill('Show the order status');
+  await expect(page.locator('.onb-message')).toContainText(
+    'consulte le conseil, puis attends ma décision avant de modifier le code : Show the order status',
+  );
+  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).click();
+  await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
 /* ------------------------------------------------------------------ arsenal */

@@ -149,6 +149,9 @@ export const NORM_FR: Record<string, string> = {
   'france-public-sector-security': 'Sécurité du numérique pour le secteur public (France)',
   'france-cookies-and-trackers': 'Cookies et traceurs, CNIL (France)',
   'france-e-invoicing': 'Facturation électronique (France)',
+  'european-accessibility-act': 'Acte européen sur l’accessibilité (UE)',
+  'cyber-resilience-act-product': 'Règlement sur la cyberrésilience, produits numériques (UE)',
+  'iso-27001-certification': 'Certification ISO/IEC 27001 demandée par les clients',
 };
 /** Why the CLI proposes a pattern (recommend --json, reasons), in French; an unknown reason is null. */
 export function reasonLabel(reason: string): string | null {

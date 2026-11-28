@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Setup: `init --web` and the web page of a project without a profile guide the setup chapter by chapter, one question per screen with why it is asked, a short path, a live rule count and the plan before anything is written; a launch page then connects the agent, runs `check` and writes the first request (#559)
 - Support policy: `docs/support.md` proposes, to be confirmed by the maintainers, security fixes for the previous minor version for 30 days and a deprecation notice of at least 2 minor versions and 60 days with a `Warning:` line, and says that `storybook generate --out` and `task show --summary` print no warning yet (#477)
 - Contributing: `.git-blame-ignore-revs` lists the two squashes of 523 and 387 files so that `git blame` skips them (`git config blame.ignoreRevsFile .git-blame-ignore-revs`), and `GOVERNANCE.md` says how a pull request of several issues is squashed, one line `#N symptom (file:function)` per issue (#483)
 - `task show ID` prints a summary by default (status, decision, boards, result counts, next step, under 5 KB); `--full` prints the whole record as JSON as it did until 0.17, `--json` still prints the record for scripts, `--summary` stays accepted, and the web page asks for `--json` (#498)

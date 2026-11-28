@@ -1,0 +1,615 @@
+/**
+ * The guided setup of a project without a profile (#559): a welcome, then the questions of `init --questions` one per
+ * screen, chapter by chapter, with why each is asked, a panel of what the answers bring, and the seal that runs
+ * `init --answers`. The draft stays in this browser until the seal, so a reload resumes where the person was.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Brand } from '@/shared/Brand';
+import { Button } from '@/shared/ui/core';
+import { Icon } from '@/shared/pixel/icons';
+import { toast } from '@/shared/ui/toast';
+import { currentSession, run, terminalCommand, type ApiError } from '../api';
+import { NORM_FR } from '../labels';
+import { CommandLine, En, Q, useDebounced, useKept, useRemembered } from '../parts';
+import { useCli, useQuery } from '../query';
+import type { NormDraft } from '../setup';
+import { stepCopy, stepTitle } from './copy';
+import {
+  BoardsField,
+  ChecksField,
+  ComponentsField,
+  ListField,
+  PacksField,
+  PatternsField,
+  RolesField,
+  SectorField,
+  SelectField,
+  ToggleCards,
+  ToolsField,
+  YesNoField,
+  type Recommendation,
+} from './fields';
+import {
+  CHAPTERS,
+  NO_EDITS,
+  answersFile,
+  blocker,
+  buildSteps,
+  chapter,
+  defaults,
+  detectedComponents,
+  firstBlocked,
+  keptPatterns,
+  loadDraft,
+  saveDraft,
+  type Answers,
+  type CatalogNorm,
+  type PatternEdits,
+  type SetupQuestion,
+  type Step,
+} from './journey';
+import { ChapterIntro, LivePanel, NormStep, roomImage } from './panels';
+import { Review } from './Review';
+import './onboarding.css';
+
+/** The norms with a yes or a complete no: a no still missing who or why counts as not answered. */
+const settledNorms = (norms: Record<string, NormDraft>) =>
+  Object.fromEntries(Object.entries(norms).filter(([, d]) => d.answer === 'yes' || (!!d.by?.trim() && !!d.reason?.trim())));
+
+/** The answers `recommend` reads to propose norms and patterns: a change to one of these moves the next steps. */
+const SHAPING = new Set(['sector', 'stack', 'components', 'roles', 'personal_data', 'people_decisions']);
+
+export function Onboarding() {
+  const questions = useCli<SetupQuestion[]>(['init', '--questions']);
+  return (
+    <Q q={questions} label="Lecture du questionnaire d’installation">
+      {(list) => <Journey questions={list} />}
+    </Q>
+  );
+}
+
+function Journey({ questions }: { questions: SetupQuestion[] }) {
+  const root = currentSession()?.project.root ?? '';
+  const [saved, setSaved] = useState(() => loadDraft(root));
+  const [own, setOwn] = useState<Answers>(saved?.answers ?? {});
+  const [norms, setNorms] = useState<Record<string, NormDraft>>(saved?.norms ?? {});
+  const [edits, setEdits] = useState<PatternEdits>(saved?.edits ?? NO_EDITS);
+  const [express, setExpress] = useState(saved?.express ?? false);
+  const [stepKey, setStepKey] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [decider] = useRemembered('decider');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const lastIndex = useRef(0);
+
+  const answers = useMemo(() => ({ ...defaults(questions), ...own }), [questions, own]);
+  const catalogNorms = useMemo(() => questions.find((q) => q.type === 'norms')?.norms ?? [], [questions]);
+
+  // recommend proposes the norms and preselects the patterns for the answers that shape them, once typing pauses. Only
+  // what the person answered goes to the CLI: a question left out keeps its default there, and an empty stack sent
+  // as an answer would hide the components the repository shows.
+  const shaping = JSON.stringify(Object.fromEntries(Object.entries(own).filter(([k]) => SHAPING.has(k))));
+  const settled = useDebounced(shaping, 300);
+  const recommend = useQuery<Recommendation | null>(
+    `onboarding-recommend:${settled}`,
+    useCallback(
+      async () =>
+        (await run<Recommendation>(['recommend', '--answers', '@upload:answers.json', '--json'], { 'answers.json': settled })).json,
+      [settled],
+    ),
+  );
+  const recommendation = useKept(recommend.data ?? undefined);
+  const pending = settled !== shaping || recommend.data === undefined;
+  const isNorm = useCallback((id: string) => catalogNorms.some((n) => n.id === id), [catalogNorms]);
+  const proposed = useMemo(() => (recommendation?.matched ?? []).filter((m) => isNorm(m.id)).map((m) => m.id), [recommendation, isNorm]);
+  const preselected = useMemo(
+    () => (recommendation?.matched ?? []).filter((m) => !isNorm(m.id)).map((m) => m.id),
+    [recommendation, isNorm],
+  );
+
+  const steps = useMemo(() => buildSteps(questions, proposed, answers, express), [questions, proposed, answers, express]);
+  const found = stepKey === null ? -1 : steps.findIndex((s) => s.key === stepKey);
+  const index = stepKey === null ? -1 : found >= 0 ? found : Math.min(lastIndex.current, steps.length - 1);
+  if (index >= 0) lastIndex.current = index;
+  const step = index >= 0 ? steps[index] : undefined;
+  const file = JSON.stringify(answersFile(own, norms, edits, preselected));
+  // The live count is the plan's own: preview with the norms still without an answer counted as accepted, the
+  // protective answer, so that each decision, each pattern removed and each answer moves it at once.
+  const counted = useMemo(
+    () => ({ ...Object.fromEntries(proposed.map((id) => [id, { answer: 'yes' as const }])), ...settledNorms(norms) }),
+    [proposed, norms],
+  );
+  const liveFile = useDebounced(JSON.stringify(answersFile(own, counted, edits, preselected)), 300);
+  const live = useQuery<number | null>(
+    recommendation ? `onboarding-count:${liveFile}` : null,
+    useCallback(
+      async () =>
+        (
+          await run<{ rule_count?: number }>(
+            ['preview', '--answers', '@upload:profile.json', '--json'],
+            { 'profile.json': liveFile },
+            { allowFailure: true },
+          )
+        ).json?.rule_count ?? null,
+      [liveFile],
+    ),
+  );
+  const ruleCount = useKept(live.data ?? recommendation?.rule_count ?? undefined);
+  const unanswered = proposed.filter((id) => !settledNorms(norms)[id]).length;
+
+  useEffect(() => {
+    saveDraft(root, { answers: own, norms, edits, express, step: stepKey });
+  }, [root, own, norms, edits, express, stepKey]);
+
+  // A new step takes the focus to its title, so a screen reader announces it and Tab starts from it.
+  useEffect(() => {
+    if (stepKey === null) return;
+    window.scrollTo({ top: 0 });
+    const input = document.querySelector<HTMLInputElement>('.onb-stage [data-autofocus]');
+    (input ?? heading.current)?.focus();
+  }, [stepKey]);
+
+  // Enter continues from anywhere on the step, a card or the title included; a text field submits the form itself, and a
+  // button, a link, a list's own field or a text area keep their Enter.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement;
+      if (target.closest('button, a, summary, textarea, select, .list-editor')) return;
+      if (target instanceof HTMLInputElement && !['radio', 'checkbox'].includes(target.type)) return;
+      if (!form.current || (!form.current.contains(target) && target !== document.body)) return;
+      e.preventDefault();
+      form.current.requestSubmit();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const go = (key: string | null) => {
+    setProblem(null);
+    setStepKey(key);
+  };
+  const set = (id: string, value: unknown) => {
+    setOwn((a) => {
+      const next = { ...a };
+      if (value === undefined) delete next[id];
+      else next[id] = value;
+      return next;
+    });
+    setProblem(null);
+  };
+  const next = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!step) return;
+    const why = blocker(step, answers, norms);
+    if (why) return setProblem(why);
+    const following = steps[index + 1];
+    if (following) go(following.key);
+  };
+  const back = () => go(index > 0 ? steps[index - 1]!.key : null);
+  const dontKnow = (q: SetupQuestion) => {
+    set(q.id, q.id === 'personal_data' ? 'unsure' : q.default === null ? undefined : q.default);
+    const following = steps[index + 1];
+    if (following) go(following.key);
+  };
+  const install = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await run(['init', '--answers', '@upload:profile.json'], { 'profile.json': file });
+      saveDraft(root, null);
+      toast({ tone: 'success', title: 'La guilde est installée', text: 'Branchons maintenant ton agent.' });
+      window.location.hash = '#/accueil';
+      window.location.reload();
+    } catch (err) {
+      setError(err as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!step)
+    return (
+      <Welcome
+        resume={saved?.step ? steps.find((s) => s.key === saved.step) : undefined}
+        onStart={(short) => {
+          setExpress(short);
+          go(buildSteps(questions, proposed, answers, short)[0]!.key);
+        }}
+        onResume={(key) => go(key)}
+        onRestart={() => {
+          setSaved(null);
+          setOwn({});
+          setNorms({});
+          setEdits(NO_EDITS);
+        }}
+      />
+    );
+
+  const c = chapter(step.chapter);
+  const chapterNumber = CHAPTERS.findIndex((x) => x.id === c.id) + 1;
+  const q = step.question;
+  const copy = q && step.kind === 'question' ? stepCopy(q) : null;
+  const normTitle = step.norm ? (NORM_FR[step.norm] ?? catalogNorms.find((n) => n.id === step.norm)?.title ?? step.norm) : '';
+  const title =
+    step.kind === 'intro'
+      ? c.title
+      : step.kind === 'review'
+        ? 'Relis, puis scelle'
+        : step.kind === 'norm'
+          ? normTitle
+          : (copy?.title ?? '');
+  const blocked = firstBlocked(steps, answers, norms);
+  const waiting = pending && !!q && SHAPING.has(q.id);
+  const last = index === steps.length - 1;
+
+  return (
+    <div className="onb">
+      <TopBar express={express} onExpress={setExpress} index={index} total={steps.length} />
+      <div className="onb-body">
+        <Rail steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
+        <main className="onb-stage" id="main">
+          <div className="onb-banner" style={{ backgroundImage: `url(${roomImage(c.room)})` }}>
+            <span className="onb-banner-tag pixel-font">
+              {chapterNumber}. {c.title}
+            </span>
+          </div>
+          <form ref={form} className="onb-card" onSubmit={next} noValidate>
+            <p className="onb-counter tiny muted">
+              Étape {index + 1} sur {steps.length}
+            </p>
+            <h1 ref={heading} tabIndex={-1} className="onb-title" lang={copy?.lang}>
+              {title.replace(/ ([?:!])/g, '\u00a0$1')}
+            </h1>
+            {copy?.detail && <p className="onb-detail">{copy.detail}</p>}
+            {copy && (
+              <div className="onb-why">
+                <p>
+                  <Icon name="question" size={14} /> <strong>Pourquoi on te le demande.</strong>{' '}
+                  {copy.lang ? <En>{copy.why}</En> : copy.why}
+                </p>
+                {copy.unsure && (
+                  <p>
+                    <Icon name="spark" size={14} /> <strong>Si tu ne sais pas.</strong> {copy.lang ? <En>{copy.unsure}</En> : copy.unsure}
+                  </p>
+                )}
+              </div>
+            )}
+            {step.kind === 'intro' && <ChapterIntro id={c.id} steps={steps} />}
+            {step.kind === 'norm' && (
+              <>
+                <p className="onb-detail">
+                  Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
+                </p>
+                <NormStep
+                  id={step.norm!}
+                  norm={catalogNorms.find((n) => n.id === step.norm)}
+                  reasons={recommendation?.matched.find((m) => m.id === step.norm)?.reasons ?? []}
+                  rules={recommendation?.matched.find((m) => m.id === step.norm)?.rules}
+                  draft={norms[step.norm!]}
+                  decider={decider}
+                  onChange={(d) => {
+                    setNorms((n) => ({ ...n, [step.norm!]: d }));
+                    setProblem(null);
+                  }}
+                />
+              </>
+            )}
+            {step.kind === 'question' && q && (
+              <Field
+                q={q}
+                value={answers[q.id]}
+                onChange={(v) => set(q.id, v)}
+                recommendation={recommendation}
+                catalogNorms={catalogNorms}
+                edits={edits}
+                onEdits={setEdits}
+              />
+            )}
+            {step.kind === 'review' && (
+              <Review
+                steps={steps}
+                answers={answers}
+                norms={norms}
+                file={file}
+                blocked={blocked >= 0 ? steps[blocked]! : null}
+                summaries={{
+                  patterns: !recommendation
+                    ? 'la présélection'
+                    : `${keptPatterns(preselected, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
+                  components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
+                }}
+                onGo={go}
+                onAnswer={set}
+                onInstall={() => void install()}
+                busy={busy}
+                error={error}
+              />
+            )}
+            {problem && (
+              <p className="onb-problem" role="alert">
+                <Icon name="warn" size={14} /> {problem}
+              </p>
+            )}
+            {step.kind !== 'review' && (
+              <div className="onb-nav">
+                <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
+                  Retour
+                </Button>
+                <span className="grow" />
+                {copy?.unsure && q && q.id !== 'name' && q.id !== 'personal_data' && (
+                  <Button variant="ghost" onClick={() => dontKnow(q)}>
+                    Je ne sais pas
+                  </Button>
+                )}
+                <Button type="submit" variant="primary" busy={waiting} disabled={waiting || last}>
+                  {step.kind === 'intro' ? 'C’est parti' : 'Continuer'}
+                </Button>
+              </div>
+            )}
+            {step.kind !== 'review' && (
+              <p className="onb-keys tiny muted">
+                <kbd>Entrée</kbd> pour continuer. Tout se change jusqu’au sceau.
+              </p>
+            )}
+            {step.kind === 'review' && (
+              <div className="onb-nav">
+                <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
+                  Retour
+                </Button>
+              </div>
+            )}
+          </form>
+        </main>
+        <LivePanel
+          answers={answers}
+          norms={norms}
+          proposed={proposed}
+          ruleCount={ruleCount}
+          unanswered={unanswered}
+          patternsKept={recommendation ? keptPatterns(preselected, edits).length : undefined}
+          catalogNorms={catalogNorms}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The answer widget of a question: by ID for the questions the page knows, by type for the others. */
+function Field({
+  q,
+  value,
+  onChange,
+  recommendation,
+  catalogNorms,
+  edits,
+  onEdits,
+}: {
+  q: SetupQuestion;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  recommendation: Recommendation | undefined;
+  catalogNorms: CatalogNorm[];
+  edits: PatternEdits;
+  onEdits: (edits: PatternEdits) => void;
+}) {
+  const props = { q, value, onChange };
+  switch (q.id) {
+    case 'name':
+      return (
+        <div className="field onb-name" data-question="name">
+          <label htmlFor="onb-name">Nom du projet</label>
+          <input id="onb-name" data-autofocus value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />
+        </div>
+      );
+    case 'sector':
+      return <SectorField {...props} norms={catalogNorms} />;
+    case 'personal_data':
+    case 'people_decisions':
+      return <YesNoField {...props} />;
+    case 'roles':
+      return <RolesField {...props} />;
+    case 'components':
+      return <ComponentsField {...props} />;
+    case 'stack':
+      return <ListField {...props} suggestions={['Python', 'TypeScript', 'React', 'PostgreSQL', 'Java', 'Go']} />;
+    case 'tools':
+      return <ToolsField {...props} />;
+    case 'checks':
+      return <ChecksField {...props} />;
+    case 'patterns':
+      return <PatternsField recommendation={recommendation} norms={catalogNorms} edits={edits} onEdits={onEdits} />;
+    case 'packs':
+      return <PacksField {...props} included={recommendation?.recommended_packs ?? []} />;
+    case 'boards':
+      return <BoardsField {...props} />;
+  }
+  if (q.type === 'select') return <SelectField {...props} />;
+  if (q.type === 'multi-select')
+    return (
+      <ToggleCards
+        legend={q.prompt}
+        name={q.id}
+        compact
+        options={(q.choices ?? []).map((c) => ({ id: c.id, title: c.label, lang: 'en' as const }))}
+        value={Array.isArray(value) ? (value as string[]) : []}
+        onChange={onChange}
+      />
+    );
+  if (q.type === 'list') return <ListField {...props} />;
+  return (
+    <div className="field">
+      <label htmlFor={`onb-${q.id}`} lang="en">
+        {q.prompt}
+      </label>
+      <input id={`onb-${q.id}`} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function TopBar({ express, onExpress, index, total }: { express: boolean; onExpress: (v: boolean) => void; index: number; total: number }) {
+  const percent = total > 1 ? Math.round((index / (total - 1)) * 100) : 0;
+  const name = currentSession()?.project.name;
+  return (
+    <header className="onb-top">
+      <Brand />
+      <span className="onb-top-project">
+        Installation de <strong>{name}</strong>
+      </span>
+      <span className="grow" />
+      <label className="check onb-express">
+        <input type="checkbox" checked={express} onChange={(e) => onExpress(e.target.checked)} />
+        <span>Parcours express</span>
+      </label>
+      <div
+        className="onb-progress"
+        role="progressbar"
+        aria-label="Avancement de l’installation"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span style={{ width: `${percent}%` }} />
+      </div>
+    </header>
+  );
+}
+
+/** The chapters, the steps of the current one, and a mark on each step done. */
+function Rail({
+  steps,
+  current,
+  answers,
+  norms,
+  onGo,
+}: {
+  steps: Step[];
+  current: Step;
+  answers: Answers;
+  norms: Record<string, NormDraft>;
+  onGo: (key: string) => void;
+}) {
+  const currentIndex = steps.indexOf(current);
+  return (
+    <nav className="onb-rail" aria-label="Chapitres de l’installation">
+      <ol className="plain">
+        {CHAPTERS.map((c, i) => {
+          const own = steps.filter((s) => s.chapter === c.id);
+          if (!own.length) return null;
+          const lastOwn = steps.indexOf(own[own.length - 1]!);
+          const state = current.chapter === c.id ? 'current' : lastOwn < currentIndex ? 'done' : 'todo';
+          return (
+            <li key={c.id} className={`onb-rail-chapter ${state}`}>
+              <button type="button" onClick={() => onGo(own[0]!.key)} aria-current={state === 'current' ? 'step' : undefined}>
+                <span className="onb-rail-dot">{state === 'done' ? <Icon name="check" size={12} /> : i + 1}</span>
+                <span>{c.title}</span>
+              </button>
+              {state === 'current' && own.length > 1 && (
+                <ol className="plain onb-rail-steps">
+                  {own
+                    .filter((s) => s.kind !== 'intro')
+                    .map((s) => {
+                      const done = steps.indexOf(s) < currentIndex && blocker(s, answers, norms) === null;
+                      return (
+                        <li key={s.key} className={s === current ? 'on' : done ? 'done' : ''}>
+                          <button type="button" onClick={() => onGo(s.key)} aria-current={s === current ? 'step' : undefined}>
+                            {stepTitle(s)}
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ol>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** The welcome: what the setup does, how long it takes, what it writes, and how to start or resume. */
+function Welcome({
+  resume,
+  onStart,
+  onResume,
+  onRestart,
+}: {
+  resume: Step | undefined;
+  onStart: (express: boolean) => void;
+  onResume: (key: string) => void;
+  onRestart: () => void;
+}) {
+  const name = currentSession()?.project.name;
+  return (
+    <div className="onb onb-welcome">
+      <div className="onb-welcome-art" style={{ backgroundImage: `url(${roomImage('royaume')})` }} aria-hidden />
+      <main className="onb-welcome-card" id="main">
+        <Brand size="hero" />
+        <h1 className="onb-welcome-title">Bienvenue dans la guilde</h1>
+        <p className="onb-welcome-lead">
+          Tu vas installer le harnais de <strong>{name}</strong> : les règles que suivent tes agents, les cerveaux qui relisent chaque
+          changement avant toi, et le garde-fou qui les fait respecter.
+        </p>
+        <ol className="onb-welcome-steps">
+          <li>
+            <Icon name="question" size={18} />
+            <span>
+              <strong>Tu réponds</strong> en sept chapitres : ton projet, ton équipe, tes données, tes règles, le conseil, ton agent, tes
+              habitudes. Chaque question dit pourquoi elle est posée.
+            </span>
+          </li>
+          <li>
+            <Icon name="scroll" size={18} />
+            <span>
+              <strong>Tu relis le plan</strong> : chaque règle, chaque loi et d’où elle vient. Rien n’est écrit dans ton dépôt avant le
+              sceau.
+            </span>
+          </li>
+          <li>
+            <Icon name="crown" size={18} />
+            <span>
+              <strong>Tu branches ton agent</strong> et tu lances ta première quête, guidé pas à pas.
+            </span>
+          </li>
+        </ol>
+        {resume && (
+          <div className="onb-resume">
+            <Icon name="history" size={16} />
+            <span className="grow">
+              Tu avais commencé. Reprendre à :{' '}
+              <strong>{resume.kind === 'norm' ? (NORM_FR[resume.norm!] ?? resume.norm) : chapter(resume.chapter).title}</strong>
+            </span>
+            <Button variant="primary" onClick={() => onResume(resume.key)}>
+              Reprendre
+            </Button>
+            <Button variant="ghost" onClick={onRestart}>
+              Effacer mes réponses
+            </Button>
+          </div>
+        )}
+        <div className="onb-welcome-paths">
+          <button type="button" className="onb-path" onClick={() => onStart(false)}>
+            <strong>Parcours complet</strong>
+            <span>Toutes les questions, une par écran, chacune expliquée.</span>
+          </button>
+          <button type="button" className="onb-path" onClick={() => onStart(true)}>
+            <strong>Parcours express</strong>
+            <span>Le nom, le secteur, les données, les lois proposées et l’agent. Le reste garde les réponses par défaut.</span>
+          </button>
+        </div>
+        <details className="onb-more onb-terminal">
+          <summary>Tu préfères le terminal ou ton agent ?</summary>
+          <p className="small">Les mêmes questions, dans ton terminal :</p>
+          <CommandLine command={terminalCommand(['init'])} label="Commande d’installation" />
+          <p className="small">
+            Avec la Skill OpenGuildKit (<code>openguildkit integrations --host claude-code</code>), ton agent pose les mêmes questions dans
+            la conversation : demande-lui d’installer OpenGuildKit dans ce projet.
+          </p>
+        </details>
+      </main>
+    </div>
+  );
+}
