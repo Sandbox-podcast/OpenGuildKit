@@ -68,7 +68,6 @@
   {"sha256": "d530651d7d0d", "start": "- `openguildkit-ci` reads a `--config`, `--answers`, `--evid"},
   {"sha256": "dcbb10b22972", "start": "- A pack rule can bound the size of a file: the `size` check"},
   {"sha256": "e0041aeaad94", "start": "- A `CLAUDE.md` that quotes `@AGENTS.md` in a code block no "},
-  {"sha256": "e12434d8b766", "start": "- `openguildkit init` says, when the guard is on and approva"},
   {"sha256": "e30777bef72b", "start": "- New command `openguildkit projects FOLDER...`: one line pe"},
   {"sha256": "e3b9d403c61c", "start": "- Features: `openguildkit features` lists 20 purposes (docum"},
   {"sha256": "e4426e53af0c", "start": "- Shares: `:443`, `:80` and the case of an address no longer"},

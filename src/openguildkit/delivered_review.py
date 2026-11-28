@@ -58,12 +58,17 @@ def delivered_change(root: Path, task: Task) -> dict:
     """The files and the diff between the approved revision and the delivered one, the tool's state folder left out.
 
     A delivered revision that is not a commit of the repository (the working tree) is compared as the files are now,
-    new files Git does not track yet included.
+    new files Git does not track yet included. So is the approved revision itself, and the commit the project is at
+    while tracked files differ from it: task verify records that commit even when the work is not committed, as when
+    a sandbox keeps .git read-only.
     """
     require_reviewable(task)
     base, revision = task["decision"]["base_revision"]["commit"], task["result"]["revision"]
-    committed = bool(_COMMIT.fullmatch(revision)) and git.text(root, *_AS_ON_DISK, "rev-parse", "--verify",
-                                                               f"{revision}^{{commit}}")
+    commit = (git.text(root, *_AS_ON_DISK, "rev-parse", "--verify", f"{revision}^{{commit}}") or "").strip() \
+        if _COMMIT.fullmatch(revision) else ""
+    at_head = bool(commit) and commit == (git.text(root, "rev-parse", "--verify", "HEAD") or "").strip()
+    # Nothing committed since the approval: the work, new files included, can only be in the working tree.
+    committed = bool(commit) and commit != base and not (at_head and _uncommitted(root))
     spec = [base, revision] if committed else [base]
     names = git.names(root, "diff", "--name-only", "--no-renames", *spec, "--")
     if names is None:
@@ -83,6 +88,13 @@ def delivered_change(root: Path, task: Task) -> dict:
             "files": sorted(set(files) | set(untracked)), "untracked": sorted(untracked), "stats": stats,
             "diff": diff or "", "added": _added_lines(diff or "", root, untracked),
             "command": f"git diff {' '.join(_short(item) for item in spec)} -- {' '.join(files)}".rstrip(" -")}
+
+
+def _uncommitted(root: Path) -> bool:
+    """Whether files Git tracks, the tool's state folder left out, differ from the commit the project is at: the test of
+    a dirty revision that task verify records (decisions.git_revision)."""
+    changed = git.names(root, "diff", "--name-only", "--no-renames", "HEAD", "--") or []
+    return any(not name.startswith(".openguildkit/") for name in changed)
 
 
 def _added_lines(diff: str, root: Path, untracked: list[str]) -> dict[str, set[int]]:

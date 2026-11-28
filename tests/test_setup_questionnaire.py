@@ -13,12 +13,13 @@ from openguildkit.cli import main
 from openguildkit.guard import guard_mode
 from openguildkit.init_cli import _interactive_init
 from openguildkit.project import load_profile, validate_profile
-from openguildkit.project_setup import init_questions, setup_profile
+from openguildkit.project_setup import DEFAULT_GUARD, GUARD_MODES, init_questions, setup_profile
 from openguildkit.storage import read_json, write_json
 from tests.support import CapturedCli
 
 NEXTJS = ["Next.js 14.2", "React 18.3", "TypeScript"]
 FASTAPI = '[project]\nname = "svc"\ndependencies = ["fastapi>=0.115", "sqlalchemy>=2.0"]\n'
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class QuestionnaireTests(unittest.TestCase):
@@ -28,6 +29,24 @@ class QuestionnaireTests(unittest.TestCase):
 
     def questions(self, **extra):
         return {question["id"]: question for question in init_questions(self.catalog, "Ledger", **extra)}
+
+    def test_the_recorded_guard_decision_says_what_the_questionnaire_and_init_do(self):
+        """Issue #367: the choice between observe and enforce by default was left open; GOVERNANCE.md records the
+        decision with the default, the question and the hint of init it relies on, and they must stay true."""
+        guard = self.questions()["guard"]
+        self.assertEqual((guard["default"], DEFAULT_GUARD), ("observe", "observe"))
+        self.assertEqual([choice["id"] for choice in guard["choices"]], ["off", "observe", "enforce"])
+        self.assertIn("signed approvals", GUARD_MODES["enforce"])
+        init = (ROOT / "src" / "openguildkit" / "init_cli.py").read_text(encoding="utf-8")
+        self.assertIn("openguildkit profile set approval signed", init)
+        governance = (ROOT / "GOVERNANCE.md").read_text(encoding="utf-8")
+        section = governance.split("### Recorded decisions", 1)[1].split("\n## ", 1)[0]
+        entry = next(item for item in section.split("\n- ")[1:] if "(#367)" in item.split(".", 1)[0])
+        for fact in (f'`DEFAULT_GUARD = "{DEFAULT_GUARD}"`', "#259", "Reason:", "first edit of the first session",
+                     "GUARD_MODES", "_print_setup_notes", "openguildkit profile set approval signed", "after the pilot"):
+            self.assertIn(fact, entry)
+        integrations = (ROOT / "integrations" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("GOVERNANCE.md#recorded-decisions", integrations)
 
     def test_the_questionnaire_asks_tools_host_guard_and_each_norm(self):
         questions = self.questions(tools=[{"tool": "github", "signals": [".github/workflows/*.yml"]}])

@@ -127,7 +127,7 @@ openguildkit task authorize ID --action external-api --target api.example.com --
 
 ## The board before every change
 
-`openguildkit init` writes `"guard": "observe"` for a new project unless the person chooses another mode; a profile without `guard` (projects created before) stays `off`. With `"guard": "observe"` or `"guard": "enforce"` in the profile, `openguildkit host apply` installs hooks that run `openguildkit guard`:
+`openguildkit init` writes `"guard": "observe"` for a new project unless the person chooses another mode; a profile without `guard` (projects created before) stays `off`. `observe` stays the default during the pilot, for the reason [recorded in GOVERNANCE.md](../GOVERNANCE.md#recorded-decisions) (#367). With `"guard": "observe"` or `"guard": "enforce"` in the profile, `openguildkit host apply` installs hooks that run `openguildkit guard`:
 
 - on each request, the agent receives a reminder: either the approved tasks in progress, or the instruction to open a task and consult the boards before changing files;
 - before a file edit inside the project, when no approved task covers the work, `enforce` refuses the edit (exit code 2, "Edit refused") and `observe` lets it through with a warning for the agent ("Edit flagged, not blocked"). The word "refused" appears only when the edit is refused. When a task covers it, the agent is told which one, with its brief, and an approval older than 14 days is flagged so the agent asks the person whether it still applies.

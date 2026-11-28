@@ -104,6 +104,31 @@ class BriefTests(DeliveredReviewCase):
         self.assertIn("not in the diff: read them in full:", line)
         self.assertIn("extra.py", line)
 
+    def test_work_left_uncommitted_on_the_approved_revision_is_reviewed_as_the_working_tree(self):
+        """Issue #256: in a Codex sandbox that keeps .git read-only, the agent could not commit, task verify recorded the
+        approved commit as the delivered one, and the boards were given a diff of 0 files."""
+        self.git("reset", "-q", "HEAD~1")
+        (self.root / "extra.py").write_text("X = 1\n", encoding="utf-8")
+        self.deliver()
+        self.assertEqual(self.task("sx")["result"]["revision"], self.task("sx")["decision"]["base_revision"]["commit"])
+        output, _ = self.run_cli("task", "diff-review", "sx")
+        self.assertIn("to the working tree", output)
+        self.assertIn("extra.py", output)
+        self.assertIn("status.py (+4 -0)", output)
+        brief, _ = self.run_cli("task", "diff-review", "sx", "--board", "security")
+        self.assertIn("delivered the working tree", brief)
+        self.assertIn("+def status(user):", brief)
+
+    def test_new_files_left_uncommitted_on_the_approved_revision_are_reviewed(self):
+        """Issue #256: a Codex agent that could not commit delivered only new files; tracked files were unchanged, and
+        the boards were again given a diff of 0 files."""
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        (self.root / "share.py").write_text("def share():\n    return 'link'\n", encoding="utf-8")
+        self.deliver()
+        output, _ = self.run_cli("task", "diff-review", "sx")
+        self.assertIn("to the working tree", output)
+        self.assertIn("share.py", output)
+
 
 class FindingTests(DeliveredReviewCase):
     def setUp(self):

@@ -145,6 +145,34 @@ class ReleaseProvenanceTest(unittest.TestCase):
         manual = parse(path)["on"]["workflow_dispatch"]["inputs"]["attestations"]
         self.assertEqual(manual["default"], "true", "a manual run of a release that predates attestations says so")
 
+    def check_steps(self) -> dict[str, dict]:
+        install = parse(ROOT / ".github" / "workflows" / "release-check.yml")["jobs"]["install"]
+        return {step["name"]: step for step in steps(install) if "name" in step}
+
+    def test_the_release_check_verifies_the_attestation_of_each_file_the_release_publishes_by_its_name(self):
+        """Issue #503: the next release must carry one attestation per file; a loop over the files that happened to be
+        downloaded would pass on a release that lacks one."""
+        upload = run_text(self.jobs["publish"]).split("gh release upload", 1)[1]
+        published = re.findall(r'"(openguildkit-[^"]+)"|\b(install\.sh|install\.ps1|SHA256SUMS\.txt)\b', upload)
+        published = [quoted or bare for quoted, bare in published]
+        verify = self.check_steps()["Verify the build provenance of every file"]["run"]
+        loop = re.search(r"for file in (.+?); do", verify)[1]
+        self.assertEqual(sorted(name.strip('"') for name in loop.split()), sorted(published))
+        self.assertEqual(len(published), 6)
+
+    def test_the_release_check_compares_the_sbom_with_the_lock_of_the_tag_and_the_downloaded_wheel(self):
+        """Issue #503: the SBOM of a published release must list react and the other runtime packages with their
+        versions; the check reads the lock of the tag, not of the branch the run starts from."""
+        found = self.check_steps()
+        sbom = found["Check the SBOM against the lock of the tag and the wheel"]
+        attest = found["Verify the build provenance of every file"]
+        self.assertEqual(sbom["if"], attest["if"], "a release that predates the attestations predates the SBOM too")
+        for fact in ("ref=$TAG", "web/package-lock.json", "python scripts/make_sbom.py", "--check",
+                     '"$RUNNER_TEMP/release/openguildkit-$VERSION.cdx.json"',
+                     '"$RUNNER_TEMP/release/openguildkit-$VERSION-py3-none-any.whl"'):
+            self.assertIn(fact, sbom["run"])
+        self.assertEqual(sbom["env"], {"GH_TOKEN": "${{ github.token }}"})
+
 
 class ReleaseChannelsTest(unittest.TestCase):
     """Issue #503: PyPI, the container image, Homebrew and winget are ready for the maintainer and off until set up."""
@@ -208,3 +236,37 @@ class ReleaseChannelsTest(unittest.TestCase):
         for fact in ("none of them is published yet", "PYPI_PUBLISH", "GHCR_PUBLISH", "Dockerfile",
                      "scripts/release_manifests.py", "winget installs an executable"):
             self.assertIn(fact, channels)
+
+
+def recorded_decision(issue: int) -> str:
+    """The entry of `### Recorded decisions` in GOVERNANCE.md that names the issue."""
+    governance = (ROOT / "GOVERNANCE.md").read_text(encoding="utf-8")
+    section = governance.split("### Recorded decisions", 1)[1].split("\n## ", 1)[0]
+    return next(entry for entry in section.split("\n- ")[1:] if f"(#{issue})" in entry.split(".", 1)[0])
+
+
+class ReleaseDecisionsTest(unittest.TestCase):
+    """Issue #503: the PyPI decision, the Windows executable and the checks only the next release can prove."""
+
+    def test_the_pypi_decision_is_recorded_with_its_reason_and_what_keeps_the_channel_off(self):
+        """Issue #503: GOVERNANCE.md left PyPI to a later decision, with no direction and no reason."""
+        entry = recorded_decision(503)
+        for fact in ("PyPI", "trusted publishing", "Reason:", "internal index", "PYPI_PUBLISH", "environment `pypi`",
+                     "not published on PyPI", "ready and off"):
+            self.assertIn(fact, entry)
+
+    def test_the_release_steps_say_why_no_windows_executable_is_built_for_winget(self):
+        """Issue #503: winget installs an executable, and the release builds none; the reason was not written."""
+        section = (ROOT / "GOVERNANCE.md").read_text(encoding="utf-8").split("## Releases", 1)[1].split("\n## ", 1)[0]
+        winget = next(line for line in section.splitlines() if "Homebrew and winget:" in line)
+        for fact in ("No Windows executable is built", "code signing", "install.ps1"):
+            self.assertIn(fact, winget)
+
+    def test_the_release_steps_name_the_checks_that_prove_on_the_next_release_what_tests_cannot(self):
+        """Issue #503: the attestations, the SBOM and the second build have not run on a release yet (v0.17.0 predates
+        them); the release steps say which run proves each."""
+        section = (ROOT / "GOVERNANCE.md").read_text(encoding="utf-8").split("## Releases", 1)[1].split("\n## ", 1)[0]
+        proof = next(block for block in section.split("\n\n") if "next release" in block)
+        for fact in ("v0.17.0", "gh attestation verify", "each of the six files", "scripts/make_sbom.py --check",
+                     "same SHA-256", "#503"):
+            self.assertIn(fact, proof)

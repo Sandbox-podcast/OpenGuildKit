@@ -1,10 +1,15 @@
 """Write the CycloneDX SBOM of a release: the wheel, and the runtime npm packages its web interface is built from.
 
     python scripts/make_sbom.py --lock web/package-lock.json --wheel dist/openguildkit-X.Y.Z-py3-none-any.whl [--output FILE]
+    python scripts/make_sbom.py --lock LOCK --wheel WHEEL --check openguildkit-X.Y.Z.cdx.json
 
 Standard library only. The wheel has no Python dependency; its web interface bundles the npm packages that
 package-lock.json (lockfile version 2 or 3) does not mark as development-only. The output is CycloneDX 1.5 JSON,
 sorted and dated by SOURCE_DATE_EPOCH when it is set, so the same inputs give the same bytes.
+
+--check compares a published SBOM with the one the lock and the wheel give, its date aside: it exits 1 and names each
+package missing, added or changed, and a main component that is not the wheel. release-check.yml runs it on the SBOM
+of a published release, with the lock of the tag and the wheel it downloaded.
 """
 
 import argparse
@@ -82,13 +87,59 @@ def bom(lock: dict, wheel: Path) -> dict:
     }
 
 
+def differences(published: dict, expected: dict) -> list[str]:
+    """What keeps a published SBOM from being the one the lock and the wheel give, its date and serial aside."""
+    shape = (published.get("bomFormat"), published.get("specVersion")) if isinstance(published, dict) else None
+    if shape != ("CycloneDX", "1.5"):
+        return ["it is not a CycloneDX 1.5 SBOM"]
+    found = []
+    main, wheel = (published.get("metadata") or {}).get("component"), expected["metadata"]["component"]
+    if main != wheel:
+        found.append(f"the main component is not {wheel['bom-ref']} with the SHA-256 {wheel['hashes'][0]['content']}")
+    listed = {item.get("bom-ref"): item for item in published.get("components") or [] if isinstance(item, dict)}
+    wanted = {item["bom-ref"]: item for item in expected["components"]}
+    found += [f"{ref} is missing" for ref in sorted(wanted.keys() - listed.keys())]
+    found += [f"{ref} is not a runtime package of the lock" for ref in sorted(listed.keys() - wanted.keys(), key=str)]
+    found += [f"{ref} differs from the lock (name, group, hash or licence)"
+              for ref in sorted(wanted.keys() & listed.keys()) if wanted[ref] != listed[ref]]
+    return found
+
+
+def check(path: Path, lock: dict, wheel: Path) -> int:
+    """Exit code 0 when the SBOM at `path` is the one of `lock` and `wheel`, with a summary; 1 with each difference."""
+    try:
+        published = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"make_sbom: {path} cannot be read as JSON: {error}", file=sys.stderr)
+        return 1
+    expected = bom(lock, wheel)
+    found = differences(published, expected)
+    for item in found:
+        print(f"make_sbom: {path.name}: {item}", file=sys.stderr)
+    if found:
+        return 1
+    direct = (lock["packages"].get("") or {}).get("dependencies") or {}
+    versions = {(item.get("group", "") + "/" if item.get("group") else "") + item["name"]: item["version"]
+                for item in expected["components"]}
+    main = expected["metadata"]["component"]
+    print(f"{path.name} describes {main['bom-ref']} (SHA-256 {main['hashes'][0]['content']}) and lists the "
+          f"{len(expected['components'])} runtime packages of the lock, with their versions; direct dependencies: "
+          + ", ".join(f"{name} {versions.get(name, 'missing')}" for name in sorted(direct)))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lock", required=True, type=Path, help="package-lock.json of the web interface")
     parser.add_argument("--wheel", required=True, type=Path, help="the wheel the SBOM describes")
-    parser.add_argument("--output", type=Path, help="the file to write (default: standard output)")
+    written = parser.add_mutually_exclusive_group()
+    written.add_argument("--output", type=Path, help="the file to write (default: standard output)")
+    written.add_argument("--check", type=Path, metavar="SBOM", help="compare this SBOM with the lock and the wheel")
     options = parser.parse_args(argv)
-    text = json.dumps(bom(json.loads(options.lock.read_text(encoding="utf-8")), options.wheel), indent=2) + "\n"
+    lock = json.loads(options.lock.read_text(encoding="utf-8"))
+    if options.check:
+        return check(options.check, lock, options.wheel)
+    text = json.dumps(bom(lock, options.wheel), indent=2) + "\n"
     if options.output:
         options.output.write_text(text, encoding="utf-8")
     else:
