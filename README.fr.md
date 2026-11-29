@@ -10,16 +10,63 @@ Le questionnaire, les commandes et tout ce que la CLI affiche sont en anglais, c
 
 https://github.com/user-attachments/assets/d4e4e58d-fa36-41c1-8c8e-2a18d33faa72
 
-## Essayer la démo
+## Pour commencer
 
-Utilise Python 3.11 ou une version plus récente.
+Choisis la première ligne qui correspond à ce que tu veux, puis suis les étapes dans l'ordre. Chacune dit ce que tu dois voir. Il te faut Python 3.11 ou une version plus récente et Git ; Node 22.12 ou 24 est facultatif et ne sert qu'à construire la page web.
+
+| Tu veux | Va à |
+|---|---|
+| Voir OpenGuildKit fonctionner en deux minutes | [2. Le voir fonctionner](#2-le-voir-fonctionner) |
+| Le tester, en mainteneur ou en relecteur, sur un projet qui a une tâche dans chaque état | [3. L'essayer dans le projet de démo](#3-lessayer-dans-le-projet-de-démo) |
+| L'utiliser sur ton dépôt | [4. Configurer ton projet](#4-configurer-ton-projet) |
+| Travailler avec Claude Code, Codex ou Gemini CLI | [5. Travailler avec ton agent](#5-travailler-avec-ton-agent) |
+| L'installer sur chaque poste d'une équipe | [6. L'installer pour une équipe](#6-linstaller-pour-une-équipe) |
+
+### 1. Récupérer le code
 
 ```bash
 git clone https://github.com/Sandbox-podcast/OpenGuildKit.git
 cd OpenGuildKit
 python -m pip install -e .
+```
+
+Vérifie l'installation avec `openguildkit --version`. Si ton shell ne trouve pas la commande, lance plutôt `python -m openguildkit --version`, ou installe dans un environnement virtuel que tu actives d'abord.
+
+### 2. Le voir fonctionner
+
+```bash
 python examples/request-status/replay.py
 ```
+
+Un portail support fictif veut que ses clients voient l'état de leurs demandes. Le script crée un projet temporaire, déroule chaque étape avec des avis préparés et affiche les boards choisis, avec la raison de chacun. Dans un terminal, il te demande ton nom, te laisse valider en tapant l'identifiant de la tâche et affiche le brief que reçoit l'agent ; sans terminal, il s'arrête avant la décision et affiche les deux commandes à lancer toi-même. [Quoi regarder](examples/request-status/README.md#what-to-look-at)
+
+### 3. L'essayer dans le projet de démo
+
+```bash
+python scripts/demo.py
+```
+
+Une commande crée `~/openguildkit-demo` en une minute environ : OpenGuildKit de ton clone dans son propre environnement, un portail support fictif avec six tâches dans six états, le garde-fou en `observe`, les réglages de Claude Code (`--host codex` ou `--host gemini-cli` pour un autre agent) et la page web si Node est installé. La [visite guidée](docs/try-the-demo.md) montre ensuite ce que répond chaque commande, comment une tâche bloquée est levée puis validée, et comment les hooks réagissent quand ton agent modifie un fichier. Supprime le dossier quand tu as fini.
+
+### 4. Configurer ton projet
+
+Depuis ton propre dépôt :
+
+```bash
+openguildkit init --web
+```
+
+Une page guidée pose les questions de configuration une par écran, dit pourquoi chacune est posée et montre les règles que tes réponses apportent. Rien n'est écrit avant que tu confirmes le plan. Sans navigateur, `openguildkit init` pose les mêmes questions dans le terminal. [Configurer ton projet](#configurer-ton-projet) décrit les deux.
+
+### 5. Travailler avec ton agent
+
+```bash
+openguildkit integrations --host claude-code
+```
+
+Utilise `--host codex` ou `--host gemini-cli` pour les deux autres. La commande copie la Skill et les sous-agents dans le projet. Dans ton agent, depuis le dossier du projet, écris `With OpenGuildKit, frame this request with me, consult the board, then wait for my decision before changing the code:` suivi de ta demande. L'agent cadre la tâche et joue chaque board, puis s'arrête : tu valides dans ton propre terminal, et il n'implémente qu'ensuite. [Le board avant chaque changement](integrations/README.md#the-board-before-every-change) dit ce que les hooks refusent.
+
+### 6. L'installer pour une équipe
 
 Pour une équipe, installe plutôt sur chaque poste la dernière [release GitHub](https://github.com/Sandbox-podcast/OpenGuildKit/releases). Cette ligne télécharge sa roue, vérifie son empreinte SHA-256 dans le `SHA256SUMS.txt` de la release, puis seulement l'installe avec pipx, ou uv si pipx manque ; pour une autre version, remplace le `sh` final par `sh -s -- --version X.Y.Z` :
 
@@ -29,9 +76,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGui
 
 OpenGuildKit n'est pas sur PyPI. À la main, la même roue s'installe avec pipx (`pipx install ./openguildkit-X.Y.Z-py3-none-any.whl`) ou uv (`uv tool install ./openguildkit-X.Y.Z-py3-none-any.whl`). [Installer une release GitHub](docs/install.md) donne la ligne pour Windows, le téléchargement et la vérification des empreintes à la main, et les fichiers de l'agent.
 
-La [démo](examples/request-status/) crée un projet temporaire et utilise des avis préparés sur le suivi des demandes support. Lance-la dans un terminal pour comparer les avis, valider le périmètre et lire le brief d'implémentation.
-
-### Interface web
+## Interface web
 
 `openguildkit ui` ouvre ton projet dans le navigateur, sur 127.0.0.1 : les tâches par état, la consultation des brains et la passe de chacun, les avis et les blocages, les vérifications et les résultats, les alertes de dépendances, les dossiers de marché, les livrables, les outils et serveurs MCP, l'export de la documentation et ses partages. Chaque action lance une commande de la CLI. Les validations, dérogations et autres décisions qui demandent une personne restent dans ton terminal : la page affiche la commande à taper. [Interface d'un projet](web/docs/interface-projet.md)
 
