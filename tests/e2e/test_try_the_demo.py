@@ -11,9 +11,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from openguildkit.cli import main
 from tests.support import load_script, openguildkit_on_path, run_cli
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,11 +28,8 @@ def edit_hook(portal: Path) -> str:
 class TryTheDemoTests(unittest.TestCase):
     def person(self, *arguments: str, typed: str = TASK) -> tuple[int, str]:
         """A command typed at a terminal that answers with the task ID: its exit code and its output, prompt included."""
-        stdout, stderr = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
-                patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value=typed):
-            code = main(["--project", str(self.portal), *arguments])
-        return code, stdout.getvalue() + stderr.getvalue()
+        result = run_cli(self.portal, *arguments, typed=typed, expect=None)
+        return result.returncode, result.stdout + result.stderr
 
     def quoted(self, text: str, answer: str) -> None:
         """The answer holds the text, and the page quotes that text."""
