@@ -1,0 +1,367 @@
+/**
+ * The launch after the guided setup (#559): connect the agent (`host apply`, `integrations`, then `host check` read
+ * control by control), check the installation (`check`), share the files with the team, and write the first request
+ * to give the agent, with the four steps of a task and who does each.
+ */
+import { useState } from 'react';
+import { Brand } from '@/shared/Brand';
+import { Badge, Button, Notice } from '@/shared/ui/core';
+import { Icon, type PixelIconName } from '@/shared/pixel/icons';
+import { ApiError, cliMessage, run, type CliResult } from '../api';
+import { useProfile } from '../data';
+import { hostControl } from '../labels';
+import { CommandLine, En, ErrorNotice, copyText } from '../parts';
+import { invalidate } from '../query';
+import { HOST_CARDS } from './copy';
+import { roomImage } from './panels';
+import './onboarding.css';
+
+const HOOK_HOSTS = ['claude-code', 'codex', 'gemini-cli'];
+interface Control {
+  id: string;
+  title: string;
+  status: string;
+  detail: string;
+  cause?: string;
+}
+interface Finding {
+  code: string;
+  level: string;
+  message: string;
+}
+type StageId = 'agent' | 'check' | 'share' | 'quest';
+const STAGES: { id: StageId; title: string; icon: PixelIconName }[] = [
+  { id: 'agent', title: 'Brancher ton agent', icon: 'tower' },
+  { id: 'check', title: 'Vérifier l’installation', icon: 'search' },
+  { id: 'share', title: 'Partager avec l’équipe', icon: 'guild' },
+  { id: 'quest', title: 'Ta première quête', icon: 'quest' },
+];
+
+export function Launch() {
+  const profile = useProfile();
+  const [stage, setStage] = useState<StageId>('agent');
+  const [written, setWritten] = useState<string[]>([]);
+  const host = String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
+  const index = STAGES.findIndex((s) => s.id === stage);
+  const next = () => setStage(STAGES[index + 1]?.id ?? 'quest');
+  return (
+    <div className="onb onb-launch">
+      <header className="onb-top">
+        <Brand />
+        <span className="onb-top-project">
+          <strong>Mise en route</strong> : la guilde est installée
+        </span>
+        <span className="grow" />
+        <a className="btn ghost small" href="#/royaume">
+          Passer, entrer dans le royaume
+        </a>
+      </header>
+      <div className="onb-launch-body">
+        <nav aria-label="Étapes de la mise en route">
+          <ol className="plain onb-launch-stages">
+            {STAGES.map((s, i) => (
+              <li key={s.id} className={s.id === stage ? 'current' : i < index ? 'done' : ''}>
+                <button type="button" onClick={() => setStage(s.id)} aria-current={s.id === stage ? 'step' : undefined}>
+                  <span className="onb-rail-dot">{i < index ? <Icon name="check" size={12} /> : <Icon name={s.icon} size={14} />}</span>
+                  {s.title}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <main className="onb-stage" id="main">
+          <div
+            className="onb-banner"
+            style={{ backgroundImage: `url(${roomImage(stage === 'quest' ? 'quetes' : stage === 'agent' ? 'tour' : 'royaume')})` }}
+          >
+            <span className="onb-banner-tag pixel-font">
+              {index + 1}. {STAGES[index]!.title}
+            </span>
+          </div>
+          <section className="onb-card">
+            {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} />}
+            {stage === 'check' && <CheckStage onNext={next} />}
+            {stage === 'share' && <ShareStage host={host} written={written} onNext={next} />}
+            {stage === 'quest' && <QuestStage />}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+/** host apply and the agent files for the host, then host check: what the host enforces, control by control. */
+function AgentStage({
+  host,
+  written,
+  onWritten,
+  onNext,
+}: {
+  host: string;
+  written: string[];
+  onWritten: (lines: string[]) => void;
+  onNext: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [controls, setControls] = useState<Control[] | null>(null);
+  const hooks = HOOK_HOSTS.includes(host);
+  const name = HOST_CARDS[host]?.title ?? host;
+  const connect = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const lines: string[] = [];
+      // host apply writes the settings, then reports each control: a control still missing (openguildkit off the PATH)
+      // makes it exit 1 after writing. Only a run that wrote nothing failed.
+      if (hooks) {
+        const applied = await run(['host', 'apply'], undefined, { allowFailure: true });
+        if (applied.code !== 0 && !/^Wrote /m.test(applied.stdout))
+          throw new ApiError(cliMessage(applied), 200, { result: applied, lang: 'en' });
+        lines.push(...applied.stdout.trim().split('\n'));
+      }
+      lines.push(...(await run(['integrations', '--host', hooks ? host : 'other'])).stdout.trim().split('\n'));
+      onWritten(lines.filter(Boolean));
+      if (hooks) setControls((await run<Control[]>(['host', 'check', '--json'], undefined, { allowFailure: true })).json ?? []);
+      invalidate('project');
+    } catch (e) {
+      setError(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const path = controls?.some((c) => c.cause === 'path');
+  return (
+    <div className="stack">
+      <Notice tone="success" title="La guilde est installée.">
+        Le profil, le verrou du catalogue et AGENTS.md sont écrits. Il reste à brancher ton agent.
+      </Notice>
+      <h1 className="onb-title">Brancher {name}</h1>
+      <p className="onb-detail">
+        {hooks
+          ? `La guilde écrit les réglages et les hooks de ${name} dans le projet, et installe la Skill OpenGuildKit : ton agent saura cadrer une tâche et consulter le conseil.`
+          : 'Ton agent lit les règles dans AGENTS.md. La guilde installe aussi la Skill OpenGuildKit dans le dossier Agent Skills, .agents/skills/.'}
+      </p>
+      {!written.length && (
+        <Button variant="primary" icon="tower" busy={busy} onClick={() => void connect()} className="onb-start">
+          {hooks ? `Installer les réglages de ${name}` : 'Installer la Skill'}
+        </Button>
+      )}
+      <ErrorNotice error={error} title="Le branchement a échoué" />
+      {written.length > 0 && (
+        <details className="onb-more">
+          <summary>{writtenFolders(written).length} fichier(s) écrit(s)</summary>
+          <pre className="code-block pre-wrap">{written.join('\n')}</pre>
+        </details>
+      )}
+      {controls && (
+        <div>
+          <h2 className="onb-section-title">Ce que {name} fait respecter</h2>
+          <ul className="plain onb-controls">
+            {controls.map((c) => {
+              const label = hostControl(c.status);
+              return (
+                <li key={c.id} className={`onb-control tone-${label.tone}`}>
+                  <Badge tone={label.tone} icon={label.icon as PixelIconName}>
+                    {label.label}
+                  </Badge>
+                  <strong lang="en">{c.title}</strong>
+                  <En className="tiny muted block">{c.detail}</En>
+                </li>
+              );
+            })}
+          </ul>
+          {path && (
+            <Notice tone="warn" title="Les hooks ne trouvent pas openguildkit.">
+              Installe-le sur ce poste pour que {name} puisse le lancer, avec la ligne de la dernière version publiée :
+              <CommandLine
+                command="curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh"
+                label="Installation de openguildkit"
+              />
+              Puis relance cette vérification.
+              <Button size="small" icon="replace" onClick={() => void connect()} busy={busy}>
+                Vérifier de nouveau
+              </Button>
+            </Notice>
+          )}
+        </div>
+      )}
+      {(written.length > 0 || error) && (
+        <div className="onb-nav">
+          <span className="grow" />
+          <Button variant="primary" onClick={onNext}>
+            Continuer
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** openguildkit check: the instructions match the profile, the host settings are in place. */
+function CheckStage({ onNext }: { onNext: () => void }) {
+  const [result, setResult] = useState<CliResult<{ passes: boolean; findings: Finding[] }> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    setBusy(true);
+    try {
+      setResult(await run<{ passes: boolean; findings: Finding[] }>(['check', '--json'], undefined, { allowFailure: true }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const verdict = result?.json;
+  return (
+    <div className="stack">
+      <h1 className="onb-title">Vérifier l’installation</h1>
+      <p className="onb-detail">
+        <code>openguildkit check</code> vérifie que les règles d’AGENTS.md suivent le profil et que les réglages de l’agent sont en place.
+      </p>
+      <Button variant="primary" icon="check" busy={busy} onClick={() => void check()} className="onb-start">
+        {result ? 'Vérifier de nouveau' : 'Lancer la vérification'}
+      </Button>
+      {verdict?.passes && (
+        <Notice tone="success" title="Tout est en ordre.">
+          Les règles, le profil et les réglages de l’agent concordent.
+        </Notice>
+      )}
+      {verdict && !verdict.passes && (
+        <Notice tone="warn" title={`${verdict.findings.length} point(s) à reprendre :`}>
+          <ul className="plain stack tight">
+            {verdict.findings.map((f) => (
+              <li key={`${f.code}${f.message}`}>
+                <En>{f.message}</En>
+              </li>
+            ))}
+          </ul>
+          Tu peux continuer et y revenir : la vérification se relance d’ici ou avec <code>openguildkit check</code>.
+        </Notice>
+      )}
+      {result && !verdict && <pre className="code-block pre-wrap">{result.stderr || result.stdout}</pre>}
+      {result && (
+        <div className="onb-nav">
+          <span className="grow" />
+          <Button variant="primary" onClick={onNext}>
+            Continuer
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The top folders of the files `host apply` ("Wrote PATH") and `integrations` ("PATH: installed") wrote. */
+export function writtenFolders(lines: string[]) {
+  return lines
+    .map((line) => /^Wrote (\S+)/.exec(line)?.[1] ?? /^(\S+): installed/.exec(line)?.[1])
+    .filter((path): path is string => !!path)
+    .map((path) => path.split('/')[0]!);
+}
+
+/** The files to commit, so every person and every agent of the project follows the same rules. */
+function ShareStage({ host, written, onNext }: { host: string; written: string[]; onNext: () => void }) {
+  const files = [
+    ...new Set(['.openguildkit', 'AGENTS.md', 'CLAUDE.md', ...(host === 'gemini-cli' ? ['GEMINI.md'] : []), ...writtenFolders(written)]),
+  ];
+  return (
+    <div className="stack">
+      <h1 className="onb-title">Partager avec l’équipe</h1>
+      <p className="onb-detail">
+        Le profil, le verrou du catalogue et les règles vivent dans le dépôt. Commite-les : chaque personne et chaque agent qui clone le
+        projet suit alors les mêmes règles. Le dossier <code>.openguildkit/work/</code> reste hors de Git.
+      </p>
+      <CommandLine command={`git add ${files.join(' ')}`} label="Ajouter les fichiers" />
+      <CommandLine command={'git commit -m "Set up OpenGuildKit"'} label="Commit" />
+      <p className="small muted">
+        Pour installer un second dépôt avec les mêmes réponses : <code>openguildkit profile export &gt; answers.json</code> ici, puis{' '}
+        <code>openguildkit init --answers answers.json</code> là-bas.
+      </p>
+      <div className="onb-nav">
+        <span className="grow" />
+        <Button variant="primary" onClick={onNext}>
+          C’est fait
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[] = [
+  {
+    title: 'Cadrer',
+    who: 'L’agent et toi',
+    text: 'L’agent ouvre la tâche et te pose les questions : le genre de travail, les données, ce qui est touché.',
+    icon: 'question',
+  },
+  {
+    title: 'Consulter',
+    who: 'L’agent',
+    text: 'Chaque cerveau concerné relit la tâche à part, puis ils répondent à leurs objections.',
+    icon: 'council',
+  },
+  {
+    title: 'Décider',
+    who: 'Toi, dans ton terminal',
+    text: 'Tu lis les verdicts et tu approuves, ou tu demandes des changements. L’agent ne le fait jamais pour toi.',
+    icon: 'crown',
+  },
+  {
+    title: 'Livrer',
+    who: 'L’agent, puis toi',
+    text: 'L’agent code le périmètre approuvé, lance les vérifications et rend le résultat ; tu fermes la tâche.',
+    icon: 'anvil',
+  },
+];
+
+/** The four steps of a task, and the first request to give the agent. */
+function QuestStage() {
+  const [request, setRequest] = useState('');
+  const message = `Avec OpenGuildKit, cadre cette demande avec moi, consulte le conseil, puis attends ma décision avant de modifier le code : ${request.trim() || '…'}`;
+  return (
+    <div className="stack">
+      <h1 className="onb-title">Ta première quête</h1>
+      <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>
+      <ol className="plain onb-cycle">
+        {CYCLE.map((s, i) => (
+          <li key={s.title}>
+            <span className="onb-cycle-icon">
+              <Icon name={s.icon} size={20} />
+            </span>
+            <strong>
+              {i + 1}. {s.title}
+            </strong>
+            <span className="tiny onb-cycle-who">{s.who}</span>
+            <span className="small">{s.text}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="field">
+        <label htmlFor="onb-request">Que veux-tu changer en premier ?</label>
+        <textarea
+          id="onb-request"
+          value={request}
+          onChange={(e) => setRequest(e.target.value)}
+          placeholder="Montrer aux clients connectés l’état de leurs demandes de support"
+        />
+        <p className="hint">Une petite évolution réelle convient bien pour voir tout le cycle.</p>
+      </div>
+      <div className="onb-message">
+        <p className="tiny muted">À envoyer à ton agent :</p>
+        <p>{message}</p>
+        <Button size="small" icon="copy" disabled={!request.trim()} onClick={() => void copyText(message)}>
+          Copier le message
+        </Button>
+      </div>
+      <p className="small">
+        Le moment venu, l’agent te donne la commande d’approbation à taper toi-même, par exemple{' '}
+        <code>openguildkit task decide ID --approve --by TES-INITIALES --reason "…"</code>.
+      </p>
+      <div className="onb-nav">
+        <span className="grow" />
+        <a className="btn primary" href="#/royaume">
+          <Icon name="crown" size={16} /> Entrer dans le royaume
+        </a>
+      </div>
+    </div>
+  );
+}

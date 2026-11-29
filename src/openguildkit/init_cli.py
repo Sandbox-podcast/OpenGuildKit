@@ -1,4 +1,4 @@
-"""The `init` command, with its questions at a terminal, and `sync`.
+"""The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`.
 
 Entry: run, setup_questions.
 Tests: tests/test_setup_questionnaire.py, tests/test_first_run.py, tests/test_proportionate_setup.py.
@@ -313,14 +313,19 @@ def _require_answers(answers: dict, questions: list[dict]) -> None:
                          f"written.\n{lines}")
 
 
-def init(args, root: Path, state: Path, catalog: Catalog) -> None:
-    """Print the setup questionnaire, or write the profile, the instructions and the catalog lock from the answers."""
+def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
+    """Print the setup questionnaire, or write the profile, the instructions and the catalog lock from the answers;
+    with --web, serve the guided setup page, which sends its answers to init --answers (#559)."""
+    if not args.questions and (state / "project.json").exists():
+        raise OgkError("OGK-INIT-004", ALREADY_INITIALIZED)
+    if args.web:
+        from . import webui  # Only this mode serves pages; every other one starts without the web server.
+
+        return webui.serve(root)
     questions, registry = setup_questions(root, state, catalog)
     if args.questions:
         print_json(questions)
-        return
-    if (state / "project.json").exists():
-        raise OgkError("OGK-INIT-004", ALREADY_INITIALIZED)
+        return None
     if not args.answers and not interactive():
         raise OgkError("OGK-INIT-005", "init needs a terminal for its questions. Without one, print them with openguildkit init "
                          "--questions, save the answers as JSON, then run openguildkit init --answers PATH.")
@@ -349,6 +354,7 @@ def init(args, root: Path, state: Path, catalog: Catalog) -> None:
     proposed = next(question for question in questions if question["id"] == "checks").get("proposed", [])
     _print_setup_notes(profile, left_aside if args.answers else [], registry, proposed)
     warn_unsigned(profile)
+    return None
 
 
 def sync(args, root: Path, state: Path) -> None:
@@ -386,5 +392,5 @@ HANDLERS = {
 }
 
 
-def run(command: Command) -> None:
-    HANDLERS[command.args.command](command)
+def run(command: Command) -> int | None:
+    return HANDLERS[command.args.command](command)

@@ -11,7 +11,7 @@ Run commands from the project root, or pass `--project PATH` before the subcomma
 
 ## Which mode
 
-- No `.openguildkit/project.json` in the project or its parents: **Setup**. Read `references/setup.md` and follow it.
+- No `.openguildkit/project.json` in the project or its parents: **Setup**. Read `references/setup.md` and follow it: a guided onboarding, chapter by chapter, or the guided page of `openguildkit init --web`.
 - Otherwise: **Task**, for any request that changes the project or asks for a recommendation.
 - A read-only question about the project can be answered directly.
 

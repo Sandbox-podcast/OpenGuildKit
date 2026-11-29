@@ -4,6 +4,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Demo: `python scripts/demo.py` installs, in one folder, a fictional support portal with a task in each state, the guard on `observe` and the settings of your agent host, and `docs/try-the-demo.md` walks through what each command answers and how the hooks react when your agent edits (#559)
+- Setup: `init --web` and the web page of a project without a profile guide the setup chapter by chapter, one question per screen with why it is asked, a short path, a live rule count and the plan before anything is written; a launch page then connects the agent, runs `check` and writes the first request (#559)
 - `task verify`, `task result` and `task complete` print the warning about evidence a reviewer cannot open from the repository as a sentence, not as a Python tuple (#256)
 - `task diff-review`: work left uncommitted, on the approved revision or on the commit the project is at, as when a Codex sandbox keeps `.git` read-only, is reviewed as the working tree, new files included, instead of a diff of 0 files (#256)
 - Web interface: on Windows with Python 3.15 the page reads again only the task files that changed since its last batch, as on other systems; the size, times and inode of a file are now taken by one call whether or not its digest is asked (#557)

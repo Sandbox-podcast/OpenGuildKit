@@ -1,0 +1,252 @@
+/**
+ * The guided setup (#559): the questions of `init --questions` grouped in chapters, one step per screen, and the
+ * answers file that `init --answers` reads. Nothing here talks to the server: the page gives it the questions, the
+ * norms `recommend` proposes and what the person answered, and gets back the steps to show and the answers to send.
+ */
+import { normAnswers, type NormDraft } from '../setup';
+import type { Question } from '../types';
+
+export type Answers = Record<string, unknown>;
+export type SetupQuestion = Question & {
+  type: string;
+  when?: Record<string, unknown>;
+  detected?: { tool: string; signals: string[] }[];
+  proposed?: { command: string; evidence: string }[];
+  examples?: unknown[];
+  norms?: CatalogNorm[];
+};
+export interface CatalogNorm {
+  id: string;
+  title: string;
+  prompt: string;
+  help?: string;
+  when?: { sectors?: string[]; personal_data?: boolean; people_decisions?: boolean; stack?: string[][] };
+  sources?: { title: string; url: string }[];
+}
+
+export type ChapterId = 'projet' | 'equipe' | 'donnees' | 'regles' | 'conseil' | 'agent' | 'habitudes' | 'sceau';
+export interface Chapter {
+  id: ChapterId;
+  title: string;
+  /** What the chapter sets up, in one sentence. */
+  lead: string;
+  /** The picture of the place (web/public/assets/rooms). */
+  room: string;
+}
+
+export const CHAPTERS: Chapter[] = [
+  {
+    id: 'projet',
+    title: 'Ton projet',
+    lead: 'Son nom, son secteur et ses technologies : de quoi choisir les bonnes règles.',
+    room: 'blueprint',
+  },
+  { id: 'equipe', title: 'Ton équipe', lead: 'Les métiers qui travaillent sur le projet. Chacun apporte sa méthode.', room: 'guilde' },
+  {
+    id: 'donnees',
+    title: 'Données et lois',
+    lead: 'Les données que traite le logiciel décident des lois proposées. Tu acceptes ou refuses chacune.',
+    room: 'bibliotheque',
+  },
+  { id: 'regles', title: 'Les règles', lead: 'Les modèles de travail et les packs de règles que l’agent suivra.', room: 'forge' },
+  { id: 'conseil', title: 'Le conseil', lead: 'Les cerveaux qui relisent chaque changement, et la recherche permise.', room: 'conseil' },
+  { id: 'agent', title: 'Ton agent', lead: 'L’agent de code de l’équipe, et le garde-fou qui le tient.', room: 'tour' },
+  { id: 'habitudes', title: 'Les habitudes', lead: 'Les outils, les vérifications et les conventions de l’équipe.', room: 'intendance' },
+  { id: 'sceau', title: 'Le sceau', lead: 'Tu relis le plan complet. Rien n’est écrit avant que tu le scelles.', room: 'chroniques' },
+];
+
+/** The chapter of each question of `init --questions`; a question the page does not know goes to the team's habits. */
+const CHAPTER_OF: Record<string, ChapterId> = {
+  name: 'projet',
+  sector: 'projet',
+  stack: 'projet',
+  components: 'projet',
+  roles: 'equipe',
+  personal_data: 'donnees',
+  people_decisions: 'donnees',
+  norms: 'donnees',
+  patterns: 'regles',
+  packs: 'regles',
+  boards: 'conseil',
+  research: 'conseil',
+  host: 'agent',
+  guard: 'agent',
+  tools: 'habitudes',
+  checks: 'habitudes',
+  conventions: 'habitudes',
+};
+
+/** The questions the short path asks: those without a safe default, and the sector, which decides the laws proposed. */
+const ESSENTIAL = new Set(['name', 'sector', 'personal_data', 'people_decisions', 'norms', 'host']);
+
+export type StepKind = 'intro' | 'question' | 'norm' | 'review';
+export interface Step {
+  /** Stable across renders: `intro:projet`, `q:sector`, `norm:gdpr-personal-data`, `review`. */
+  key: string;
+  kind: StepKind;
+  chapter: ChapterId;
+  question?: SetupQuestion;
+  norm?: string;
+}
+
+export const chapterOf = (id: string): ChapterId => CHAPTER_OF[id] ?? 'habitudes';
+export const chapter = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)!;
+
+/** Personal data answered yes, or unsure, which the CLI treats as the protective yes. */
+export const handlesPersonalData = (answers: Answers) => answers.personal_data === 'yes' || answers.personal_data === 'unsure';
+
+/** Whether a question's `when` holds for these answers. Only `personal_data` is known; another condition shows the question. */
+export function applies(question: SetupQuestion, answers: Answers) {
+  const when = question.when;
+  if (!when) return true;
+  if ('personal_data' in when) return handlesPersonalData(answers) === !!when.personal_data;
+  return true;
+}
+
+/** Components detected in the repository: the `components` question replaces `stack` when there is one. */
+export const detectedComponents = (questions: SetupQuestion[]) => {
+  const q = questions.find((x) => x.id === 'components');
+  return Array.isArray(q?.default) ? (q.default as Component[]) : [];
+};
+export interface Component {
+  id: string;
+  path: string;
+  stack: string[];
+}
+
+/**
+ * The steps to show, in order: each chapter opens on its introduction (the full path only), then one step per
+ * question that applies, the norms question becoming one step per norm `recommend` proposes, then the review.
+ */
+export function buildSteps(questions: SetupQuestion[], proposedNorms: string[], answers: Answers, express: boolean): Step[] {
+  const components = detectedComponents(questions).length > 0;
+  const byChapter = new Map<ChapterId, Step[]>(CHAPTERS.map((c) => [c.id, []]));
+  for (const question of questions) {
+    if (!applies(question, answers)) continue;
+    if (express && !ESSENTIAL.has(question.id)) continue;
+    if (question.id === 'stack' && components) continue;
+    if (question.id === 'components' && !components) continue;
+    const list = byChapter.get(chapterOf(question.id))!;
+    if (question.type === 'norms') {
+      for (const id of proposedNorms) list.push({ key: `norm:${id}`, kind: 'norm', chapter: 'donnees', norm: id, question });
+    } else list.push({ key: `q:${question.id}`, kind: 'question', chapter: chapterOf(question.id), question });
+  }
+  const steps: Step[] = [];
+  for (const c of CHAPTERS) {
+    const list = byChapter.get(c.id)!;
+    if (c.id === 'sceau') {
+      steps.push({ key: 'review', kind: 'review', chapter: 'sceau' });
+      continue;
+    }
+    if (!list.length) continue;
+    if (!express) steps.push({ key: `intro:${c.id}`, kind: 'intro', chapter: c.id });
+    steps.push(...list);
+  }
+  return steps;
+}
+
+/** What still stops a step: a required answer missing, a norm without a yes or a complete no. Null when it can be left. */
+export function blocker(step: Step, answers: Answers, norms: Record<string, NormDraft>): string | null {
+  if (step.kind === 'norm') {
+    const draft = norms[step.norm!];
+    if (!draft) return 'Réponds oui ou non : une loi proposée attend la décision d’une personne.';
+    if (draft.answer === 'no' && (!draft.by?.trim() || !draft.reason?.trim())) return 'Un refus nomme la personne qui décide, et pourquoi.';
+    return null;
+  }
+  const q = step.question;
+  if (!q) return null;
+  if (q.id === 'name' && !String(answers.name ?? '').trim()) return 'Donne un nom au projet.';
+  if (q.required && (answers[q.id] === undefined || answers[q.id] === ''))
+    return 'Cette question attend ta réponse : elle n’a pas de réponse par défaut.';
+  return null;
+}
+
+/** The first step that still stops the setup, from the start: the review sends the person back to it. */
+export const firstBlocked = (steps: Step[], answers: Answers, norms: Record<string, NormDraft>) =>
+  steps.findIndex((s) => s.kind !== 'review' && blocker(s, answers, norms) !== null);
+
+/** The patterns the person changed against the preselection, kept apart so that a later answer can move the preselection. */
+export interface PatternEdits {
+  added: string[];
+  removed: string[];
+}
+export const NO_EDITS: PatternEdits = { added: [], removed: [] };
+
+/** The patterns kept: the preselection minus those removed, plus those added. */
+export const keptPatterns = (preselected: string[], edits: PatternEdits) => [
+  ...preselected.filter((id) => !edits.removed.includes(id)),
+  ...edits.added.filter((id) => !preselected.includes(id)),
+];
+
+export function togglePattern(edits: PatternEdits, id: string, preselected: boolean, keep: boolean): PatternEdits {
+  const added = edits.added.filter((x) => x !== id);
+  const removed = edits.removed.filter((x) => x !== id);
+  if (preselected && !keep) removed.push(id);
+  if (!preselected && keep) added.push(id);
+  return { added, removed };
+}
+
+/**
+ * The answers file for `recommend`, `preview` and `init`: what the person answered (a question left out keeps its
+ * default in the CLI), the norms with a yes or a complete no, and the patterns only when they changed the
+ * preselection (left out, `init` keeps it).
+ */
+export function answersFile(answers: Answers, norms: Record<string, NormDraft>, edits: PatternEdits, preselected: string[]) {
+  const out: Answers = { ...answers };
+  if (!applies({ id: 'people_decisions', prompt: '', type: 'select', when: { personal_data: true } }, answers)) delete out.people_decisions;
+  const decided = normAnswers(norms);
+  if (Object.keys(decided).length) out.norms = decided;
+  if (edits.added.length || edits.removed.length) out.patterns = keptPatterns(preselected, edits);
+  return out;
+}
+
+/** What the page keeps in the browser between two visits, per project folder. */
+export interface Draft {
+  answers: Answers;
+  norms: Record<string, NormDraft>;
+  edits: PatternEdits;
+  express: boolean;
+  step: string | null;
+}
+const draftKey = (root: string) => `ogk:onboarding:${root}`;
+
+export function loadDraft(root: string): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(draftKey(root));
+    const draft = raw ? (JSON.parse(raw) as Partial<Draft>) : null;
+    if (!draft || typeof draft.answers !== 'object' || draft.answers === null) return null;
+    return {
+      answers: draft.answers,
+      norms: draft.norms ?? {},
+      edits: { added: draft.edits?.added ?? [], removed: draft.edits?.removed ?? [] },
+      express: !!draft.express,
+      step: typeof draft.step === 'string' ? draft.step : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(root: string, draft: Draft | null) {
+  try {
+    if (draft) window.localStorage.setItem(draftKey(root), JSON.stringify(draft));
+    else window.localStorage.removeItem(draftKey(root));
+  } catch {
+    // A private window or blocked storage: the setup still works, it only starts again after a reload.
+  }
+}
+
+/** What the page shows before an answer: each question's default, except the norms, answered one by one. It is never
+ * sent: the CLI applies the same defaults to the questions left out, and detects the stack when `stack` is absent. */
+export function defaults(questions: SetupQuestion[]): Answers {
+  const out: Answers = {};
+  for (const q of questions) {
+    if (q.type === 'norms' || q.id === 'components' || q.id === 'patterns') continue;
+    if (q.default !== undefined && q.default !== null) out[q.id] = q.default;
+  }
+  return out;
+}
+
+/** The laws a sector card announces: the catalog norms whose condition names that sector. */
+export const sectorNorms = (norms: CatalogNorm[], sector: string) =>
+  norms.filter((n) => n.when?.sectors?.includes(sector)).map((n) => n.id);

@@ -39,6 +39,8 @@ def run(root: Path, *args, code: int = 0, tty_input: str | None = None) -> str:
     with contextlib.ExitStack() as stack:
         if tty_input is not None:
             stack.enter_context(patch("sys.stdin.isatty", return_value=True))
+            # On Windows a script run outside a console has NUL or a pipe on standard input, which is not a terminal.
+            stack.enter_context(patch("openguildkit.terminal.console", return_value=True))
             stack.enter_context(patch("builtins.input", return_value=tty_input))
         stack.enter_context(contextlib.redirect_stdout(out))
         stack.enter_context(contextlib.redirect_stderr(err))

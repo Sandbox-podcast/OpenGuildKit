@@ -7,7 +7,7 @@ import { GROUP_ABOVE, todos } from '@/project/todo';
 import { changesCatalog, invalidate, load, peek, remember } from '@/project/query';
 import { offPath, onlyTasksFail, placeCounts, signalsOf, syncFixes } from '@/project/data';
 import { decidedBy, deliveryOf, hasFailedCheck, isBlocked, isDecided, isDone, nextLabel, nextLang, openPointLabel, parseTemplates, reasonLabel, shareState, statusesOf, stepOf, taskStatus, touchedStep, touchedTasks } from '@/project/labels';
-import { missingRequired, normAnswers, pendingNorms, setupAnswers, type NormDraft } from '@/project/setup';
+import { normAnswers, type NormDraft } from '@/project/setup';
 import { isMultiple, questionList, toggleChoice, unanswered } from '@/project/answers';
 import type { CliResult } from '@/project/api';
 
@@ -99,21 +99,14 @@ describe('task questionnaire', () => {
 });
 
 describe('setup answers', () => {
-  it('sends a yes, or a no with who and why, and waits for every proposed norm', () => {
+  it('sends a yes, or a no with who and why', () => {
     const drafts: Record<string, NormDraft> = { 'gdpr-personal-data': { answer: 'yes' }, 'pci-dss-cardholder-data': { answer: 'no', by: 'Camille Martin', reason: ' ' } };
     expect(normAnswers(drafts)).toEqual({ 'gdpr-personal-data': 'yes' });
-    expect(pendingNorms(['gdpr-personal-data', 'pci-dss-cardholder-data', 'dora-financial-entity'], drafts)).toEqual(['pci-dss-cardholder-data', 'dora-financial-entity']);
     drafts['pci-dss-cardholder-data'].reason = 'No card data reaches the project';
     expect(normAnswers(drafts)['pci-dss-cardholder-data']).toEqual({ answer: 'no', by: 'Camille Martin', reason: 'No card data reaches the project' });
-    expect(pendingNorms(['gdpr-personal-data', 'pci-dss-cardholder-data'], drafts)).toEqual([]);
-    expect(setupAnswers({ name: 'Shop' }, {})).toEqual({ name: 'Shop' });
-    expect(setupAnswers({ name: 'Shop' }, drafts)).toMatchObject({ name: 'Shop', norms: { 'gdpr-personal-data': 'yes' } });
   });
 
-  it('names the required questions left unanswered and says why a norm is proposed', () => {
-    const questions = [{ id: 'personal_data', prompt: 'Personal data?', required: true }, { id: 'name', prompt: 'Name' }];
-    expect(missingRequired(questions, {})).toEqual(['personal_data']);
-    expect(missingRequired(questions, { personal_data: 'no' })).toEqual([]);
+  it('says why a norm is proposed', () => {
     expect(['stack Stripe', 'personal data', 'sector healthcare', 'something else'].map(reasonLabel)).toEqual(['pile : Stripe', 'données personnelles', 'secteur Santé', null]);
   });
 });

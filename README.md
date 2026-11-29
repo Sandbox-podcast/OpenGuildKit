@@ -8,16 +8,63 @@ OpenGuildKit is an open source framework for teams that build with AI agents. Ch
 
 https://github.com/user-attachments/assets/ae3503b5-bae0-4e2b-975c-862af2ee83a6
 
-## Try it
+## Start here
 
-Use Python 3.11 or later.
+Pick the first line that matches what you want, then follow the steps in order. Each one says what you should see. You need Python 3.11 or later and Git; Node 22.12 or 24 is optional and only builds the web page.
+
+| You want to | Go to |
+|---|---|
+| See OpenGuildKit work in two minutes | [2. See it work](#2-see-it-work) |
+| Test it as a maintainer or a reviewer, on a project that has a task in every state | [3. Test it in the demo project](#3-test-it-in-the-demo-project) |
+| Use it on your own repository | [4. Set up your project](#4-set-up-your-project) |
+| Work with Claude Code, Codex or Gemini CLI | [5. Work with your agent](#5-work-with-your-agent) |
+| Install it on every workstation of a team | [6. Install it for a team](#6-install-it-for-a-team) |
+
+### 1. Get the code
 
 ```bash
 git clone https://github.com/Sandbox-podcast/OpenGuildKit.git
 cd OpenGuildKit
 python -m pip install -e .
+```
+
+Check the install with `openguildkit --version`. If your shell does not find the command, run `python -m openguildkit --version` instead, or install into a virtual environment that you activate first.
+
+### 2. See it work
+
+```bash
 python examples/request-status/replay.py
 ```
+
+A fictional support portal wants its customers to see the status of their requests. The script creates a temporary project, runs every step with prepared reviews and prints the boards it selected, with the reason for each. In a terminal it asks your name, lets you approve by typing the task ID and prints the handoff the agent receives; without a terminal it stops before the decision and prints the two commands to run yourself. [What to look at](examples/request-status/README.md#what-to-look-at)
+
+### 3. Test it in the demo project
+
+```bash
+python scripts/demo.py
+```
+
+One command makes `~/openguildkit-demo` in about a minute: OpenGuildKit of your clone in its own environment, a fictional support portal with six tasks in six states, the guard on `observe`, the settings of Claude Code (`--host codex` or `--host gemini-cli` for another agent) and the web page when Node is installed. The [tour](docs/try-the-demo.md) then shows what each command answers, how a blocked task is cleared and approved, and how the hooks react when your agent edits. Delete the folder when you are done.
+
+### 4. Set up your project
+
+From your own repository:
+
+```bash
+openguildkit init --web
+```
+
+A guided page asks the setup questions one per screen, says why each one is asked and shows the rules your answers bring. Nothing is written before you confirm the plan. Without a browser, `openguildkit init` asks the same questions in the terminal. [Set up your project](#set-up-your-project) describes both.
+
+### 5. Work with your agent
+
+```bash
+openguildkit integrations --host claude-code
+```
+
+Use `--host codex` or `--host gemini-cli` for the other two. It copies the skill and the subagents into the project. In your agent, from the project folder, write `With OpenGuildKit, frame this request with me, consult the board, then wait for my decision before changing the code:` followed by your request. The agent scopes the task and plays each board, then stops: you approve in your own terminal, and only then does it implement. [The board before every change](integrations/README.md#the-board-before-every-change) says what the hooks refuse.
+
+### 6. Install it for a team
 
 For a team, install the latest [GitHub release](https://github.com/Sandbox-podcast/OpenGuildKit/releases) on each workstation instead. This line downloads its wheel, checks the wheel's SHA-256 against the release's `SHA256SUMS.txt` and only then installs it with pipx, or uv when pipx is missing; add `sh -s -- --version X.Y.Z` in place of the final `sh` for another version:
 
@@ -27,9 +74,7 @@ curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGui
 
 OpenGuildKit is not on PyPI. By hand, the same wheel installs with pipx (`pipx install ./openguildkit-X.Y.Z-py3-none-any.whl`) or uv (`uv tool install ./openguildkit-X.Y.Z-py3-none-any.whl`). [Install a GitHub release](docs/install.md) gives the Windows line, the manual download and hash check, and the agent files.
 
-The [request status demo](examples/request-status/) creates a temporary project and uses prepared reviews for tracking support requests. Run it in a terminal to compare the findings, approve the scope and see the implementation brief.
-
-### Web interface
+## Web interface
 
 `openguildkit ui` opens your project in the browser, on 127.0.0.1: tasks by state, the board consultation and each brain's pass, reviews and blockers, checks and results, dependency alerts, market dossiers, deliverables, tools and MCP servers, documentation exports and shares. Every action runs a CLI command. Approvals, waivers and other decisions that need a person stay in your terminal: the page shows the command to type. The wheel of a release ships the built interface; in a clone, build it once with `cd web && npm ci --ignore-scripts && npm run build`. [Project interface](web/docs/interface-projet.md)
 
@@ -54,6 +99,8 @@ openguildkit check
 ```
 
 With Claude Code, Codex or Gemini CLI as the agent host, `check` fails until `host apply` has installed the host settings and hooks: run it first. With another agent, skip it; it writes nothing for that host. Without a terminal, as in a script or from your agent, `openguildkit init --questions` prints the questionnaire as JSON and `openguildkit init --answers answers.json` reads the answers from a file. The file must answer `personal_data` (`yes`, `no` or `unsure`, which proposes the laws on personal data): without it, `init` writes nothing and names the question. With `yes` or `unsure`, it must also answer `norms`, one entry for each norm the project meets, such as `"norms": {"gdpr-personal-data": "yes"}`: the first refusal prints the line to paste.
+
+To answer in your browser instead, run `openguildkit init --web`. A guided page asks the same questions one per screen, grouped by theme (the project, the team, data and the law, the rules, the board, the agent and its guard, the team's habits), says why each one is asked and what the default keeps, and shows the rules your answers bring as you answer. A short path asks only what has no safe default: the name, the sector, personal data, each proposed norm and the agent host. Nothing is written before you confirm the plan of `preview`; the page then runs `init --answers`, connects the agent (`host apply`, `integrations`, `host check`), runs `check`, lists the files to commit and writes your first request to the agent. `openguildkit ui` opens the same page on a project without a profile.
 
 To set up a second repository like the first, run `openguildkit profile export > answers.json` in the first and `openguildkit init --answers answers.json` in the second: the same patterns, packs, boards, guard and conventions. People's names, the history of changes, the signers file, component paths and check commands stay behind, and a setting that names a person or lowers a protection is typed again by the person at a terminal there; the export prints each one ([reuse the profile](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 

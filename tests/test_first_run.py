@@ -126,6 +126,33 @@ def _section(text: str, heading: str) -> str:
     return text[start:end if end != -1 else len(text)]
 
 
+class WebInitTest(unittest.TestCase):
+    """Issue #559: init --web serves the guided setup page instead of asking at a terminal."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / "portal"
+        self.root.mkdir()
+
+    def test_issue_559_init_web_serves_the_guided_setup_of_the_project(self):
+        with patch("openguildkit.webui.serve", return_value=0) as serve:
+            self.assertEqual(main(["--project", str(self.root), "init", "--web"]), 0)
+        serve.assert_called_once_with(self.root.resolve())
+        self.assertFalse((self.root / ".openguildkit" / "project.json").exists())
+
+    def test_issue_559_init_web_refuses_a_project_already_set_up_like_init(self):
+        answers = self.root.parent / "answers.json"
+        answers.write_text(json.dumps({"name": "Portal", "personal_data": "no"}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--project", str(self.root), "init", "--answers", str(answers)]), 0)
+        error = io.StringIO()
+        with patch("openguildkit.webui.serve") as serve, contextlib.redirect_stderr(error):
+            self.assertEqual(main(["--project", str(self.root), "init", "--web"]), 1)
+        serve.assert_not_called()
+        self.assertIn("OGK-INIT-004", error.getvalue())
+
+
 class ReadmeFirstRunTest(unittest.TestCase):
     PAGES = {
         "README.md": ("Set up your project", "A task from request to closing", "required"),

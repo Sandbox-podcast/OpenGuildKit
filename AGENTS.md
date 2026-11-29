@@ -11,6 +11,7 @@ Instructions for a coding agent that changes this repository. `tests/test_agent_
 - An error shown as one line: run the command again with `OPENGUILDKIT_DEBUG=1` in front, and its Python traceback comes first on standard error.
 - Full suite, run by CI: `python scripts/run_tests.py --jobs 4`, one process per test file; in one process: `PYTHONPATH=src python -m unittest discover -s tests`. From a background shell, prefix it with `perl -e '$SIG{INT}="DEFAULT"; exec @ARGV'`, or three server tests of `tests/test_webui.py` time out.
 - Web interface: `cd web && npm ci --ignore-scripts && npm run typecheck && npm test` (Node 22.12 or 24).
+- See the tool answer on a demo portal that has a task in every state: `python scripts/demo.py`, then `docs/try-the-demo.md`.
 - CI coordinator: `cd integrations/ci && npm test`.
 
 ## Find
@@ -18,6 +19,7 @@ Instructions for a coding agent that changes this repository. `tests/test_agent_
 - `docs/agents/map.json`: each module of `src/openguildkit/` with its role, entry points, tests and documentation page.
 - `docs/architecture.md` describes the modules, `docs/testing.md` the test files, `docs/workflow.md` the task path.
 - `docs/agents/conventions.md`: the conventions that let an agent go from a symptom to its cause, its test and its fix with few reads.
+- `docs/agents/operating.md`: the checks to run before a push, what failed CI after a merge (Windows, generated files), how review and stacked pull requests work here, and what is still open.
 
 ## Change
 

@@ -96,7 +96,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `host_coverage.py` | The coverage of each host and surface (hook before an edit, approval commands refused), with the pages read; `host check --matrix` prints it and docs/host-coverage.md carries its table. |
 | `hosts.py` | Writes the settings and hooks a host agent can enforce (Claude Code, Codex, Gemini CLI) and reports which rules stay instructions. |
 | `incident.py` | Incident response, off by default (#481): a freeze that stops the edit hook and `guard --ci`, and a longest age of an approval, both set with `profile set`. |
-| `init_cli.py` | The `init` command, with its questions at a terminal, and `sync`. |
+| `init_cli.py` | The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`. |
 | `integrations.py` | Installs the agent skill and the subagents shipped with this version. |
 | `lazy_re.py` | Regular expressions compiled when a command first uses them, so that importing a module compiles none. |
 | `legal_basis.py` | The legal reason of each regulatory pack: the subject relevance.py retains for it and the text it rests on, a table for maintainers. |

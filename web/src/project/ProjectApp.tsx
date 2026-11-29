@@ -10,7 +10,8 @@ import { Loading } from './parts';
 
 const named = lazyPlace;
 const Home = named(() => import('./views/Home'), 'Home');
-const Setup = named(() => import('./views/Blueprint'), 'Setup');
+const Setup = named(() => import('./onboarding/Onboarding'), 'Onboarding');
+const Launch = named(() => import('./onboarding/Launch'), 'Launch');
 const Blueprint = named(() => import('./views/Blueprint'), 'Blueprint');
 const Guild = named(() => import('./views/Guild'), 'Guild');
 const BrainSheet = named(() => import('./views/Guild'), 'BrainSheet');
@@ -59,6 +60,7 @@ const BY_ROUTE: Record<string, Place[]> = {
   intendance: [Stewardship],
   arsenal: [Arsenal],
   installation: [Setup],
+  accueil: [Launch],
 };
 
 export { adoptServerPrefs } from './prefs';
@@ -83,13 +85,12 @@ export function ProjectApp() {
     else if (initialized && (!a || a === 'installation')) navigate('/royaume', { replace: true });
   }, [a, initialized]);
 
-  if (!initialized)
+  // Before the profile, the guided setup; right after it, the launch (#559). Both fill the screen, without the places.
+  if (!initialized || a === 'accueil')
     return (
       <BareShell>
         <ErrorBoundary>
-          <Suspense fallback={<Loading />}>
-            <Setup />
-          </Suspense>
+          <Suspense fallback={<Loading />}>{initialized ? <Launch /> : <Setup />}</Suspense>
         </ErrorBoundary>
       </BareShell>
     );

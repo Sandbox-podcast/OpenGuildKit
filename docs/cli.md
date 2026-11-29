@@ -71,6 +71,7 @@ Initialize a project profile and agent instructions.
 
 - `--questions`: Print the setup questionnaire as JSON.
 - `--answers FILE`: Read setup answers from a JSON file.
+- `--web`: Answer the setup questions in a guided web page.
 
 ## sync
 

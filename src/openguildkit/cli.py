@@ -32,6 +32,15 @@ UI_PORT = 7311
 
 
 @cache
+def _init_parser(commands) -> None:
+    """init and its three ways to answer: the questions as JSON, an answers file, or the guided page (#559)."""
+    init = commands.add_parser("init", help="Initialize a project profile and agent instructions.")
+    mode = init.add_mutually_exclusive_group()
+    mode.add_argument("--questions", action="store_true", help="Print the setup questionnaire as JSON.")
+    mode.add_argument("--answers", type=Path, help="Read setup answers from a JSON file.")
+    mode.add_argument("--web", action="store_true", help="Answer the setup questions in a guided web page.")
+
+
 def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentParser:
     """The CLI's argument parser, built once per process: building it costs more than parsing a command, and the
     web server parses one command after another. The commands of the modules left_out (cli_surface.deferred_modules)
@@ -70,10 +79,7 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     brains.add_argument("--json", action="store_true", help="Print the board definitions as JSON.")
     brains.add_argument("--check", action="store_true", help="Fail when a brain has no method or no reference.")
     brains.add_argument("--new", metavar="ID", help="Write the skeleton of a project brain in .openguildkit/catalog.")
-    init = commands.add_parser("init", help="Initialize a project profile and agent instructions.")
-    init_mode = init.add_mutually_exclusive_group()
-    init_mode.add_argument("--questions", action="store_true", help="Print the setup questionnaire as JSON.")
-    init_mode.add_argument("--answers", type=Path, help="Read setup answers from a JSON file.")
+    _init_parser(commands)
     commands.add_parser("sync", help="Update the managed instructions from the project profile.")
     guard = commands.add_parser("guard", help="Say whether an approved task covers the work, for hooks and CI.")
     guard_mode = guard.add_mutually_exclusive_group()
