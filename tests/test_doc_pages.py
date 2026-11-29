@@ -20,7 +20,7 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 STATUSES = {"enforced", "partial", "instruction", "none", "not established"}
 READER_PAGES = ("README", "admin-guide", "support", "threat-model", "host-coverage", "troubleshooting",
-                "profile-reference", "exit-codes")
+                "profile-reference", "exit-codes", "try-the-demo")
 
 
 def read(path: Path) -> str:
