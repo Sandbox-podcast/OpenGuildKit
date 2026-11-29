@@ -354,6 +354,7 @@ def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
     proposed = next(question for question in questions if question["id"] == "checks").get("proposed", [])
     _print_setup_notes(profile, left_aside if args.answers else [], registry, proposed)
     warn_unsigned(profile)
+    return None
 
 
 def sync(args, root: Path, state: Path) -> None:
