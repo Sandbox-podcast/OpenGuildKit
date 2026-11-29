@@ -39,7 +39,7 @@ def bin_folder(demo: Path) -> Path:
 
 def run(command: list, *, cwd: Path | None = None, env: dict | None = None) -> str:
     """What a command prints; a failure stops the demo with the command and the end of its messages."""
-    result = subprocess.run([str(word) for word in command], cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    result = subprocess.run([str(word) for word in command], cwd=cwd, env=env, capture_output=True, text=True, errors="replace", check=False)
     if result.returncode:
         tail = "\n".join((result.stderr or result.stdout).strip().splitlines()[-12:])
         raise SystemExit(f"{' '.join(str(word) for word in command)}\nexited with {result.returncode}:\n{tail}")

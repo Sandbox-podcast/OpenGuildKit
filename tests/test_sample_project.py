@@ -5,8 +5,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from tests.support import subprocess_environment
+from tests.support import load_script, run_cli, subprocess_environment
 
 SCRIPT = Path(__file__).resolve().parents[1] / "web" / "scripts" / "sample-project.py"
 
@@ -33,6 +34,19 @@ class SampleProjectOptionsTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("usage:", result.stderr)
                 self.assertEqual(created, [])
+
+
+class SampleProjectApprovalTests(unittest.TestCase):
+    def test_the_fixture_person_is_a_terminal_where_the_console_check_says_no(self):
+        """Issue #559: run outside a console on Windows (a pipe or NUL on standard input), the script's approvals were
+        refused with OGK-TASK-070 and the demo could not be built; the fixture person now answers for the console too."""
+        sample = load_script(SCRIPT)
+        with tempfile.TemporaryDirectory() as folder, patch("openguildkit.terminal.console", return_value=False):
+            root = Path(folder) / "portal"
+            root.mkdir()
+            sample.build(root)
+            status = run_cli(root, "task", "show", "request-status", "--json").stdout
+            self.assertIn('"status": "done', status)
 
 
 if __name__ == "__main__":
