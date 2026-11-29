@@ -793,7 +793,7 @@
   {"code": "OGK-TASK-067", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decide", "message": "This project requires a signed approval: run task decision-payload, sign it with ssh-keygen -Y sign -n {NAMESPACE}, then pass --signature FILE --signer PRINCIPAL.", "tests": ["tests/test_decisions.py"]},
   {"code": "OGK-TASK-068", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decide", "message": "{outside}", "tests": ["tests/test_roles.py"]},
   {"code": "OGK-TASK-069", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decide", "message": "{'Approval is blocked:\\n- ' + '\\n- '.join(blocking)}", "tests": ["tests/test_alert_resolution.py"]},
-  {"code": "OGK-TASK-070", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decide", "message": "Approval requires a person at an interactive terminal.", "tests": ["tests/test_terminal.py"]},
+  {"code": "OGK-TASK-070", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decide", "message": "Approval requires a person at an interactive terminal.", "tests": ["tests/test_sample_project.py", "tests/test_terminal.py"]},
   {"code": "OGK-TASK-071", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_resolve", "message": "A waiver needs a person at an interactive terminal.", "tests": ["tests/e2e/test_more_commands.py"]},
   {"code": "OGK-TASK-072", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_decision_payload", "message": "{same}", "tests": ["tests/test_requester.py"]},
   {"code": "OGK-TASK-073", "module": "src/openguildkit/tasks_decide_cli.py", "function": "run_authorize", "message": "{refusal}", "tests": ["tests/test_hosts.py"]},
