@@ -1,7 +1,7 @@
 {
   "id": "export-link-expiry",
   "title": "Download link expiry",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Time limit for links used to download an export.",
   "sources": [],
   "rules": [
@@ -13,7 +13,7 @@
         "field": "downloadLinkMinutes",
         "integer": true,
         "min": 1,
-        "max": 60
+        "max": 30
       }
     }
   ]
