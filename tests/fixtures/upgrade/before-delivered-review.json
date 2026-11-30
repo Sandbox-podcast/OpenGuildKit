@@ -1,7 +1,7 @@
 {
  "made_with": "the code of commit afb2d7f, the one before delivered-diff reviews, task dependencies and evidence fingerprints",
  "release": "afb2d7f",
- "now": "2026-11-26T12:00:00+00:00",
+ "now": "2026-11-30T12:00:00+00:00",
  "files": {
   ".openguildkit/.gitignore": "tasks/\nshares/\nwork/\n.lock\n.*.tmp\n",
   ".openguildkit/.lock": "",

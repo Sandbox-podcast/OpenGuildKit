@@ -6,6 +6,10 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## 0.18.0
 
+- Watch ODCS editions on the official release page (#563)
+- Cite the versioned REUSE specification so the edition watch can read it (#564)
+- Watch Schema.org editions on the official release page (#565)
+
 - The published release check on Windows reopens a v0.16.1 approval with NUL on standard input and verifies the resulting project (#255)
 - Demo: `python scripts/demo.py` installs, in one folder, a fictional support portal with a task in each state, the guard on `observe` and the settings of your agent host, and `docs/try-the-demo.md` walks through what each command answers and how the hooks react when your agent edits (#559)
 - Setup: `init --web` and the web page of a project without a profile guide the setup chapter by chapter, one question per screen with why it is asked, a short path, a live rule count and the plan before anything is written; a launch page then connects the agent, runs `check` and writes the first request (#559)

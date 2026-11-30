@@ -42,9 +42,9 @@ class EarlierProject(unittest.TestCase):
             path.write_bytes(content.encode("utf-8"))
         self.days(0)
 
-    def days(self, count: int):
-        """The real clock `count` days after the day of the fixture."""
-        patcher = patch("openguildkit.clock.real_now", return_value=NOW + timedelta(days=count))
+    def days(self, count: int, *, since: datetime = NOW):
+        """The real clock `count` days after the supplied instant."""
+        patcher = patch("openguildkit.clock.real_now", return_value=since + timedelta(days=count))
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -151,9 +151,11 @@ class MaxAgeTests(EarlierProject):
         """Issue #481: an approval covered edits without a time limit; the stale flag after 14 days was a message."""
         self.limit("30")
         self.assertEqual(self.profile()["approval"], {"mode": "local", "max_age_days": 30})
-        self.days(30)
+        task = json.loads(BEFORE["files"][".openguildkit/tasks/approved-task.json"])
+        approved_at = datetime.fromisoformat(task["decision"]["at"])
+        self.days(30, since=approved_at)
         self.assertEqual(self.covered(), ["approved-task"])
-        self.days(31)
+        self.days(31, since=approved_at)
         self.assertEqual(self.covered(), [])
         row = self.row()
         self.assertIn("31 days old", row["next"])
