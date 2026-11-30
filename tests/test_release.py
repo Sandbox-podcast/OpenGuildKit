@@ -251,6 +251,10 @@ class ReleaseDocsTest(unittest.TestCase):
         guide = _read("docs/install.md")
         self.assertIn("curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh", guide)
         self.assertNotIn("curl -fsSL", guide)
+        version = release_version()
+        tagged = f"https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v{version}"
+        self.assertIn(f"{tagged}/install.sh | sh -s -- --version {version}", guide)
+        self.assertIn(f"{tagged}/install.ps1))) -Version {version}", guide)
         verify = guide.split("## Verify where the files come from", 1)[1].split("\n## ", 1)[0]
         self.assertIn("gh attestation verify openguildkit-0.18.0-py3-none-any.whl --repo Sandbox-podcast/OpenGuildKit", verify)
         for fact in ("--signer-workflow", "--source-ref", "workflow", "tag", "does not prove", "SBOM"):

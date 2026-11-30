@@ -20,10 +20,18 @@ On Windows, in PowerShell:
 irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.ps1 | iex
 ```
 
-The script downloads `SHA256SUMS.txt` and the wheel of the latest release, which GitHub never sets to a draft or a pre-release ([Get the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), read on 2026-11-26).
+The commands above require a stable release. The script downloads `SHA256SUMS.txt` and the wheel of the latest release, which GitHub never sets to a draft or a pre-release ([Get the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), read on 2026-11-26).
 It checks the wheel's SHA-256 against that file and only then installs the wheel with pipx, or with uv when pipx is missing.
 It prints four lines: the version downloaded, the hash checked, the installer used and the next commands, `openguildkit --version` then `openguildkit init` in your repository.
-For another version, a pre-release included, name it: `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh -s -- --version 0.18.0`, or in PowerShell `& ([scriptblock]::Create((irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.ps1))) -Version 0.18.0`.
+For an explicit version, including a pre-release, download the installer from that release's tag. For v0.18.0:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v0.18.0/install.sh | sh -s -- --version 0.18.0
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v0.18.0/install.ps1))) -Version 0.18.0
+```
 The installer replaces an installed version (`--force`), so the same line upgrades.
 
 When the hash differs, nothing is installed: the script names the file and the release and exits with 1.
