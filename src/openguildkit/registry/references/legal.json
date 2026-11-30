@@ -213,9 +213,14 @@
       "applies_when": "Pour un dépôt publié ou distribué dont chaque fichier doit porter une information de licence vérifiable.",
       "sources": [
         {
+          "url": "https://reuse.software/spec-3.3/",
+          "checked": "2026-11-30",
+          "title": "FSFE — REUSE Specification 3.3"
+        },
+        {
           "url": "https://reuse.software/spec/",
-          "checked": "2026-11-25",
-          "title": "FSFE — REUSE Specification"
+          "checked": "2026-11-30",
+          "title": "FSFE — Current REUSE specification entry point"
         }
       ]
     },
