@@ -1054,9 +1054,9 @@
     "open-data-contract-standard": {
       "family": "data",
       "edition": "v3.2.0",
-      "page": "https://bitol-io.github.io/open-data-contract-standard/latest/",
+      "page": "https://github.com/bitol-io/open-data-contract-standard/releases/latest",
       "seen": "v3.2.0",
-      "seen_on": "2026-11-25",
+      "seen_on": "2026-11-30",
       "seen_in": "catalog",
       "checked": null,
       "status": "from-catalog"
@@ -1204,9 +1204,9 @@
     "reuse": {
       "family": "legal",
       "edition": "3.3",
-      "page": "https://reuse.software/spec/",
+      "page": "https://reuse.software/spec-3.3/",
       "seen": "3.3",
-      "seen_on": "2026-11-25",
+      "seen_on": "2026-11-30",
       "seen_in": "catalog",
       "checked": null,
       "status": "from-catalog"
@@ -1254,9 +1254,9 @@
     "schema-org": {
       "family": "business",
       "edition": "V30.1",
-      "page": "https://schema.org/docs/gs.html",
+      "page": "https://github.com/schemaorg/schemaorg/releases/latest",
       "seen": "V30.1",
-      "seen_on": "2026-11-25",
+      "seen_on": "2026-11-30",
       "seen_in": "catalog",
       "checked": null,
       "status": "from-catalog"

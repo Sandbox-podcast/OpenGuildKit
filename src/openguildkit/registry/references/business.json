@@ -34,9 +34,9 @@
       "applies_when": "Pour les données structurées des contenus web, selon les types réellement présents.",
       "sources": [
         {
-          "url": "https://schema.org/docs/gs.html",
-          "checked": "2026-11-25",
-          "title": "Schema.org — Getting started"
+          "url": "https://github.com/schemaorg/schemaorg/releases/latest",
+          "checked": "2026-11-30",
+          "title": "Schema.org — Latest release"
         }
       ]
     },

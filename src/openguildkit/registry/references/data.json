@@ -292,9 +292,9 @@
       "applies_when": "Quand des données partagées doivent avoir un contrat explicite, versionné et exploitable par différents outils.",
       "sources": [
         {
-          "url": "https://bitol-io.github.io/open-data-contract-standard/latest/",
-          "checked": "2026-11-25",
-          "title": "Bitol — Open Data Contract Standard (ODCS)"
+          "url": "https://github.com/bitol-io/open-data-contract-standard/releases/latest",
+          "checked": "2026-11-30",
+          "title": "Bitol — Latest ODCS release"
         }
       ],
       "pattern": "data-definitions-and-quality",
