@@ -23,7 +23,7 @@ irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/ins
 The script downloads `SHA256SUMS.txt` and the wheel of the latest release, which GitHub never sets to a draft or a pre-release ([Get the latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), read on 2026-11-26).
 It checks the wheel's SHA-256 against that file and only then installs the wheel with pipx, or with uv when pipx is missing.
 It prints four lines: the version downloaded, the hash checked, the installer used and the next commands, `openguildkit --version` then `openguildkit init` in your repository.
-For another version, a pre-release included, name it: `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh -s -- --version 0.17.0`, or in PowerShell `& ([scriptblock]::Create((irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.ps1))) -Version 0.17.0`.
+For another version, a pre-release included, name it: `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh -s -- --version 0.18.0`, or in PowerShell `& ([scriptblock]::Create((irm https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.ps1))) -Version 0.18.0`.
 The installer replaces an installed version (`--force`), so the same line upgrades.
 
 When the hash differs, nothing is installed: the script names the file and the release and exits with 1.
@@ -38,26 +38,26 @@ It is reserved for the tests, which serve a fake release from a local folder: do
 ## Download and verify
 
 Download the wheel, the optional Node archive and `SHA256SUMS.txt`.
-For v0.17.0, use the following GitHub CLI command.
+For v0.18.0, use the following GitHub CLI command.
 
 ```sh
-gh release download v0.17.0 --repo Sandbox-podcast/OpenGuildKit --pattern 'openguildkit-0.17.0-py3-none-any.whl' --pattern 'openguildkit-0.17.0.tgz' --pattern SHA256SUMS.txt
+gh release download v0.18.0 --repo Sandbox-podcast/OpenGuildKit --pattern 'openguildkit-0.18.0-py3-none-any.whl' --pattern 'openguildkit-0.18.0.tgz' --pattern SHA256SUMS.txt
 ```
 
 On Linux use `sha256sum -c SHA256SUMS.txt`.
 On macOS use `shasum -a 256 -c SHA256SUMS.txt`.
-On Windows use `Get-FileHash .\openguildkit-0.17.0-py3-none-any.whl, .\openguildkit-0.17.0.tgz -Algorithm SHA256` in PowerShell and compare each hash to the corresponding line in `SHA256SUMS.txt`.
+On Windows use `Get-FileHash .\openguildkit-0.18.0-py3-none-any.whl, .\openguildkit-0.18.0.tgz -Algorithm SHA256` in PowerShell and compare each hash to the corresponding line in `SHA256SUMS.txt`.
 From the first release that ships the one-line installers, `SHA256SUMS.txt` also lists `install.sh` and `install.ps1`, and from the first that ships the SBOM, `openguildkit-X.Y.Z.cdx.json`: add `--pattern 'install.*' --pattern '*.cdx.json'` to the download, or the Linux and macOS checks report them missing and fail.
 
 ### Verify the release tag
 
-From v0.17.0, release tags are signed with SSH.
+Since 0.17.0, release tags are signed with SSH.
 `.github/allowed_signers` lists the keys allowed to sign them.
 In a clone of the repository, with Git 2.34 or later:
 
 ```sh
-git fetch origin tag v0.17.0
-git -c gpg.ssh.allowedSignersFile=.github/allowed_signers verify-tag v0.17.0
+git fetch origin tag v0.18.0
+git -c gpg.ssh.allowedSignersFile=.github/allowed_signers verify-tag v0.18.0
 ```
 
 Git prints `Good "git" signature for azerothl with ED25519 key SHA256:AV5Bo/uY6JRe69aVl4+tSu/BYMJezgeBgtNCA7qlWvY`.
@@ -70,10 +70,10 @@ From the first release that ships attestations, the workflow that builds a relea
 With the GitHub CLI, signed in:
 
 ```sh
-gh attestation verify openguildkit-0.17.0-py3-none-any.whl --repo Sandbox-podcast/OpenGuildKit
+gh attestation verify openguildkit-0.18.0-py3-none-any.whl --repo Sandbox-podcast/OpenGuildKit
 ```
 
-Add `--signer-workflow Sandbox-podcast/OpenGuildKit/.github/workflows/release.yml` to require the release workflow and `--source-ref refs/tags/v0.17.0` to require the tag: `release-check.yml` runs the command with both on every file of a published release.
+Add `--signer-workflow Sandbox-podcast/OpenGuildKit/.github/workflows/release.yml` to require the release workflow and `--source-ref refs/tags/v0.18.0` to require the tag: `release-check.yml` runs the command with both on every file of a published release.
 A success proves that this file, byte for byte, was attested by that workflow of that repository for that tag; `--format json` prints the verified certificate and statement.
 It does not prove that the source is free of defects or that a maintainer reviewed the tag (check the signed tag above for that), and it needs to reach GitHub: `gh attestation download` on a connected machine saves the attestation, and `--bundle` with `--custom-trusted-root` checks it from disk (see `gh attestation verify --help`; not replayed offline here, to be verified before you rely on it).
 
@@ -85,20 +85,20 @@ The wheel has no Python dependency and the Node archive no dependency at all, so
 
 The wheel has no runtime dependency, so installing it needs no package index and no access to GitHub from the workstation.
 On a connected machine, download the release files as above and check the hashes and the attestation.
-Copy `openguildkit-0.17.0-py3-none-any.whl`, `SHA256SUMS.txt` and, for your security team, `openguildkit-0.17.0.cdx.json` to the offline machine or to the internal share.
+Copy `openguildkit-0.18.0-py3-none-any.whl`, `SHA256SUMS.txt` and, for your security team, `openguildkit-0.18.0.cdx.json` to the offline machine or to the internal share.
 There, check the hash again (`sha256sum -c --ignore-missing SHA256SUMS.txt` on Linux; on macOS compare `shasum -a 256 FILE` with its line of `SHA256SUMS.txt`), then install with no index:
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install --no-index ./openguildkit-0.17.0-py3-none-any.whl
+python -m pip install --no-index ./openguildkit-0.18.0-py3-none-any.whl
 openguildkit --version
 ```
 
 `--no-index` makes pip read nothing but that file, and it fails if the wheel ever needs a dependency.
 `release-check.yml` runs this command on Linux, macOS and Windows with the wheel of every published release.
 
-To serve the wheel to many workstations or to CI, put it in the internal Python index or artifact repository of your organization and install with `python -m pip install --index-url URL openguildkit==0.17.0`.
+To serve the wheel to many workstations or to CI, put it in the internal Python index or artifact repository of your organization and install with `python -m pip install --index-url URL openguildkit==0.18.0`.
 Use `--index-url`, not `--extra-index-url`: with both, a package named `openguildkit` on a public index could be chosen over yours.
 The CI workflow templates still download the wheel from GitHub; pointing them at the mirror is a change of their `curl` line.
 
@@ -133,14 +133,14 @@ For a team, install the command once per workstation with [pipx](https://pipx.py
 `host apply` fails while a setting stays missing.
 
 ```sh
-pipx install ./openguildkit-0.17.0-py3-none-any.whl
+pipx install ./openguildkit-0.18.0-py3-none-any.whl
 openguildkit --version
 ```
 
 Or, with uv:
 
 ```sh
-uv tool install ./openguildkit-0.17.0-py3-none-any.whl
+uv tool install ./openguildkit-0.18.0-py3-none-any.whl
 openguildkit --version
 ```
 
@@ -151,7 +151,7 @@ On Linux or macOS:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install ./openguildkit-0.17.0-py3-none-any.whl
+python -m pip install ./openguildkit-0.18.0-py3-none-any.whl
 openguildkit catalog
 ```
 
@@ -159,7 +159,7 @@ On Windows:
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\openguildkit-0.17.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\openguildkit-0.18.0-py3-none-any.whl
 .\.venv\Scripts\openguildkit.exe catalog
 ```
 
@@ -227,7 +227,7 @@ Use Node.js 22 or later, npm and Git.
 The GitHub integration also needs an authenticated GitHub CLI.
 
 ```sh
-npm install --global ./openguildkit-0.17.0.tgz
+npm install --global ./openguildkit-0.18.0.tgz
 openguildkit-ci --version
 ```
 
@@ -248,8 +248,7 @@ openguildkit-ci releases --repo Sandbox-podcast/OpenGuildKit --channel pilot
 ```
 
 For CI installs, pin the release tag and archive hash.
-The [guard workflow template](../integrations/github/openguildkit-guard.yml) downloads the wheel of the tag you set and installs it only when its hash matches the one you copied from `SHA256SUMS.txt`.
-The workflow templates keep this step until the first release that ships `install.sh`: from that release, they switch to `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/vX.Y.Z/install.sh | sh -s -- --version vX.Y.Z`, pinned to the same tag, with no hash to copy.
+The [GitHub workflow templates](../integrations/github) use `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/vX.Y.Z/install.sh | sh -s -- --version X.Y.Z`. The installer needs pipx or uv and verifies the wheel with the release manifest.
 A pull request runs its own copy of that workflow: protect it with `CODEOWNERS` on `.github/workflows/` or a ruleset that requires it from the default branch ([Protect the check](../integrations/README.md#protect-the-check)), and add `--require-signed` to its guard step to fail while approvals are local.
 Each consumer repository can use the public release as its distribution source.
 If using a workflow template that downloads from the consumer repository, set the release download to point to `Sandbox-podcast/OpenGuildKit` or mirror the verified asset under the same tag.

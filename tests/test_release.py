@@ -113,9 +113,9 @@ class VersionTest(unittest.TestCase):
                 self.assertNotRegex(text, r"@main\b|git\+https")
                 install = next(step for job in parse(template)["jobs"].values() for step in steps(job)
                                if step.get("name") == "Install OpenGuildKit")
-                self.assertEqual(install["env"]["OPENGUILDKIT_TAG"], f"v{version}")
-                self.assertEqual(install["env"]["OPENGUILDKIT_WHEEL"], f"openguildkit-{version}-py3-none-any.whl")
-                self.assertIn("sha256sum --strict -c", install["run"])
+                self.assertIn(f"/releases/download/v{version}/install.sh", install["run"])
+                self.assertIn(f"--version {version}", install["run"])
+                self.assertIn("curl --proto '=https' --tlsv1.2", install["run"])
 
 
 class BlameIgnoreTest(unittest.TestCase):
@@ -135,10 +135,7 @@ class ChangelogTest(unittest.TestCase):
         first = re.search(r"^## (\d+\.\d+\.\d+)\b.*$", text, re.MULTILINE)
         self.assertEqual(first.group(1), release_version())
         section = text[first.end():].split("\n## ", 1)[0]
-        self.assertIn("0.16.1", section)
-        for change in ("done-with-reservations", "openguildkit profile", "task pass", "task export", "openguildkit ui",
-                       "openguildkit tools", "mock", "openguildkit alerts", "openguildkit market",
-                       "openguildkit storybook", "openguildkit docs export", "relevan"):
+        for change in ("init --web", "scripts/demo.py", "SBOM", "install.sh", "NUL"):
             self.assertIn(change, section)
 
 
@@ -149,6 +146,8 @@ SHAPE_BASE = ROOT / "docs" / "agents" / "changelog-shape-base.json"
 def unreleased_entries() -> list[str]:
     """The entries under `## Unreleased`: a line that starts with "- ", and the lines that follow it up to a blank one."""
     section = re.search(r"^## Unreleased\s*$(.*?)(?=^## |\Z)", _read("CHANGELOG.md"), re.MULTILINE | re.DOTALL).group(1)
+    if not section.strip():
+        return []
     return ["\n".join(block) for block in (part.split("\n") for part in re.split(r"\n(?=- )", section.strip()))]
 
 
@@ -181,7 +180,6 @@ class ChangelogShapeTest(unittest.TestCase):
         self.assertEqual(entry_problems("- Shows the period"), ["does not end with its issue (#N)"])
         self.assertEqual(entry_problems("- Shows the period (#7), see #8"), ["does not end with its issue (#N)"])
         self.assertEqual(entry_problems("- Shows it\n  and more (#7)"), ["spans several lines"])
-        self.assertTrue(unreleased_entries())
 
     def test_unreleased_has_no_entry_that_breaks_the_shape_outside_the_base(self):
         base = json.loads(SHAPE_BASE.read_text(encoding="utf-8"))
@@ -254,12 +252,12 @@ class ReleaseDocsTest(unittest.TestCase):
         self.assertIn("curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh", guide)
         self.assertNotIn("curl -fsSL", guide)
         verify = guide.split("## Verify where the files come from", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("gh attestation verify openguildkit-0.17.0-py3-none-any.whl --repo Sandbox-podcast/OpenGuildKit", verify)
+        self.assertIn("gh attestation verify openguildkit-0.18.0-py3-none-any.whl --repo Sandbox-podcast/OpenGuildKit", verify)
         for fact in ("--signer-workflow", "--source-ref", "workflow", "tag", "does not prove", "SBOM"):
             self.assertIn(fact, verify)
         offline = guide.split("## Offline and internal mirror", 1)[1].split("\n## ", 1)[0]
         for fact in ("python -m pip install --no-index", "SHA256SUMS.txt", "internal", "no runtime dependency",
-                     "openguildkit-0.17.0.cdx.json"):
+                     "openguildkit-0.18.0.cdx.json"):
             self.assertIn(fact, offline)
 
     def test_the_governance_steps_name_the_sbom_the_attestation_and_the_second_build(self):

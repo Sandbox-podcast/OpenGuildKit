@@ -185,10 +185,8 @@ class PinnedActionsTest(unittest.TestCase):
         self.assertNotRegex(text, r"@main\b|git\+https")
         job = parse(ROOT / "integrations" / "github" / "openguildkit-guard.yml")["jobs"]["guard"]
         install = next(step for step in steps(job) if step.get("name") == "Install OpenGuildKit")
-        self.assertRegex(install["env"]["OPENGUILDKIT_TAG"], r"^v\d+\.\d+\.\d+$")
-        self.assertIn("OPENGUILDKIT_WHEEL_SHA256", install["env"])
-        self.assertIn("releases/download/$OPENGUILDKIT_TAG/", install["run"])
-        self.assertIn("sha256sum --strict -c", install["run"])
+        self.assertRegex(install["run"], r"/releases/download/v(\d+\.\d+\.\d+)/install\.sh")
+        self.assertIn("curl --proto '=https' --tlsv1.2", install["run"])
 
 
 @unittest.skipIf(os.name == "nt", "the template runs on ubuntu-latest: its bash step is not run on Windows")

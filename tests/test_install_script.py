@@ -369,16 +369,13 @@ class ReleaseAssetsTest(unittest.TestCase):
         for name in ("install.sh", "install.ps1"):
             self.assertIn(f"--pattern {name}", check)
 
-    def test_templates_keep_the_pinned_hash_until_a_release_ships_the_script(self):
-        """The release this repository announces predates install.sh: the templates switch at the next one."""
+    def test_templates_use_the_published_installer(self):
         for template in sorted((ROOT / "integrations" / "github").glob("*.yml")):
             with self.subTest(template=template.name):
                 install = next(step for job in parse(template)["jobs"].values() for step in steps(job)
                                if step.get("name") == "Install OpenGuildKit")
-                self.assertIn("OPENGUILDKIT_WHEEL_SHA256", install["env"])
-                self.assertIn("sha256sum --strict -c", install["run"])
-        for page in ("docs/install.md", "GOVERNANCE.md"):
-            self.assertIn("the first release that ships `install.sh`", (ROOT / page).read_text(encoding="utf-8"), page)
+                self.assertIn("/install.sh | sh -s -- --version ", install["run"])
+                self.assertEqual(install["shell"], "bash")
 
 
 class InstallDocsTest(unittest.TestCase):

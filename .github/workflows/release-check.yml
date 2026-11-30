@@ -183,6 +183,40 @@ jobs:
           "$OPENGUILDKIT" task list
           "$OPENGUILDKIT" check
 
+      - name: Reopen a v0.16.1 approval with Windows NUL on standard input
+        if: runner.os == 'Windows'
+        run: |
+          "$RUNNER_TEMP/venv/Scripts/python" - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import sys
+
+          fixture = pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "tests/fixtures/upgrade/v0.16.1.json"
+          bundle = json.loads(fixture.read_text(encoding="utf-8"))
+          project = pathlib.Path(os.environ["RUNNER_TEMP"]) / "windows-upgrade"
+          for name, content in bundle["files"].items():
+              path = project / name
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(content.encode("utf-8"))
+
+          def cli(*args):
+              return subprocess.check_output(
+                  [sys.executable, "-m", "openguildkit", *args],
+                  cwd=project, stdin=subprocess.DEVNULL, encoding="utf-8",
+              )
+
+          subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+          task = bundle["approved_task"]
+          cli("sync")
+          cli("task", "consult", task, "--reuse-answers")
+          record = json.loads(cli("task", "show", task, "--json"))
+          if (record["status"], record["answers"]["concerns"]) != ("consulting", ["unsure"]):
+              raise SystemExit("Expected the old approval to reopen with concerns recorded as unsure")
+          cli("check")
+          PY
+
       - name: Install the Node archive and check a state directory
         run: |
           npm install --global --ignore-scripts --prefix "$RUNNER_TEMP/npm" "$RUNNER_TEMP/release/openguildkit-$VERSION.tgz"
