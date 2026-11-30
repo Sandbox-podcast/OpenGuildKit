@@ -1,0 +1,15 @@
+name: OpenGuildKit pilot 260 paired comparison
+on:
+  push:
+    branches: [codex/ogk-260-comparison]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [documentalist, rbitnet]
+    uses: ./.github/workflows/ogk-260-shared-comparison.yml
+    with:
+      project: ${{ matrix.project }}

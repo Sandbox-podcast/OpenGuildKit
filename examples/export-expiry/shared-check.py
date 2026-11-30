@@ -37,8 +37,8 @@ def committed_json(repo: Path, revision: str, name: str) -> dict:
     return data
 
 
-def evaluate(policy_repo: Path, policy_commit: str, target_repo: Path, head: str) -> tuple[str, dict]:
-    pack = committed_json(policy_repo, policy_commit, "packs/export-link-expiry.json")
+def evaluate(policy_repo: Path, policy_commit: str, target_repo: Path, head: str, *, policy_path: str = "packs/export-link-expiry.json") -> tuple[str, dict]:
+    pack = committed_json(policy_repo, policy_commit, policy_path)
     version = pack.get("version")
     if pack.get("id") != "export-link-expiry" or not isinstance(version, str) or not re.fullmatch(
         r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version
@@ -69,12 +69,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy-repo", required=True, type=Path)
     parser.add_argument("--policy-commit", required=True)
+    parser.add_argument("--policy-path", default="packs/export-link-expiry.json")
     parser.add_argument("--target-repo", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
-        guidance, evidence = evaluate(args.policy_repo, args.policy_commit, args.target_repo, args.commit)
+        guidance, evidence = evaluate(args.policy_repo, args.policy_commit, args.target_repo, args.commit, policy_path=args.policy_path)
         args.output.mkdir(parents=True, exist_ok=True)
         (args.output / "AGENTS.md").write_text(
             f"# Export link policy\n\n{guidance}\n\nPolicy commit: {args.policy_commit}\n", encoding="utf-8",
