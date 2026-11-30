@@ -1,0 +1,61 @@
+name: OpenGuildKit observation pilot 259 at 30 minutes
+on:
+  push:
+    branches: [codex/ogk-259-policy-30]
+    paths: [.github/workflows/ogk-259-observation-30.yml]
+permissions:
+  contents: read
+jobs:
+  observe:
+    name: Observe ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: documentalist
+            repository: azerothl/documentalist
+            target: 4f3460eb63939d72e25c059dd378be3fb075296e
+            profile: cf02c6e80753e12766341526192fbe320a546c9d
+          - project: rbitnet
+            repository: azerothl/Rbitnet
+            target: 92e5739dabbd8c265ee2380476ee671aaa1449f1
+            profile: 527954b0a7d1e118e823cd2986a1331ded8f7742
+    env:
+      TARGET_SHA: ${{ matrix.target }}
+      PROFILE_SHA: ${{ matrix.profile }}
+      POLICY_SHA: d7dcb47194caecd4b993a183ba2ecc75ae0156b4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.target }}
+          path: target
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d7dcb47194caecd4b993a183ba2ecc75ae0156b4
+          path: policy
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Evaluate the unchanged PR with the new policy in observation mode
+        shell: bash
+        run: |
+          git -C target fetch --no-tags --depth=1 origin "$PROFILE_SHA"
+          kit="$RUNNER_TEMP/ogk-259-kit"
+          mkdir -p "$kit"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$kit/openguildkit-0.18.0.tgz" https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v0.18.0/openguildkit-0.18.0.tgz
+          printf '%s  %s\n' c658547bb7ffb1cd61e6e4b1f83dd1b4f1b6297cf384184ac2a2caab02fa0456 "$kit/openguildkit-0.18.0.tgz" | sha256sum --strict -c -
+          tar -xf "$kit/openguildkit-0.18.0.tgz" -C "$kit"
+          test "$(node "$kit/package/bin/openguildkit.mjs" --version)" = 0.18.0
+          node "$kit/package/bin/openguildkit.mjs" check --policy-repo policy --policy-commit "$POLICY_SHA" --target-repo target --profile-commit "$PROFILE_SHA" --commit "$TARGET_SHA" --output observation
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ogk-259-observation-30-${{ matrix.project }}
+          path: observation/
+          retention-days: 7
+          if-no-files-found: warn
