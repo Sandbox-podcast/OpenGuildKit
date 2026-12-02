@@ -165,7 +165,7 @@ class ProfileCommandTests(unittest.TestCase):
         self.assertIn("Tasks consulted under the previous rules:", output)
         self.assertIn(f"  {TASK} (consulting): ", output)
 
-    def test_a_stale_approval_names_the_setting_that_changed(self):
+    def approve_example_task(self):
         self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", TASK)
         self.run_cli("task", "consult", TASK, "--answers", EXAMPLE / "answers.json")
         template = json.loads(self.run_cli("task", "template", TASK)[0])
@@ -175,6 +175,8 @@ class ProfileCommandTests(unittest.TestCase):
         self.run_cli("task", "review", TASK, "--file", self.root / "review.json")
         with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value=TASK):
             self.run_cli("task", "decide", TASK, "--approve", "--by", "Camille", "--reason", "Agreed")
+    def test_a_stale_approval_names_the_setting_that_changed(self):
+        self.approve_example_task()
         # The guard and the tools change no rule, check or board of the task: the approval stands.
         self.run_cli("profile", "set", "guard", "enforce", "--by", "Sam", "--reason", "Audit")
         self.run_cli("profile", "add", "tool", "Jira", "--by", "Sam", "--reason", "Tracker")
@@ -184,6 +186,16 @@ class ProfileCommandTests(unittest.TestCase):
         self.assertIn("personal data", error)
         self.assertNotIn("guard observe -> enforce", error)
         self.assertNotIn("the boards or the project settings changed", error)
+
+    def test_adding_a_pack_invalidates_an_approval(self):
+        """Issue #567: a new pack must invalidate an approval made under the old rules."""
+        self.approve_example_task()
+        listed, _ = self.run_cli("task", "list")
+        self.assertIn(f"{TASK} [approved", listed)
+        self.assertNotIn("approval no longer holds", listed)
+        self.run_cli("profile", "add", "pack", "api-design", "--by", "Sam", "--reason", "Public API")
+        listed, _ = self.run_cli("task", "list")
+        self.assertIn("approval no longer holds", listed)
 
     def typed(self, *arguments, confirm: str):
         """A profile command a person types at a terminal, confirming with the word asked."""

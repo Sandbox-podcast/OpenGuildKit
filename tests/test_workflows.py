@@ -359,6 +359,45 @@ class StatusTemplateTest(unittest.TestCase):
         self.assertIn("gh run download", section)
 
 
+class ReleaseChangelogLinksTest(unittest.TestCase):
+    def test_latest_release_notes_use_absolute_links(self):
+        """Issue #567: relative links in CHANGELOG broke on the GitHub release page."""
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        heading = re.search(r"^## \d+\.\d+\.\d+$", changelog, re.MULTILINE)
+        self.assertIsNotNone(heading, "The changelog needs a published version")
+        section = changelog[heading.end():].split("\n## ", 1)[0]
+        links = re.findall(r"\]\(([^)\s]+)\)", section)
+        self.assertEqual([link for link in links if not link.startswith("https://")], [])
+
+
+@unittest.skipIf(os.name == "nt", "the release step runs in bash on Ubuntu")
+@unittest.skipUnless(shutil.which("bash") and shutil.which("node"), "the release step needs bash and Node")
+class ReleaseTagCheckTest(unittest.TestCase):
+    def run_tag_step(self, tag, python_version, node_version):
+        job = parse(ROOT / ".github" / "workflows" / "release.yml")["jobs"]["build"]
+        check = next(step["run"] for step in steps(job) if str(step.get("name")).startswith("Refuse a tag"))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "pyproject.toml").write_text(f'[project]\nversion = "{python_version}"\n', encoding="utf-8")
+            package = root / "integrations/ci/package.json"
+            package.parent.mkdir(parents=True)
+            package.write_text(json.dumps({"version": node_version}), encoding="utf-8")
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "python").symlink_to(sys.executable)
+            env = dict(os.environ, GITHUB_REF_NAME=tag, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+            return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", check],
+                                  cwd=root, env=env, capture_output=True, text=True, check=False)
+
+    def test_the_release_step_refuses_a_development_tag(self):
+        """Issue #567: the version check was not exercised with a development tag."""
+        accepted = self.run_tag_step("v0.18.1", "0.18.1", "0.18.1")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        rejected = self.run_tag_step("v0.18.1.dev0", "0.18.1.dev0", "0.18.1-dev.0")
+        self.assertEqual(rejected.returncode, 1, rejected.stderr)
+        self.assertIn("Tag v0.18.1.dev0, pyproject.toml 0.18.1.dev0, package.json 0.18.1-dev.0", rejected.stdout)
+
+
 class PackageJobTest(unittest.TestCase):
     """Issue #474: the wheel and its web interface were built five times, once by each job that installs it."""
 
