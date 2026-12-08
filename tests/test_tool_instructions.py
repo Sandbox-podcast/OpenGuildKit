@@ -246,7 +246,8 @@ class AcceptanceTests(unittest.TestCase):
         self.cli("tools", "apply", "jira", "--yes")
         self.assertIn("No person has accepted this file yet", self.row()["problems"][0])
         self.cli("tools", "instructions", "atlassian-rovo", "--accept", typed="atlassian-rovo")
-        self.file.write_bytes(self.file.read_bytes().replace(b"\n", b"\r\n"))
+        # From LF, because write_text already wrote CRLF on Windows: a second pass would give \r\r\n.
+        self.file.write_bytes(self.file.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         self.assertEqual(self.row()["state"], READY)
 
     def test_issue_589_only_complete_instructions_of_a_live_server_are_accepted(self):
