@@ -306,6 +306,10 @@ The same CLI follows the work, feeds the boards and answers a security review. E
 
 `openguildkit sync` rewrites the managed block of `AGENTS.md` from the profile, and `openguildkit completion zsh` (or `bash`) prints the script that completes the commands in your shell. The [command reference](docs/cli.md) lists every command and option.
 
+## Take only the parts you need
+
+Your agents may already have their instruction files, hooks, subagents, orchestrator and CI checks. Each part of OpenGuildKit works alone and leaves what you wrote in place: `catalog`, `detect`, `host scan` and `host managed` need no profile and write nothing; `init` writes only between its markers in `AGENTS.md` and `CLAUDE.md`; `host apply` adds its hooks and deny rules next to yours; `integrations` keeps a subagent of yours that has the name of one of its own. With `"host": "other"` and `"guard": "off"`, you get the rules in `AGENTS.md` and a `check` for CI, and no setting of any agent. [Take only the parts you need](docs/existing-harness.md) lists each part, what it needs and writes, and the usual combinations.
+
 ## Status and limits
 
 - **Alpha.** OpenGuildKit is in its 0.x series, with one maintainer. Every published release is a pre-release of the `pilot` channel, and only the latest one receives fixes ([support policy](docs/support.md)).

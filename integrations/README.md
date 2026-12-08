@@ -16,6 +16,8 @@ Any agent that reads `AGENTS.md` and runs shell commands can follow the OpenGuil
 
 Both agents use the same `SKILL.md` format (a folder with a `SKILL.md` file and `name` and `description` in the front matter).
 
+A team whose agents already have their own instruction files, hooks, subagents or orchestrator can take only some parts: [take only the parts you need](../docs/existing-harness.md) says what each part writes and what it leaves in place.
+
 ## Install from the package
 
 `openguildkit integrations --host claude-code`, `--host codex` or `--host gemini-cli` copies the skill (`SKILL.md` and its `references/` files) and subagent shipped with the installed version into the project (`--user` for your home folder). It keeps files you changed unless you pass `--force`. The copies below are the same files; a test keeps them identical to the packaged ones in `src/openguildkit/agent_files/`.
@@ -308,4 +310,4 @@ The [host validation scenario](../examples/host-validation/) checks that an agen
 3. `tools apply` and `tools remove` write MCP settings for Claude Code or Codex only: add `--host claude-code` or `--host codex` to write them for one of these agents. For another agent, run `openguildkit tools plan ID`: with the host `other` it prints each server as an `mcpServers` entry, the format most MCP clients read, to copy into that agent's settings.
 4. To move to Claude Code, Codex or Gemini CLI later, run `openguildkit profile set host claude-code --by INITIALS --reason WHY` (or `codex`, or `gemini-cli`), then `openguildkit host apply`.
 
-`init` also writes `CLAUDE.md`, one line that imports `AGENTS.md` for Claude Code, whatever the host; delete it if nobody uses Claude Code.
+`init` also writes `CLAUDE.md`, one line that imports `AGENTS.md` for Claude Code, whatever the host; commit it, because `check` fails without it, even when nobody uses Claude Code.
