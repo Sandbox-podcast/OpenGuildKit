@@ -24,6 +24,10 @@ CODEX_PAGES = (("Rules", "https://learn.chatgpt.com/docs/agent-configuration/rul
 GEMINI_PAGES = (("Hooks", "https://geminicli.com/docs/hooks/"),
                 ("hooks reference", "https://geminicli.com/docs/hooks/reference/"),
                 ("configuration", "https://geminicli.com/docs/reference/configuration/"))
+SILLAGE = "https://github.com/MarlBurroW/sillage/blob/main/apps/server/src/agents"
+SILLAGE_CLAUDE = (("Sillage Claude runner", f"{SILLAGE}/claude/runner.ts"),
+                  ("Agent SDK options", "https://unpkg.com/@anthropic-ai/claude-agent-sdk@0.3.337/sdk.d.ts"))
+SILLAGE_CODEX = (("Sillage Codex runner", f"{SILLAGE}/codex/runner.ts"),)
 NOT_ESTABLISHED = ("not established", "")
 
 
@@ -50,6 +54,11 @@ def matrix() -> list[dict]:
         _row("claude-code", "Editor extension, desktop application",
              ("not established", "the settings page says they read the same files as the terminal; no session was run"),
              NOT_ESTABLISHED, CLAUDE_SETTINGS, "2026-11-28"),
+        _row("claude-code", "Session started by Sillage",
+             ("not established", ("Sillage starts it through the Agent SDK without `settingSources`, which then loads "
+                                 "`.claude/settings.json`; no session was run")),
+             ("not established", "the deny rules are in the same file; no session was run"), SILLAGE_CLAUDE,
+             "2026-12-08"),
         _row("claude-code", "Cloud thread in a project (claude.ai/code)",
              ("none", "none of the repository's `.claude/settings.json` hooks apply"),
              ("none", "none of its permission rules apply"), CLAUDE_SETTINGS, "2026-11-28"),
@@ -66,6 +75,10 @@ def matrix() -> list[dict]:
                          "project is trusted")),
              ("partial", ("`.codex/rules/openguildkit.rules` forbids the commands as written, and an exact prefix does "
                          "not match `--project /other/path`")), CODEX_PAGES, "2026-11-21"),
+        _row("codex", "Session started by Sillage",
+             ("not established", ("Sillage starts `codex app-server` in the conversation's folder and shows the hooks "
+                                 "Codex runs; whether Codex trusts the project there is not")),
+             NOT_ESTABLISHED, SILLAGE_CODEX, "2026-12-08"),
         _row("codex", "Cloud, CI", NOT_ESTABLISHED, NOT_ESTABLISHED),
         _row("gemini-cli", "Terminal, with `host apply`",
              ("partial", (f"the hooks on `BeforeAgent` and `BeforeTool` cover {_tools('gemini-cli')}; a hook that "

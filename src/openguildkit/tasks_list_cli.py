@@ -17,7 +17,7 @@ from .doc_links import doc_link
 from .errors import OgkError
 from .guard_export import record_of_another_task
 from .guard_records import exported_decisions
-from .project import STATE_DIR
+from .project import STATE_DIR, worktree_note
 from .project_rules import Fingerprints
 from .records import Catalog, Profile, Task
 from .retro import (
@@ -182,8 +182,9 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
         print_json(rows)
     elif not rows:
         shared = len(exported_records(state))
+        note = worktree_note(state)
         print("No task matches." + (f" {plural(shared, 'exported decision')} of the repository, teammates' included: "
-                                    "openguildkit task list --decisions" if shared else ""))
+                                    "openguildkit task list --decisions" if shared else "") + (f" {note}" if note else ""))
     else:
         for row in rows:
             owner = f", {row['decided']}" if row.get("decided") else ""
