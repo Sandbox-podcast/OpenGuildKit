@@ -429,7 +429,8 @@ class CommandTests(SurfaceCase):
     def test_json_has_the_inventory_the_findings_and_the_sources(self):
         trial_repository(self.root)
         data = json.loads(self.cli("--json", code=0).stdout)
-        self.assertEqual(set(data), {"surfaces", "mcp_servers", "findings", "source", "scanned"})
+        # Issue #596: the advice on instructions written for older models is a list of its own, apart from the findings.
+        self.assertEqual(set(data), {"surfaces", "mcp_servers", "findings", "advice", "source", "scanned"})
         self.assertEqual([item["id"] for item in data["surfaces"]], TRIAL_TOOLS)
         self.assertEqual(set(data["findings"][0]) - {"excerpt"}, FINDING_KEYS)
         self.assertEqual({item["code"] for item in data["findings"]},

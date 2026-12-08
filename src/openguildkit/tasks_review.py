@@ -1,16 +1,18 @@
 """The consultation and the boards' review of a task: the rounds kept on a new consultation, the sequential passes, and
 the text a person reads before deciding.
 
-Entry: record_consultation, record_review, start_pass, submit_pass, assemble_review, decision_text
+Entry: record_consultation, record_review, start_pass, submit_pass, pass_progress, started_ago, assemble_review,
+decision_text
 Tests: tests/test_approval_lifecycle.py, tests/test_blocker_clearances.py, tests/test_blockers.py,
 tests/test_deliberation.py
 """
 
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from . import requester, short_lane
+from . import clock, requester, short_lane
 from .alerts import resolution_line, resolved_by_import
 from .approval_check import approval_problem
 from .board_entries import review_warnings, validate_board_entry, validate_review
@@ -304,8 +306,27 @@ def pass_progress(task: Task) -> list[dict]:
         item = {"board": board_id, "status": state["status"] if state else "missing"}
         if state:
             item.update({key: state[key] for key in ("mode", "attempts", "error") if key in state})
+            if state["status"] == "started" and isinstance(state.get("started_at"), str):
+                item["started_at"] = state["started_at"]
         progress.append(item)
     return progress
+
+
+def started_ago(moment: str) -> str | None:
+    """How long ago a pass started, in minutes or hours, on the clock that wrote it (#594): an agent tells a pass still
+    under way from one whose agent ended without an entry. None when the time cannot be read."""
+    try:
+        started = datetime.fromisoformat(moment)
+    except ValueError:
+        return None
+    if started.tzinfo is None:
+        return None
+    minutes = max(0, int((clock.now() - started).total_seconds()) // 60)
+    if minutes < 1:
+        return "less than a minute ago"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    return f"{minutes // 60} h {minutes % 60:02d} min ago"
 
 
 def assemble_review(task: Task, summary: str) -> Task:

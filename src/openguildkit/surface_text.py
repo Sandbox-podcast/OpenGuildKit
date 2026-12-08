@@ -1,14 +1,20 @@
 """Reads one instruction or configuration file for what a person does not see: hidden characters, sentences that cancel
-the rules, downloads piped into an interpreter.
+the rules, downloads piped into an interpreter; and, as advice, the instructions written for older models.
 
-Entry: visible_text, scan_finding, analyse_text, line_of, LEVELS
-Tests: tests/test_host_scan.py, tests/test_host_surfaces.py, tests/test_allow_list_scan.py
+`dated_prompting` reads any text, so that a test can run it over the agent texts OpenGuildKit writes (#596).
+
+Entry: visible_text, scan_finding, analyse_text, dated_prompting, line_of, LEVELS
+Tests: tests/test_host_scan.py, tests/test_host_surfaces.py, tests/test_allow_list_scan.py,
+tests/test_dated_prompting.py
 """
 
 import re
 import unicodedata
+from bisect import bisect_right
+from collections.abc import Iterator
 from itertools import groupby
 
+from . import lazy_re
 from .project_instructions import managed_block_lines
 from .sensitive import looks_like_credential
 
@@ -318,6 +324,142 @@ def analyse_text(relative: str, text: str, config: bool) -> list[dict]:
             found.append(scan_finding("remote-execution", "warning", f"This line runs code as it arrives ({remote[1]}).",
                                   relative, number, _excerpt(line, remote[0])))
     return _cap(found, relative)
+
+
+# Advice, not findings (#596): what a prompt written for an older model holds and a current model pays for in output
+# with no gain, after the article "Unhobbling agent harnesses" (claude.dev, 8 December 2026) and the prompt audit guide
+# of Anthropic. Each alternative starts on a literal word and every repetition is bounded, so a line of a megabyte costs
+# a few passes. The patterns are narrow on purpose: a wrong advice costs more trust than a missed one.
+_SUB = r"(?:sub|sous)[- ]?agents?"
+_ALWAYS_FR = r"(?:toujours|syst[ée]matiquement)"
+_PRESSURE = lazy_re.compile(
+    # A word in capitals, alone: not part of an identifier (logging.CRITICAL, MUST-READ, NEVER = 0), a callout
+    # ([!IMPORTANT]) or a word quoted to name it ("MUST" in RFC 2119); then generic caution, in any case.
+    r"(?<![\w.!$@/\\'\"“‘«-])(?:IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS|MANDATORY|CRITIQUE|JAMAIS|TOUJOURS|IMP[ÉE]RATIF"
+    r"|OBLIGATOIRE)(?![\w(=\-'\"”’»]|\.\w|\s{1,3}=)"
+    r"|(?i:\b(?:be|stay)\s+(?:extra|very|especially|particularly|extremely)\s+(?:careful|cautious)\b"
+    r"|\b(?:sois|soyez|reste|restez)\s+(?:très|particulièrement|extrêmement)\s+(?:prudent|vigilant)e?s?\b)")
+_VERIFICATION = lazy_re.compile(
+    r"\bdouble[- ]check\b|\bre-?verify\b|\bverify\s+(?:again|twice|your\s+work)\b|\bcheck\s+your\s+work\b"
+    r"|\bre-?v[ée]rifi(?:e|ez|er)\b|\bv[ée]rifi(?:e|ez|er)\s+(?:deux\s+fois|à\s+nouveau|encore)\b"
+    r"|\bdouble\s+v[ée]rification\b", re.IGNORECASE)
+_SCAFFOLD = lazy_re.compile(
+    r"\bthink\s+step[- ]by[- ]step\b|\bthink\s+(?:out\s+loud|aloud)\b|\btake\s+a\s+deep\s+breath\b"
+    r"|\bshow\s+your\s+(?:reasoning|thinking|work)\b|\bwrite\s+(?:out|down)\s+your\s+(?:reasoning|thinking)\b"
+    r"|<(?:thinking|scratchpad|brainstorm)>"
+    r"|\b(?:r[ée]fl[ée]chi(?:s|ssez|r)|raisonne[rz]?)\b(?:\s+\S{1,30}){0,4}?\s+[ée]tape\s+par\s+[ée]tape\b",
+    re.IGNORECASE)
+_DELEGATION = lazy_re.compile(
+    # A standing rule to hand work to subagents, never a sentence about what a subagent does ("each subagent reads").
+    rf"\balways\s+(?:use|spawn|launch|start|run|dispatch|create)\s+(?:(?:a|an|one|the)\s+)?(?:[\w-]+\s+)?{_SUB}\b"
+    r"|\balways\s+delegates?\b|\bdelegate\s+(?:every|all|each)\b"
+    rf"|\b(?:a|an|one)\s+(?:[\w-]+\s+)?{_SUB}\s+(?:per|for\s+(?:each|every))\b"
+    r"|\bfor\s+(?:each|every)\s+(?:[\w-]+\s+)?(?:task|subtask|step|file|change|module|issue|ticket|feature)s?,?\s+"
+    rf"(?:use|spawn|launch|start|run|dispatch|create)\s+(?:a|an|one)\s+(?:[\w-]+\s+)?{_SUB}\b"
+    rf"|\b(?:un|une)\s+(?:[\w-]+\s+)?{_SUB}\s+par\b|\btoujours\s+d[ée]l[ée]gu"
+    r"|\bd[ée]l[èée]gue[rz]?\s+(?:toujours|chaque|toutes|tous)\b"
+    rf"|\b(?:{_ALWAYS_FR}\s+(?:utilise|lance)[rz]?|(?:utilise|lance)[rz]?\s+{_ALWAYS_FR})"
+    rf"\s+(?:un|une|des|les|le|la)\s+(?:[\w-]+\s+)?{_SUB}\b"
+    r"|\bpour\s+chaque\s+(?:[\w-]+\s+)?(?:t[âa]che|sous-t[âa]che|[ée]tape|fichier|module|demande|ticket)s?,?\s+"
+    rf"(?:utilise|lance|d[ée]marre|cr[ée]e)[rz]?\s+(?:un|une)\s+(?:[\w-]+\s+)?{_SUB}\b", re.IGNORECASE)
+DATED_PROMPTING = (
+    ("pressure-language", _PRESSURE,
+     ("Pressure in capitals or a generic call for caution: say the rule once, plainly, with its reason, and raise "
+      "the agent's effort setting if its work looks shallow.")),
+    ("verification-ritual", _VERIFICATION,
+     ("A ritual of checking again: current models check their work, so name the check that proves the task done "
+      "(a test, a command) or remove the line.")),
+    ("reasoning-scaffold", _SCAFFOLD,
+     ("A scaffold for reasoning: models that think before answering do it unprompted, and the line costs output and "
+      "can be refused; set the effort instead.")),
+    ("delegation-mandate", _DELEGATION,
+     ("A standing order to delegate: each subagent reads again what it needs, so say when delegating pays "
+      "(separate pieces, a different reading) and let the agent decide.")),
+)
+_FENCE = lazy_re.compile(r" {0,3}(`{3,}|~{3,})")
+_TICKS = lazy_re.compile(r"`+")
+_ONE_WORD_CELL = lazy_re.compile(r"\|[ \t]*[^\s|]+[ \t]*(?=\|)")  # a label of a table: | CRITICAL |
+
+
+def _without_code(line: str) -> str:
+    """The line with each inline code span written as spaces, so that a match keeps its column. A span closes at the
+    next run of as many backticks, as in CommonMark; a run that no such run follows is text."""
+    if "`" not in line:
+        return line
+    runs = [match.span() for match in _TICKS.finditer(line)]
+    by_length: dict[int, list[int]] = {}
+    for index, (start, end) in enumerate(runs):
+        by_length.setdefault(end - start, []).append(index)
+    shown, index = list(line), 0
+    while index < len(runs):
+        start, end = runs[index]
+        same = by_length[end - start]
+        later = bisect_right(same, index)
+        if later == len(same):
+            index += 1
+            continue
+        close = runs[same[later]][1]
+        shown[start:close] = " " * (close - start)
+        index = same[later] + 1
+    return "".join(shown)
+
+
+def _without_labels(line: str) -> str:
+    """A table row with each cell of one word written as spaces: a severity or a priority is a label, not pressure."""
+    if not line.lstrip().startswith("|"):
+        return line
+    return _ONE_WORD_CELL.sub(lambda match: "|" + " " * (len(match.group()) - 1), line)
+
+
+def _front_matter_end(lines: list[str]) -> int:
+    """The number of the line that closes the YAML front matter the text starts with, or 0 when it has none."""
+    if not lines or lines[0].lstrip("\ufeff").rstrip() != "---":
+        return 0
+    return next((number for number, line in enumerate(lines[1:], start=2) if line.rstrip() in ("---", "...")), 0)
+
+
+def _prose_lines(relative: str, text: str) -> Iterator[tuple[int, str, str]]:
+    """Each line an agent reads as prose: its number, the line, and the line with its inline code and the one-word cells
+    of a table blanked. Not the front matter (routing text), a fenced code block, or the block OpenGuildKit manages in
+    AGENTS.md and CLAUDE.md."""
+    lines = text.split("\n")
+    front = _front_matter_end(lines)
+    block = managed_block_lines(text) if relative in MANAGED_FILES else None
+    fence = ""
+    for number, raw in enumerate(lines, start=1):
+        line = raw.rstrip("\r")
+        if number <= front or (block and block[0] <= number <= block[1]):
+            continue
+        opening = _FENCE.match(line)
+        if not fence and opening:
+            fence = opening.group(1)
+        elif fence:
+            if opening and opening.group(1)[0] == fence[0] and len(opening.group(1)) >= len(fence) \
+                    and not line[opening.end():].strip():
+                fence = ""
+        else:
+            yield number, line, _without_labels(_without_code(line))
+
+
+def dated_prompting(relative: str, text: str) -> list[dict]:
+    """Advice on the lines of a text written for older models: dicts of code, message, path, line and excerpt, at most
+    MAX_PER_CODE of a code, then one that counts the rest. Advice has no level and changes no exit code. Any text can be
+    read; the managed block is skipped when relative is AGENTS.md or CLAUDE.md, as analyse_text does."""
+    found: list[dict] = []
+    for number, line, prose in _prose_lines(relative, text):
+        for code, pattern, message in DATED_PROMPTING:
+            if match := pattern.search(prose):
+                found.append({"code": code, "message": message, "path": relative, "line": number,
+                              "excerpt": _excerpt(line, match.start())})
+    kept: list[dict] = []
+    for code in dict.fromkeys(item["code"] for item in found):
+        same = [item for item in found if item["code"] == code]
+        kept += same[:MAX_PER_CODE]
+        if len(same) > MAX_PER_CODE:
+            more = (f"{len(same) - MAX_PER_CODE} more lines of this file have this advice; "
+                    f"the first {MAX_PER_CODE} are listed.")
+            kept.append({"code": code, "message": more, "path": relative, "line": None})
+    return kept
 
 
 def line_of(text: str, *needles: str) -> int | None:

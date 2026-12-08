@@ -176,6 +176,13 @@ def _committees(task: Task) -> dict | None:
     return {"convened": convened, "without": without}
 
 
+def _reported_environment(task: Task, people: set[str]) -> list[dict]:
+    """What the boards reported about the environment in their entries (#595), each with its board."""
+    return [{"board": entry["id"], "problem": _scrub(_collapse(problem), people)}
+            for entry in map(_dict, _list(_dict(task.get("review")).get("boards"))) if isinstance(entry.get("id"), str)
+            for problem in _list(entry.get("environment_problems")) if isinstance(problem, str) and problem.strip()]
+
+
 def _reservations(closing: dict, people: set[str]) -> list[dict]:
     groups = []
     for item in map(_dict, _list(closing.get("open_points"))):
@@ -213,6 +220,7 @@ def facts_of_task(task: Task) -> dict:
         "id": task["id"], "created": task.get("created_at") or "", "status": task["status"], "source": "task",
         "rules": _rules_of_task(result), "not_concerned": _not_concerned(closing), "committees": _committees(task),
         "reservations": _reservations(closing, _people(task)), "waivers": _waivers(exported_blockers(task)),
+        "environment": _reported_environment(task, _people(task)),
         "commands": {f"command:{number}": command for number, command in enumerate(_list(checks), start=1)
                      if isinstance(command, str)},
     }
@@ -231,7 +239,7 @@ def facts_of_record(record: dict) -> dict:
         "id": record["task"], "created": record.get("task_created_at") or "", "status": record["status"],
         "source": "record", "rules": _rules_of_record(result), "not_concerned": _not_concerned(closing),
         "committees": None, "reservations": _reservations(closing, _people(record)),
-        "waivers": _waivers(_list(record.get("blockers"))), "commands": {},
+        "waivers": _waivers(_list(record.get("blockers"))), "commands": {}, "environment": None,
     }
 
 
@@ -248,6 +256,7 @@ def task_retro(facts: dict) -> dict:
     return {"task": facts["id"], "status": facts["status"],
             "source": "task record" if facts["source"] == "task" else "exported record",
             **{key: facts[key] for key in ("rules", "not_concerned", "committees", "reservations", "waivers")},
+            "environment_problems": facts.get("environment"),
             "not_recorded": not_recorded}
 
 
@@ -395,6 +404,7 @@ def project_summary(all_facts: list[dict], minimum: int, profile: Profile, catal
         "ignored": {"unreadable_task_records": ignored.get("unreadable_task_records", 0),
                     "exported_records_not_holding": ignored.get("exported_records_not_holding", 0)},
         "recurrences": proposals(recurrences(all_facts, minimum), profile, catalog),
+        "environment": sorted(facts["id"] for facts in all_facts if facts.get("environment")),
     }
 
 
@@ -468,6 +478,10 @@ def render_task(retro: dict) -> list[str]:
         lines.append(f"Blockers waived ({len(retro['waivers'])}):")
         lines += _capped([f"  {item['blocker']} until {item['until']}: {_clip(item['reason'])} (scope: "
                           f"{_clip(item['scope'])})" for item in retro["waivers"]], more)
+    reported = retro.get("environment_problems") or []
+    if reported:
+        lines.append(f"Problems with the environment the boards reported ({len(reported)}):")
+        lines += _capped([f"  {item['board']}: {_clip(item['problem'])}" for item in reported], more)
     if not (rules or concerned or groups or retro["waivers"]):
         lines.append("Nothing left open: no rule set aside, no waived blocker, no reservation.")
     return [*lines, f"Detail for a program: {more}", "Across the closed tasks: openguildkit task retro --all"]
@@ -554,6 +568,11 @@ def render_project(summary: dict) -> list[str]:
              f"{plural(tasks['from_exported_records'], 'exported record')}). A finding counts once per task and is "
              f"shown when it comes back in at least {minimum} (--min N changes that). "
              f"{'It writes only the draft named below.' if summary.get('draft') else 'It writes nothing.'}", *notes]
+    if summary.get("environment"):
+        tasks_with = summary["environment"]
+        lines.append(f"Boards reported problems with the environment in {plural(len(tasks_with), 'closed task')} "
+                     f"({_ids(tasks_with)}): openguildkit task retro ID lists them, and the ones that come back show "
+                     "what to fix in the setup.")
     found = summary["recurrences"]
     if not found and minimum == 1:
         return [*lines, "Nothing to count: no closed task set a rule aside, left a reservation open or had a board "

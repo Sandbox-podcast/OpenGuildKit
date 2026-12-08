@@ -2,7 +2,6 @@
 
 import importlib
 import importlib.util
-import inspect
 import json
 import os
 import re
@@ -14,17 +13,13 @@ import time
 import unittest
 from pathlib import Path
 
-from openguildkit.board_brief import board_brief
+from openguildkit.board_brief import READING_RULE
 from openguildkit.integrations import packaged_file
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE = REPO / "examples" / "request-status"
-BUDGET = (
-    'Read only the files named in this brief, then stop. If that is not enough, return verdict '
-    '"insufficient-evidence" and name what is still unread.'
-)
 AGENTS = ("guild-board", "market-analyst", "dependency-watch")
 
 
@@ -649,20 +644,26 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def test_the_pass_and_the_agents_stop_when_the_brief_is_not_enough(self):
+    def test_issue_593_the_pass_and_the_agents_say_how_far_to_read_and_when_to_stop(self):
+        """Issue #593: "read only the files named in this brief, then stop" cut reviews that one more file would have
+        settled; the pass and the agents now start from the reading list, read what a finding depends on, say what each
+        read costs and keep the verdict that names what is still unread."""
         write_json(self.root / "profile.json", {**json.loads((EXAMPLE / "profile.json").read_text()), "checks": []})
         self.run_cli("init", "--answers", self.root / "profile.json")
         self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", "request-status")
         self.run_cli("task", "consult", "request-status", "--answers", EXAMPLE / "answers.json")
         record = json.loads(self.run_cli("task", "show", "request-status", "--json"))
         board = record["consultation"]["boards"][0]
-        self.assertIn(BUDGET, self.run_cli("task", "pass", "request-status", board))
-        self.assertIn("Read only the files named in this brief, then stop.", inspect.getsource(board_brief))
+        brief = self.run_cli("task", "pass", "request-status", board)
+        self.assertIn(READING_RULE, brief)
+        self.assertNotIn("then stop", brief)
         for name in AGENTS:
-            self.assertIn(BUDGET, packaged_file(f"agents/{name}.md"))
-            copy = REPO / "integrations" / "claude-code" / "agents" / f"{name}.md"
-            self.assertIn(BUDGET, copy.read_text(encoding="utf-8"))
-
+            for text in (packaged_file(f"agents/{name}.md"),
+                         (REPO / "integrations" / "claude-code" / "agents" / f"{name}.md").read_text(encoding="utf-8")):
+                self.assertIn("costs time", text, name)
+                self.assertNotIn("Read only the files named in this brief", text, name)
+        self.assertIn(READING_RULE, packaged_file("agents/guild-board.md"))
+        self.assertIn("openguildkit market unknown", packaged_file("agents/market-analyst.md"))
 
 if __name__ == "__main__":
     unittest.main()
