@@ -2,6 +2,7 @@
 lists the tasks nothing holds back, and the handoff says what to deliver first. A task without --after is unchanged."""
 
 import json
+import shutil
 import unittest
 
 from openguildkit.storage import write_json
@@ -18,6 +19,25 @@ class DependencyTests(ApprovalCase):
     def new(self, task_id, *after, code=0):
         arguments = [argument for name in after for argument in ("--after", name)]
         return self.run_cli("task", "new", f"Work {task_id}.", "--id", task_id, *arguments, code=code)
+
+    @unittest.skipUnless(shutil.which("git"), "Git is required for linked worktrees")
+    def test_empty_worktree_task_list_points_to_the_main_checkout(self):
+        """Issue #574: a task created in the main checkout is absent from a linked worktree."""
+        self.git("init")
+        self.git("add", ".")
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Init")
+        self.new("main-task")
+        linked = self.copies / "linked checkout"
+        self.git("worktree", "add", "--detach", str(linked))
+
+        output, error = self.run_cli("task", "list", root=linked)
+        self.assertIn("No task matches.", output)
+        self.assertIn(f'openguildkit --project "{self.root}" task list', error)
+        output, error = self.run_cli("task", "list", "--json", root=linked)
+        self.assertEqual(json.loads(output), [])
+        self.assertEqual(error, "")
+        output, _ = self.run_cli("--project", str(self.root), "task", "list", root=linked)
+        self.assertIn("main-task [draft]", output)
 
     def test_a_new_task_records_what_it_waits_for_and_says_their_status(self):
         self.new("api-schema")

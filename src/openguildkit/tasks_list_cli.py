@@ -5,6 +5,7 @@ Entry: run_list, run_show, run_retro, sharing_issues
 Tests: tests/test_next_steps.py, tests/test_retro.py, tests/test_task_index.py
 """
 
+import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -156,6 +157,26 @@ def unshared_evidence(root: Path, cited: dict[str, list[str]]) -> list[tuple[str
     return issues
 
 
+def _main_checkout(root: Path) -> Path | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "worktree", "list", "--porcelain", "-z"],
+            capture_output=True, check=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    entries = result.stdout.split(b"\0")
+    if len(entries) < 2 or not entries[0].startswith(b"worktree ") or entries[1] == b"bare":
+        return None
+    main = Path(entries[0][len(b"worktree "):].decode("utf-8", errors="surrogateescape")).resolve()
+    linked = any(
+        entry.startswith(b"worktree ")
+        and Path(entry[len(b"worktree "):].decode("utf-8", errors="surrogateescape")).resolve() == root
+        for entry in entries[1:]
+    )
+    return main if linked else None
+
+
 def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> None:
     """The project's tasks with their status and next open point, or the exported decisions."""
     if args.decisions:
@@ -181,6 +202,10 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
     if args.json:
         print_json(rows)
     elif not rows:
+        main = _main_checkout(root.resolve())
+        if main is not None:
+            print(f"This linked Git worktree has its own task list. To list tasks from the main checkout, "
+                  f'run: openguildkit --project "{main}" task list', file=sys.stderr)
         shared = len(exported_records(state))
         print("No task matches." + (f" {plural(shared, 'exported decision')} of the repository, teammates' included: "
                                     "openguildkit task list --decisions" if shared else ""))

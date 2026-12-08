@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Point an empty task list in a linked Git worktree to the main checkout (#574)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
 
 ## 0.18.0
