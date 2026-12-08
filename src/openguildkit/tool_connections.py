@@ -1,7 +1,7 @@
 """Writes the MCP servers a person accepted into each host's configuration, removes them, and reports which are connected.
 
 Entry: read_manifest, check_settings, apply_connections, remove_connections, connection_status, connected_tools, HOSTS,
-CLAUDE_MCP_FILE, CODEX_CONFIG_FILE
+CLAUDE_MCP_FILE, CODEX_CONFIG_FILE, codex_tables, write_codex_block
 Tests: tests/test_catalog_format_doc.py, tests/test_catalog_sources.py, tests/test_check_links.py,
 tests/test_features.py, tests/test_new_brains.py, tests/test_source_dates.py, tests/test_tool_registry.py,
 tests/test_tools.py
@@ -90,8 +90,10 @@ def _mcp_file(path: Path) -> dict:
     return data
 
 
-def _write_host(root: Path, host: str, connections: list[dict], removed: set[str]) -> tuple[str, list[str]]:
-    """Write the managed entries to the host's file. Entries the person wrote under the same name are kept."""
+def _write_host(root: Path, host: str, connections: list[dict], removed: set[str],
+                state: Path | None = None) -> tuple[str, list[str]]:
+    """Write the managed entries to the host's file. Entries the person wrote under the same name are kept. With the
+    project's state, each Codex table also gets the tools its instructions forbid, as disabled_tools (#588)."""
     managed = {item["key"]: item["entry"] for item in connections if item["host"] == host}
     kept = []
     if host == "claude-code":
@@ -115,6 +117,12 @@ def _write_host(root: Path, host: str, connections: list[dict], removed: set[str
     clash = sorted(set(managed) & set(taken))
     if clash:
         raise OgkError("OGK-TOOLS-002", f"{path} already defines mcp_servers.{clash[0]} outside the OpenGuildKit block. Rename or remove it first.")
+    if state is not None:
+        from .tool_rules import codex_disabled  # It reads the instructions files, whose module imports this one.
+
+        disabled = codex_disabled(state, managed, _host_entries(root, host))
+        managed = {key: {**entry, **({"disabled_tools": disabled[key]} if key in disabled else {})}
+                   for key, entry in managed.items()}
     block = ""
     if managed:
         block = CODEX_BLOCK_START + "\n".join(_codex_table(key, managed[key]) for key in sorted(managed)) + CODEX_BLOCK_END
@@ -151,7 +159,8 @@ def apply_connections(root: Path, state: Path, host: str, plan: list[dict]) -> d
         record = {key: item[key] for key in ("key", "tool", "server", "mode", "entry") if key in item}
         record["host"] = host
         record["covers"] = item.get("covers", [item["tool"]])
-        for key in ("settings", "token_env"):
+        # instructions_sha256: the instructions file accepted with a live server (tool_instructions.accepted_digests).
+        for key in ("settings", "token_env", "instructions_sha256"):
             if item.get(key):
                 record[key] = item[key]
         record["env"] = item["needs"]["env"]
@@ -169,7 +178,7 @@ def apply_connections(root: Path, state: Path, host: str, plan: list[dict]) -> d
         manifest.pop(UNCONNECTED, None)
     file = CLAUDE_MCP_FILE if host == "claude-code" else CODEX_CONFIG_FILE.as_posix()
     if accepted:
-        file, _ = _write_host(root, host, manifest["connections"], set())
+        file, _ = _write_host(root, host, manifest["connections"], set(), state)
     write_json(state / MANIFEST, manifest)
     return {"file": file, "applied": [item["key"] for item in accepted],
             "skipped": [{"tool": item["tool"], "reason": item["skipped"]} for item in plan if "skipped" in item]}
@@ -193,12 +202,29 @@ def remove_connections(root: Path, state: Path, host: str, names: list[str]) -> 
     manifest["connections"] = [item for item in manifest["connections"] if not (item["host"] == host and item["key"] in removed)]
     file = None
     if removed:
-        file, _ = _write_host(root, host, manifest["connections"], removed)
+        file, _ = _write_host(root, host, manifest["connections"], removed, state)
     write_json(state / MANIFEST, manifest)
     result = {"file": file, "removed": sorted(removed)}
     if forgotten:
         result["forgotten"] = sorted(forgotten)
     return result
+
+
+def write_codex_block(root: Path, state: Path) -> bool:
+    """Write the OpenGuildKit block of .codex/config.toml again from tools.json, with the tools each server's
+    instructions forbid (host apply, #588). True when the file changed."""
+    manifest = read_manifest(state)
+    if not any(item["host"] == "codex" for item in manifest["connections"]):
+        return False
+    path = root / CODEX_CONFIG_FILE
+    before = path.read_bytes() if path.is_file() else b""
+    _write_host(root, "codex", manifest["connections"], set(), state)
+    return (path.read_bytes() if path.is_file() else b"") != before
+
+
+def codex_tables(root: Path) -> dict:
+    """The mcp_servers tables of the project's .codex/config.toml, the person's own and OpenGuildKit's."""
+    return _host_entries(root, "codex")
 
 
 def _host_entries(root: Path, host: str) -> dict:
@@ -228,6 +254,8 @@ def connection_status(root: Path, state: Path, environment: dict | None = None) 
     manifest = read_manifest(state)
     for item in manifest["connections"]:
         present = entries[item["host"]].get(item["key"])
+        if item["host"] == "codex" and isinstance(present, dict):  # disabled_tools comes from the instructions (#588)
+            present = {name: value for name, value in present.items() if name != "disabled_tools"}
         status.append({
             "key": item["key"], "host": item["host"], "mode": item["mode"], "covers": item.get("covers", [item["tool"]]),
             "configured": present == item["entry"],

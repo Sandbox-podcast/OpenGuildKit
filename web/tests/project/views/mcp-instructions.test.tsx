@@ -20,6 +20,7 @@ const server = (key: string, extra: Partial<McpServer>): McpServer => ({
   purpose: '',
   allowed: [],
   forbidden: [],
+  forbidden_tools: [],
   ask_first: [],
   notes: '',
   ...extra,
@@ -60,6 +61,33 @@ describe('Consignes MCP', () => {
     expect(document.body.textContent).toContain('Supprimer un ticket');
   });
 
+  /** Issue #589: a file changed since a person accepted it shows as changed, and accepting it goes to the terminal. */
+  it('shows changed instructions and sends their acceptance to the terminal', async () => {
+    const changed: McpServer = {
+      ...rovo,
+      state: 'changed',
+      usable: false,
+      problems: ['The file changed since a person accepted it: they read it and accept it at their terminal.'],
+    };
+    const api = await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [changed] },
+      'tools instructions atlassian-rovo --json': changed,
+      'tools instructions atlassian-rovo --accept': changed,
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    expect(container.textContent).toContain('Modifiées');
+    expect(container.textContent).toContain('L’agent demande à la personne avant de les appeler : atlassian-rovo.');
+    expect(container.textContent).not.toContain('serveur(s) sans consignes complètes');
+    await click(button(container, 'Ouvrir'));
+    await wait(10);
+    expect(document.body.textContent).toContain('Consignes modifiées depuis leur acceptation');
+    expect(document.body.textContent).toContain('Supprimer un ticket');
+    await click(button(document.body, 'Accepter au terminal'));
+    await wait(10);
+    expect(api.sent('tools instructions atlassian-rovo --accept')).toEqual(['tools instructions atlassian-rovo --accept']);
+  });
+
   /** Issue #572: the page writes the sections through tools instructions --file, never the file itself. */
   it('edits a starting file and sends the sections as JSON', async () => {
     let sentSections: unknown = null;
@@ -87,9 +115,47 @@ describe('Consignes MCP', () => {
       purpose: 'Lire les erreurs.',
       allowed: ['Lire les issues', 'Chercher une erreur'],
       forbidden: ['Résoudre une issue'],
+      forbidden_tools: [],
       ask_first: [],
       notes: '',
     });
+  });
+
+  /** Issue #588: the tools forbidden by name, which host apply makes the host refuse, are shown and edited. */
+  it('shows which forbidden tools the host refuses and sends the list it edits', async () => {
+    let sentSections: Record<string, unknown> = {};
+    const ruled: McpServer = {
+      ...rovo,
+      forbidden_tools: ['createJiraIssue', 'deleteJiraIssue'],
+      host_rules: [
+        {
+          host: 'claude-code',
+          refused: ['createJiraIssue'],
+          not_refused: ['deleteJiraIssue'],
+          next: 'openguildkit host apply writes their deny rules',
+        },
+      ],
+    };
+    await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [ruled] },
+      'tools instructions atlassian-rovo --json': ruled,
+      'tools instructions atlassian-rovo --file': (_: string[], uploads: Record<string, string>) => {
+        sentSections = JSON.parse(uploads['consignes.json']!);
+        return ruled;
+      },
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    await click(button(container, 'Ouvrir'));
+    await wait(10);
+    expect(document.body.textContent).toContain('claude-code refuse createJiraIssue.');
+    expect(document.body.textContent).toContain('ne refuse pas encore deleteJiraIssue');
+    await click(button(document.body, 'Modifier'));
+    expect(field(document.body, 'Outils interdits').value).toBe('createJiraIssue\ndeleteJiraIssue');
+    await type(field(document.body, 'Outils interdits'), 'createJiraIssue');
+    await click(button(document.body, 'Enregistrer'));
+    await wait(10);
+    expect(sentSections.forbidden_tools).toEqual(['createJiraIssue']);
   });
 
   /** Issue #572: a new server starts from the file tools instructions --init writes. */

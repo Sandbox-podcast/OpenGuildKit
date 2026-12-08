@@ -1,7 +1,7 @@
 """Reads one configured MCP server: the package and the pin it launches, its match in the tool registry, and its masked
 command line.
 
-Entry: registry_index, configured_server
+Entry: registry_index, configured_server, server_line
 Tests: tests/test_host_surfaces.py, tests/test_allow_list_scan.py, tests/test_registry_pins.py
 """
 
@@ -223,6 +223,13 @@ def _show_address(url: str) -> str:
     return visible_text(f"{parts.scheme}://{host}{f':{port}' if port else ''}{parts.path}" + ("?..." if parts.query else ""))
 
 
+def server_line(name: str, relative: str, text: str) -> int | None:
+    """The line of a settings file that names a server: its table in TOML, its key in JSON."""
+    if relative.endswith(".toml"):
+        return line_of(text, f"[mcp_servers.{name}]", f'[mcp_servers."{name}"]')
+    return line_of(text, json.dumps(name))
+
+
 def configured_server(name: str, spec: dict, relative: str, host: str, text: str, index: list,
             allow: dict | None = None) -> tuple[dict, list[dict]]:
     """One configured MCP server as the inventory shows it, and the findings about it. allow is the allow list, if any."""
@@ -237,8 +244,7 @@ def configured_server(name: str, spec: dict, relative: str, host: str, text: str
     entry = {"name": visible_text(name), "file": relative, "host": host, "transport": transport,
              "launch": _show_address(url) if url else visible_text(" ".join([redact_credentials(command), *_mask(args)]).strip()),
              "pinned": pinned}
-    line = line_of(text, f"[mcp_servers.{name}]", f'[mcp_servers."{name}"]') if relative.endswith(".toml") \
-        else line_of(text, json.dumps(name))
+    line = server_line(name, relative, text)
     lookup = {"package": (package[0], _canonical(*package)) if package else None, "args": args,
               "program": _program(command), "address": _address(url) if url and len(url) < MAX_MATCHED else ""}
     entry["registry"] = None if len(" ".join(args)) > MAX_MATCHED else _registry_match(lookup, index)

@@ -30,7 +30,7 @@ from urllib.parse import urlsplit
 
 from .allowlist import address_allowed, load_allow
 from .hosts import HOOK_HOSTS, UNHOOKED_TOOLS, board_control, unhooked_detail, unhooked_source
-from .surface_servers import configured_server, registry_index
+from .surface_servers import configured_server, registry_index, server_line
 from .surface_text import LEVELS, analyse_text, line_of, scan_finding, visible_text
 from .tool_registry import load_tools
 from .wording import plural
@@ -386,12 +386,66 @@ def _permissive(configs: _Configs) -> list[dict]:
     return found
 
 
-def discover(root: Path, profile: Mapping[str, Any] | None = None, tools: dict | None = None, allow: dict | None = None) -> dict:
+def _instructions_problem(state: Path, name: str, server: str, changed: dict[str, str]) -> str | None:
+    """Why the agent does not call a server without asking, or None when its instructions are ready and accepted."""
+    from .tool_instructions import CHANGED, MISSING, READY, SERVER_NAME, read_instructions
+
+    if not SERVER_NAME.fullmatch(name):
+        return (f"{server} has a name that cannot name an instructions file, so the agent does not call it. Rename it "
+                "with letters, digits, dots, hyphens or underscores, then write its instructions: openguildkit tools "
+                "instructions NAME --init.")
+    instructions = read_instructions(state, name)
+    path = instructions["path"]
+    if instructions["state"] == MISSING:
+        return (f"{server} has no instructions file, so the agent does not call it. Write it with the person: "
+                f"openguildkit tools instructions {name} --init, then fill {path}.")
+    if instructions["state"] != READY:
+        return (f"{server} has incomplete instructions in {path}, so the agent does not call it: openguildkit tools "
+                f"instructions {name} says what to complete.")
+    if changed.get(name) == CHANGED:
+        return (f"{server} has instructions no person accepted since they changed, so the agent asks before calling it: "
+                f"the person reads {path} and runs openguildkit tools instructions {name} --accept at a terminal.")
+    return None
+
+
+def _without_instructions(state: Path, named: list[tuple[str, str, str, str]], skipped: list[dict]) -> list[dict]:
+    """mcp-without-instructions (#590): each server of the MCP settings whose instructions file is missing,
+    incomplete, or changed since a person accepted it (#589), so the agent does not call it without asking. A server
+    tools apply connected as a mock for that host needs none, as tools instructions says; a tools.json that cannot be
+    read is listed as not read, and its mocks are judged too."""
+    from .errors import OgkError
+    from .tool_connections import MANIFEST, read_manifest
+    from .tool_instructions import connection_states
+
+    try:
+        connections, changed = read_manifest(state)["connections"], connection_states(state)
+    except OgkError:
+        connections, changed = [], {}
+        skipped.append({"path": f"{state.name}/{MANIFEST}", "reason": "cannot be read: a mock it connected is judged "
+                                                                       "as a server written by hand"})
+    modes: dict[tuple, set] = {}
+    for item in connections:
+        if isinstance(item, dict):
+            modes.setdefault((item.get("key"), item.get("host")), set()).add(item.get("mode"))
+    found = []
+    for name, relative, host, text in named:
+        if modes.get((name, host), {"live"}) == {"mock"}:
+            continue
+        message = _instructions_problem(state, name, f'MCP server "{visible_text(name)[:60]}"', changed)
+        if message:
+            found.append(scan_finding("mcp-without-instructions", "warning", message, relative,
+                                      server_line(name, relative, text)))
+    return found
+
+
+def discover(root: Path, profile: Mapping[str, Any] | None = None, tools: dict | None = None, allow: dict | None = None,
+             state: Path | None = None) -> dict:
     """The agent tools the files of a project show, its MCP servers, and the findings about them and about the
     permissive settings. The profile gives the guard and the host; tools is the registry (the bundled one by default);
-    allow is an allow list (allowlist.py), whose absence leaves the findings as they were."""
+    allow is an allow list (allowlist.py), whose absence leaves the findings as they were; state is the folder of an
+    initialized project, whose instructions of each MCP server are then checked."""
     profile, configs = profile or {}, _Configs(root)
-    servers, found, index = [], [], None
+    servers, found, index, named = [], [], None, []
     for relative, key, host in MCP_FILES:
         data, text = configs.get(relative)
         listed = data.get(key) if data and isinstance(data.get(key), dict) else {}
@@ -400,7 +454,9 @@ def discover(root: Path, profile: Mapping[str, Any] | None = None, tools: dict |
             entry, findings = configured_server(name, spec, relative, host, text, index, allow)
             servers.append(entry)
             found += findings
+            named.append((name, relative, host, text))
     found += _permissive(configs) + (_outside_allow_list(configs, allow) if allow is not None else [])
+    found += _without_instructions(state, named, configs.skipped) if state is not None and named else []
     present = []
     for tool in TOOLS:
         files = [path for path in tool["files"] if os.path.lexists(root / path)]
@@ -418,10 +474,10 @@ def discover(root: Path, profile: Mapping[str, Any] | None = None, tools: dict |
             "findings": sorted(found, key=_order), "skipped": configs.skipped}
 
 
-def scan_report(root: Path, profile: Mapping[str, Any] | None = None, tools: dict | None = None, allow: Path | None = None) -> dict:
+def scan_report(root: Path, profile: Mapping[str, Any] | None = None, tools: dict | None = None, allow: Path | None = None, state: Path | None = None) -> dict:
     """What `host scan` prints with --json: the inventory, the findings of both analyses in one list, the sources.
     allow is the file of an allow list: what it does not name is an error."""
-    content, inventory = scan(root), discover(root, profile, tools, load_allow(allow) if allow else None)
+    content, inventory = scan(root), discover(root, profile, tools, load_allow(allow) if allow else None, state)
     skipped = {(item["path"], item["reason"]): item for item in content["scanned"]["skipped"] + inventory["skipped"]}
     return {"surfaces": inventory["surfaces"], "mcp_servers": inventory["mcp_servers"],
             "findings": sorted(content["findings"] + inventory["findings"], key=_order),
@@ -507,6 +563,8 @@ SARIF_RULES = {code: {"name": name, "description": description, "help": SARIF_HE
      "A setting points at a model provider address that the allow list does not name."),
     ("surface-uncovered", "Agent tool the guard cannot block",
      "An agent tool is present in the project and no hook of OpenGuildKit blocks an edit made through it."),
+    ("mcp-without-instructions", "MCP server without instructions",
+     "An MCP server of the project has no complete instructions file, so the agent does not call it."),
 )}
 
 

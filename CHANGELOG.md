@@ -7,8 +7,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Write only the decision record to standard output when task export targets /dev/stdout (#585)
 - Announce only the approvals newly voided by a profile change (#586)
 - Generate a CLI reference index and a separate page for each command (#591)
+- An MCP server's instructions can list `## Forbidden tools` by exact name: `host apply` writes a Claude Code deny rule `mcp__SERVER__TOOL` for each and Codex `disabled_tools`, removes only the rules it added, `host check` controls them and `tools instructions` says which the host refuses (#588)
+- `tools apply` records the SHA-256 of each live server's instructions file; a changed file reads as `changed` in `tools instructions`, `tools status` and the Forge, the agent asks before calling the server, and a person accepts it at a terminal with `tools instructions SERVER --accept` (#589)
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
+- `host scan` warns, in an initialized project, about each MCP server of its settings whose instructions file is missing, incomplete or changed since a person accepted it (`mcp-without-instructions`, in the text, JSON and SARIF output), with the `tools instructions` command to type; a mock that `tools apply` connected needs none (#590)
 - Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
 - Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 
