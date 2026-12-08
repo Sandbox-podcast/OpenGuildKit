@@ -526,7 +526,7 @@ A directory site or a blog post is not a source.
 ## What was verified
 
 - The registry entries were read on their publisher's pages between 2026-11-21 and 2026-11-25; each server carries its own `verified` date.
-  Access, scopes and read-only modes were looked for on 2026-11-21 on the publishers' pages of GitHub (remote and local), the Atlassian server, Slack, Notion, Linear, Sentry (remote), Snyk, Stripe, HubSpot, Figma (remote), Datadog, Zendesk, SonarQube, Azure DevOps (remote), Microsoft Teams (Work IQ), Google Workspace and Mailchimp Transactional, and on 2026-11-24 on those of Mattermost and Zoom.
+  Access, scopes and read-only modes were looked for on the publishers' pages of 24 servers, on the date of their `reviewed` field: 2026-11-21, or 2026-11-24 for Mattermost and Zoom.
   The other servers carry whether they read, write or both, and for some the consent, the scopes and the read-only mode, from the same source pages without a `reviewed` date; whatever is missing, `tools plan` says is not recorded yet and names the page to read.
   For some remote servers the page shows an HTTP URL without naming the transport; they are recorded as streamable HTTP.
 - The host file formats come from the hosts' documentation of 2026-11-21 and from what `codex mcp add` writes (Codex 0.171).
