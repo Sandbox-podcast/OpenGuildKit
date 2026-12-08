@@ -25,7 +25,7 @@ from openguildkit import clock
 from openguildkit.cli import command_parser
 from openguildkit.decisions import export_digest
 from openguildkit.storage import write_json
-from tests.support import run_cli
+from tests.support import run_cli, write_mcp_instructions
 from tests.test_cli_coverage import _subcommands, command_paths
 
 REPO = Path(__file__).resolve().parents[1]
@@ -117,8 +117,10 @@ EXAMPLES = [
     Example("init", "tools show github"), Example("init", "tools show github --json"),
     Example("init", "tools recommend"), Example("init", "tools recommend --json"),
     Example("init", "tools plan github --host claude-code"), Example("init", "tools plan github --host claude-code --json"),
-    Example("init", "tools apply github --host claude-code --yes"),
-    Example("init", "tools apply github --host claude-code --yes --json"),
+    Example("tooled", "tools apply github --host claude-code --yes"),
+    Example("tooled", "tools apply github --host claude-code --yes --json"),
+    Example("tooled", "tools instructions"), Example("tooled", "tools instructions --json"),
+    Example("tooled", "tools instructions github"), Example("tooled", "tools instructions github --json"),
     Example("tooled", "tools status"), Example("tooled", "tools status --json"),
     Example("tooled", "tools remove github --host claude-code"),
     Example("init", "tools mock jira", sends=LISTING, process=True),
@@ -499,7 +501,9 @@ class Projects:
         run_cli(root, "profile", "decline", "rule", "python/declare-package-metadata", "--by", "CM", "--reason", "Pilot",
                 typed="python/declare-package-metadata")
 
-    def connect_tool(self, root): run_cli(root, "tools", "apply", "github", "--host", "claude-code", "--yes")
+    def connect_tool(self, root):
+        write_mcp_instructions(root, "github-remote")
+        run_cli(root, "tools", "apply", "github", "--host", "claude-code", "--yes")
     def open_dossier(self, root): run_cli(root, "market", "new", "portals", "--market", "B2B help desks")
 
     def add_competitor(self, root):

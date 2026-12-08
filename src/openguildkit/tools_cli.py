@@ -28,6 +28,7 @@ from .tool_connections import (
     read_manifest,
     remove_connections,
 )
+from .tool_instructions import check_live_instructions, instructions_line, plan_instructions, run_instructions
 from .tool_registry import CATEGORIES, PROJECT_ORIGIN, PROJECT_TOOLS, check_tool_links, load_tools
 from .tools import (
     SCENARIO,
@@ -60,27 +61,33 @@ def add_parser(commands) -> None:
     for name, text in (("plan", "Show the MCP servers that would be configured, and what each person must provide."),
                        ("apply", "Write the accepted MCP servers to the host's project configuration.")):
         command = actions.add_parser(name, help=text)
-        command.add_argument("tool", nargs="+", metavar="TOOL", help="Tool ID, or TOOL/SERVER to pick a server.")
-        command.add_argument("--host", choices=HOSTS, help="Agent host to write for (defaults to the project's host).")
-        command.add_argument("--mock", action="store_true", help="Connect local mocks with synthetic data instead.")
+        command.add_argument("tool", nargs="+", metavar="TOOL", help="TOOL, or TOOL/SERVER.")
+        command.add_argument("--host", choices=HOSTS, help="Host to write for (default: the project's).")
+        command.add_argument("--mock", action="store_true", help="Connect local mocks instead.")
         command.add_argument("--community", action="store_true", help="Allow community-maintained servers.")
         command.add_argument("--set", action="append", default=[], metavar="TOOL.NAME=VALUE", dest="settings",
-                             help="A setting a server needs, such as a subdomain (repeatable).")
+                             help="A setting such as a subdomain (repeatable).")
         command.add_argument("--token-env", action="append", default=[], metavar="TOOL=VARIABLE",
-                             help="Environment variable that holds the bearer token of a remote server (repeatable).")
-        command.add_argument("--log", metavar="FILE", help="With --mock: journal of the calls the agent makes.")
+                             help="Variable holding a remote server's bearer token (repeatable).")
+        command.add_argument("--log", metavar="FILE", help="With --mock: journal of the agent's calls.")
         command.add_argument("--read-only", action="store_true",
-                             help="Select each server's read-only mode when its publisher documents one, "
-                                  "preferring a tool's server that has one.")
+                             help="Use each server's documented read-only mode, preferring a server that has one.")
         command.add_argument("--json", action="store_true", help="Print the plan as JSON.")
         if name == "apply":
             command.add_argument("--yes", action="store_true",
                                  help="Write live servers without asking: the team reviewed the plan.")
+    instructions = actions.add_parser(
+        "instructions", help="What the agent may do on each MCP server, never does and asks first.")
+    instructions.add_argument("server", nargs="?", metavar="SERVER", help="Server, TOOL or TOOL/SERVER; omit it for all.")
+    instructions.add_argument("--init", action="store_true", help="Write a file to fill in.")
+    instructions.add_argument("--file", type=Path, metavar="FILE",
+                              help="Write them from a JSON object of sections.")
+    instructions.add_argument("--json", action="store_true", help="Print the result as JSON.")
     status = actions.add_parser("status", help="Show the recorded connections and what is missing on this workstation.")
     status.add_argument("--json", action="store_true", help="Print the status as JSON.")
     remove = actions.add_parser("remove", help="Remove connections from the host's project configuration.")
     remove.add_argument("tool", nargs="+", metavar="TOOL", help="Tool ID or server name.")
-    remove.add_argument("--host", choices=HOSTS, help="Agent host (defaults to the project's host).")
+    remove.add_argument("--host", choices=HOSTS, help="Host (default: the project's).")
     mock = actions.add_parser("mock", help="Run a tool's mock MCP server on stdio: synthetic data, no network.")
     mock.add_argument("id", help="Tool ID.")
     mock.add_argument("--log", type=Path, metavar="FILE", help="Append each tool call to this file.")
@@ -157,6 +164,8 @@ def _print_plan(plan: list[dict], host: str, stream: TextIO | None = None) -> No
             print(f"    Warning: {warning}", file=sys.stderr)
         for step in item["steps"]:
             emit(f"    {GENERIC_SIGN_IN if host == GENERIC and step.startswith(SIGN_IN) else step}")
+        if line := instructions_line(item):
+            emit(f"    {line}")
         _print_review(item.get("review"), emit)
         if host == GENERIC:
             emit(f"    {json.dumps({'mcpServers': {item['key']: item['entry']}}, ensure_ascii=False)}")
@@ -444,6 +453,8 @@ def run(command: Command) -> int:
         return _list(args, tools, mocks, catalog)
     if action == "show":
         return _show(args, tools, mocks)
+    if action == "instructions":
+        return run_instructions(args, root, state, tools)
     profile = load_profile(state, catalog)
     if action == "scenario":
         return _scenario(args, root, state, tools, profile)
@@ -471,6 +482,7 @@ def run(command: Command) -> int:
         token_env=_pairs(args.token_env, "", "--token-env TOOL=VARIABLE"), mocks=mocks, log=args.log,
         read_only=args.read_only,
     )
+    plan_instructions(state, plan)
     if action == "plan":
         if args.json:
             print_json(plan)
@@ -493,6 +505,7 @@ def run(command: Command) -> int:
 def _apply(args, root: Path, state: Path, host: str, plan: list, tools: dict) -> int:
     """tools apply: write the planned connections to the host file and report them."""
     check_settings(plan)
+    check_live_instructions(state, plan)
     _confirm_live(plan, args, host, tools)
     with project_lock(state):
         result = apply_connections(root, state, host, plan)

@@ -445,6 +445,29 @@ export interface MockListing {
   tools: { name: string; read_only: boolean; description: string; arguments: string; example: Record<string, unknown> }[];
 }
 
+/** A server of `tools instructions --json`, with the sections of its instructions file (#572). */
+export interface McpServer {
+  key: string;
+  connection: 'live' | 'mock' | 'by-hand' | 'none';
+  required: boolean;
+  usable: boolean;
+  hosts: string[];
+  covers: string[];
+  files: string[];
+  path: string | null;
+  state: 'ready' | 'incomplete' | 'missing';
+  problems: string[];
+  purpose: string;
+  allowed: string[];
+  forbidden: string[];
+  ask_first: string[];
+  notes: string;
+}
+export interface McpVault {
+  folder: string;
+  servers: McpServer[];
+}
+
 export interface Dossier {
   id: string;
   title: string;

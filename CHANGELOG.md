@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
 - The README and its French version present every command group with its page, install a named release while every release is a pre-release, and give the ten sectors, the status and the limits (#580)
 - The documentation says what the CLI does in 105 places where it did not, among them the v0.18.0 hash check, the files to commit, the refusals that hold only in enforce, check --json and task consult --reuse-answers (#581)
