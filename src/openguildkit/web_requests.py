@@ -148,7 +148,7 @@ def _needs_person(args) -> bool:
                     or action == "complete" and args.by
                     or action in ("waive", WITHDRAW_ACTION)
                     or action == "authorize" and args.allow)
-    return bool(command == "tools" and action == "apply" and not args.mock
+    return bool(command == "tools" and (action == "apply" and not args.mock or action == "instructions" and args.accept)
                 or command == "alerts" and action in ("accept", "severity"))
 
 

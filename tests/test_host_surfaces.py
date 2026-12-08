@@ -19,7 +19,7 @@ from unittest.mock import patch
 from openguildkit import surfaces
 from openguildkit.hosts import host_controls
 from openguildkit.storage import write_json
-from tests.support import run_cli
+from tests.support import run_cli, write_mcp_instructions
 from tests.test_host_scan import FINDING_KEYS, POSIX_LINKS, fingerprint, write
 
 REPO = Path(__file__).resolve().parents[1]
@@ -497,6 +497,83 @@ class CommandTests(SurfaceCase):
         write(self.root, ".mcp.json", json.dumps({"mcpServers": {"own": {"command": "npx", "args": ["own-mcp@2.0.0"]}}}))
         (server,) = surfaces.discover(self.root, tools=own)["mcp_servers"]
         self.assertEqual(server["registry"], {"server": "own-server", "tools": ["own-tool"]})
+
+
+class McpInstructionsTests(SurfaceCase):
+    """Issue #590: in a project, each MCP server of the settings needs its instructions file before the agent calls it."""
+
+    def without_instructions(self, state: Path | None = None) -> list[dict]:
+        state = state or self.root / ".openguildkit"
+        return [item for item in surfaces.discover(self.root, state=state)["findings"]
+                if item["code"] == "mcp-without-instructions"]
+
+    def test_issue_590_a_server_written_by_hand_without_instructions_is_a_warning_in_the_text_and_the_sarif(self):
+        """Issue #590: a server added by hand to .mcp.json without instructions gives the finding and its command, in
+        the text and in the SARIF; complete instructions take it away."""
+        self.init_project()
+        write(self.root, ".mcp.json", json.dumps({"mcpServers": {"jira": {"command": "node", "args": ["jira.js"]}}},
+                                                 indent=2))
+        self.assertIn("  warning mcp-without-instructions x1  .mcp.json:3", self.cli(code=0).stdout)
+        document = json.loads(self.cli("--format", "sarif", code=0).stdout)
+        (result,) = [item for item in document["runs"][0]["results"] if item["ruleId"] == "mcp-without-instructions"]
+        self.assertEqual((result["level"], result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                          result["locations"][0]["physicalLocation"]["region"]["startLine"]), ("warning", ".mcp.json", 3))
+        self.assertIn("openguildkit tools instructions jira --init, then fill .openguildkit/mcp/jira.md",
+                      result["message"]["text"])
+        self.cli("--strict", code=1)
+        write_mcp_instructions(self.root, "jira")
+        self.assertNotIn("mcp-without-instructions", self.cli(code=0).stdout)
+        document = json.loads(self.cli("--format", "sarif", code=0).stdout)
+        self.assertNotIn("mcp-without-instructions", {item["ruleId"] for item in document["runs"][0]["results"]})
+
+    def test_issue_590_a_folder_that_is_not_a_project_is_not_judged_on_instructions(self):
+        """Issue #590: without .openguildkit/project.json no instructions are asked for, and discover asks for none
+        unless it is given the project's folder."""
+        write(self.root, ".mcp.json", json.dumps({"mcpServers": {"jira": {"command": "node", "args": ["jira.js"]}}}))
+        self.assertNotIn("mcp-without-instructions", self.cli("--json", code=0).stdout)
+        self.assertEqual([item["code"] for item in self.problems()], [])
+        self.assertEqual(len(self.without_instructions()), 1)
+
+    def test_issue_590_an_incomplete_file_a_codex_table_and_a_name_that_cannot_name_a_file(self):
+        """Issue #590: an incomplete file points at tools instructions, not at --init, which refuses a file that exists;
+        a server of .codex/config.toml is found at its table; a name a file cannot carry is told to change."""
+        write(self.root, ".codex/config.toml", 'model = "o4"\n\n[mcp_servers.docs]\ncommand = "node"\n\n'
+                                               '[mcp_servers."two words"]\ncommand = "node"\n')
+        write(self.root, ".openguildkit/mcp/docs.md", "## Purpose\n\n[to fill] Why.\n")
+        incomplete, renamed = self.without_instructions()
+        self.assertEqual((incomplete["path"], incomplete["line"], renamed["line"]), (".codex/config.toml", 3, 6))
+        self.assertIn("incomplete instructions in .openguildkit/mcp/docs.md", incomplete["message"])
+        self.assertIn("openguildkit tools instructions docs says what to complete", incomplete["message"])
+        self.assertNotIn("--init", incomplete["message"])
+        self.assertIn("cannot name an instructions file", renamed["message"])
+        self.assertTrue(all(item["level"] == "warning" for item in (incomplete, renamed)))
+
+    def test_issue_590_a_mock_tools_apply_connected_needs_no_instructions_for_its_host_only(self):
+        """Issue #590: tools instructions finds a mock usable without instructions, so host scan does too; the same
+        name written by hand for another host is judged, and a damaged tools.json is listed as not read."""
+        self.init_project(host="claude-code")
+        run_cli(self.root, "tools", "apply", "jira", "--mock")
+        self.assertNotIn("mcp-without-instructions", self.cli("--json", code=0).stdout)
+        write(self.root, ".cursor/mcp.json", json.dumps({"mcpServers": {"jira": {"url": "https://jira.example.test/mcp"}}}))
+        self.assertEqual([item["path"] for item in self.without_instructions()], [".cursor/mcp.json"])
+        write(self.root, ".openguildkit/tools.json", json.dumps({"connections": {}}))
+        result = json.loads(self.cli("--json", code=0).stdout)
+        self.assertEqual(sorted(item["path"] for item in result["findings"] if item["code"] == "mcp-without-instructions"),
+                         [".cursor/mcp.json", ".mcp.json"])
+        self.assertIn(".openguildkit/tools.json", [item["path"] for item in result["scanned"]["skipped"]])
+
+    def test_issue_590_a_live_server_whose_instructions_changed_since_a_person_accepted_them_is_judged(self):
+        """Issue #590: once tools apply connected a live server, a change of its instructions file that no person
+        accepted (#589) keeps the warning, with the command that accepts it at a terminal."""
+        self.init_project(host="claude-code")
+        write_mcp_instructions(self.root, "atlassian-rovo")
+        run_cli(self.root, "tools", "apply", "jira", "--yes", stdin="")
+        self.assertEqual(self.without_instructions(), [])
+        path = self.root / ".openguildkit" / "mcp" / "atlassian-rovo.md"
+        path.write_text(path.read_text(encoding="utf-8") + "- Close an issue.\n", encoding="utf-8")
+        (changed,) = self.without_instructions()
+        self.assertEqual((changed["path"], changed["level"]), (".mcp.json", "warning"))
+        self.assertIn("openguildkit tools instructions atlassian-rovo --accept at a terminal", changed["message"])
 
 
 class DocumentationTests(unittest.TestCase):

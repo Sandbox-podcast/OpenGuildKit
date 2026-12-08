@@ -17,7 +17,7 @@ openguildkit host scan --allow allow.json   # an error for each MCP server, mode
 
 The command works offline and in read-only mode.
 It opens no network connection, starts no process, writes no file and runs nothing it reads.
-It needs no initialized project; with one, it reads the guard and the host from the profile.
+It needs no initialized project; with one, it reads the guard and the host from the profile, and the [instructions of each MCP server](mcp-instructions.md).
 
 ## What it reads for content
 
@@ -101,6 +101,10 @@ It never shows the environment, the headers or any credential: the value of `-e 
 - `mcp-unpinned` (warning): `npx`, `bunx`, `pnpm dlx`, `uvx` or `pipx run` with a package that has no version, the tag `latest` or any tag or range that is not one fixed version; `docker run` with an image that has no tag, the tag `latest` and no digest.
   A launch by any other command (`node server.js`) names no package to pin and is not judged.
 - `mcp-insecure-transport` (error): an address that starts with `http://` and does not point at `localhost`, `127.0.0.1` or `[::1]`.
+- `mcp-without-instructions` (warning), in an initialized project only: a server whose instructions file `.openguildkit/mcp/SERVER.md` is missing, incomplete, or changed since a person accepted it, which the agent does not call without asking ([its instructions](mcp-instructions.md)).
+  The message gives the command: `openguildkit tools instructions SERVER --init` when the file is missing, `openguildkit tools instructions SERVER` to see what an incomplete file lacks.
+  A server that `tools apply` connected as a mock for that host needs none, as `tools instructions` says; a server whose name cannot name a file is reported too, with the advice to rename it.
+  It is a warning, not an error, so that the CI of a project that already has servers does not fail at once: only `--strict` makes it fail the command.
 
 ### The allow list
 
@@ -158,6 +162,7 @@ A file with more than 25 findings of one code lists the first 25 and one more fi
 | `model-not-allowed` | error | With `--allow`: a model that the allow list does not name. |
 | `endpoint-not-allowed` | error | With `--allow`: a provider address that the allow list does not name. |
 | `surface-uncovered` | note, or warning with `"guard": "enforce"` | A tool is present and no hook of OpenGuildKit blocks an edit made through it (above). |
+| `mcp-without-instructions` | warning | In an initialized project: an MCP server of the settings has no complete and accepted instructions file, so the agent does not call it without asking (above). |
 
 What is never a `hidden-character`: a no-break space (U+00A0), a narrow no-break space (U+202F), a thin space (U+2009), accents, curly quotes, a byte order mark at the start of a file, a zero width joiner in an emoji such as a family or a flag, and the three flag sequences of England, Scotland and Wales.
 
@@ -194,7 +199,7 @@ The findings of both analyses are in one list, sorted by path, line and code.
 
 ## SARIF
 
-`openguildkit host scan --format sarif` prints the findings as a SARIF 2.1.0 document for code scanning, under the ten codes of the table above, one rule each.
+`openguildkit host scan --format sarif` prints the findings as a SARIF 2.1.0 document for code scanning, under the eleven codes of the table above, one rule each.
 The document is the one [`check` and `guard --ci` write](sarif.md): the same bytes at every run, paths relative to the project, no folder of the machine, and a stable fingerprint per finding.
 The exit code is the one of the text form.
 It does not go with `--json`, and it is for `host scan` only.

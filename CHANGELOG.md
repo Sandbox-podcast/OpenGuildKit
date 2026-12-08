@@ -4,6 +4,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- An MCP server's instructions can list `## Forbidden tools` by exact name: `host apply` writes a Claude Code deny rule `mcp__SERVER__TOOL` for each and Codex `disabled_tools`, removes only the rules it added, `host check` controls them and `tools instructions` says which the host refuses (#588)
+- `tools apply` records the SHA-256 of each live server's instructions file; a changed file reads as `changed` in `tools instructions`, `tools status` and the Forge, the agent asks before calling the server, and a person accepts it at a terminal with `tools instructions SERVER --accept` (#589)
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
 - The README and its French version present every command group with its page, install a named release while every release is a pre-release, and give the ten sectors, the status and the limits (#580)
@@ -12,6 +14,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - scripts/demo.py --no-install keeps a space between each command of the tour and what it does (#583)
 - init no longer offers to delete CLAUDE.md, which check requires: commit it with AGENTS.md (#584)
 - docs/existing-harness.md says which parts of OpenGuildKit a team with its own harness can take alone, what each needs and writes, what it keeps of the team's files and the usual combinations; the READMEs and integrations/README.md link to it (#573)
+- `host scan` warns, in an initialized project, about each MCP server of its settings whose instructions file is missing, incomplete or changed since a person accepted it (`mcp-without-instructions`, in the text, JSON and SARIF output), with the `tools instructions` command to type; a mock that `tools apply` connected needs none (#590)
 - Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
 - Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 

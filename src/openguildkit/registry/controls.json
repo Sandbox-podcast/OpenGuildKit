@@ -378,7 +378,7 @@
         {
           "file": "src/openguildkit/check_cli.py",
           "symbol": "check",
-          "line": 237
+          "line": 239
         }
       ],
       "in_dossier": [
@@ -522,7 +522,7 @@
         {
           "file": "src/openguildkit/surfaces.py",
           "symbol": "discover",
-          "line": 389
+          "line": 441
         },
         {
           "file": "src/openguildkit/surfaces.py",

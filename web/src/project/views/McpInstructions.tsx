@@ -1,7 +1,9 @@
 /**
  * Consignes MCP : le coffre des fichiers de consignes du projet, un par serveur MCP (`tools instructions`). Chacun dit à
  * l'agent ce qu'il peut faire sur le serveur, ce qu'il n'y fait jamais et ce qu'il demande d'abord ; `tools apply`
- * refuse un serveur réel sans consignes complètes. La page lit, crée le modèle et écrit par la commande (#572).
+ * refuse un serveur réel sans consignes complètes. La page lit, crée le modèle et écrit par la commande (#572). Un
+ * fichier modifié après son acceptation attend qu'une personne l'accepte à son terminal : la page y renvoie (#589).
+ * Les outils interdits par leur nom deviennent des règles de l'hôte, écrites par `host apply` (#588).
  */
 import { useState } from 'react';
 import { Badge, Button, Empty, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -19,6 +21,7 @@ const CONNECTION: Record<McpServer['connection'], string> = {
 };
 const STATE: Record<McpServer['state'], [string, Tone]> = {
   ready: ['Complètes', 'success'],
+  changed: ['Modifiées', 'warning'],
   incomplete: ['À compléter', 'warning'],
   missing: ['Absentes', 'danger'],
 };
@@ -52,12 +55,19 @@ export function McpInstructions() {
       </Notice>
       <Q q={vault}>
         {(v) => {
-          const waiting = v.servers.filter((s) => !s.usable);
+          const waiting = v.servers.filter((s) => !s.usable && s.state !== 'changed');
+          const changed = v.servers.filter((s) => s.required && s.state === 'changed');
           return (
             <>
               {waiting.length > 0 && (
                 <Notice tone="warn" title={`${waiting.length} serveur(s) sans consignes complètes`}>
                   L’agent ne les appelle pas : {waiting.map((s) => s.key).join(', ')}.
+                </Notice>
+              )}
+              {changed.length > 0 && (
+                <Notice tone="warn" title={`${changed.length} serveur(s) aux consignes modifiées`}>
+                  L’agent demande à la personne avant de les appeler : {changed.map((s) => s.key).join(', ')}. Une personne relit le fichier
+                  et l’accepte dans son terminal.
                 </Notice>
               )}
               <Panel title={`Coffre des consignes : ${v.servers.length} serveur(s)`}>
@@ -184,12 +194,42 @@ function Shown({ server: s, onEdit }: { server: McpServer; onEdit: () => void })
           </ul>
         </Notice>
       )}
-      {s.state === 'ready' ? (
+      {s.state === 'changed' && (
+        <Notice tone="warn" title="Consignes modifiées depuis leur acceptation">
+          L’agent demande à la personne avant d’appeler ce serveur. Une personne relit le fichier et l’accepte dans son terminal :
+          l’interface n’enregistre pas cette acceptation.
+          <div className="row">
+            <Button
+              busy={busy !== null}
+              onClick={() => void act(['tools', 'instructions', s.key, '--accept'], { success: 'Consignes acceptées' })}
+            >
+              Accepter au terminal
+            </Button>
+          </div>
+        </Notice>
+      )}
+      {s.state === 'ready' || s.state === 'changed' ? (
         <>
           <h3 className="h-sub">Objet</h3>
           <p>{s.purpose}</p>
           <List title="Autorisé" items={s.allowed} />
           <List title="Interdit" items={s.forbidden} />
+          <List title="Outils interdits par leur nom" items={s.forbidden_tools} />
+          {(s.host_rules ?? []).map((rule) => (
+            <p key={rule.host} className="small">
+              {rule.refused.length > 0 && (
+                <>
+                  <span lang="en">{rule.host}</span> refuse <span lang="en">{rule.refused.join(', ')}</span>.{' '}
+                </>
+              )}
+              {rule.not_refused.length > 0 && (
+                <>
+                  <span lang="en">{rule.host}</span> ne refuse pas encore <span lang="en">{rule.not_refused.join(', ')}</span> : ce sont des
+                  consignes (<span lang="en">{rule.next}</span>).
+                </>
+              )}
+            </p>
+          ))}
           <List title="Demander d’abord" items={s.ask_first} />
           {s.notes && (
             <>
@@ -223,6 +263,7 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
     purpose: s.purpose.includes(FILL) ? '' : s.purpose,
     allowed: own(s.allowed),
     forbidden: own(s.forbidden),
+    forbidden_tools: s.forbidden_tools.join('\n'),
     ask_first: own(s.ask_first),
     notes: s.notes,
   });
@@ -234,6 +275,7 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
       purpose: values.purpose.trim(),
       allowed: lines(values.allowed),
       forbidden: lines(values.forbidden),
+      forbidden_tools: lines(values.forbidden_tools),
       ask_first: lines(values.ask_first),
       notes: values.notes.trim(),
     };
@@ -274,6 +316,13 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
         value={values.forbidden}
         onChange={set('forbidden')}
         required
+      />
+      <TextArea
+        label="Outils interdits"
+        hint="Le nom exact de chaque outil du serveur que l’hôte refuse, une ligne par outil (create_issue). Facultatif."
+        rows={2}
+        value={values.forbidden_tools}
+        onChange={set('forbidden_tools')}
       />
       <TextArea
         label="Demander d’abord"

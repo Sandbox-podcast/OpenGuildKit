@@ -3,22 +3,29 @@ person first; `tools instructions` lists, shows and writes them, and `tools appl
 
 Each file is .openguildkit/mcp/SERVER.md, committed with the project and named after the server as the host knows it:
 the `key` tools apply records in tools.json, or the name in the project's MCP settings. Purpose, Allowed and Forbidden
-are required and keep no PLACEHOLDER; Ask first and Notes are optional. The managed block of AGENTS.md tells the agent
-to read them with `openguildkit tools instructions SERVER` before it calls a server (#572).
+are required and keep no PLACEHOLDER; Forbidden tools (exact tool names, which host apply makes the host refuse, #588),
+Ask first and Notes are optional. The managed block of AGENTS.md tells the agent
+to read them with `openguildkit tools instructions SERVER` before it calls a server (#572). tools apply records the
+SHA-256 of the file with each live connection; a file that no longer matches reads as changed until a person accepts
+it at a terminal with --accept (#589).
 
-Entry: FOLDER, SECTIONS, PLACEHOLDER, instructions_path, parse_instructions, read_instructions, render_file,
-starting_file, write_instructions, check_live_instructions, plan_instructions, instructions_line, run_instructions
+Entry: FOLDER, SECTIONS, PLACEHOLDER, CHANGED, TOOL_NAME, instructions_path, parse_instructions, read_instructions, render_file,
+starting_file, write_instructions, check_live_instructions, plan_instructions, instructions_line, file_digest,
+accepted_digests, connection_states, run_instructions
 Tests: tests/test_tool_instructions.py
 """
 
+import hashlib
 import re
+import sys
 from pathlib import Path
 
 from . import lazy_re
 from .errors import OgkError
 from .sensitive import credential_kind, redact_credentials
-from .storage import print_json, project_lock, read_json, write_text
-from .tool_connections import read_manifest
+from .storage import print_json, project_lock, read_json, write_json, write_text
+from .terminal import interactive, typed
+from .tool_connections import MANIFEST, read_manifest
 
 FOLDER = "mcp"
 PLACEHOLDER = "[to fill]"
@@ -27,10 +34,18 @@ SECTIONS = (
     ("purpose", "Purpose", True, False),
     ("allowed", "Allowed", True, True),
     ("forbidden", "Forbidden", True, True),
+    ("forbidden_tools", "Forbidden tools", False, True),
     ("ask_first", "Ask first", False, True),
     ("notes", "Notes", False, False),
 )
 READY, INCOMPLETE, MISSING = "ready", "incomplete", "missing"
+# Complete instructions of a live server whose file is not the one a person accepted (#589).
+CHANGED = "changed"
+# The field of a live connection in tools.json that holds the SHA-256 of the instructions file a person accepted.
+DIGEST = "instructions_sha256"
+# A tool of a server, as Forbidden tools names it: the characters Claude Code keeps as they are in the name of an MCP
+# tool (https://code.claude.com/docs/en/mcp, read 2026-12-08), so that the deny rule is the tool's own name.
+TOOL_NAME = lazy_re.compile(r"[A-Za-z0-9_-]{1,64}")
 # A server's name as a file name: what registry IDs and most MCP settings use.
 SERVER_NAME = lazy_re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # The agent reads the file before each server it calls: bounded like the rest of what it reads.
@@ -44,8 +59,8 @@ _COMMENT = lazy_re.compile(r"<!--.*?-->", re.S)
 _BY_TITLE = {title.casefold(): key for key, title, _, _ in SECTIONS}
 _TITLES = ", ".join(title for _, title, _, _ in SECTIONS)
 GUIDE = ("<!-- The agent reads this file before it calls the server, with openguildkit tools instructions {key}. "
-         "Allowed: what it may do there. Forbidden: what it never does. Ask first: what it asks the person before "
-         "doing. One item per line. -->")
+         "Allowed: what it may do there. Forbidden: what it never does. Forbidden tools, optional: the exact names of "
+         "the server's tools the host refuses. Ask first: what it asks the person before doing. One item per line. -->")
 EXAMPLES = {
     "purpose": "Why the team connects this server, such as: cite the support tickets of project SUP in reviews.",
     "allowed": "What the agent may do there, such as: search and read the issues of project SUP.",
@@ -88,6 +103,15 @@ def _text(lines: list[str]) -> str:
     return re.sub(r"\n{3,}", "\n\n", text)
 
 
+def _tool_names(listed: list[str] | str) -> tuple[list[str], list[str]]:
+    """The names of Forbidden tools, a name in backquotes read without them, and what keeps one from being a name."""
+    names = [name.strip("`") for name in listed]
+    wrong = [name for name in names if not TOOL_NAME.fullmatch(name)]
+    problem = (f"Forbidden tools lists {wrong[0][:60]!r}, which is not a tool name: write the exact name of one tool per "
+               "line, with letters, digits, hyphens or underscores, such as create_issue." if wrong else None)
+    return names, [problem] if problem else []
+
+
 def parse_instructions(text: str) -> tuple[dict, list[str]]:
     """The sections of an instructions file, and what keeps them from being complete."""
     bodies: dict[str, list[str]] = {}
@@ -110,6 +134,9 @@ def parse_instructions(text: str) -> tuple[dict, list[str]]:
     for key, title, required, listed in SECTIONS:
         body = bodies.get(key)
         value = _items(body or []) if listed else _text(body or [])
+        if key == "forbidden_tools":
+            value, wrong = _tool_names(value)
+            problems += wrong
         values[key] = value
         if required and not value:
             problems.append(f"The section {title} is {'missing' if body is None else 'empty'}.")
@@ -146,6 +173,52 @@ def read_instructions(state: Path, key: str) -> dict:
     if kind:
         problems.insert(0, f"The file holds what looks like {kind}: remove it, a credential stays in each person's environment.")
     return {**found, **values, "state": INCOMPLETE if problems else READY, "problems": problems}
+
+
+def file_digest(state: Path, key: str) -> str | None:
+    """The SHA-256 of a server's instructions file, its line endings read as \\n so that a Windows checkout agrees."""
+    path = instructions_path(state, key)
+    if path.is_symlink() or not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _accepted(manifest: dict) -> dict[str, list]:
+    """The digest each live connection recorded, by server; None for a connection made before they were recorded."""
+    found: dict[str, list] = {}
+    for item in manifest["connections"]:
+        if item["mode"] == "live":
+            found.setdefault(item["key"], []).append(item.get(DIGEST))
+    return found
+
+
+def _with_acceptance(state: Path, key: str, found: dict, accepted: list) -> dict:
+    """Complete instructions of a live server read as changed when the file is not the one a person accepted (#589). A
+    connection recorded before the digests were is not accepted either: a person accepts its file once."""
+    if found["state"] != READY or not accepted:
+        return found
+    digest = file_digest(state, key)
+    if all(value == digest for value in accepted):
+        return found
+    why = "No person has accepted this file yet" if None in accepted else "The file changed since a person accepted it"
+    problem = f"{why}: they read it and accept it at their terminal with openguildkit tools instructions {key} --accept."
+    return {**found, "state": CHANGED, "problems": [problem]}
+
+
+def accepted_digests(state: Path, plan: list[dict]) -> None:
+    """Give each live server tools apply connects the digest to record: the one already recorded for that server, or
+    its file's for a server connected for the first time. Applying again never accepts a changed file: --accept does."""
+    accepted = _accepted(read_manifest(state))
+    for item in plan:
+        if "skipped" not in item and item["mode"] == "live":
+            earlier = accepted.get(item["key"])
+            item[DIGEST] = file_digest(state, item["key"]) if earlier is None else next(filter(None, earlier), None)
+
+
+def connection_states(state: Path) -> dict[str, str]:
+    """The state of the instructions of each live server tools apply connected, by server (tools status)."""
+    return {key: _with_acceptance(state, key, read_instructions(state, key), digests)["state"]
+            for key, digests in _accepted(read_manifest(state)).items() if SERVER_NAME.fullmatch(key)}
 
 
 def render_file(key: str, values: dict) -> str:
@@ -187,6 +260,7 @@ def write_instructions(state: Path, key: str, values: dict) -> dict:
             given[name] = [item.strip() for item in value if item.strip()]
         else:
             given[name] = _text(str(value).splitlines())
+    given["forbidden_tools"] = _tool_names(given["forbidden_tools"])[0]
     text = render_file(key, given)
     kind = credential_kind(text)
     if kind:
@@ -221,9 +295,10 @@ def check_live_instructions(state: Path, plan: list[dict]) -> None:
 
 def plan_instructions(state: Path, plan: list[dict]) -> None:
     """Add to each planned server the path and the state of its instructions."""
+    accepted = _accepted(read_manifest(state))
     for item in plan:
         if "skipped" not in item:
-            found = read_instructions(state, item["key"])
+            found = _with_acceptance(state, item["key"], read_instructions(state, item["key"]), accepted.get(item["key"], []))
             item["instructions"] = {"path": found["path"], "state": found["state"], "required": item["mode"] == "live"}
 
 
@@ -234,6 +309,9 @@ def instructions_line(item: dict) -> str | None:
         return None
     if found["state"] == READY:
         return f"Instructions: {found['path']}, ready."
+    if found["state"] == CHANGED:
+        return (f"Instructions: {found['path']}, changed since a person accepted them: they accept them at their "
+                f"terminal with openguildkit tools instructions {item['key']} --accept.")
     if not found["required"]:
         return "Instructions: none, optional for a mock." if found["state"] == MISSING else \
             f"Instructions: {found['path']}, incomplete: openguildkit tools instructions {item['key']} says why."
@@ -250,11 +328,13 @@ def _known_servers(root: Path, state: Path, tools: dict) -> dict[str, dict]:
     rows: dict[str, dict] = {}
 
     def row(key: str) -> dict:
-        return rows.setdefault(key, {"key": key, "modes": set(), "hosts": set(), "covers": set(), "files": set()})
+        return rows.setdefault(key, _new_row(key))
 
     for item in read_manifest(state)["connections"]:
         entry = row(item["key"])
         entry["modes"].add(item["mode"])
+        if item["mode"] == "live":
+            entry["accepted"].append(item.get(DIGEST))
         entry["hosts"].add(item["host"])
         entry["covers"].update(item.get("covers", [item["tool"]]))
     for server in discover(root, None, tools)["mcp_servers"]:
@@ -269,12 +349,16 @@ def _known_servers(root: Path, state: Path, tools: dict) -> dict[str, dict]:
     return rows
 
 
+def _new_row(key: str) -> dict:
+    return {"key": key, "modes": set(), "hosts": set(), "covers": set(), "files": set(), "accepted": []}
+
+
 def _vault_row(state: Path, row: dict) -> dict:
     modes = row["modes"]
     connection = "live" if "live" in modes else "mock" if modes else "by-hand" if row["files"] else "none"
     required = connection in ("live", "by-hand")
     if SERVER_NAME.fullmatch(row["key"]):
-        found = read_instructions(state, row["key"])
+        found = _with_acceptance(state, row["key"], read_instructions(state, row["key"]), row["accepted"])
     else:
         found = {"path": None, "state": MISSING, **_empty(), "problems": [
             "This name cannot name a file: rename the server with letters, digits, dots, hyphens or underscores."]}
@@ -311,9 +395,10 @@ def _resolve(name: str, tools: dict, rows: dict[str, dict]) -> tuple[str, dict |
 
 
 def _usage(args) -> None:
-    problem = ("--init writes a starting file and --file writes the sections: give one of them."
-               if args.init and args.file else "Name the server to write: openguildkit tools instructions SERVER."
-               if (args.init or args.file) and not args.server else None)
+    problem = ("--init, --file and --accept do different things: give one of them."
+               if sum(map(bool, (args.init, args.file, args.accept))) > 1 else
+               "Name the server: openguildkit tools instructions SERVER."
+               if (args.init or args.file or args.accept) and not args.server else None)
     if problem:
         raise OgkError("OGK-TOOLS-044", problem)
 
@@ -327,7 +412,7 @@ def _sections_file(path: Path) -> dict:
                                   if names[name] else isinstance(value, str)) for name, value in data.items()
     ):
         raise OgkError("OGK-TOOLS-047", f"{path.name} must hold a JSON object of sections: purpose and notes as texts, "
-                       "allowed, forbidden and ask_first as lists of texts.")
+                       "allowed, forbidden, forbidden_tools and ask_first as lists of texts.")
     return data
 
 
@@ -342,10 +427,73 @@ def _print_vault(rows: list[dict]) -> None:
               "openguildkit tools instructions TOOL --init.")
         return
     print(f"{len(rows)} server{'s' if len(rows) > 1 else ''}. Show one: openguildkit tools instructions SERVER")
-    waiting = [row["key"] for row in rows if not row["usable"]]
+    waiting = [row["key"] for row in rows if not row["usable"] and row["state"] != CHANGED]
     if waiting:
         print(f"Not to be called until their instructions are complete: {', '.join(waiting)}. Write them with the "
               "person: openguildkit tools instructions SERVER --init")
+    changed = [row["key"] for row in rows if row["required"] and row["state"] == CHANGED]
+    if changed:
+        print(f"Instructions changed since a person accepted them: {', '.join(changed)}. Ask the person before you "
+              "call these servers; they accept the files at their terminal: openguildkit tools instructions SERVER "
+              "--accept")
+
+
+def _print_sections(row: dict, stream=None) -> None:
+    for name, title, _, listed in SECTIONS:
+        if row[name]:
+            print(f"{title}:" + ("".join(f"\n- {item}" for item in row[name]) if listed else f" {row[name]}"),
+                  file=stream)
+
+
+def _accept_file(state: Path, row: dict, as_json: bool) -> int:
+    """tools instructions SERVER --accept: the person reads the file at their terminal and types the server's name; the
+    digest of what they read is recorded with each live connection of the server (#589)."""
+    key = row["key"]
+    refusal = (f"Accepting the instructions of {key} is the person's act: they read them and run openguildkit tools "
+               f"instructions {key} --accept in their own terminal.")
+    if not interactive():
+        raise OgkError("OGK-TOOLS-048", refusal)
+    shown = _vault_row(state, row)
+    if shown["connection"] != "live":
+        raise OgkError("OGK-TOOLS-049", f"{key} is not a live server that openguildkit tools apply connected: there is "
+                       "nothing to accept. tools apply records the instructions it connects a live server with.")
+    if shown["state"] not in (READY, CHANGED):
+        raise OgkError("OGK-TOOLS-050", f"The instructions of {key} are {shown['state']}: complete {shown['path']} "
+                       f"before accepting them. openguildkit tools instructions {key} says what is missing.")
+    if shown["state"] == CHANGED:
+        digest = file_digest(state, key)
+        print(f"{key}: {shown['path']}", file=sys.stderr)
+        _print_sections(shown, sys.stderr)
+        typed(key, f"Type {key} to accept these instructions: the agent keeps to them when it calls {key}: ",
+              refusal=refusal, cancelled="Nothing accepted.")
+        with project_lock(state):
+            if file_digest(state, key) != digest:
+                raise OgkError("OGK-TOOLS-051", f"{shown['path']} changed while you were reading it. Read it again: "
+                               f"openguildkit tools instructions {key} --accept.")
+            manifest = read_manifest(state)
+            for item in manifest["connections"]:
+                if item["key"] == key and item["mode"] == "live":
+                    item[DIGEST] = digest
+            write_json(state / MANIFEST, manifest)
+        row["accepted"] = [digest]
+    accepted = _vault_row(state, row)
+    if as_json:
+        print_json({**accepted, "accepted": shown["state"] == CHANGED})
+    elif shown["state"] == CHANGED:
+        print(f"Accepted {accepted['path']} for {key}. The agent keeps to it when it calls {key}.")
+    else:
+        print(f"{key}: {accepted['path']} is the file a person accepted. Nothing to accept.")
+    return 0
+
+
+def _print_host_rules(row: dict) -> None:
+    """Which forbidden tools each host refuses, and which stay instructions (#588)."""
+    for rule in row.get("host_rules", []):
+        if rule["refused"]:
+            print(f"{rule['host']} refuses {', '.join(rule['refused'])}: its settings deny them.")
+        if rule["not_refused"]:
+            print(f"{rule['host']} does not refuse {', '.join(rule['not_refused'])}: never call them, they stay "
+                  f"instructions ({rule['next']}).")
 
 
 def _print_server(row: dict) -> None:
@@ -355,10 +503,14 @@ def _print_server(row: dict) -> None:
     print(f"{row['key']}: instructions {row['state']} ({row['path']}). {label}{covers}.")
     for problem in row["problems"]:
         print(f"- {problem}")
-    if row["state"] == READY:
-        for name, title, _, listed in SECTIONS:
-            if row[name]:
-                print(f"{title}:" + ("".join(f"\n- {item}" for item in row[name]) if listed else f" {row[name]}"))
+    if row["state"] in (READY, CHANGED):
+        _print_sections(row)
+    _print_host_rules(row)
+    if row["state"] == CHANGED:
+        print(f"These instructions changed since a person accepted them. Ask the person before you call {row['key']}: "
+              f"they read {row['path']} and accept it at their own terminal with openguildkit tools instructions "
+              f"{row['key']} --accept.")
+    elif row["state"] == READY:
         print(f"Keep to these instructions when you call {row['key']}: do what Allowed lists, never what Forbidden "
               "lists, and ask the person before what Ask first lists.")
     elif row["required"]:
@@ -369,7 +521,7 @@ def _print_server(row: dict) -> None:
         print("A mock serves synthetic data: instructions are optional. Change nothing in a tool during a review.")
 
 
-def run_instructions(args, root: Path, state: Path, tools: dict) -> int:
+def run_instructions(args, root: Path, state: Path, tools: dict, host: str | None = None) -> int:
     """tools instructions: the instructions of every server, of one, or write them."""
     _usage(args)
     rows = _known_servers(root, state, tools)
@@ -381,9 +533,11 @@ def run_instructions(args, root: Path, state: Path, tools: dict) -> int:
             _print_vault(listed)
         return 0
     key, tool, server = _resolve(args.server.strip(), tools, rows)
-    row = rows.get(key) or {"key": key, "modes": set(), "hosts": set(), "covers": set(), "files": set()}
+    row = rows.get(key) or _new_row(key)
     if tool is not None and not row["covers"]:
         row["covers"] = {tool["id"]}
+    if args.accept:
+        return _accept_file(state, row, args.json)
     sections = _sections_file(args.file) if args.file else {}
     if args.init or args.file:
         with project_lock(state):
@@ -396,6 +550,9 @@ def run_instructions(args, root: Path, state: Path, tools: dict) -> int:
             else:
                 write_instructions(state, key, sections)
     shown = _vault_row(state, row)
+    from .tool_rules import server_rules  # It imports this module.
+
+    shown["host_rules"] = server_rules(root, state, shown, host)
     if args.json:
         print_json({**shown, **({"written": True} if args.init or args.file else {})})
         return 0
