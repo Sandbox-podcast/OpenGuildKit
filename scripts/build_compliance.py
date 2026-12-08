@@ -8,8 +8,8 @@ then regenerates the tables of docs/compliance.md between their two markers. tes
 registry points at a wrong line or the page differs from what the registry generates.
 """
 
-import copy
 import argparse
+import copy
 import json
 import sys
 from pathlib import Path
