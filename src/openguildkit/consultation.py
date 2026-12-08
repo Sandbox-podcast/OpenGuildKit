@@ -249,6 +249,8 @@ def entry_guide() -> list[str]:
         "\"phase\": \"verification\": the person can approve, and the task completes once a person clears it. "
         "Proceed allows only blockers of phase verification.",
         "- Public sources, measurements and interviews carry the date they were observed.",
+        ("- If the environment kept you from reviewing as this brief intends (missing file, failing command, refused "
+         "access), add \"environment_problems\": one sentence for each."),
     ]
 
 

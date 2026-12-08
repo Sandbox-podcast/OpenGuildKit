@@ -4,11 +4,13 @@ files and settings (`surface_text.py`, `surface_servers.py`), offline and read-o
 The instruction files of a project (AGENTS.md, Claude Code agents and Skills, Cursor rules, Copilot instructions...)
 are read by an agent as orders. A character nobody sees or a sentence that cancels the rules passes a human review.
 `scan` reads those files, offline and without running anything, and reports hidden characters, phrases that cancel
-the rules or hide an action from the person, and downloads piped into an interpreter. `discover` lists the agent tools
-the files show, the MCP servers they configure and the permissive settings, and says what OpenGuildKit covers for each
-tool. Each finding is a dict: code, level (error, warning or note), message, path (relative, with /), line, and an
-optional excerpt in which control characters are written U+XXXX and a line that looks like a credential is replaced by
-[redacted]. A server is shown by its launch, never by its environment, headers or credentials.
+the rules or hide an action from the person, and downloads piped into an interpreter; apart from the findings, it
+advises on the instructions written for older models (`advice`, #596), which never change the exit code. `discover`
+lists the agent tools the files show, the MCP servers they configure and the permissive settings, and says what
+OpenGuildKit covers for each tool. Each finding is a dict: code, level (error, warning or note), message, path
+(relative, with /), line, and an optional excerpt in which control characters are written U+XXXX and a line that looks
+like a credential is replaced by [redacted]. A server is shown by its launch, never by its environment, headers or
+credentials.
 
 Nothing here opens a network connection, starts a process or writes a file. Matching is by words and literal text, never
 by a pattern that can backtrack, so a line of a megabyte costs one pass.
@@ -24,14 +26,14 @@ import re
 import tomllib
 from collections.abc import Mapping
 from itertools import islice
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
 
 from .allowlist import address_allowed, load_allow
 from .hosts import HOOK_HOSTS, UNHOOKED_TOOLS, board_control, unhooked_detail, unhooked_source
 from .surface_servers import configured_server, registry_index, server_line
-from .surface_text import LEVELS, analyse_text, line_of, scan_finding, visible_text
+from .surface_text import LEVELS, analyse_text, dated_prompting, line_of, scan_finding, visible_text
 from .tool_registry import load_tools
 from .wording import plural
 
@@ -144,10 +146,17 @@ def _order(item: dict) -> tuple:
     return item["path"] or "", item["line"] or 0, item["code"]
 
 
+# The scripts a Skill or an agent folder holds: a comment there ("# IMPORTANT: keep in sync") is not an instruction to
+# the agent, so they are read for findings and not for advice. Prompts in TOML or YAML (Gemini CLI commands) are read.
+SCRIPT_SUFFIXES = frozenset({".py", ".sh", ".bash", ".zsh", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".rb", ".go", ".rs",
+                             ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".cs", ".php", ".lua", ".pl"})
+
+
 def scan(root: Path) -> dict:
     """Read the instruction files, the settings and the MCP configurations of a project, and return the findings.
 
-    The result holds `findings` and `scanned`: how many files were read, and the files left alone with the reason.
+    The result holds `findings`, `advice` (the instructions written for older models, outside the settings and MCP
+    files: never a finding) and `scanned`: how many files were read, and the files left alone with the reason.
     """
     collector = _Collector(root)
     for relative in sorted(INSTRUCTION_PATHS):
@@ -156,6 +165,7 @@ def scan(root: Path) -> dict:
         collector.visit(relative, config=True)
     collector.visit_nested(NESTED_INSTRUCTIONS)
     findings, read, spent = [], 0, 0
+    advice: list[dict] = []
     for relative, real, config in collector.files:
         text, reason = _load(real, spent)
         if reason:
@@ -165,7 +175,10 @@ def scan(root: Path) -> dict:
         spent += len(text)
         read += 1
         findings += analyse_text(relative, text, config)
-    return {"findings": sorted(findings, key=_order), "scanned": {"files": read, "skipped": collector.skipped}}
+        if not config and PurePosixPath(relative).suffix.lower() not in SCRIPT_SUFFIXES:
+            advice += dated_prompting(relative, text)
+    return {"findings": sorted(findings, key=_order), "advice": sorted(advice, key=_order),
+            "scanned": {"files": read, "skipped": collector.skipped}}
 
 
 # What the compatibility list of agents.md says, read on 2026-11-25 (component CompatibilitySection of the repository
@@ -475,12 +488,13 @@ def discover(root: Path, profile: Mapping[str, Any] | None = None, tools: dict |
 
 
 def scan_report(root: Path, profile: Mapping[str, Any] | None = None, tools: dict | None = None, allow: Path | None = None, state: Path | None = None) -> dict:
-    """What `host scan` prints with --json: the inventory, the findings of both analyses in one list, the sources.
+    """What `host scan` prints with --json: the inventory, the findings of both analyses in one list, the advice, the
+    sources.
     allow is the file of an allow list: what it does not name is an error."""
     content, inventory = scan(root), discover(root, profile, tools, load_allow(allow) if allow else None, state)
     skipped = {(item["path"], item["reason"]): item for item in content["scanned"]["skipped"] + inventory["skipped"]}
     return {"surfaces": inventory["surfaces"], "mcp_servers": inventory["mcp_servers"],
-            "findings": sorted(content["findings"] + inventory["findings"], key=_order),
+            "findings": sorted(content["findings"] + inventory["findings"], key=_order), "advice": content["advice"],
             "source": {"agents_md": AGENTS_MD_SOURCE},
             "scanned": {"files": content["scanned"]["files"], "skipped": list(skipped.values())}}
 
@@ -509,9 +523,19 @@ def _server_lines(servers: list[dict]) -> list[str]:
     return lines
 
 
+def _dated_prompting_lines(advice: list[dict]) -> list[str]:
+    lines = ["Advice on instructions written for older models (not findings; --json lists each under advice):"]
+    for code in sorted({item["code"] for item in advice}):
+        items = [item for item in advice if item["code"] == code]
+        first = next((item for item in items if item["line"]), items[0])
+        where = visible_text(first["path"] + (f":{first['line']}" if first["line"] else ""))
+        lines.append(f"  {code} x{len(items)}  {where}")
+    return lines
+
+
 def render_scan(result: dict) -> str:
     """The short text of `host scan`: the totals, one line per tool and per server, one line per code with its first
-    place, and the command for the rest."""
+    place, the advice apart when there is some, and the command for the rest."""
     findings, scanned = result["findings"], result["scanned"]
     detail = ", ".join(f"{count} {level}{'' if count == 1 else 's'}" for level in LEVELS
                        if (count := sum(item["level"] == level for item in findings)))
@@ -529,6 +553,8 @@ def render_scan(result: dict) -> str:
         first = next(item for item in items if item["level"] == worst)
         where = visible_text((first["path"] or "") + (f":{first['line']}" if first["line"] else ""))
         lines.append(f"  {worst:<7} {code} x{len(items)}  {where}")
+    if result["advice"]:
+        lines += _dated_prompting_lines(result["advice"])
     if scanned["skipped"]:
         first = scanned["skipped"][0]
         lines.append(f"Not read: {plural(len(scanned['skipped']), 'file')} "

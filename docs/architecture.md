@@ -149,7 +149,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `storybook_extract.py` | Inventories the components, variants and style tokens of an existing React application. |
 | `storybook_stories.py` | Writes what the team validated as Storybook files: Design Tokens, CSF3 stories and their index. |
 | `surface_servers.py` | Reads one configured MCP server: the package and the pin it launches, its match in the tool registry, and its masked command line. |
-| `surface_text.py` | Reads one instruction or configuration file for what a person does not see: hidden characters, sentences that cancel the rules, downloads piped into an interpreter. |
+| `surface_text.py` | Reads one instruction or configuration file for what a person does not see: hidden characters, sentences that cancel the rules, downloads piped into an interpreter; and, as advice, the instructions written for older models. |
 | `surfaces.py` | `host scan`: lists the agent tools, MCP servers and permissive settings a project shows, and reads its instruction files and settings (`surface_text.py`, `surface_servers.py`), offline and read-only. |
 | `task_files.py` | Finds and reads a task record: its file, its check, and the records kept between the requests of the web page. |
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |

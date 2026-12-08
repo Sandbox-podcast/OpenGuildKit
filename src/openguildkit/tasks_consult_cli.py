@@ -42,6 +42,7 @@ from .tasks_review import (
     record_consultation,
     record_review,
     start_pass,
+    started_ago,
     submit_pass,
 )
 from .tasks_status import passes_left
@@ -424,6 +425,8 @@ def run_pass(command: TaskCommand) -> None:
         for warning in copied:
             print(f"Warning: {warning}", file=sys.stderr)
         saved_entry = result["passes"]["boards"][entry["id"].strip()]["entry"]
+        for problem in saved_entry.get("environment_problems", []):
+            print(f"Problem with the environment, kept for the person: {problem}", file=sys.stderr)
         for warning in tool_evidence_warnings(root, state, [saved_entry]):
             print(f"Warning: {warning}", file=sys.stderr)
         print(passes_left(result), file=sys.stderr)
@@ -439,6 +442,8 @@ def run_progress(command: TaskCommand) -> None:
     else:
         for item in progress:
             details = ", ".join(f"{key} {item[key]}" for key in ("mode", "attempts", "in") if key in item)
+            ago = started_ago(item["started_at"]) if "started_at" in item else None
+            details += f"{', ' if details else ''}started {ago}" if ago else ""
             print(f"{item['board']}: {item['status']}{f' ({details})' if details else ''}")
             if "error" in item:
                 print(f"    {item['error']}")
