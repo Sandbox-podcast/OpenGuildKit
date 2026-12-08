@@ -224,8 +224,8 @@ class PageTests(unittest.TestCase):
             self.assertEqual(json.loads(changed["json"]), controls.load())
 
 
-    def test_help_and_an_unknown_word_rewrite_nothing(self):
-        """--help rewrote controls.json and docs/compliance.md: the script ran whatever its arguments were."""
+    def test_issue_582_help_and_an_unknown_word_rewrite_nothing(self):
+        """Issue #582: --help rewrote controls.json and docs/compliance.md: the script ran whatever its arguments were."""
         spec = importlib.util.spec_from_file_location("build_compliance", SCRIPT)
         script = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(script)

@@ -5,6 +5,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
+- The README and its French version present every command group with its page, install a named release while every release is a pre-release, and give the ten sectors, the status and the limits (#580)
+- The documentation says what the CLI does in 105 places where it did not, among them the v0.18.0 hash check, the files to commit, the refusals that hold only in enforce, check --json and task consult --reuse-answers (#581)
+- scripts/build_compliance.py and scripts/build_catalog_bundle.py answer --help and refuse an unknown argument instead of rewriting files (#582)
+- scripts/demo.py --no-install keeps a space between each command of the tour and what it does (#583)
+- init no longer offers to delete CLAUDE.md, which check requires: commit it with AGENTS.md (#584)
 
 ## 0.18.0
 

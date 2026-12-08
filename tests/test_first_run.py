@@ -100,8 +100,8 @@ class InteractiveInitTest(unittest.TestCase):
 
 
 class ClaudeFileTest(unittest.TestCase):
-    def test_init_does_not_offer_to_delete_a_file_check_requires(self):
-        """init said "Delete CLAUDE.md if nobody uses Claude Code: check does not require it", and check then failed."""
+    def test_issue_584_init_does_not_offer_to_delete_a_file_check_requires(self):
+        """Issue #584: init said "Delete CLAUDE.md if nobody uses Claude Code: check does not require it", and check then failed."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             answers = root / "answers.json"

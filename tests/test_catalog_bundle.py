@@ -143,8 +143,8 @@ class CatalogBundleTests(unittest.TestCase):
 
 
 class ScriptArgumentsTests(unittest.TestCase):
-    def test_help_and_an_unknown_word_write_no_bundle(self):
-        """--help wrote registry/catalog.bundle.json: the script ran whatever its arguments were."""
+    def test_issue_582_help_and_an_unknown_word_write_no_bundle(self):
+        """Issue #582: --help wrote registry/catalog.bundle.json: the script ran whatever its arguments were."""
         for words, code in ((["--help"], 0), (["--check"], 2)):
             with self.subTest(words=words), patch.object(builder, "write_bundle") as write, \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
