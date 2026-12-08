@@ -14,7 +14,14 @@ from .approval_check import DONE_STATUSES
 from .decisions import DECISIONS_DIR, git_revision
 from .doc_links import doc_link
 from .errors import OgkError
-from .guard_export import STDOUT_PATH, changes_since_approval, export_decision, export_withdrawal, print_written, untracked_files
+from .guard_export import (
+    STDOUT_PATHS,
+    changes_since_approval,
+    export_decision,
+    export_withdrawal,
+    print_written,
+    untracked_files,
+)
 from .handoff import handoff
 from .lock import require_instructions
 from .project import STATE_DIR
@@ -421,7 +428,7 @@ def run_export(command: TaskCommand) -> None:
               "it, and task list --decisions shows it as withdrawn. Commit it.", file=sys.stderr)
         return
     path = export_decision(root, state, task, profile, args.output)
-    if path != STDOUT_PATH:
+    if path not in STDOUT_PATHS:
         print_written(args, root, path.resolve(), withdrawn=False)
     untracked = untracked_files(root) if task["decision"].get("base_revision") else []
     if untracked:

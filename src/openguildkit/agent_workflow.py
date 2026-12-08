@@ -55,6 +55,13 @@ refused in the task's status names the command that runs next.
    unchanged, close it with `openguildkit task complete ID` and export it,
    then open a follow-up task (`task new "BRIEF" --follows ID`) to act on it.
 
+Before calling a server of the project's MCP settings, run
+`openguildkit tools instructions SERVER` and keep to it: do what Allowed
+lists, never what Forbidden lists, ask the person before what Ask first
+lists, and leave alone a server it says not to call. Before connecting a
+new MCP server, write its instructions with the person
+(`openguildkit tools instructions TOOL --init`).
+
 Keep source code, secrets and customer data inside their authorized boundary.
 Get any approval for external actions through the host agent's permission flow.
 Keep security reviews defensive and use sources as evidence, with the active

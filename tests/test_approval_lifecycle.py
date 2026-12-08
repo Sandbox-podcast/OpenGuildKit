@@ -116,8 +116,10 @@ class RebaseTests(ApprovalCase):
         """Issue #585: task export appends a path after a record sent to stdout."""
         self.init()
         self.approve("sx")
-        output, _ = self.run_cli("task", "export", "sx", "--output", "/dev/stdout")
-        self.assertEqual(json.loads(output)["task"], "sx")
+        for path in ("/dev/stdout", "/dev/fd/1"):
+            with self.subTest(path=path):
+                output, _ = self.run_cli("task", "export", "sx", "--output", path)
+                self.assertEqual(json.loads(output)["task"], "sx")
 
     def rebased(self):
         """An approval given on a feature branch, then the branch rebased on a new upstream commit."""

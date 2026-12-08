@@ -30,7 +30,10 @@ def main(argv: list[str] | None = None) -> int:
                  if not page.is_file() or page.read_text(encoding="utf-8") != text]
         for page in stale:
             print(f"{page} is out of date: run python scripts/cli_reference.py", file=sys.stderr)
-        return int(bool(stale))
+        obsolete = sorted(set((args.page.parent / "cli").glob("*.md")) - outputs.keys())
+        for page in obsolete:
+            print(f"{page} no longer corresponds to a command: remove the obsolete page", file=sys.stderr)
+        return int(bool(stale or obsolete))
     for page, text in outputs.items():
         page.parent.mkdir(parents=True, exist_ok=True)
         page.write_text(text, encoding="utf-8")

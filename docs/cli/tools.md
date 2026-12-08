@@ -34,30 +34,39 @@ Match the project's tools and repository to the registry.
 
 Show the MCP servers that would be configured, and what each person must provide.
 
-- `TOOL ...`: Tool ID, or TOOL/SERVER to pick a server.
-- `--host {claude-code,codex}`: Agent host to write for (defaults to the project's host).
-- `--mock`: Connect local mocks with synthetic data instead.
+- `TOOL ...`: TOOL, or TOOL/SERVER.
+- `--host {claude-code,codex}`: Host to write for (default: the project's).
+- `--mock`: Connect local mocks instead.
 - `--community`: Allow community-maintained servers.
-- `--set TOOL.NAME=VALUE`: A setting a server needs, such as a subdomain (repeatable).
-- `--token-env TOOL=VARIABLE`: Environment variable that holds the bearer token of a remote server (repeatable).
-- `--log FILE`: With --mock: journal of the calls the agent makes.
-- `--read-only`: Select each server's read-only mode when its publisher documents one, preferring a tool's server that has one.
+- `--set TOOL.NAME=VALUE`: A setting such as a subdomain (repeatable).
+- `--token-env TOOL=VARIABLE`: Variable holding a remote server's bearer token (repeatable).
+- `--log FILE`: With --mock: journal of the agent's calls.
+- `--read-only`: Use each server's documented read-only mode, preferring a server that has one.
 - `--json`: Print the plan as JSON.
 
 ### tools apply
 
 Write the accepted MCP servers to the host's project configuration.
 
-- `TOOL ...`: Tool ID, or TOOL/SERVER to pick a server.
-- `--host {claude-code,codex}`: Agent host to write for (defaults to the project's host).
-- `--mock`: Connect local mocks with synthetic data instead.
+- `TOOL ...`: TOOL, or TOOL/SERVER.
+- `--host {claude-code,codex}`: Host to write for (default: the project's).
+- `--mock`: Connect local mocks instead.
 - `--community`: Allow community-maintained servers.
-- `--set TOOL.NAME=VALUE`: A setting a server needs, such as a subdomain (repeatable).
-- `--token-env TOOL=VARIABLE`: Environment variable that holds the bearer token of a remote server (repeatable).
-- `--log FILE`: With --mock: journal of the calls the agent makes.
-- `--read-only`: Select each server's read-only mode when its publisher documents one, preferring a tool's server that has one.
+- `--set TOOL.NAME=VALUE`: A setting such as a subdomain (repeatable).
+- `--token-env TOOL=VARIABLE`: Variable holding a remote server's bearer token (repeatable).
+- `--log FILE`: With --mock: journal of the agent's calls.
+- `--read-only`: Use each server's documented read-only mode, preferring a server that has one.
 - `--json`: Print the plan as JSON.
 - `--yes`: Write live servers without asking: the team reviewed the plan.
+
+### tools instructions
+
+What the agent may do on each MCP server, never does and asks first.
+
+- `[SERVER]`: Server, TOOL or TOOL/SERVER; omit it for all.
+- `--init`: Write a file to fill in.
+- `--file FILE`: Write them from a JSON object of sections.
+- `--json`: Print the result as JSON.
 
 ### tools status
 
@@ -70,7 +79,7 @@ Show the recorded connections and what is missing on this workstation.
 Remove connections from the host's project configuration.
 
 - `TOOL ...`: Tool ID or server name.
-- `--host {claude-code,codex}`: Agent host (defaults to the project's host).
+- `--host {claude-code,codex}`: Host (default: the project's).
 
 ### tools mock
 

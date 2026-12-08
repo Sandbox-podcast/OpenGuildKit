@@ -398,7 +398,7 @@
         {
           "file": "src/openguildkit/profile_changes.py",
           "symbol": "write_change",
-          "line": 293
+          "line": 295
         },
         {
           "file": "src/openguildkit/profile_changes.py",

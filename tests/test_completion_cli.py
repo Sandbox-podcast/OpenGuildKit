@@ -131,6 +131,18 @@ class ReferenceTests(unittest.TestCase):
             self.assertEqual(failed.returncode, 1)
             self.assertIn(f"{command} is out of date", failed.stderr)
 
+    def test_check_reports_a_page_left_behind_after_a_command_is_removed(self):
+        with tempfile.TemporaryDirectory(prefix="ogk-page-") as folder:
+            index = Path(folder) / "cli.md"
+            shutil.copyfile(PAGE, index)
+            shutil.copytree(PAGE.parent / "cli", index.parent / "cli")
+            obsolete = index.parent / "cli" / "old-command.md"
+            obsolete.write_text("# Old command\n", encoding="utf-8")
+            check = subprocess.run([sys.executable, "-I", str(SCRIPT), "--check", "--page", str(index)],
+                                   capture_output=True, text=True, check=False)
+            self.assertEqual(check.returncode, 1)
+            self.assertIn(f"{obsolete} no longer corresponds to a command", check.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

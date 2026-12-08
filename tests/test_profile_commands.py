@@ -321,8 +321,7 @@ class ProfileCommandTests(unittest.TestCase):
         """Issue #586: a profile change claims to void an approval that already stopped holding."""
         self.approved_task()
         self.run_cli("profile", "add", "check", "python -m compileall -q .", "--by", "Sam", "--reason", "Syntax")
-        output, error = self.run_cli("profile", "add", "convention", "Use clear commit messages.",
-                                     "--by", "Sam", "--reason", "Team practice")
+        output, error = self.typed("set", "guard", "off", "--by", "Sam", "--reason", "Team practice", confirm="off")
         self.assertNotIn("voids the approval", output + error)
 
     def test_a_new_tool_or_convention_announces_no_voided_approval(self):
