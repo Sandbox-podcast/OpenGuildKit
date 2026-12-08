@@ -4,7 +4,7 @@ Claude Code's project settings, and disabled_tools in the server's table of the 
 The Forbidden tools section of .openguildkit/mcp/SERVER.md lists them. host apply writes the Claude Code rules and
 records in tools.json the ones it added, so that it removes those, and only those, once a tool leaves the list;
 tools apply and host apply write the Codex lists with the block. While a live server's instructions changed since a
-person accepted them (#589), the rules already written for it stay. Pages read on READ: CLAUDE_PAGE, CODEX_PAGE.
+person accepted them (#589), the rules already written for it stay. Pages read on 2026-12-08: CLAUDE_PAGE, CODEX_PAGE.
 
 Entry: CLAUDE_PAGE, CODEX_PAGE, claude_rule, forbidden_tools, apply_claude_rules, codex_disabled, rules_control,
 server_rules
@@ -22,7 +22,6 @@ from .tool_instructions import CHANGED, FOLDER, SERVER_NAME, TOOL_NAME, connecti
 
 CLAUDE_PAGE = "https://code.claude.com/docs/en/permissions#mcp"
 CODEX_PAGE = "https://developers.openai.com/codex/config-reference"
-READ = "2026-12-08"
 # The deny rules of .claude/settings.json that host apply added for forbidden tools, in tools.json.
 OWNED = "claude_deny_rules"
 ONLY_THE_TOOL = ("Only the MCP tool is refused: the same service reached another way, such as a shell command or its "
