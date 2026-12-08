@@ -11,7 +11,7 @@ Take one, see what it brings, add another later.
 
 | Part | What it gives | Needs a profile | What it writes | Start with |
 |---|---|---|---|---|
-| Catalog | Rule packs, each rule with its instruction and its verification; the boards, stack patterns and references | No | Nothing | `openguildkit catalog --json` |
+| Catalog | Rule packs, each rule with its instruction and its verification; the boards (`brains`), stack patterns (`patterns`) and references (`references`) | No | Nothing | `openguildkit catalog --json` |
 | Detection | The components, technologies and versions the manifests declare | No | Nothing | `openguildkit detect --json` |
 | Scan of what agents read | Hidden characters, sentences that cancel the rules, MCP servers and permissive settings in the instruction files and agent settings ([host scan](host-scan.md)) | No | Nothing | `openguildkit host scan` |
 | Managed settings | The file an MDM deploys for Claude Code, Codex or Gemini CLI ([managed settings](managed-settings.md)) | No | Nothing, or the folder you name | `openguildkit host managed --host claude-code --os macos` |
@@ -28,16 +28,16 @@ The [documentation index](README.md) has a page for each.
 
 ## What stays as it is
 
-- **Your instruction files.** `init` and `sync` write only between `<!-- BEGIN OPENGUILDKIT -->` and `<!-- END OPENGUILDKIT -->` in `AGENTS.md` and `CLAUDE.md`. The text before and after the block stays as you wrote it.
+- **Your instruction files.** `init` and `sync` write only between `<!-- BEGIN OPENGUILDKIT -->` and `<!-- END OPENGUILDKIT -->` in `AGENTS.md` and `CLAUDE.md`, and in `GEMINI.md` when the host is Gemini CLI. The text before and after the block stays as you wrote it.
 - **Your Claude Code settings.** `host apply` adds its hooks to the lists of `.claude/settings.json` and its rules to `permissions.deny`. Your hooks and your deny rules stay, in their order.
-- **Your Codex settings.** `host apply` adds its hooks to `.codex/hooks.json`. In `.codex/config.toml` it adds one line, `web_search = "disabled"`, when the research policy is `local-only`, and keeps your keys and your MCP servers.
-- **Your Gemini CLI settings.** `host apply` keeps the keys you wrote in `.gemini/settings.json` ([Gemini CLI](../integrations/README.md#gemini-cli)).
+- **Your Codex settings.** `host apply` adds its hooks to `.codex/hooks.json` and writes its rules in a file of its own, `.codex/rules/openguildkit.rules`. In `.codex/config.toml` it adds one line, `web_search = "disabled"`, when the research policy is `local-only`, and keeps your keys and your MCP servers.
+- **Your Gemini CLI settings.** `host apply` adds its hooks next to yours and keeps the keys you wrote in `.gemini/settings.json` ([Gemini CLI](../integrations/README.md#gemini-cli)).
 - **Your skills and subagents.** `integrations` keeps a file you changed, and a file of yours that has the name of one of its own, unless you pass `--force`. Its files are the folder `openguildkit` of the skills and, for Claude Code, `guild-board.md`, `market-analyst.md` and `dependency-watch.md`: rename yours to have both.
 
 ## What changes, and when
 
-- **`enforce` refuses edits your harness may expect.** With `"guard": "enforce"`, the edit hook refuses an edit that no approved task covers, and an edit of the files the guard relies on, the agent's own settings among them (`.claude/settings.json`, `.codex/`). Start with `observe`, which flags the same edits without refusing them.
-- **`init` writes `CLAUDE.md` whatever the host.** It holds one import of `AGENTS.md`; delete it if nobody uses Claude Code.
+- **`enforce` refuses edits your harness may expect.** With `"guard": "enforce"`, the edit hook refuses an edit that no approved task covers, and an edit of the files the guard relies on, the agent's own settings among them (`.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`, `.codex/rules/`, and `.gemini/settings.json` when the host is Gemini CLI). Start with `observe`, which flags the same edits without refusing them.
+- **`init` writes `CLAUDE.md` whatever the host.** It holds one import of `AGENTS.md`. Commit it even if nobody uses Claude Code: without it `check` fails, and `check --json` names the file.
 - **Managed hooks only.** When the organization's managed settings of Claude Code say `allowManagedHooksOnly`, no hook of a project runs, OpenGuildKit's included: `host check` says so, and `host managed` writes the file that runs them from the managed layer.
 - **The managed block carries the task workflow.** With the guard `off`, nothing reminds the agent of it and nothing checks an edit; the agent follows it only as far as it follows `AGENTS.md`.
 
@@ -59,7 +59,8 @@ Run `openguildkit check` in CI: it fails when the block no longer matches the pr
 
 ### Your orchestrator, OpenGuildKit's boards
 
-Leave the skill out and drive the task from your own code: each step is a command that reads and prints JSON.
+Leave the skill out and drive the task from your own code: each step is one command.
+The answers and the board entries go in as JSON files; the questions and the progress come out as JSON, each brief as Markdown for an agent.
 
 ```bash
 openguildkit task new "Show the status of support requests" --id request-status
@@ -100,4 +101,4 @@ In `enforce` it exits with 2 and prints the reason on standard error when no app
 ### Your own rules
 
 Add packs and boards of your own in `.openguildkit/catalog/` ([catalog format](catalog-format.md)), or pin your organization's catalog, read from a local Git copy at the commit a person chose ([organization catalog](catalog-format/organization-catalog.md)).
-They pass the same validation as the bundled records and cannot reuse a bundled ID.
+They pass the same validation as the bundled records, and a pack cannot take the ID of a bundled pack; a board of yours with the ID of a bundled board completes it.
