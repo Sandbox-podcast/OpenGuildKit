@@ -6,6 +6,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
+- `host scan` warns, in an initialized project, about each MCP server of its settings whose instructions file is missing or incomplete (`mcp-without-instructions`, in the text, JSON and SARIF output), with the `tools instructions` command to type; a mock that `tools apply` connected needs none (#590)
 
 ## 0.18.0
 

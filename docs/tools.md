@@ -352,6 +352,7 @@ A file over 32 KB, a section the table does not name, or what looks like a crede
 A mock needs none: it serves synthetic data.
 `tools instructions` also lists the servers written by hand in the project's MCP settings (`.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json`) and the instructions files of servers not set up yet.
 Its JSON gives, per server, `connection` (`live`, `mock`, `by-hand` or `none`), `state` (`ready`, `incomplete` or `missing`), `required` and `usable`.
+In an initialized project, `host scan` reports each server of these settings that is not usable as a warning, `mcp-without-instructions`, in its text, JSON and SARIF output, with the command to type ([host scan](host-scan.md#mcp-servers)).
 
 The managed block of `AGENTS.md` tells the agent to run `openguildkit tools instructions SERVER` before it calls a server, to keep to it, to leave alone a server it says not to call, and to write the instructions with the person before connecting a new server.
 Each board's brief repeats it next to the connected tools.

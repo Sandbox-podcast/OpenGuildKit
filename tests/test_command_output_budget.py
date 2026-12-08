@@ -262,9 +262,10 @@ EXCEPTIONS = {
     "brains --json": (192_000, "Every brain with its lenses and knowledge; `brains` lists them in 2 KB."),
     "brains --id security": (20_000, "One brain in full, which is what the option asks for: its lenses with their "
                                      "checks, and the knowledge attached."),
-    "host scan --json": (36_000, "The whole inventory and every finding of a repository with 12 agent tools, 30 MCP servers "
-                                 "and 77 findings, for a program to read; `host scan` prints 3 KB of it. It grows with "
-                                 "the findings, up to 25 of a code for each file."),
+    "host scan --json": (46_000, "The whole inventory and every finding of a repository with 12 agent tools, 30 MCP servers "
+                                 "and 107 findings, for a program to read; `host scan` prints 3 KB of it. It grows with "
+                                 "the findings, up to 25 of a code for each file, and one per server without "
+                                 "instructions (#590)."),
     "init --questions": (66_000, "The whole questionnaire as JSON, each choice with its label and help, for an agent "
                                  "that answers for a person."),
     "tools list": (13_000, "One line per tool of the registry (161 on 25 November 2026), so it grows with each tool "
