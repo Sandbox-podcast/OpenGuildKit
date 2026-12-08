@@ -652,6 +652,16 @@ The register holds the message of each code as the code writes it and the tests 
 - `read_manifest`: OGK-TOOLS-032, OGK-TOOLS-033
 - `remove_connections`: OGK-TOOLS-037
 
+### tool_instructions.py
+
+- `_resolve`: OGK-TOOLS-043
+- `_sections_file`: OGK-TOOLS-047
+- `_usage`: OGK-TOOLS-044
+- `check_live_instructions`: OGK-TOOLS-038
+- `instructions_path`: OGK-TOOLS-042
+- `run_instructions`: OGK-TOOLS-039
+- `write_instructions`: OGK-TOOLS-040, OGK-TOOLS-041, OGK-TOOLS-045, OGK-TOOLS-046
+
 ### tool_registry.py
 
 - `_catalog_line`: OGK-CATALOG-071

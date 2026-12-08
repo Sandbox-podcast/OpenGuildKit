@@ -168,6 +168,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks_status.py` | The next step of a task and the command that takes it, what its status refuses, and the line of the task list, kept while nothing it was built from changed. |
 | `terminal.py` | Tells whether standard input is a terminal a person types in (on Windows a console, not the NUL device), and sets up the output streams and the error line of a command. |
 | `tool_connections.py` | Writes the MCP servers a person accepted into each host's configuration, removes them, and reports which are connected. |
+| `tool_instructions.py` | The instructions file of each MCP server: what the agent may do there, what it never does and what it asks the person first; `tools instructions` lists, shows and writes them, and `tools apply` refuses a live server without them. |
 | `tool_registry.py` | Loads the tool registry and the project's own tools, and checks each tool and MCP server it declares. |
 | `tools.py` | The tools of a company's stack: matches them to a project, plans the MCP servers to connect and checks the evidence agents cite from them. |
 | `tools_cli.py` | The `tools` commands: browse the registry, plan and apply MCP connections, call and serve mocks. |

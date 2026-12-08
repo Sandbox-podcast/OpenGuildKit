@@ -1,0 +1,111 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { McpInstructions } from '@/project/views/McpInstructions';
+import type { McpServer } from '@/project/types';
+import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
+
+afterEach(cleanup);
+
+const server = (key: string, extra: Partial<McpServer>): McpServer => ({
+  key,
+  connection: 'live',
+  required: true,
+  usable: false,
+  hosts: ['claude-code'],
+  covers: [],
+  files: [],
+  path: `.openguildkit/mcp/${key}.md`,
+  state: 'missing',
+  problems: [],
+  purpose: '',
+  allowed: [],
+  forbidden: [],
+  ask_first: [],
+  notes: '',
+  ...extra,
+});
+const rovo = server('atlassian-rovo', {
+  covers: ['jira', 'confluence'],
+  state: 'ready',
+  usable: true,
+  purpose: 'Citer les tickets SUP.',
+  allowed: ['Lire les tickets du projet SUP'],
+  forbidden: ['Supprimer un ticket'],
+});
+const ours = server('ours', { connection: 'by-hand', files: ['.mcp.json'] });
+const slack = server('slack', { connection: 'mock', required: false, usable: true, covers: ['slack'] });
+const started = server('sentry-remote', {
+  state: 'incomplete',
+  purpose: '[to fill] Why the team connects this server.',
+  allowed: ['[to fill] What the agent may do there.'],
+  forbidden: ['[to fill] What the agent never does there.'],
+  problems: ['The section Purpose still holds [to fill].'],
+});
+
+describe('Consignes MCP', () => {
+  /** Issue #572: the vault lists each server with the state of its instructions, and names those the agent leaves alone. */
+  it('lists every server and warns about those without complete instructions', async () => {
+    await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [rovo, ours, slack] },
+      'tools instructions atlassian-rovo': rovo,
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(container.textContent).toContain('L’agent ne les appelle pas : ours.');
+    expect(container.textContent).toContain('Absentes (facultatives)');
+    await click(container.querySelectorAll<HTMLButtonElement>('tbody button')[0]!);
+    await wait(10);
+    expect(document.body.textContent).toContain('Lire les tickets du projet SUP');
+    expect(document.body.textContent).toContain('Supprimer un ticket');
+  });
+
+  /** Issue #572: the page writes the sections through tools instructions --file, never the file itself. */
+  it('edits a starting file and sends the sections as JSON', async () => {
+    let sentSections: unknown = null;
+    const api = await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [started] },
+      'tools instructions sentry-remote --json': started,
+      'tools instructions sentry-remote --file': (_: string[], uploads: Record<string, string>) => {
+        sentSections = JSON.parse(uploads['consignes.json']!);
+        return { ...started, state: 'ready' };
+      },
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    await click(button(container, 'Ouvrir'));
+    await wait(10);
+    await click(button(document.body, 'Modifier'));
+    expect(field(document.body, 'Objet').value).toBe('');
+    await type(field(document.body, 'Objet'), 'Lire les erreurs.');
+    await type(field(document.body, 'Autorisé'), 'Lire les issues\n\nChercher une erreur');
+    await type(field(document.body, 'Interdit'), 'Résoudre une issue');
+    await click(button(document.body, 'Enregistrer'));
+    await wait(10);
+    expect(api.sent('tools instructions sentry-remote --file')).toEqual(['tools instructions sentry-remote --file @upload:consignes.json']);
+    expect(sentSections).toEqual({
+      purpose: 'Lire les erreurs.',
+      allowed: ['Lire les issues', 'Chercher une erreur'],
+      forbidden: ['Résoudre une issue'],
+      ask_first: [],
+      notes: '',
+    });
+  });
+
+  /** Issue #572: a new server starts from the file tools instructions --init writes. */
+  it('starts the file of a new server from a tool name', async () => {
+    const api = await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [] },
+      'tools instructions jira --init --json': { ...started, key: 'atlassian-rovo' },
+      'tools instructions atlassian-rovo --json': { ...started, key: 'atlassian-rovo' },
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    expect(container.textContent).toContain('Aucun serveur MCP dans ce projet');
+    await type(field(container, 'Outil ou serveur'), 'jira');
+    await click(button(container, 'Créer le modèle'));
+    await wait(10);
+    expect(api.sent('tools instructions jira')).toEqual(['tools instructions jira --init --json']);
+    expect(document.body.textContent).toContain('Consignes de atlassian-rovo');
+  });
+});

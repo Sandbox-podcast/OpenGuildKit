@@ -18,7 +18,7 @@ from openguildkit.cli import main
 from openguildkit.tool_connections import check_settings
 from openguildkit.tool_registry import _validate_tool, load_tools
 from openguildkit.tools import NOT_RECORDED, plan_connections
-from tests.support import run_cli
+from tests.support import run_cli, write_mcp_instructions
 
 # A local server as a publisher documents it, before the checks below change one field.
 LOCAL = {
@@ -148,6 +148,7 @@ class StandInCommandTests(unittest.TestCase):
             refused = run_cli(root, "tools", "apply", "lens", "--yes", expect=1)
             self.assertIn("lens: provide cli_path", refused.stderr)
             self.assertFalse((root / ".mcp.json").exists())
+            write_mcp_instructions(root, "lens-mcp-server")
             run_cli(root, "tools", "apply", "lens", "--yes", "--set", "lens.cli_path=/opt/example/lens-cli")
             entry = json.loads((root / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["lens-mcp-server"]
             self.assertEqual(entry["command"], "/opt/example/lens-cli")

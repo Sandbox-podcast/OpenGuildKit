@@ -82,6 +82,16 @@ class CapturedCli:
     cli = run_cli
 
 
+def write_mcp_instructions(project, *servers: str) -> None:
+    """Complete instructions for each server, so that tools apply connects it as a live server (#572)."""
+    for server in servers:
+        path = Path(project) / ".openguildkit" / "mcp" / f"{server}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"# Instructions for the MCP server {server}\n\n## Purpose\n\nRead what the reviews cite.\n\n"
+                        "## Allowed\n\n- Search and read records.\n\n## Forbidden\n\n- Create, change or delete a record.\n",
+                        encoding="utf-8")
+
+
 def registry_days_on_the_real_clock(test) -> None:
     """Check the days the bundled tool registry was read (verified, pin_read) on the real clock while the test stops
     the clock at the day of an upgrade fixture: a registry read after that day is not in the future (#489)."""
