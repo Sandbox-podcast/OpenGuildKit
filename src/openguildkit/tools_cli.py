@@ -85,12 +85,12 @@ def add_parser(commands) -> None:
             command.add_argument("--yes", action="store_true",
                                  help="Write live servers without asking: the team reviewed the plan.")
     instructions = actions.add_parser(
-        "instructions", help="What the agent may do on each MCP server, never does and asks first.")
-    instructions.add_argument("server", nargs="?", metavar="SERVER", help="Server, TOOL or TOOL/SERVER; omit it for all.")
+        "instructions", help="The rules the agent keeps on each MCP server.")
+    instructions.add_argument("server", nargs="?", metavar="SERVER", help="Server, TOOL or TOOL/SERVER; all if omitted.")
     instructions.add_argument("--init", action="store_true", help="Write a file to fill in.")
     instructions.add_argument("--file", type=Path, metavar="FILE",
-                              help="Write them from a JSON object of sections.")
-    instructions.add_argument("--accept", action="store_true", help="Accept changed ones, at a terminal.")
+                              help="Write them from a JSON object.")
+    instructions.add_argument("--accept", action="store_true", help="Accept a change, at a terminal.")
     instructions.add_argument("--json", action="store_true", help="Print the result as JSON.")
     status = actions.add_parser("status", help="Show the recorded connections and what is missing on this workstation.")
     status.add_argument("--json", action="store_true", help="Print the status as JSON.")

@@ -217,12 +217,12 @@ Write the accepted MCP servers to the host's project configuration.
 
 ### tools instructions
 
-What the agent may do on each MCP server, never does and asks first.
+The rules the agent keeps on each MCP server.
 
-- `[SERVER]`: Server, TOOL or TOOL/SERVER; omit it for all.
+- `[SERVER]`: Server, TOOL or TOOL/SERVER; all if omitted.
 - `--init`: Write a file to fill in.
-- `--file FILE`: Write them from a JSON object of sections.
-- `--accept`: Accept changed ones, at a terminal.
+- `--file FILE`: Write them from a JSON object.
+- `--accept`: Accept a change, at a terminal.
 - `--json`: Print the result as JSON.
 
 ### tools status
