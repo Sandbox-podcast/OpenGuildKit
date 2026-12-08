@@ -6,6 +6,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
+- Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
+- Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 
 ## 0.18.0
 
