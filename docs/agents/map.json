@@ -311,7 +311,7 @@
     {"command": "task respond", "function": "run_respond", "module": "src/openguildkit/tasks_consult_cli.py", "line": 216},
     {"command": "task decide", "function": "run_decide", "module": "src/openguildkit/tasks_decide_cli.py", "line": 93},
     {"command": "task revoke", "function": "run_revoke", "module": "src/openguildkit/tasks_decide_cli.py", "line": 55},
-    {"command": "task handoff", "function": "run_handoff", "module": "src/openguildkit/tasks_close_cli.py", "line": 439},
+    {"command": "task handoff", "function": "run_handoff", "module": "src/openguildkit/tasks_close_cli.py", "line": 440},
     {"command": "task decision-payload", "function": "run_decision_payload", "module": "src/openguildkit/tasks_decide_cli.py", "line": 255},
     {"command": "task show", "function": "run_show", "module": "src/openguildkit/tasks_list_cli.py", "line": 307},
     {"command": "task checks", "function": "run_checks", "module": "src/openguildkit/tasks_close_cli.py", "line": 264},
@@ -322,6 +322,6 @@
     {"command": "task alerts", "function": "run_alerts", "module": "src/openguildkit/tasks_decide_cli.py", "line": 247},
     {"command": "task export", "function": "run_export", "module": "src/openguildkit/tasks_close_cli.py", "line": 414},
     {"command": "task authorize", "function": "run_authorize", "module": "src/openguildkit/tasks_decide_cli.py", "line": 281},
-    {"command": "task diff-review", "function": "run_diff_review", "module": "src/openguildkit/tasks_close_cli.py", "line": 477}
+    {"command": "task diff-review", "function": "run_diff_review", "module": "src/openguildkit/tasks_close_cli.py", "line": 478}
   ]
 }

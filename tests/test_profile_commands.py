@@ -317,6 +317,14 @@ class ProfileCommandTests(unittest.TestCase):
         announced = output.index(f"This change voids the approval of {TASK}")
         self.assertLess(announced, output.index("Profile changed: add check"))
 
+    def test_a_neutral_change_does_not_announce_an_already_void_approval(self):
+        """Issue #586: a profile change claims to void an approval that already stopped holding."""
+        self.approved_task()
+        self.run_cli("profile", "add", "check", "python -m compileall -q .", "--by", "Sam", "--reason", "Syntax")
+        output, error = self.run_cli("profile", "add", "convention", "Use clear commit messages.",
+                                     "--by", "Sam", "--reason", "Team practice")
+        self.assertNotIn("voids the approval", output + error)
+
     def test_a_new_tool_or_convention_announces_no_voided_approval(self):
         self.approved_task()
         for words in (("add", "tool", "jira"), ("add", "convention", "Write commit messages in English.")):

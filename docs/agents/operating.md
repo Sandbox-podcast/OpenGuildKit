@@ -13,7 +13,7 @@ Run these from a clean checkout of your branch. Each one has failed a pull reque
 | `python scripts/lint_ratchet.py` | Ruff and mypy never get worse: a count may go down, never up. It refuses other tool versions than `pyproject.toml` names. |
 | `python scripts/build_map.py --check` | The module map. Regenerate it with `python scripts/build_map.py` after you add a file **or edit a module above a command's function**: the map keeps each command's line number, and a shifted line fails CI. |
 | `python scripts/build_errors.py --check` | The error codes. Every error a person reads starts with `OpenGuildKit [OGK-AREA-NNN]`, raised from one place and cited by a test. |
-| `python scripts/cli_reference.py --check`, `python scripts/build_compliance.py` | `docs/cli.md` (under 40 KB) and `docs/compliance.md` follow the parser and `registry/controls.json`. |
+| `python scripts/cli_reference.py --check`, `python scripts/build_compliance.py` | The CLI reference in `docs/cli.md` and `docs/cli/` (under 40 KB per page) and `docs/compliance.md` follow the parser and `registry/controls.json`. |
 | `cd web && npm run check` | The web interface: types, tests, lint, unused exports, the style ratchet, format, build and bundle. Delete `web/dist` and `src/openguildkit/web_dist` afterwards. |
 | `python scripts/check_pr_text.py`, `check_oracle.py`, `check_fix_trace.py` | The `conventions` job: the text of the pull request and its commits, the assertions a change removes, and the test and ledger line of a bug it closes. |
 

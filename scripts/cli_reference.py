@@ -1,6 +1,6 @@
-"""Write docs/cli.md: every command of the CLI with its options and their help, read from its parser.
+"""Write the CLI reference: every command of the CLI with its options and their help, read from its parser.
 
-Run `python scripts/cli_reference.py` after adding or changing a command or an option, or `--check` to fail when the
+Run `python scripts/cli_reference.py` after adding or changing a command or an option, or `--check` to fail when a
 page is out of date. The script reads only the parser and opens no network.
 """
 
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from openguildkit.cli import command_parser  # noqa: E402 INTENTIONAL(#499): runs from a checkout, after sys.path is set above
-from openguildkit.completion_cli import reference  # noqa: E402 INTENTIONAL(#499): runs from a checkout, after sys.path is set above
+from openguildkit.completion_cli import reference_pages  # noqa: E402 INTENTIONAL(#499): runs from a checkout, after sys.path is set above
 
 OUTPUT = ROOT / "docs" / "cli.md"
 
@@ -20,15 +20,20 @@ OUTPUT = ROOT / "docs" / "cli.md"
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Fail when the page is out of date instead of writing it.")
-    parser.add_argument("--page", type=Path, default=OUTPUT, help="The page to write or compare (default docs/cli.md).")
+    parser.add_argument("--page", type=Path, default=OUTPUT, help="The index path, with command pages in its sibling cli folder.")
     args = parser.parse_args(argv)
-    text = reference(command_parser())
+    pages = reference_pages(command_parser())
+    index = pages.pop("cli.md")
+    outputs = {args.page: index, **{args.page.parent / name: text for name, text in pages.items()}}
     if args.check:
-        if not args.page.is_file() or args.page.read_text(encoding="utf-8") != text:
-            print(f"{args.page} is out of date: run python scripts/cli_reference.py", file=sys.stderr)
-            return 1
-        return 0
-    args.page.write_text(text, encoding="utf-8")
+        stale = [page for page, text in outputs.items()
+                 if not page.is_file() or page.read_text(encoding="utf-8") != text]
+        for page in stale:
+            print(f"{page} is out of date: run python scripts/cli_reference.py", file=sys.stderr)
+        return int(bool(stale))
+    for page, text in outputs.items():
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(text, encoding="utf-8")
     return 0
 
 

@@ -4,6 +4,9 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Write only the decision record to standard output when task export targets /dev/stdout (#585)
+- Announce only the approvals newly voided by a profile change (#586)
+- Generate a CLI reference index and a separate page for each command (#591)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
 
 ## 0.18.0

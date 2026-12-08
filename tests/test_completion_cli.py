@@ -90,11 +90,11 @@ class ScriptTests(unittest.TestCase):
 class ReferenceTests(unittest.TestCase):
     def test_the_page_lists_every_command_and_every_option_with_its_help(self):
         """Issue #499: nothing listed the 94 commands and 361 options; 8 options were written in no page."""
-        text = PAGE.read_text(encoding="utf-8")
         for path, parser in walk(command_parser()):
             if not path:
                 continue
             with self.subTest(command=" ".join(path)):
+                text = (PAGE.parent / "cli" / f"{path[0]}.md").read_text(encoding="utf-8")
                 heading = f"{'#' * (len(path) + 1)} {' '.join(path)}\n"
                 self.assertIn(heading, text)
                 section = text.partition(heading)[2].split("\n#", 1)[0]
@@ -114,6 +114,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn("`--fast FAST`: Do not stop.", after)
 
     def test_the_page_is_current_and_a_stale_one_fails(self):
+        """Issue #591: the generated reference outgrew a single page."""
         def run(page: Path) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, "-I", str(SCRIPT), "--check", "--page", str(page)],
                                   capture_output=True, text=True, check=False)
@@ -121,10 +122,14 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(run(PAGE).returncode, 0, run(PAGE).stderr)
         with tempfile.TemporaryDirectory(prefix="ogk-page-") as folder:
             stale = Path(folder) / "cli.md"
-            stale.write_text(PAGE.read_text(encoding="utf-8").replace("`--json`", "`--jsn`", 1), encoding="utf-8")
+            shutil.copyfile(PAGE, stale)
+            shutil.copytree(PAGE.parent / "cli", stale.parent / "cli")
+            self.assertEqual(run(stale).returncode, 0)
+            command = stale.parent / "cli" / "task.md"
+            command.write_text(command.read_text(encoding="utf-8") + "\n", encoding="utf-8")
             failed = run(stale)
             self.assertEqual(failed.returncode, 1)
-            self.assertIn("out of date", failed.stderr)
+            self.assertIn(f"{command} is out of date", failed.stderr)
 
 
 if __name__ == "__main__":
