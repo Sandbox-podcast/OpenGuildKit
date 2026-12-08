@@ -23,7 +23,7 @@ from .decisions import DECISIONS_DIR, base_commit, revisions_outside_history
 from .errors import InternalError, OgkError
 from .lock import LOCK_FILE, apply_lock, read_lock
 from .org_catalog import organization_in
-from .project import STATE_DIR, load_profile, project_root, restricted_paths, state_path
+from .project import STATE_DIR, load_profile, project_root, restricted_paths, state_path, worktree_note
 from .records import Catalog, Profile, Task
 from .startup import MODES as MODES  # The modes, named here for the callers of the guard.
 from .startup import UNKNOWN_MODE, declared_mode
@@ -252,11 +252,11 @@ def approval_text(item: dict) -> str:
 
 
 def hook_answer(event: str, mode: str, outcome: str, detail: str = "", dialect: str = "claude",
-                note: str = SCOPE_NOTE) -> tuple[int, str, str]:
+                note: str = SCOPE_NOTE, extra: str = "") -> tuple[int, str, str]:
     """The exit code, stdout and stderr for a hook, built from the mode and the outcome so words and code agree.
 
     Only enforce refuses an edit (exit code 2, reason on stderr: the refusal of Claude Code, Codex and Gemini CLI);
-    observe lets it through and says it is flagged.
+    observe lets it through and says it is flagged. extra follows the words of an uncovered request or edit.
     """
     if outcome not in HOOK_OUTCOMES:
         raise InternalError(f"Unknown guard outcome {outcome!r}: one of {', '.join(HOOK_OUTCOMES)}.")
@@ -272,7 +272,7 @@ def hook_answer(event: str, mode: str, outcome: str, detail: str = "", dialect: 
         return 0, _context(event, f"OpenGuildKit: approved work in progress: {detail}. {note}", dialect), ""
     if event == "prompt":
         if outcome != "unchecked":
-            return 0, _context(event, NO_TASK, dialect), ""
+            return 0, _context(event, f"{NO_TASK} {extra}".strip(), dialect), ""
         edits = "refused" if refuse else "flagged, not blocked,"
         return 0, _context(event, f"OpenGuildKit: the guard could not run ({detail}). Tell the person; "
                                   f"file edits are {edits} until it is fixed.", dialect), ""
@@ -294,6 +294,7 @@ def hook_answer(event: str, mode: str, outcome: str, detail: str = "", dialect: 
         advice = NO_TASK.removeprefix("OpenGuildKit: ")
         message = (f"{NO_TASK} {verdict} for: {detail}." if refuse
                    else f"OpenGuildKit: {verdict}: {detail}. {advice[0].upper()}{advice[1:]}")
+        message = f"{message} {extra}".strip()
     else:
         message = f"OpenGuildKit: the guard could not check this edit ({detail}). {verdict}: fix the cause or ask the person."
     if refuse:
@@ -314,7 +315,7 @@ def guard_hook(event: str, root: Path, state: Path, profile: Profile, catalog: C
     approvals = covering_approvals(root, state, profile, catalog)
     if event == "prompt":
         return hook_answer(event, mode, "covered" if approvals else "uncovered", _describe(approvals), dialect,
-                           scope_note(approvals))
+                           scope_note(approvals), "" if approvals else worktree_note(state))
     inside = [relative for relative in (_project_relative(root, path) for path in edited_paths(hook_input)) if relative]
     if freeze and inside:  # Whatever the mode and the approvals: the person lifts the freeze.
         return 2, "", f"OpenGuildKit: Edit refused: {incident.frozen_text(freeze)}. {incident.LIFT}"
@@ -332,7 +333,7 @@ def guard_hook(event: str, root: Path, state: Path, profile: Profile, catalog: C
     if protected:
         return hook_answer(event, mode, "protected", ", ".join(protected), dialect)
     if work and not approvals:
-        return hook_answer(event, mode, "uncovered", ", ".join(work), dialect)
+        return hook_answer(event, mode, "uncovered", ", ".join(work), dialect, extra=worktree_note(state))
     if work:
         # A task of the full path covers every edit; a short-lane task, only the files its paths and the profile name.
         light = profile.get("light_paths") or []

@@ -36,8 +36,8 @@ An answer to a Sillage decision request (`request_decision`) or to a permission 
 
 ## Worktrees
 
-Sillage can start a session in a worktree of its own. OpenGuildKit keeps the task records in `.openguildkit/tasks/`, which Git ignores, so a worktree does not see the tasks of the repository folder, nor the reverse ([#574](https://github.com/Sandbox-podcast/OpenGuildKit/issues/574)).
-Until that changes, run a task from `task new` to `task export` in one checkout, and type each decision with `--project` set to that checkout:
+Sillage can start a session in a worktree of its own. OpenGuildKit keeps the task records in `.openguildkit/tasks/`, which Git ignores, so a worktree does not see the tasks of the repository folder, nor the reverse. In a linked worktree, `task list`, a task ID that is not found and the guard's refusal name the repository folder and how many task records it holds ([#574](https://github.com/Sandbox-podcast/OpenGuildKit/issues/574)).
+Run a task from `task new` to `task export` in one checkout, and type each decision with `--project` set to that checkout:
 
 ```bash
 openguildkit --project /absolute/path/to/the/worktree task decide ID --approve --by CM
