@@ -97,7 +97,7 @@
         {
           "file": "src/openguildkit/guard.py",
           "symbol": "guard_hook",
-          "line": 304
+          "line": 305
         },
         {
           "file": "src/openguildkit/hosts.py",
@@ -408,7 +408,7 @@
         {
           "file": "src/openguildkit/project.py",
           "symbol": "_changes",
-          "line": 251
+          "line": 284
         }
       ],
       "in_dossier": [

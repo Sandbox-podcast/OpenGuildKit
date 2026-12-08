@@ -1,4 +1,5 @@
 import json
+import subprocess
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -89,6 +90,36 @@ class TaskListTests(CapturedCli, unittest.TestCase):
         self.assertEqual(shared["decision"]["by"], "Camille Martin")
         self.assertNotIn("review", shared)
         self.assertNotIn("open_questions", json.dumps(shared))
+
+    def test_issue_574_a_linked_worktree_names_the_repository_folder_that_holds_the_tasks(self):
+        """Issue #574: a task opened in the repository folder was unknown in a linked worktree, with no word why."""
+        repository, worktree = self.root / "repository", self.root / "session"
+        repository.mkdir()
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(repository), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                           check=True, capture_output=True)
+
+        git("init", "-q", "-b", "main")
+        write_json(self.root / "enforce.json", {**json.loads((EXAMPLE / "profile.json").read_text()), "guard": "enforce"})
+        run_cli(repository, "init", "--answers", self.root / "enforce.json")
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        run_cli(repository, "task", "new", "--file", EXAMPLE / "brief.md", "--id", "request-status")
+        git("worktree", "add", "-q", "-b", "session", str(worktree))
+        folder = repository.resolve().as_posix()
+        unknown = run_cli(worktree, "task", "show", "request-status", expect=1).stderr
+        self.assertIn("linked Git worktree", unknown)
+        self.assertIn(f"openguildkit --project {folder} before the subcommand", unknown)
+        self.assertIn(f"the task records of the repository folder {folder} (1) are not visible here",
+                      run_cli(worktree, "task", "list").stdout)
+        edit = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Edit",
+                           "tool_input": {"file_path": str(worktree / "app.py")}})
+        self.assertIn(folder, run_cli(worktree, "guard", "--hook", "pre-edit", stdin=edit, expect=2).stderr)
+        # The repository folder itself says nothing of a worktree.
+        self.assertNotIn("worktree", run_cli(repository, "task", "list").stdout)
+        self.assertNotIn("worktree", run_cli(repository, "guard", "--hook", "pre-edit", stdin=edit.replace(
+            json.dumps(str(worktree))[1:-1], json.dumps(str(repository))[1:-1]), expect=2).stderr)
 
 
 if __name__ == "__main__":

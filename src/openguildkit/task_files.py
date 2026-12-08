@@ -17,6 +17,7 @@ from typing import cast
 
 from . import task_index
 from .errors import OgkError
+from .project import main_checkout_state
 from .records import Task, as_dict
 from .storage import file_signature, read_json
 from .tasks_record import task_record_problem
@@ -39,7 +40,14 @@ def task_path(state: Path, task_id: str) -> Path:
 
 
 def _unknown_task(state: Path, task_id: str) -> str:
-    """The error for a task ID with no record, with the closest existing ID when one is near."""
+    """The error for a task ID with no record, with the closest existing ID when one is near, or the repository folder
+    that holds it when this checkout is a linked worktree."""
+    main = main_checkout_state(state)
+    if main and (main / "tasks" / f"{task_id}.json").is_file():
+        folder = main.parent.as_posix()
+        return (f"Unknown task: {task_id} in this checkout, a linked Git worktree. Its record is in the repository folder "
+                f"{folder}, because task records stay in the checkout where task new ran: run its commands there, or "
+                f"with openguildkit --project {folder} before the subcommand.")
     known = sorted(path.stem for path in (state / "tasks").glob("*.json")) if (state / "tasks").is_dir() else []
     close = difflib.get_close_matches(task_id, known, n=1)
     hint = f"Did you mean {close[0]}? " if close else ""
