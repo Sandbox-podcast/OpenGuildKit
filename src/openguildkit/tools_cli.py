@@ -28,7 +28,15 @@ from .tool_connections import (
     read_manifest,
     remove_connections,
 )
-from .tool_instructions import check_live_instructions, instructions_line, plan_instructions, run_instructions
+from .tool_instructions import (
+    CHANGED,
+    accepted_digests,
+    check_live_instructions,
+    connection_states,
+    instructions_line,
+    plan_instructions,
+    run_instructions,
+)
 from .tool_registry import CATEGORIES, PROJECT_ORIGIN, PROJECT_TOOLS, check_tool_links, load_tools
 from .tools import (
     SCENARIO,
@@ -82,6 +90,7 @@ def add_parser(commands) -> None:
     instructions.add_argument("--init", action="store_true", help="Write a file to fill in.")
     instructions.add_argument("--file", type=Path, metavar="FILE",
                               help="Write them from a JSON object of sections.")
+    instructions.add_argument("--accept", action="store_true", help="Accept changed ones, at a terminal.")
     instructions.add_argument("--json", action="store_true", help="Print the result as JSON.")
     status = actions.add_parser("status", help="Show the recorded connections and what is missing on this workstation.")
     status.add_argument("--json", action="store_true", help="Print the status as JSON.")
@@ -423,6 +432,10 @@ def _recommend(args, root: Path, state: Path, tools: dict, mocks: set, profile: 
 def _status(args, root: Path, state: Path) -> int:
     """tools status: each recorded connection and whether it holds."""
     status = connection_status(root, state)
+    instructions = connection_states(state)
+    for item in status:
+        if item["mode"] == "live" and "reason" not in item and item["key"] in instructions:
+            item["instructions"] = instructions[item["key"]]
     if args.json:
         print_json(status)
         return 0
@@ -433,6 +446,11 @@ def _status(args, root: Path, state: Path) -> int:
         state_text = "configured" if item["configured"] else ("changed by hand" if item["changed"] else "missing from the host file")
         missing = f"; not set here: {', '.join(item['missing_env'])}" if item["missing_env"] else ""
         print(f"{item['key']:<24} {item['host']:<12} {item['mode']:<5} {state_text} ({', '.join(item['covers'])}){missing}")
+        if item.get("instructions") == CHANGED:
+            print(f"    Instructions changed since a person accepted them: ask the person before calling {item['key']}; "
+                  f"they accept them with openguildkit tools instructions {item['key']} --accept")
+        elif item.get("instructions", "ready") != "ready":
+            print(f"    Instructions {item['instructions']}: openguildkit tools instructions {item['key']} says what to do")
     if not status:
         print("No connection recorded. Start with openguildkit tools recommend.")
     return 0 if all(item["configured"] for item in status if "reason" not in item) else 1
@@ -508,6 +526,7 @@ def _apply(args, root: Path, state: Path, host: str, plan: list, tools: dict) ->
     check_live_instructions(state, plan)
     _confirm_live(plan, args, host, tools)
     with project_lock(state):
+        accepted_digests(state, plan)
         result = apply_connections(root, state, host, plan)
     exit_code = _apply_exit_code(result)
     if args.json:

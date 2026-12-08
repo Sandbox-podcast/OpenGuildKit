@@ -222,6 +222,7 @@ What the agent may do on each MCP server, never does and asks first.
 - `[SERVER]`: Server, TOOL or TOOL/SERVER; omit it for all.
 - `--init`: Write a file to fill in.
 - `--file FILE`: Write them from a JSON object of sections.
+- `--accept`: Accept changed ones, at a terminal.
 - `--json`: Print the result as JSON.
 
 ### tools status

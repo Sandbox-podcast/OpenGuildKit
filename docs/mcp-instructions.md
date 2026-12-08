@@ -1,0 +1,62 @@
+# MCP server instructions
+
+For: an administrator who connects an MCP server, the person who accepts what the agent may do there, and the agent that calls it.
+
+A server reaches company data, and the agent needs to know what it may do there.
+Each MCP server of a project has an instructions file, `.openguildkit/mcp/SERVER.md`, committed with the project and named after the server as the host knows it (`atlassian-rovo`, not `jira`).
+It holds these sections:
+
+| Section | Holds | Required |
+|---|---|---|
+| `## Purpose` | Why the team connects the server | Yes |
+| `## Allowed` | What the agent may do there, one item per line | Yes |
+| `## Forbidden` | What the agent never does there, one item per line | Yes |
+| `## Ask first` | What the agent asks the person before doing, one item per line | No |
+| `## Notes` | Anything else the agent should know | No |
+
+```bash
+openguildkit tools instructions jira --init      # starts .openguildkit/mcp/atlassian-rovo.md
+openguildkit tools instructions atlassian-rovo   # what the agent reads before it calls the server
+openguildkit tools instructions                  # every server of the project and the state of its instructions
+```
+
+`--init` takes a tool, `TOOL/SERVER` or a server name, picks the server `tools plan` would, and writes a file to fill in: each section holds `[to fill]` and an example, under what the registry knows of the server (what it covers, its access, its read-only mode).
+The instructions are complete once Purpose, Allowed and Forbidden say something and no `[to fill]` is left.
+A file over 32 KB, a section the table does not name, or what looks like a credential (the shapes of [Credentials](tools.md#credentials)) keeps them incomplete.
+`--file FILE` writes the file from a JSON object of the same sections (`purpose`, `allowed`, `forbidden`, `ask_first`, `notes`), and refuses instructions that are not complete: the Forge writes them this way.
+
+`tools apply` refuses a live server whose instructions are missing or incomplete, before it asks for a yes, and names the command that starts the file.
+A mock needs none: it serves synthetic data.
+`tools instructions` also lists the servers written by hand in the project's MCP settings (`.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.gemini/settings.json`) and the instructions files of servers not set up yet.
+Its JSON gives, per server, `connection` (`live`, `mock`, `by-hand` or `none`), `state` (`ready`, `changed`, `incomplete` or `missing`), `required` and `usable`.
+
+The managed block of `AGENTS.md` tells the agent to run `openguildkit tools instructions SERVER` before it calls a server, to keep to it, to leave alone a server it says not to call, and to write the instructions with the person before connecting a new server.
+Each board's brief repeats it next to the connected tools.
+These are instructions, not a lock: the host does not refuse a forbidden call.
+Give the account or the token only the permissions the instructions allow.
+
+## A person accepts each change
+
+Anyone who can write the project, the agent included, can edit an instructions file once its server is connected.
+So `tools apply` records, with each live connection in `.openguildkit/tools.json`, the SHA-256 of the instructions file it connected the server with.
+Line endings are read as `\n`, so a Windows checkout gives the same digest.
+
+When the file no longer matches, its state is `changed`: in `tools instructions`, in its JSON, in `tools plan` and in `tools status`, whose JSON gives `instructions` for each live connection.
+`openguildkit tools instructions SERVER` then still prints the sections, and tells the agent to ask the person before it calls the server.
+
+```bash
+openguildkit tools instructions atlassian-rovo --accept   # at the person's own terminal
+```
+
+`--accept` prints the file's sections, asks the person to type the server's name, and records the digest of what they read with each live connection of the server.
+Without a terminal it is refused (`OGK-TOOLS-048`), as `task decide` is, and the web interface sends it to the terminal.
+It refuses a server that is not connected live (`OGK-TOOLS-049`), instructions that are not complete (`OGK-TOOLS-050`), and a file that changed while the person was reading it (`OGK-TOOLS-051`).
+Running `tools apply` again never accepts a changed file: it keeps the digest a person accepted.
+
+A live connection recorded before the digests existed has none: its instructions read as `changed`, with "No person has accepted this file yet", until a person accepts them once with `--accept`.
+A mock and a server written by hand in the MCP settings have no recorded connection to accept.
+
+## In the web interface
+
+The Forge's Consignes MCP tab lists every server with the state of its instructions, shows them section by section, starts a file and writes it.
+A changed file shows as Modifiées, and its Accepter au terminal button gives the command to type.

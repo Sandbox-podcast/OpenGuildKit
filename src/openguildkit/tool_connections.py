@@ -151,7 +151,8 @@ def apply_connections(root: Path, state: Path, host: str, plan: list[dict]) -> d
         record = {key: item[key] for key in ("key", "tool", "server", "mode", "entry") if key in item}
         record["host"] = host
         record["covers"] = item.get("covers", [item["tool"]])
-        for key in ("settings", "token_env"):
+        # instructions_sha256: the instructions file accepted with a live server (tool_instructions.accepted_digests).
+        for key in ("settings", "token_env", "instructions_sha256"):
             if item.get(key):
                 record[key] = item[key]
         record["env"] = item["needs"]["env"]

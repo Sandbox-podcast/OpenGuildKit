@@ -60,6 +60,33 @@ describe('Consignes MCP', () => {
     expect(document.body.textContent).toContain('Supprimer un ticket');
   });
 
+  /** Issue #589: a file changed since a person accepted it shows as changed, and accepting it goes to the terminal. */
+  it('shows changed instructions and sends their acceptance to the terminal', async () => {
+    const changed: McpServer = {
+      ...rovo,
+      state: 'changed',
+      usable: false,
+      problems: ['The file changed since a person accepted it: they read it and accept it at their terminal.'],
+    };
+    const api = await fakeApi({
+      'tools instructions --json': { folder: '.openguildkit/mcp', servers: [changed] },
+      'tools instructions atlassian-rovo --json': changed,
+      'tools instructions atlassian-rovo --accept': changed,
+    });
+    const { container } = await mount(<McpInstructions />);
+    await wait(10);
+    expect(container.textContent).toContain('Modifiées');
+    expect(container.textContent).toContain('L’agent demande à la personne avant de les appeler : atlassian-rovo.');
+    expect(container.textContent).not.toContain('serveur(s) sans consignes complètes');
+    await click(button(container, 'Ouvrir'));
+    await wait(10);
+    expect(document.body.textContent).toContain('Consignes modifiées depuis leur acceptation');
+    expect(document.body.textContent).toContain('Supprimer un ticket');
+    await click(button(document.body, 'Accepter au terminal'));
+    await wait(10);
+    expect(api.sent('tools instructions atlassian-rovo --accept')).toEqual(['tools instructions atlassian-rovo --accept']);
+  });
+
   /** Issue #572: the page writes the sections through tools instructions --file, never the file itself. */
   it('edits a starting file and sends the sections as JSON', async () => {
     let sentSections: unknown = null;

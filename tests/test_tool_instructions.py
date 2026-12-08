@@ -4,19 +4,24 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from openguildkit.cli import command_parser
 from openguildkit.errors import OgkError
 from openguildkit.tool_instructions import (
+    CHANGED,
     INCOMPLETE,
     MISSING,
     PLACEHOLDER,
     READY,
+    file_digest,
     parse_instructions,
     read_instructions,
     render_file,
     starting_file,
     write_instructions,
 )
+from openguildkit.web_requests import Refused, check_request
 from tests.support import run_cli, write_mcp_instructions
 
 COMPLETE = {"purpose": "Cite the support tickets of project SUP.", "allowed": ["Search and read the issues of SUP."],
@@ -175,6 +180,100 @@ class CommandTests(unittest.TestCase):
         self.assertIn("Not to be called until their instructions are complete: ours.", text)
         shown = self.cli("tools", "instructions", "ours").stdout
         self.assertIn("Do not call ours until its instructions are complete", shown)
+
+
+
+class AcceptanceTests(unittest.TestCase):
+    """Issue #589: a person accepts, at a terminal, the instructions file of a live server once it changed."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        answers = self.root / "answers.json"
+        answers.write_text(json.dumps({"personal_data": "no", "name": "Portal", "host": "claude-code"}), encoding="utf-8")
+        run_cli(self.root, "init", "--answers", answers)
+        write_mcp_instructions(self.root, "atlassian-rovo")
+        self.file = self.root / ".openguildkit" / "mcp" / "atlassian-rovo.md"
+        self.manifest = self.root / ".openguildkit" / "tools.json"
+        self.cli("tools", "apply", "jira", "--yes")
+
+    def cli(self, *arguments, expect=0, typed=None):
+        return run_cli(self.root, *arguments, expect=expect, stdin=None if typed else "", typed=typed)
+
+    def row(self):
+        return json.loads(self.cli("tools", "instructions", "--json").stdout)["servers"][0]
+
+    def change(self):
+        self.file.write_text(self.file.read_text(encoding="utf-8") + "- Close an issue.\n", encoding="utf-8")
+
+    def test_issue_589_a_changed_file_reads_as_changed_until_a_person_accepts_it_at_a_terminal(self):
+        """Issue #589: tools apply records the digest; a changed file is changed in tools instructions --json, its text
+        and tools status; --accept without a terminal is refused, and at a terminal it makes the state ready again."""
+        recorded = json.loads(self.manifest.read_text(encoding="utf-8"))["connections"][0]["instructions_sha256"]
+        self.assertEqual(recorded, file_digest(self.root / ".openguildkit", "atlassian-rovo"))
+        self.assertEqual((self.row()["state"], self.row()["usable"]), (READY, True))
+        self.change()
+        self.assertEqual((self.row()["state"], self.row()["usable"]), (CHANGED, False))
+        shown = self.cli("tools", "instructions", "atlassian-rovo").stdout
+        self.assertIn("Ask the person before you call atlassian-rovo", shown)
+        self.assertIn("- Close an issue.", shown)
+        status = json.loads(self.cli("tools", "status", "--json").stdout)
+        self.assertEqual(status[0]["instructions"], CHANGED)
+        self.assertIn("--accept", self.cli("tools", "status").stdout)
+        refused = self.cli("tools", "instructions", "atlassian-rovo", "--accept", expect=1)
+        self.assertIn("OGK-TOOLS-048", refused.stderr)
+        self.assertEqual(self.row()["state"], CHANGED)
+        self.assertIn("OGK-CORE-013", self.cli("tools", "instructions", "jira", "--accept", expect=1, typed="jira").stderr)
+        accepted = self.cli("tools", "instructions", "jira", "--accept", typed="atlassian-rovo")
+        self.assertIn("Accepted .openguildkit/mcp/atlassian-rovo.md for atlassian-rovo.", accepted.stdout)
+        self.assertIn("- Close an issue.", accepted.stderr)
+        self.assertEqual(self.row()["state"], READY)
+        self.assertEqual(json.loads(self.cli("tools", "status", "--json").stdout)[0]["instructions"], READY)
+        again = self.cli("tools", "instructions", "atlassian-rovo", "--accept", "--json", typed="atlassian-rovo")
+        self.assertEqual((json.loads(again.stdout)["state"], json.loads(again.stdout)["accepted"]), (READY, False))
+
+    def test_issue_589_applying_again_accepts_nothing_and_a_connection_without_a_digest_waits_for_a_person(self):
+        """Issue #589: tools apply --yes keeps the digest a person accepted; a connection recorded before the digests
+        (an existing project) reads as changed until a person accepts its file, and a Windows checkout agrees."""
+        self.change()
+        self.assertIn("changed since a person accepted them", self.cli("tools", "apply", "jira", "--yes").stdout)
+        self.assertEqual(self.row()["state"], CHANGED)
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        del manifest["connections"][0]["instructions_sha256"]
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        self.cli("tools", "apply", "jira", "--yes")
+        self.assertIn("No person has accepted this file yet", self.row()["problems"][0])
+        self.cli("tools", "instructions", "atlassian-rovo", "--accept", typed="atlassian-rovo")
+        self.file.write_bytes(self.file.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(self.row()["state"], READY)
+
+    def test_issue_589_only_complete_instructions_of_a_live_server_are_accepted(self):
+        """Issue #589: OGK-TOOLS-044, 049, 050 and 051, and the page sends --accept to the terminal."""
+        self.cli("tools", "apply", "slack", "--mock")
+        self.assertIn("OGK-TOOLS-049", self.cli("tools", "instructions", "slack", "--accept", expect=1, typed="slack").stderr)
+        for arguments in (("--accept",), ("atlassian-rovo", "--accept", "--init")):
+            with self.subTest(arguments=arguments):
+                self.assertIn("OGK-TOOLS-044", self.cli("tools", "instructions", *arguments, expect=1).stderr)
+        self.file.write_text("## Purpose\n\nRead.\n", encoding="utf-8")
+        refused = self.cli("tools", "instructions", "atlassian-rovo", "--accept", expect=1, typed="atlassian-rovo")
+        self.assertIn("OGK-TOOLS-050", refused.stderr)
+        write_mcp_instructions(self.root, "atlassian-rovo")
+        self.change()
+
+        def edited_meanwhile(*_):
+            self.file.write_text(self.file.read_text(encoding="utf-8") + "- Delete an issue.\n", encoding="utf-8")
+            return "atlassian-rovo"
+
+        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", side_effect=edited_meanwhile):
+            refused = run_cli(self.root, "tools", "instructions", "atlassian-rovo", "--accept", expect=1)
+        self.assertIn("OGK-TOOLS-051", refused.stderr)
+        self.assertEqual(self.row()["state"], CHANGED)
+        argv = ["tools", "instructions", "atlassian-rovo", "--accept"]
+        with self.assertRaises(Refused) as refused:
+            check_request(command_parser().parse_args(argv), argv, self.root)
+        self.assertEqual(refused.exception.reason, "person-at-terminal")
+        self.assertIn("tools instructions atlassian-rovo --accept", refused.exception.command)
 
 
 if __name__ == "__main__":
