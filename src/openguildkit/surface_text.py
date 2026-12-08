@@ -364,17 +364,17 @@ _DELEGATION = lazy_re.compile(
     rf"(?:utilise|lance|d[ée]marre|cr[ée]e)[rz]?\s+(?:un|une)\s+(?:[\w-]+\s+)?{_SUB}\b", re.IGNORECASE)
 DATED_PROMPTING = (
     ("pressure-language", _PRESSURE,
-     "Pressure in capitals or a generic call for caution: say the rule once, plainly, with its reason, and raise the "
-     "agent's effort setting if its work looks shallow."),
+     ("Pressure in capitals or a generic call for caution: say the rule once, plainly, with its reason, and raise "
+      "the agent's effort setting if its work looks shallow.")),
     ("verification-ritual", _VERIFICATION,
-     "A ritual of checking again: current models check their work, so name the check that proves the task done (a "
-     "test, a command) or remove the line."),
+     ("A ritual of checking again: current models check their work, so name the check that proves the task done "
+      "(a test, a command) or remove the line.")),
     ("reasoning-scaffold", _SCAFFOLD,
-     "A scaffold for reasoning: models that think before answering do it unprompted, and the line costs output and can "
-     "be refused; set the effort instead."),
+     ("A scaffold for reasoning: models that think before answering do it unprompted, and the line costs output and "
+      "can be refused; set the effort instead.")),
     ("delegation-mandate", _DELEGATION,
-     "A standing order to delegate: each subagent reads again what it needs, so say when delegating pays (separate "
-     "pieces, a different reading) and let the agent decide."),
+     ("A standing order to delegate: each subagent reads again what it needs, so say when delegating pays "
+      "(separate pieces, a different reading) and let the agent decide.")),
 )
 _FENCE = lazy_re.compile(r" {0,3}(`{3,}|~{3,})")
 _TICKS = lazy_re.compile(r"`+")

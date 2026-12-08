@@ -12,6 +12,10 @@ import unittest
 from pathlib import Path
 
 from openguildkit import surfaces
+from openguildkit.agent_workflow import AGENT_WORKFLOW, RULE_PACKS_NOTE
+from openguildkit.board_brief import READING_RULE
+from openguildkit.consultation import entry_guide
+from openguildkit.guard import NO_TASK
 from openguildkit.project_instructions import BEGIN, END
 from openguildkit.surface_text import dated_prompting
 from tests.support import run_cli
@@ -229,6 +233,14 @@ class ScanTests(unittest.TestCase):
                           ("AGENTS.md", 3, "pressure-language")])
         self.assertEqual(result["findings"], [])
 
+    def test_the_scripts_of_a_skill_are_read_for_findings_and_not_for_advice(self):
+        root = self.project("scripts", {".claude/skills/a/sync.py": "# IMPORTANT: keep in sync with the board.\n",
+                                        ".claude/skills/a/run.sh": "# NEVER run this twice.\n",
+                                        ".claude/skills/a/SKILL.md": "IMPORTANT: keep in sync with the board.\n",
+                                        ".gemini/commands/review.toml": 'prompt = "Think step by step."\n'})
+        advised = sorted(item["path"] for item in surfaces.scan(root)["advice"])
+        self.assertEqual(advised, [".claude/skills/a/SKILL.md", ".gemini/commands/review.toml"])
+
     def test_a_shouting_claude_md_is_advised_and_scans_like_a_clean_one(self):
         """Issue #596: advice never changes the findings, the exit code, --strict or SARIF, so a CI job that runs
         host scan --strict does not start failing."""
@@ -261,6 +273,49 @@ class ScanTests(unittest.TestCase):
         self.assertLess(out.index("Advice on"), out.index("pressure-language"))
         clean = run_cli(self.project("clean", {"AGENTS.md": "Run the tests.\n"}), "host", "scan", expect=0).stdout
         self.assertNotIn("Advice", clean)
+
+
+class ShippedTextTests(unittest.TestCase):
+    """What OpenGuildKit itself gives agents to read stays free of what it advises against in a project."""
+
+    def assertNoAdvice(self, name: str, text: str):
+        found = dated_prompting(name, text)
+        self.assertEqual([(item["line"], item["code"], item["excerpt"]) for item in found], [], name)
+
+    def test_the_skill_the_agents_and_their_installed_copies_get_no_advice(self):
+        files = [*sorted((REPO / "src" / "openguildkit" / "agent_files").rglob("*.md")),
+                 *sorted((REPO / "integrations" / "skills").rglob("*.md")),
+                 *sorted((REPO / "integrations" / "claude-code" / "agents").glob("*.md")),
+                 REPO / "AGENTS.md", *sorted((REPO / "docs" / "agents").glob("*.md"))]
+        self.assertGreater(len(files), 20)
+        for path in files:
+            with self.subTest(path=path.relative_to(REPO).as_posix()):
+                self.assertNoAdvice(path.relative_to(REPO).as_posix(), path.read_text(encoding="utf-8"))
+
+    def test_the_managed_block_the_pass_brief_and_the_hook_messages_get_no_advice(self):
+        texts = {"AGENTS.md workflow": AGENT_WORKFLOW, "rule packs note": RULE_PACKS_NOTE, "reading rule": READING_RULE,
+                 "entry guide": "\n".join(entry_guide()), "prompt hook": NO_TASK}
+        for name, text in texts.items():
+            with self.subTest(text=name):
+                self.assertNoAdvice("brief.md", text)
+
+    def test_the_rules_and_the_boards_of_the_catalog_get_no_advice(self):
+        registry = REPO / "src" / "openguildkit" / "registry"
+        paths = sorted([*(registry / "packs").rglob("*.json"), *(registry / "boards").rglob("*.json")])
+        self.assertGreater(len(paths), 100)
+        for path in paths:
+            strings = []
+            stack = [json.loads(path.read_text(encoding="utf-8"))]
+            while stack:
+                value = stack.pop()
+                if isinstance(value, dict):
+                    stack.extend(value.values())
+                elif isinstance(value, list):
+                    stack.extend(value)
+                elif isinstance(value, str):
+                    strings.append(value)
+            with self.subTest(path=path.relative_to(REPO).as_posix()):
+                self.assertNoAdvice("rules.md", "\n".join(strings))
 
 
 class DocumentationTests(unittest.TestCase):

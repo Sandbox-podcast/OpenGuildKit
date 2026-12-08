@@ -203,7 +203,7 @@ It does not go with `--json`, and it is for `host scan` only.
 
 Some lines of an instruction file were written for models that needed them, and a current model pays for them in output with no gain.
 The scan lists them as advice, apart from the findings: a line to rewrite, not a risk.
-The four codes and their words are those of issue #596, after the article "Unhobbling agent harnesses" (claude.dev, 8 December 2026) and the prompt audit guide of Anthropic; neither was re-read for this page: à vérifier.
+The four codes and their words are those of issue #596, after the article ["Unhobbling agent harnesses"](https://claude.dev/blog/unhobbling-agent-harnesses/) (claude.dev, 8 December 2026) and the prompt audit guide of Anthropic's `claude-api` Skill, both read on 2026-12-08.
 
 | Advice | What the line does | What to write instead |
 |---|---|---|
@@ -220,7 +220,8 @@ What is not read for advice:
 - a fenced code block (```` ``` ```` or `~~~`) and inline code in backticks;
 - the YAML front matter at the top of a file: the `description` of a Skill is routing text and may carry urgency;
 - the block OpenGuildKit manages in `AGENTS.md` and `CLAUDE.md`;
-- the settings and MCP files (`.mcp.json`, `.claude/settings.json` and the others read for `remote-execution` only).
+- the settings and MCP files (`.mcp.json`, `.claude/settings.json` and the others read for `remote-execution` only);
+- the scripts of a Skill or an agent folder (`.py`, `.sh`, `.js`, `.ts` and other code files): a comment there is not an instruction to the agent. Prompts in TOML or YAML, such as the commands of Gemini CLI, are read.
 
 The words are matched narrowly on purpose: a sentence about subagents ("each subagent reads what it needs") or a guide to follow "step by step" is not advised, and another wording passes.
 

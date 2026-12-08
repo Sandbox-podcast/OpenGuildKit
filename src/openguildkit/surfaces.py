@@ -26,7 +26,7 @@ import re
 import tomllib
 from collections.abc import Mapping
 from itertools import islice
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -146,6 +146,12 @@ def _order(item: dict) -> tuple:
     return item["path"] or "", item["line"] or 0, item["code"]
 
 
+# The scripts a Skill or an agent folder holds: a comment there ("# IMPORTANT: keep in sync") is not an instruction to
+# the agent, so they are read for findings and not for advice. Prompts in TOML or YAML (Gemini CLI commands) are read.
+SCRIPT_SUFFIXES = frozenset({".py", ".sh", ".bash", ".zsh", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".rb", ".go", ".rs",
+                             ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".cs", ".php", ".lua", ".pl"})
+
+
 def scan(root: Path) -> dict:
     """Read the instruction files, the settings and the MCP configurations of a project, and return the findings.
 
@@ -169,7 +175,7 @@ def scan(root: Path) -> dict:
         spent += len(text)
         read += 1
         findings += analyse_text(relative, text, config)
-        if not config:
+        if not config and PurePosixPath(relative).suffix.lower() not in SCRIPT_SUFFIXES:
             advice += dated_prompting(relative, text)
     return {"findings": sorted(findings, key=_order), "advice": sorted(advice, key=_order),
             "scanned": {"files": read, "skipped": collector.skipped}}

@@ -522,12 +522,12 @@
         {
           "file": "src/openguildkit/surfaces.py",
           "symbol": "discover",
-          "line": 396
+          "line": 402
         },
         {
           "file": "src/openguildkit/surfaces.py",
           "symbol": "scan",
-          "line": 149
+          "line": 155
         },
         {
           "file": "src/openguildkit/projects_cli.py",
