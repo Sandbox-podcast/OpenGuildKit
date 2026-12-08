@@ -4,6 +4,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Say when a subagent per board pays and when one agent reviews the boards in sequence, instead of asking for a subagent per board (#592)
+- Let a board pass read a file a finding depends on beyond its reading list, with the cost of each read and the same stop verdict (#593)
+- Show how long ago each started pass began in `task progress`, and its `started_at` in `--json` (#594)
+- Let a board report what in the environment kept it from reviewing (`environment_problems`), shown by `task submit`, `task challenge` and `task retro` (#595)
+- `host scan` advises, apart from its findings, on instructions written for older models (`pressure-language`, `verification-ritual`, `reasoning-scaffold`, `delegation-mandate`, in English and French): one line per code in the text and every line under `advice` in `--json`; the findings, the exit code, `--strict` and SARIF do not change (#596)
 - An MCP server's instructions can list `## Forbidden tools` by exact name: `host apply` writes a Claude Code deny rule `mcp__SERVER__TOOL` for each and Codex `disabled_tools`, removes only the rules it added, `host check` controls them and `tools instructions` says which the host refuses (#588)
 - `tools apply` records the SHA-256 of each live server's instructions file; a changed file reads as `changed` in `tools instructions`, `tools status` and the Forge, the agent asks before calling the server, and a person accepts it at a terminal with `tools instructions SERVER --accept` (#589)
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)

@@ -21,7 +21,10 @@ openguildkit task progress ID                         # done, failed, started or
 openguildkit task review ID --summary "Where the boards agree and disagree, and the next step"
 ```
 
+A subagent per board pays when the boards need different reading and the host runs them in parallel; for a small task, or boards that read the same few files, one agent running the passes in sequence reads each file once, since a subagent reads again everything it needs.
+
 `task pass` gives each board, in this order: the task and its answers, with the components it touches and their paths; its own brief (questions, the lenses to fill with their focus, the evidence to inspect, the challenge and decision criteria); how to fill the entry and the entry to return; a reading list of five sources; then the rules of its own packs that concern the task.
+The board starts from that list and opens another file only when a finding depends on it, citing it in its evidence; when what it can read does not settle the review, it returns `insufficient-evidence` and names what is still unread.
 Which packs concern the task is decided as for the results (`relevance.py`): from how each pack reached the project and from the task's answers, not from shared words.
 The pass, the handoff and `task checks` decide rule by rule with the same function (`relevance.judge_rules`): a pass prints only the rules the closing will ask, and a pack in force that a board's packs depend on, such as `incident-notification` for `gdpr`, is printed with them.
 They are printed most specific first (the stack of the components the task names in its answers or in a path of its brief, the other stacks, regulations, the board's methods, then the baseline), as long as the pass stays under 10 KB;
@@ -36,7 +39,9 @@ On a pass whose entry is already submitted, `task pass` only prints it, says so 
 `task submit` refuses an entry whose pass was not started on the current consultation.
 It validates the entry against the template and reports every problem at once, each with its key path (such as `marketing.challenge.verdict`), the value received and the accepted values; an invalid entry is recorded as a failed pass with the reasons, and sending the corrected file again with `task submit` records it.
 A recorded entry prints `done`, then, on standard error, how many passes are left and the command that comes next (`task review --summary` once none is left).
-A pass that was started and never submitted shows as `started`: treat it as interrupted; `task list` names it apart from the passes still to run.
+An entry can carry `environment_problems`, one sentence for each thing in the environment that kept the board from reviewing as its brief intends: a file the brief names is missing, a command fails, an access is refused.
+`task submit` prints them, `task challenge` lists them before the decision and `task retro` keeps them with the closed task, so that the ones that come back show what to fix in the setup.
+A pass that was started and never submitted shows as `started`, with how long ago it started (`started_at` in `--json`): when its agent ended without an entry, treat it as interrupted; `task list` names it apart from the passes still to run.
 Run `task pass` again for that board only; the other boards keep their entries.
 When one agent runs the passes one after the other (`--mode sequential`, the default), the first pass of the consultation prints how to fill an entry and the shapes of an evidence item and a blocker, and each later pass names that first pass instead of printing them again, about 1.5 KB less each; it prints the same rules.
 `task brief ID --board BOARD` always prints a pass whole, and each pass run with `--mode subagent` is whole, since a subagent reads only its own.

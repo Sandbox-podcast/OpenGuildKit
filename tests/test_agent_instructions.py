@@ -124,7 +124,8 @@ class JourneyTests(unittest.TestCase):
 class SkillSizeTests(unittest.TestCase):
     def test_skill_md_stays_within_its_budget_in_the_package_and_in_integrations(self):
         for copy in (SKILL, REPO / "integrations" / "skills" / "openguildkit" / "SKILL.md"):
-            size = len(copy.read_bytes())
+            # Counted with LF line ends, as the wheel ships it: a Windows checkout adds a CR to each line.
+            size = len(copy.read_bytes().replace(b"\r\n", b"\n"))
             with self.subTest(copy=copy.relative_to(REPO).as_posix()):
                 self.assertLessEqual(size, SKILL_BUDGET, f"{copy.relative_to(REPO).as_posix()} is {size} bytes")
 
