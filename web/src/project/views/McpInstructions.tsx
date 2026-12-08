@@ -66,8 +66,8 @@ export function McpInstructions() {
               )}
               {changed.length > 0 && (
                 <Notice tone="warn" title={`${changed.length} serveur(s) aux consignes modifiées`}>
-                  L’agent demande à la personne avant de les appeler : {changed.map((s) => s.key).join(', ')}. Une personne relit le
-                  fichier et l’accepte dans son terminal.
+                  L’agent demande à la personne avant de les appeler : {changed.map((s) => s.key).join(', ')}. Une personne relit le fichier
+                  et l’accepte dans son terminal.
                 </Notice>
               )}
               <Panel title={`Coffre des consignes : ${v.servers.length} serveur(s)`}>
@@ -199,7 +199,10 @@ function Shown({ server: s, onEdit }: { server: McpServer; onEdit: () => void })
           L’agent demande à la personne avant d’appeler ce serveur. Une personne relit le fichier et l’accepte dans son terminal :
           l’interface n’enregistre pas cette acceptation.
           <div className="row">
-            <Button busy={busy !== null} onClick={() => void act(['tools', 'instructions', s.key, '--accept'], { success: 'Consignes acceptées' })}>
+            <Button
+              busy={busy !== null}
+              onClick={() => void act(['tools', 'instructions', s.key, '--accept'], { success: 'Consignes acceptées' })}
+            >
               Accepter au terminal
             </Button>
           </div>
@@ -221,8 +224,8 @@ function Shown({ server: s, onEdit }: { server: McpServer; onEdit: () => void })
               )}
               {rule.not_refused.length > 0 && (
                 <>
-                  <span lang="en">{rule.host}</span> ne refuse pas encore <span lang="en">{rule.not_refused.join(', ')}</span> : ce
-                  sont des consignes (<span lang="en">{rule.next}</span>).
+                  <span lang="en">{rule.host}</span> ne refuse pas encore <span lang="en">{rule.not_refused.join(', ')}</span> : ce sont des
+                  consignes (<span lang="en">{rule.next}</span>).
                 </>
               )}
             </p>

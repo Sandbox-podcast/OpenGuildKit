@@ -128,7 +128,12 @@ describe('Consignes MCP', () => {
       ...rovo,
       forbidden_tools: ['createJiraIssue', 'deleteJiraIssue'],
       host_rules: [
-        { host: 'claude-code', refused: ['createJiraIssue'], not_refused: ['deleteJiraIssue'], next: 'openguildkit host apply writes their deny rules' },
+        {
+          host: 'claude-code',
+          refused: ['createJiraIssue'],
+          not_refused: ['deleteJiraIssue'],
+          next: 'openguildkit host apply writes their deny rules',
+        },
       ],
     };
     await fakeApi({
