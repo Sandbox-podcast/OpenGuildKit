@@ -6,8 +6,8 @@ A company already works with an issue tracker, a time tracker, an HR system, a s
 An agent that can read them gives the boards real evidence: the ticket, the alert, the design frame.
 OpenGuildKit keeps a registry of these tools and of the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) servers that connect an agent to them, proposes the ones that match a project, writes the host's configuration once the team accepts it, and can replace every server with a local mock for demos and tests.
 
-The CLI stays offline.
-It never contacts a tool, never installs a server and never reads a credential.
+The `tools` commands stay offline.
+They never contact a tool, never install a server and never read a credential.
 The host agent (Claude Code, Codex) is the MCP client.
 
 ## Read an OpenGuildKit project through MCP
@@ -108,7 +108,7 @@ openguildkit tools show jira
 ```
 
 A tool without an MCP server is still listed, with its public API, so that nobody goes looking twice.
-On 2026-11-21 that is the case of Gryzzly, Lucca, PayFit, Spendesk, Agicap, Timely and a few others.
+That is the case of Gryzzly, Lucca, PayFit, Spendesk, Agicap, Timely and some twenty others (27 in all).
 When a publisher announces a server but its endpoint could not be read on its own documentation, the entry says so and lists no server.
 
 The registry is checked like the rest of the catalog: the weekly link check opens every `source`, and a server whose page disappears is reported.
@@ -172,7 +172,7 @@ In the web interface, the Arsenal (Fonctionnalités in the Pro style) shows the 
 3. `openguildkit tools plan jira factorial snyk` prints what would be configured and writes nothing:
 
 ```text
-jira, confluence: server `atlassian-rovo` (vendor, streamable-http, status ga).
+jira: server `atlassian-rovo` (vendor, streamable-http, status ga).
     Verified 2026-11-21 on https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/
     Each person signs in once: /mcp in Claude Code.
     claude-code: {"type": "http", "url": "https://mcp.atlassian.com/v2/mcp"}
@@ -188,7 +188,7 @@ A fact the registry holds comes from the publisher's page.
     Access: Issues, quality gates, metrics and rules of the projects the token's user can see; write tools such as ...
     Scopes and consent: SonarQube Server needs a user token (project and global tokens do not work); ...
     Read-only mode: SONARQUBE_READ_ONLY=true disables the write tools (default false). Select it with --read-only.
-    Version: Docker image sonarsource/sonarqube-mcp without a tag: the documented command pulls latest at every start (--pull=always). ...
+    Version: Docker image sonarsource/sonarqube-mcp:1.33.0.5260: pinned by tag. Version read in the package registry on 2026-11-28. ...
     Credentials: Read from each person's environment: SONARQUBE_TOKEN, SONARQUBE_ORG, SONARQUBE_URL; no file holds them.
     Alternatives: The rest API without MCP: https://next.sonarqube.com/sonarqube/web_api
 ```
@@ -222,6 +222,8 @@ The plan ends with the `openguildkit tools apply ...` command to paste, with the
 | `--community` | Allow a community-maintained server, once the team has reviewed its source |
 | `--read-only` | Select the read-only mode of each server whose publisher documents one (a header, a URL, an argument or a variable), preferring a tool's server that has one; the plan warns for the others. Not with `--mock` |
 | `--yes` | With `apply`: write the live servers without asking, once the team reviewed the plan |
+| `--host claude-code` or `codex` | Write for another host than the project's |
+| `--mock` | Connect local mocks instead (see below) |
 
 `apply` ends with what it connected and what it could not (`Connected servers: atlassian-rovo. Tools not connected: gryzzly.`, or `Connected mocks: ...` with `--mock`).
 A tool without an MCP server, without a mock, or that the registry does not know (a name the profile kept, such as `steam`), stays in `tools status` as not connected, with the reason, until it is connected or removed with `tools remove`.
@@ -233,9 +235,7 @@ The exit status lets a script tell the cases apart:
 | 2 | Some tools are connected, others are not (listed on the last line) |
 | 1 | Nothing could be connected, or the command was refused (a message says why); nothing was written to the host file |
 
-With the host `other`, `plan` and `apply` write nothing and say which `--host` to pass.
-| `--host claude-code` or `codex` | Write for another host than the project's |
-| `--mock` | Connect local mocks instead (see below) |
+With the host `other` or `gemini-cli`, `plan` prints each server as an `mcpServers` block to copy into the agent's MCP settings and writes nothing; `apply` is refused and says which `--host` to pass.
 
 `openguildkit tools status` lists recorded connections, missing environment variables and mock requests that could not be connected.
 `openguildkit tools recommend` shows which host already has each tool configured and whether it uses a mock or a live server.
@@ -454,8 +454,8 @@ Four tools have a deeper integration than an MCP entry.
 
 | Tool | What OpenGuildKit does with it | Brains | Limits |
 |---|---|---|---|
-| [Documentalist](https://github.com/azerothl/documentalist) | `openguildkit docs export` writes the Reference, Learn and Blog folders it imports; `docs share` keeps the register of who was given access. See [documentation.md](documentation.md) | Communication, Support, Product | Its [MCP server](documentation.md#read-published-pages-through-mcp) reads published pages. Import and access management happen in Documentalist |
-| [Storybook](https://storybook.js.org) | `openguildkit storybook` composes the company design system, records stories the Design brain can cite, and extracts a design system from an existing application. Its MCP addon lets an agent read stories while Storybook runs. See [storybook.md](storybook.md) | Design, Engineering, QA | The addon is marked preview by its publisher and answers on a local port |
+| [Documentalist](https://github.com/azerothl/documentalist) | `openguildkit docs export` writes the Reference, Learn and Blog folders it imports; `docs share` keeps the register of who was given access. See [documentation.md](documentation.md) | Communication, Support, Product, Engineering, Developer relations and documentation | Its [MCP server](documentation.md#read-published-pages-through-mcp) reads published pages. Import and access management happen in Documentalist |
+| [Storybook](https://storybook.js.org) | `openguildkit storybook` composes the company design system, records stories the Design brain can cite, and extracts a design system from an existing application. Its MCP addon lets an agent read stories while Storybook runs. See [storybook.md](storybook.md) | Design, Engineering, QA, Front-end development | The addon is marked preview by its publisher and answers on a local port |
 | [ChaosFolk](https://github.com/loukan42/chaosfolk) | `openguildkit task verify ID --chaosfolk SUMMARY` records a replay's scenarios as checks of the task. See the `chaosfolk-e2e` pack | QA, Engineering | No MCP server on record |
 | [Obscura](https://obscura.sh) | A headless browser built for agents, listed with its MCP server (`obscura mcp`). QA uses it to open the application and read a page as a snapshot; Product and Marketing use it to read public pages when the research policy allows | QA, Engineering, Product, Marketing | See below |
 
@@ -486,10 +486,10 @@ A directory site or a blog post is not a source.
 
 ## What was verified
 
-- The registry entries were read on their publisher's pages on 2026-11-21.
-  Access, scopes and read-only modes were looked for the same day on the publishers' pages of GitHub (remote and local), the Atlassian server, Slack, Notion, Linear, Sentry (remote), Snyk, Stripe, HubSpot, Figma (remote), Datadog, Zendesk, SonarQube, Azure DevOps (remote), Microsoft Teams (Work IQ), Google Workspace and Mailchimp Transactional.
+- The registry entries were read on their publisher's pages between 2026-11-21 and 2026-11-25; each server carries its own `verified` date.
+  Access, scopes and read-only modes were looked for on 2026-11-21 on the publishers' pages of GitHub (remote and local), the Atlassian server, Slack, Notion, Linear, Sentry (remote), Snyk, Stripe, HubSpot, Figma (remote), Datadog, Zendesk, SonarQube, Azure DevOps (remote), Microsoft Teams (Work IQ), Google Workspace and Mailchimp Transactional, and on 2026-11-24 on those of Mattermost and Zoom.
   The other servers carry whether they read, write or both, and for some the consent, the scopes and the read-only mode, from the same source pages without a `reviewed` date; whatever is missing, `tools plan` says is not recorded yet and names the page to read.
   For some remote servers the page shows an HTTP URL without naming the transport; they are recorded as streamable HTTP.
-- The host file formats come from the hosts' documentation of the same day and from what `codex mcp add` writes (Codex 0.171).
+- The host file formats come from the hosts' documentation of 2026-11-21 and from what `codex mcp add` writes (Codex 0.171).
 - Claude Code 2.1.328 connects to the mocks (`claude mcp list` reports them connected) and reads the `.mcp.json` this command writes, pending each person's approval.
 - Not verified: a live session of Codex against the mocks, and any connection to a real tool, which needs an account.

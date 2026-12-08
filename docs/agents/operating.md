@@ -13,11 +13,13 @@ Run these from a clean checkout of your branch. Each one has failed a pull reque
 | `python scripts/lint_ratchet.py` | Ruff and mypy never get worse: a count may go down, never up. It refuses other tool versions than `pyproject.toml` names. |
 | `python scripts/build_map.py --check` | The module map. Regenerate it with `python scripts/build_map.py` after you add a file **or edit a module above a command's function**: the map keeps each command's line number, and a shifted line fails CI. |
 | `python scripts/build_errors.py --check` | The error codes. Every error a person reads starts with `OpenGuildKit [OGK-AREA-NNN]`, raised from one place and cited by a test. |
-| `python scripts/cli_reference.py --check`, `python scripts/build_compliance.py` | `docs/cli.md` (under 40 KB) and `docs/compliance.md` follow the parser and `registry/controls.json`. |
-| `cd web && npm run check` | The web interface: types, tests, lint, unused exports, the style ratchet, format, build and bundle. Delete `web/dist` and `src/openguildkit/web_dist` afterwards. |
-| `python scripts/check_pr_text.py`, `check_oracle.py`, `check_fix_trace.py` | The `conventions` job: the text of the pull request and its commits, the assertions a change removes, and the test and ledger line of a bug it closes. |
+| `python scripts/cli_reference.py --check`, `python scripts/build_compliance.py` (it rewrites both files; `tests/test_controls.py` is the check) | `docs/cli.md` (under 40 KB) and `docs/compliance.md` follow the parser and `registry/controls.json`. |
+| `cd web && npm run typecheck && npm test && npm run check:exports && npm run check:ratchet && npm run lint && npm run format:check && npm run build` | The web interface, as the `web` job runs it: types, tests, unused exports, the style ratchet, lint, format and build. Delete `web/dist` afterwards. |
+| `cd integrations/ci && npm test && npm pack --dry-run` | The CI coordinator; CI also counts the errors of `tsc --checkJs` against a ceiling of 59 that only goes down. |
+| `python examples/request-status/replay.py` | The request status example, which the test job replays from `init`. |
+| `PR_TITLE="..." PR_BODY="$(cat body.md)" python scripts/check_pr_text.py --base origin/main`, then `check_oracle.py` and `check_fix_trace.py` with the same `PR_BODY` | The `conventions` job: the text of the pull request and its commits, the assertions a change removes, and the test and ledger line of a bug it closes. |
 
-Limits that fail a test rather than a review: 40,000 bytes per code file (`tests/byte_budget.json` lists the ceilings of larger ones), `cli.py` under 1,500 lines, functions under the thresholds of `tests/test_architecture.py`, a `CHANGELOG.md` line of 400 characters that ends with `(#N)`, a line of 400 characters or one sentence in `docs/workflow/`, and a docstring that opens each new module of `src/`.
+Limits that fail a test rather than a review: 40,000 bytes per code file (`tests/byte_budget.json` lists the ceilings of larger ones), the CLI's command modules (`cli.py`, `init_cli.py`, `catalog_cli.py`, `check_cli.py`, `docs_cli.py`) under 400 lines, a `tasks*.py` module at 500 at most, functions under the thresholds of `tests/test_architecture.py`, a `CHANGELOG.md` line of 400 characters that ends with `(#N)`, a line of 400 characters or one sentence in `docs/workflow/`, and a docstring that opens each new module of `src/`.
 
 ## What failed after a merge, and why
 

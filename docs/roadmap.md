@@ -10,14 +10,16 @@ Open an issue to discuss or claim an item.
 **Project setup**
 
 - Questionnaire with detected components and versions, stack patterns by component, preview of the rules with their origin and scope, resolution of conflicting packs.
-- Managed `AGENTS.md` block, catalog lock and explicit `openguildkit update`, host settings and hooks for Claude Code and Codex, board guard in the agent and in CI.
+- Managed `AGENTS.md` block, catalog lock and explicit `openguildkit update`, host settings and hooks for Claude Code, Codex and Gemini CLI, board guard in the agent and in CI.
 - Installable wheel with the agent skill, the board, market analyst and dependency watch subagents, and the web interface; the tests, the wheel and the web interface are checked in CI on Linux, macOS and Windows.
+- Managed settings that an MDM deploys on every workstation (`openguildkit host managed`, [managed settings](managed-settings.md)), and an organization catalog pinned at a commit, off by default (`openguildkit org-catalog`, [organization catalog](catalog-format/organization-catalog.md)).
 
 **Brains and consultation**
 
 - Twenty-seven brains, one per discipline of a software publisher, each with specialists and what each verifies, evidence requests, challenges, decision criteria and a knowledge base of methods, packs and references.
 - Adaptive questionnaire, routing tested on a corpus of French and English briefs, preview and adjustment of the brains, required reviews and delegation.
 - One pass per brain (subagents or sequential), structured evidence, deliberation between brains, blockers cleared or waived, sealed and optionally signed approvals.
+- A short lane for a change a person declares trivial, off by default ([short lane](workflow/short-lane.md)), and a freeze of the project during an incident, which a person lifts at a terminal (`openguildkit profile set freeze`, [incident response](workflow/incident-response.md)).
 - Market dossiers and competitor watch, dependency alerts, ChaosFolk replays.
 
 **Tooling**
@@ -36,7 +38,8 @@ Open an issue to discuss or claim an item.
 **After the decision**
 
 - Results and checks before a task is done, task list and follow-up links, decision export for pull requests.
-- Documentation export for Documentalist and a share register, business deliverables (campaign brief, landing page, product one-pager, case study, newsletter, social media plan, press release, webinar, pricing page, competitive battle card, release announcement, support article) and tagged campaign links, Storybook composition and extraction.
+- Documentation export for Documentalist and a share register, business deliverables (campaign brief, landing page, product one-pager, case study, architecture decision record, newsletter, social media plan, press release, webinar, pricing page, competitive battle card, release announcement, support article) and tagged campaign links, Storybook composition and extraction.
+- An audit log of the guard's refusals and the people's approvals for a SIEM, off by default (`openguildkit audit`, [audit log](audit-log.md)), and an evidence dossier of a period for an auditor (`openguildkit evidence`, [evidence dossier](compliance.md#the-evidence-dossier)).
 
 **Testing the product with teams**
 
@@ -52,7 +55,7 @@ Open an issue to discuss or claim an item.
 
 ## Next
 
-- Finish the Codex validation of [#23](https://github.com/Sandbox-podcast/OpenGuildKit/issues/23): the Codex report of 21 November 2026 shows evidence, a decision and results up to `done`, but no disagreement between boards, and the hooks and rules that `host apply` writes for Codex were never seen in a live session.
+- Finish the Codex validation of [#23](https://github.com/Sandbox-podcast/OpenGuildKit/issues/23): the reports of 28 November 2026 show a disagreement between five boards and, in a live session, the hooks and rules that `host apply` writes for Codex; the board entries were written by the main agent, so the disagreement with board passes given to subagents is still to show.
   What is left is in the [host validation scenario](../examples/host-validation/README.md#what-the-reports-show-for-issue-23).
 - National packs for other countries than France, more sectors, and more stacks. #268 asks to rank them from the pilot.
 

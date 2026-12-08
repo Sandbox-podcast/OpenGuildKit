@@ -6,14 +6,12 @@ Les contrôles couvrent Chrome, le clavier, le mouvement réduit et les écrans 
 
 - Le premier Tab atteint le lien « Aller au contenu », qui place le focus sur le contenu principal. Chaque lieu a un seul titre principal.
 - Ctrl+K (Cmd+K sur Mac) ouvre la recherche, même depuis un champ ; `/` l'ouvre hors d'un champ. Entrée dans la recherche ouvre le premier résultat.
-- Hors d'un champ et hors d'un dialogue, `g` suivi de l'initiale d'un lieu y mène (`g q` pour les quêtes, `g f` pour la Forge), et `m` passe du style RPG au style Pro. Ces raccourcis à une touche ne s'activent pas pendant la saisie.
+- Hors d'un champ et hors d'un dialogue, `g` suivi de la lettre d'un lieu y mène (son initiale, sauf `g l` pour la Bibliothèque et `g h` pour les Chroniques), et `m` passe du style RPG au style Pro. Ces raccourcis à une touche ne s'activent pas pendant la saisie.
 - À faible largeur, la navigation s'ouvre par un bouton ; Échap la referme. Chaque lien de lieu porte son nom et, en description, son rôle et son compteur.
 - Une décision réservée à une personne (approuver, lever ou déroger à un blocage, clore par-dessus des points sensibles) ouvre un dialogue qui affiche la commande à taper dans le terminal, avec un bouton de copie. Échap ferme le dialogue.
-- Les deux balayages de `npm run e2e:project` ouvrent 35 routes, en RPG sur bureau et en Pro à 375 px : un seul titre principal, chaque champ et chaque bouton nommés, aucun identifiant en double, pas de défilement horizontal.
+- Les quatre balayages de `npm run e2e:project` ouvrent 35 routes, en RPG et en Pro, sur bureau et à 375 px : un seul titre principal, chaque champ et chaque bouton nommés, aucun identifiant en double, pas de défilement horizontal.
 
 ## Démonstration
-
-- Le premier Tab atteint le lien "Aller au contenu". Entrée place le focus sur le contenu principal. Un changement de page y ramène le focus. Une recherche dans la page garde le focus sur son champ.
 
 - Le premier Tab atteint le lien "Aller au contenu". Entrée place le focus sur le contenu principal. Un changement de page y ramène le focus. Une recherche dans la page garde le focus sur son champ.
 - À faible largeur, le menu place le focus sur l'organisation à l'ouverture. Échap le rend au bouton. Les sélecteurs d'organisation, de projet et de style (RPG / Pro) restent dans le menu.

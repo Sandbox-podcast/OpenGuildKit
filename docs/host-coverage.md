@@ -16,7 +16,7 @@ This page puts side by side, for each host and each surface where an agent runs,
 - **On a workstation.** The hooks of `claude-code`, `codex` and `gemini-cli` refuse an edit through the host's file-edit tools when no approved task covers it, in `enforce`.
   They do not stop a write by the shell or by a script, a hook that cannot start, or a session where the hooks do not run.
 - **What OpenGuildKit does not do.** It makes no call to a model and opens no network connection of its own (one command a person asks for aside), so it chooses no model and prevents no leak at the network level.
-  It sets no cost budget: `scripts/agent_cost.py` reads a transcript after the fact, with the four prices written in the script (lines 19 to 22).
+  It sets no cost budget: `scripts/agent_cost.py` reads a transcript after the fact, with the four prices written in the script (`RATES`).
   For those, turn to the administration console of the host's vendor and to your network controls.
 
 ## Each host and surface
@@ -41,7 +41,9 @@ The status of a hook is for the edit tools of the host, nothing else.
 | `copilot` | Any, including the cloud agent | `none`: no page shows the file an edit tool changes, so no hook is written | `instruction` | [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) and [Copilot CLI hooks reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference), read 2026-11-26 |
 | Any other agent (`other`) | Any | `instruction`: the AGENTS.md instruction and `guard --ci` | `instruction` | Not applicable |
 
-No host was started in a live session to check these settings: the hooks are run through the shell with the input each host documents (`tests/test_written_host_controls.py`, `tests/test_gemini_host.py`).
+The statuses of the table come from the documentation of each host; the hooks are also run through the shell with the input each host documents (`tests/test_written_host_controls.py`, `tests/test_gemini_host.py`).
+Live sessions showed the terminal rows of Claude Code (22 to 24 November 2026) and Codex (28 November): [host validation](../examples/host-validation/README.md#the-controls-that-host-apply-writes).
+No live session of Gemini CLI was run.
 A row that says `partial` is a claim about the documentation, not about a session.
 
 ### What the Claude Code page says about a cloud session

@@ -44,8 +44,9 @@ For each regulatory pack, `legal_basis.LEGAL_BASIS` gives the subject retained a
 | Money | concern `money` | revenue, SaaS metrics, VAT, French e-invoicing (`france-e-invoicing`), financial planning, deal approval |
 | Payment card data | data `regulated`, or concern `money` when the brief names cards or payments (card, payment, checkout, Stripe...) | `pci-dss` |
 | Pay and recruitment | concern `people-decisions`; or the `hr` board with concern `money` (pay) or a brief that names hiring (interview, candidate, job posting...) | `pay-transparency`; `structured-hiring` without the pay case |
+| Staff devices and access | surface `business` or concern `credentials` | `device-and-access-lifecycle` |
 | A business process | surface `business` | sales, partners, campaigns, HR processes, procurement, governance and delivery methods |
-| Selling to consumers or insurance | surface `customer` with concern `money` | `online-consumer-sales`, `insurance-distribution` |
+| Selling to consumers or insurance | surface `customer` with concern `money`; for insurance also with concern `people-decisions` | `online-consumer-sales`, `insurance-distribution` |
 | The software and the software updates of a road vehicle | surface `service`, `customer` or `infrastructure` | `unece-r155`, `unece-r156` |
 | Content users publish | the `trust-and-safety` board reviews the task (the brief speaks of reports, moderation or illegal content) | `notice-and-action` |
 
@@ -59,7 +60,7 @@ A brief names a subject the way it routes a board: whole words, a regular plural
 `incident-notification` holds one row per regulation: each row is asked when the pack of its regulation (`gdpr`, `nis2`, `dora`, `cyber-resilience-act`, `eu-ai-act`) concerns the task, and the pack, with its matrix rule, concerns the task when one of its rows does or when its own subject does.
 
 Inside a data protection pack that concerns the task, the rules about creating or changing a processing are left out of a task of kind `bug` or `maintenance`, which fixes or maintains a processing the project already runs:
-in `gdpr`, the record of processing and the DPIA decision (with their named evidence), the lawful basis of a new purpose, the retention of new data, and rights over new data; the age of consent, parental consent, the DPIA for pupils and the default protections of a new flow in `minors-data-protection`;
+in `gdpr`, the record of processing and the DPIA decision (with their named evidence), the lawful basis of a new purpose, the information of data subjects, consent for trackers, the retention of new data, and rights over new data; the age of consent, parental consent, the DPIA for pupils and the default protections of a new flow in `minors-data-protection`;
 the Art. 9 condition, the DPIA and the medical device qualification and planning in `health-data-protection`.
 The rules on minimising what the change touches, protecting health data, advertising to minors, notices for children and documenting a changed component stay asked.
 The `gdpr` rules on a new processor (Art. 28) and a transfer outside the EEA (Chapter V) are left out of a `bug` only: a migration to a hosted service often adds one, a fix almost never.
@@ -80,6 +81,7 @@ the acceptance `criteria` (`met` or `not-met`, with evidence) and an outcome for
 An entry left with an empty status is not answered yet.
 Later reports update earlier outcomes check by check.
 Only `task verify` records the command checks (`command:N`) and only `task verify --chaosfolk` the replays (`chaosfolk:*`): `task result` refuses them, and refuses a `passed` check with a non-zero `exit_code`.
+`task runs ID` compares the last two ChaosFolk replays of the task.
 When the task's answers name an `outcome`, the result needs at least one criterion.
 Each refusal names the file, the accepted values and `task result ID --template`.
 `task verify`, `task result` and `task complete` refuse a task whose approval no longer holds, as the handoff does.
@@ -122,15 +124,16 @@ A profile can make rules mandatory too with `openguildkit profile add required-r
 Otherwise it closes the task:
 
 - `done` when nothing is left open: a single line on standard output;
-- `done-with-reservations` when points stay open, listed one per line, grouped by nature and the most serious first: data protection, security or AI rules skipped or failed (or such a pack declared not applicable as a whole); board blocks not lifted (a `block` whose blockers were waived rather than cleared); project checks that could not run in this environment;
-  blockers waived rather than cleared; disagreements between boards left open, each with its point, its two boards and the decision the person must take; named evidence handed to a follow-up task; other rules skipped or failed; warnings on the result; and, for the record, the board verdicts that asked for changes at approval.
+- `done-with-reservations` when points stay open, listed one per line, grouped by nature and the most serious first: data protection, security or AI rules skipped or failed (or such a pack declared not applicable as a whole); board blocks not lifted (a `block` whose blockers were waived rather than cleared);
+  findings on the delivered diff; evidence changed since it was accepted; project checks that could not run in this environment; blockers waived rather than cleared; disagreements between boards left open, each with its point, its two boards and the decision the person must take;
+  named evidence handed to a follow-up task; other rules skipped or failed; warnings on the result; and, for the record, the board verdicts that asked for changes at approval.
   It gives the command for a linked follow-up: `openguildkit task new "BRIEF" --follows ID`.
 
 Closing over a data protection, security or AI rule that concerns the task and is skipped or failed, or over such a pack declared not applicable as a whole, needs the person: `task complete ID --by INITIALS`, at a terminal, typing the task ID.
 The open points are shown once, before the person types the ID.
 When only such a point is left, `task verify` and `task result` say the task is ready to close with the person at a terminal rather than plain `Ready`.
 The handoff of a closed task speaks of its checks in the past.
-`task export --output /dev/stdout` prints the record: an output reached through a link to a device is written to, while a link to a regular file is refused.
+`task export --output /dev/stdout` prints the record, then one line that names the output: an output reached through a link to a device is written to, while a link to a regular file is refused.
 `check` warns about evidence a reviewer cannot open (ignored by git, or under `.openguildkit/tasks/`) wherever the result cites it: named evidence, rule and pack answers, criteria and their `verified_by`, and blocker clearings; the logs `task verify` keeps for the check commands are left out.
 When the profile lists no check command, `task complete` says that no project command ran.
 Notes on what was not run or not read go to standard error.

@@ -185,4 +185,4 @@ Report what you find as an issue of the repository, with `openguildkit --version
 
 ## 8. Reset or remove
 
-Delete the `openguildkit-demo` folder, and run `python scripts/demo.py` again for a fresh portal. The demo writes nothing outside that folder except what the installation adds to your clone (`web/node_modules`, `web/dist` and `src/openguildkit.egg-info`), and it sends nothing to the network once installed: the CLI never calls a model or the network.
+Delete the `openguildkit-demo` folder, and run `python scripts/demo.py` again for a fresh portal. The demo writes nothing outside that folder except what the installation adds to your clone (`web/node_modules`, `web/dist` and `src/openguildkit.egg-info`), and it sends nothing to the network once installed: the CLI never calls a model, and opens no network connection but `docs share verify`, which a person asks for.

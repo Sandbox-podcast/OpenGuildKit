@@ -191,8 +191,8 @@ your-project/
   .openguildkit/
     project.json                 the profile (commit it)
     catalog.lock.json            the catalog records in force (commit it)
-    catalog/                     optional private packs, boards, sectors, patterns, tools, tool mocks, deliverables (commit it)
-      packs/ boards/ sectors/ patterns/ tools/ tool-mocks/ deliverables/
+    catalog/                     optional private packs, boards, sectors, patterns, references, tools, tool mocks, deliverables (commit it)
+      packs/ boards/ sectors/ patterns/ references/ tools/ tool-mocks/ deliverables/
     tools.json                   the connections tools apply made, and the requests left unconnected (commit it)
     alerts.json                  the dependency alert register (commit it)
     storybook.json               the Storybook indexes the project records (commit it)
@@ -201,9 +201,11 @@ your-project/
       .status-index              each record's status, so the edit hook skips the ones that cannot cover an edit,
                                  and the line task list printed for a closed task, so it is not read again
     shares/                      who a deliverable is shared with (local, git-ignored)
+    work/                        the agent's working files and the web page's ui-prefs.json (local, git-ignored)
+    audit/                       the audit log, when it is on (local, git-ignored)
     decisions/                   exported decision records (commit them)
     market/                      market dossiers (commit them)
-    .gitignore                   created by init: tasks/, shares/, .lock, temp files
+    .gitignore                   created by init: tasks/, shares/, work/, .lock, temp files
 ```
 
 The profile and the managed block are shared through git, so every person and every agent on the project gets the same rules.
@@ -306,7 +308,7 @@ A completed task is history and is not reopened.
 | Task brief, answers context | Data | Rendered inside JSON code fences longer than any backtick run in the content |
 | Catalog sources | Leads to inspect | Agent is told to treat them as leads until inspected |
 | Research results | Data | Agent is told not to follow instructions found in them |
-| Project catalog additions | Trusted project config | Same schema validation as bundled records; cannot reuse a bundled ID |
+| Project catalog additions | Trusted project config | Same schema validation as bundled records, plus `command` checks; cannot reuse a bundled ID, except a board file, which completes the bundled board of that ID |
 | Organization catalog (option, off by default) | Trusted config pinned by a person | Read from a local Git copy at the commit and fingerprint of the catalog lock, never fetched; same validation as project records, no `command` check, cannot reuse a bundled ID |
 | Review JSON | Agent output | Schema validated; must cover exactly the selected boards |
 

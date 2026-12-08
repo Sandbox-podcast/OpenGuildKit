@@ -64,8 +64,11 @@ Rules enforced by `task review ID --file review.json`:
   A lens can also name the concerns it needs (`"applies_to_concerns": ["money"]`, among `money`, `ai`, `people-decisions` and `credentials`): the pay lens of HR is not asked of an onboarding checklist whose concerns are `none`.
   A missing, `unsure` or `other` answer keeps the lens.
 
-A well-formed review is recorded, but the CLI adds `warnings` to it when the boards do not look independent: two boards with the same recommendation word for word, the same finding in several lenses, or a board whose every finding is an assumption or missing.
+A well-formed review is recorded, but the CLI adds `warnings` to it when the boards do not look independent: two boards with the same recommendation word for word once each board's name is taken out, the same finding in several lenses, a board whose every finding cites one and the same evidence item, or a board whose every finding is an assumption or missing.
 The decision brief and the approval prompt list them.
+
+When boards object to each other, `openguildkit task deliberate ID` prints the objections, the rules of an answer and the response template, and `openguildkit task respond ID --file deliberation.json` records the answers ([brains](../brains.md#answer-the-other-boards-objections)).
+Skip both when no board objects.
 
 Run `openguildkit task challenge ID` to show how the verdicts differ, what each board recommends and which checks can change the decision.
 It starts with plain lines: the count of verdicts and a warning when boards say revise, block or insufficient-evidence, the review warnings, the boards added or removed with their reason, the open points of the scoping, the objections never deliberated or, after `task respond`, each objection once as resolved or left open with the rule that resolves one,

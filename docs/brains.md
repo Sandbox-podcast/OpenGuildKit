@@ -17,7 +17,7 @@ The catalog has one brain per discipline of a software publisher:
 
 | Brain | ID | Brings |
 |---|---|---|
-| Software development | `engineering` | Architecture, contracts between tiers, data consistency, maintainability; the default reviewer of features, bugs and maintenance |
+| Software development (front-end and back-end) | `engineering` | Architecture, contracts between tiers, data consistency, maintainability; the default reviewer of features, bugs and maintenance |
 | Front-end development | `frontend` | Rendering and state, semantic markup, front-end performance, browser support |
 | Back-end development | `backend` | API contracts, data integrity, schema migrations, server-side authorization |
 | Security and privacy | `security` | Application security, privacy engineering, release integrity, control ownership |
@@ -48,7 +48,7 @@ The catalog has one brain per discipline of a software publisher:
 Each brain has at least four specialists, four evidence requests, four challenge questions, four decision criteria and three primary sources.
 
 `engineering` stays the brain that reviews features, bugs and maintenance across the code base, and every profile that names it keeps working.
-`frontend` and `backend` add the depth of each side: a brief that names browser support, a component library or the bundle size reaches `frontend`, one that names a migration, a webhook or idempotency reaches `backend`, and `frontend` or `backend` in a brief reaches both them and `engineering`.
+`frontend` and `backend` add the depth of each side: a brief that names browser support, a component library or the bundle size reaches `frontend`, one that names a database or schema migration, a webhook or idempotency reaches `backend`, and `frontend` or `backend` in a brief reaches both them and `engineering`.
 When the project declares the role, the stack reaches them too: `frontend` for a customer-facing task on React, Vue, Angular or Svelte, `backend` for a service task on Django, Rails, Spring Boot or FastAPI, and the board of a component's stack when the task names that component ([workflow](workflow/scope-the-task.md#how-boards-are-selected)).
 A profile that lists its boards gets them only once it adds them to `boards`.
 
@@ -201,8 +201,8 @@ Each item of a board's `evidence` list records where it comes from and what it e
 {"source": "project-file", "ref": "src/permissions.py", "supports": "Requests are filtered by owner on the server.", "revision": "3fffa1c"}
 ```
 
-`source` is one of `requester`, `project-file`, `test`, `measurement`, `public`, `interview`, `ticket`, `decision-record` or `other`.
-`ref` is a project path, a document title or an https link.
+`source` is one of `requester`, `project-file`, `test`, `measurement`, `public`, `interview`, `ticket`, `tool`, `decision-record` or `other`.
+`ref` is a project path, a document title, an https link or `TOOL:RECORD` for a connected tool ([tools](tools.md#evidence-from-a-tool)).
 Public sources, measurements and interviews carry the `date` they were observed, a real `YYYY-MM-DD` day that is not in the future; a `revision` pins a file to a commit.
 A `project-file` or `test` item names a file or folder that exists in the project, optionally followed by `:LINE`, `#anchor` or `::test`, when `task review` or `task submit` records it.
 The template's `evidence_item` shows this shape.

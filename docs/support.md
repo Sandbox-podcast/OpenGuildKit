@@ -32,7 +32,7 @@ Each stored record carries a version, and the code refuses one it does not read:
 ## Proposed policy
 
 Proposed, to be confirmed by the maintainers.
-Written for a team of one maintainer, from the pace the releases have had: v0.1.0 to v0.16.1 were tagged on 20 November 2026, v0.17.0 on 24 November, and `## Unreleased` of the [changelog](../CHANGELOG.md) holds more than 200 entries since.
+Written for a team of one maintainer, from the pace the releases have had: v0.1.0 to v0.16.1 were tagged on 20 November 2026, v0.17.0 on 24 November and v0.18.0 on 30 November, with more than 200 entries of the [changelog](../CHANGELOG.md) in 0.18.0 alone.
 At that pace a count of versions can pass in a day and a duration can span many versions, so each rule below takes both and ends at the later of the two.
 
 - **Supported versions.** The latest minor version, in its latest patch release, receives every fix.

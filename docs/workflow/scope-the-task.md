@@ -11,10 +11,10 @@ The agent asks the person, in their language, and confirms any answer it inferre
 | Key | Question | Choices |
 |---|---|---|
 | `kind` | What are you asking the team to do? | `feature`, `bug`, `maintenance`, `decision`, `other`, `unsure` |
-| `surface` | Which areas will this task affect? Several can apply. | `customer`, `service`, `infrastructure`, `business`, `other`, `unsure` |
+| `surface` | Which areas will this task affect? Select every area that applies. | `customer`, `service`, `infrastructure`, `business`, `other`, `unsure` |
 | `data` | What is the most sensitive data this task may access or change? | `none`, `internal`, `personal`, `regulated`, `unsure` |
 | `research` | What evidence can the boards consult? | `local`, `public`, `unsure` |
-| `concerns` | Does the task involve any of these? Several can apply. | `money`, `ai`, `people-decisions`, `credentials`, `none`, `unsure` |
+| `concerns` | Does the task involve any of these (select every one that applies, none, or unsure)? | `money`, `ai`, `people-decisions`, `credentials`, `none`, `unsure` |
 | `context` | What acceptance criteria, constraints or other context should the boards know? | Free text |
 
 `context` is optional, except when any answer is `other`.
@@ -144,7 +144,7 @@ When the reading is uncertain, the board is kept.
 The same rule applies to the subjects below.
 Each reason quotes the passage that selected the board, as written, from the brief or from one answer at a time: `finance: Brief mentions 'payment': "Adyen for card payments"`.
 
-When the profile declares roles (`roles` at `init`), the stack selects their boards too: `frontend` for a task whose surface is `customer` when the project's stack names React, Vue, Angular, Svelte or Next.js; `backend` for a `service` task when it names Django, Rails, Laravel, Spring Boot or FastAPI;
+When the profile declares roles (`roles` at `init`), the stack selects their boards too: `frontend` for a task whose surface is `customer` when the project's stack names one of that board's triggers, such as React, Vue, Angular, Svelte, Next.js or TypeScript; `backend` for a `service` task when it names one of its own, such as Django, Rails, Laravel, Spring Boot or FastAPI;
 and, for a component the task names or whose path its brief cites, each declared role whose subjects the component's stack names (`devops` for Terraform).
 The words compared are the board's triggers.
 When the task names the people it serves, that board is selected too.
@@ -176,7 +176,7 @@ openguildkit task consult ID --answers answers.json --add finance --remove marke
 Each addition or removal needs a reason; the consultation records it under `adjustments`.
 Only boards enabled in the profile can be added.
 Only the requester decides to remove a board, and the decision brief and the approval prompt list every change with its reason.
-A board selected by a `personal`, `regulated` or `unsure` data answer (security, and legal for regulated data) can be removed only with the approver's confirmation: the removal stays pending until the person approving types the board's name at the prompt, and approval is refused without it.
+A board selected by a `personal`, `regulated` or `unsure` data answer (security, and legal for personal or regulated data) can be removed only with the approver's confirmation: the removal stays pending until the person approving types the board's name at the prompt, and approval is refused without it.
 
 A project can make some reviews mandatory with `openguildkit profile add required-board security --by INITIALS --reason WHY`, which writes `"required_boards": ["security"]` in its profile.
 These boards join every consultation and cannot be removed; `AGENTS.md` lists them under "Required reviews".

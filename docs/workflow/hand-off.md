@@ -8,14 +8,16 @@ openguildkit task handoff request-status
 ```
 
 The handoff exists only for approved tasks whose approval still holds: its seal matches the record and its rules are the current ones.
-Otherwise it fails with the same message as `task list`, `task show`, `check`, `task export` and `guard --ci`, which names what changed (`pack gdpr added`, `rule secure-sdlc/threat-model changed`) and the next command: `task consult ID` reopens the task under the current rules, keeping the earlier approval in `rounds` with the reason, or `task new "BRIEF" --follows ID` opens a linked task.
+Otherwise it fails with the same message as `task list`, `task show`, `check`, `task export` and `guard --ci`, which names what changed (`pack gdpr added`, `rule secure-sdlc/threat-model changed`) and the next command.
+`task consult ID --reuse-answers` consults the task again under the current rules without a terminal, keeping the earlier approval in `rounds` with the reason, or `task new "BRIEF" --follows ID` opens a linked task.
 It contains the approval (who and why), the approved scope snapshot, the rules to apply and the board review.
 The rules to apply are the ones `task checks` asks, pack by pack, then one line names the packs and rules that do not concern the task, with how many of each; `task checks ID` gives each reason.
 The handoff of a decision task has no rules to apply.
 The agent implements that scope, runs the project checks and brings any scope change back to the person.
+An external action outside the authorized scope (public research, an external API, a message, a publication, a new dependency) waits for the person's decision, recorded with `openguildkit task authorize ID --action public-research --target HOST --allow --by INITIALS --reason WHY` (or `--deny`); `--allow` needs a terminal.
 
 On a completed task, `task handoff` shows the same handoff for reference, headed with the task's status and saying that nothing is left to implement.
-On a task already decided, `task decide` says so, with the status, who decided and when, and the one command that fits next: `task handoff` for an approved task, `task new "BRIEF" --follows ID` for a completed one, `task consult ID` after a change request.
+On a task already decided, `task decide` says so, with the status, who decided and when, and the one command that fits next: `task handoff` for an approved task, `task new "BRIEF" --follows ID` for a completed one, `task consult ID --reuse-answers` after a change request.
 Once the review is recorded, `task progress` shows each board as `done (in review)`.
 
 A task answered with `kind: decision` asks for a recommendation.
