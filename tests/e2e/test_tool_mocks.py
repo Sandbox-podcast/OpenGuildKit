@@ -12,7 +12,7 @@ from pathlib import Path
 
 from openguildkit.mcp_mock import serve
 from openguildkit.tools import load_mock
-from tests.support import run_cli, subprocess_environment
+from tests.support import run_cli, subprocess_environment, write_mcp_instructions
 
 REPO = Path(__file__).resolve().parents[2]
 ENV = subprocess_environment({"PYTHONPATH": str(REPO / "src"), "PYTHONIOENCODING": "utf-8"})
@@ -282,6 +282,7 @@ class ProjectConnectionTests(unittest.TestCase):
 
     def test_live_connections_for_claude_code_name_variables_only(self):
         # OGK-TOOLS-014
+        write_mcp_instructions(self.project, "atlassian-rovo", "github-local", "linear-remote")
         unconfirmed = cli(self.project, "tools", "apply", "jira", "--host", "claude-code", check=False, stdin="")
         self.assertEqual(unconfirmed.returncode, 1)
         self.assertIn("--yes", unconfirmed.stderr)
