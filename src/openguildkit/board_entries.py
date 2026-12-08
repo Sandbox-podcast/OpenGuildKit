@@ -31,6 +31,19 @@ def _text_list(value: object, field: str) -> list[str]:
     return [required_text(item, field) for item in value]
 
 
+# What kept a board from reviewing as its brief intends, in its own words (#595): a file the brief names is missing, a
+# command fails, an access is refused. The person reads them before deciding, and task retro lists them.
+ENVIRONMENT = "environment_problems"
+MAX_ENVIRONMENT = 10
+
+
+def _environment_problems(value: object, field: str) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_ENVIRONMENT:
+        raise OgkError("OGK-BOARD-030", f"{field}: got {received_value(value)}; expected a list of at most "
+                                        f"{MAX_ENVIRONMENT} sentences, one per problem, empty when there is none.")
+    return [required_text(item, f"{field}[{position}]") for position, item in enumerate(value, start=1)]
+
+
 DATED_SOURCES = ("public", "measurement", "interview")
 
 
@@ -411,12 +424,14 @@ def validate_board_entry(consultation: dict, entry: object, root: Path | None = 
     fields = {"id", "recommendation", "evidence", "open_questions"} | ({"challenge", "reviewer"} & template.keys())
     assumed = consultation.get("scope", {}).get("answers", {}).get(ASSUMPTIONS, [])
     problems = []
-    _keys(entry, fields, {"contested_assumptions"} if assumed else set(), board_id, problems)
+    _keys(entry, fields, {ENVIRONMENT} | ({"contested_assumptions"} if assumed else set()), board_id, problems)
     contested = entry.get("contested_assumptions", []) if assumed and isinstance(entry, dict) else []
+    reported = entry.get(ENVIRONMENT, []) if isinstance(entry, dict) else []
     credentials = []
     if root is not None:
         credentials = [one_based(problem) for problem in
-                       credential_problems({key: entry[key] for key in fields - {"id"} if key in entry}, board_id)]
+                       credential_problems({key: entry[key] for key in (fields - {"id"}) | {ENVIRONMENT} if key in entry},
+                                           board_id)]
     entry = {key: entry.get(key, _ABSENT) for key in fields}
     scope = consultation.get("scope", {})
     structured = consultation.get("evidence_format") == "structured"
@@ -438,6 +453,9 @@ def validate_board_entry(consultation: dict, entry: object, root: Path | None = 
     contested = _contested(contested, len(assumed), f"{board_id}.contested_assumptions", problems)
     if contested:
         result["contested_assumptions"] = contested
+    environment = _checked(problems, _environment_problems, reported, f"{board_id}.{ENVIRONMENT}")
+    if environment:
+        result[ENVIRONMENT] = environment
     # A field another check already refuses is reported once, by that check.
     reported = {problem.split(": ", 1)[0] for problem in problems}
     problems.extend(problem for problem in credentials if problem.split(": ", 1)[0] not in reported)

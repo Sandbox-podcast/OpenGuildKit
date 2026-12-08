@@ -388,6 +388,7 @@ def decision_summary(task: Task) -> list[str]:
     lines += _board_change_lines(task)
     lines += [f"Open point: {point}" for point in task["consultation"]["scope"].get("open_points", [])]
     lines += _assumption_lines(task, review)
+    lines += environment_lines(review)
     if deliberation:
         lines.append(f"Deliberation: {len(deliberation['agreed'])} resolved, {len(deliberation['open'])} open. "
                      f"{RESOLUTION_RULE}")
@@ -415,6 +416,17 @@ def assumptions_read(task: Task, review: dict) -> list[dict]:
         for item in entry.get("contested_assumptions", []):
             items[item["assumption"] - 1]["contested"].append({"board": entry["id"], "reason": item["reason"]})
     return sorted(items, key=lambda item: not item["contested"])
+
+
+def environment_lines(review: dict) -> list[str]:
+    """What kept the boards from reviewing as their briefs intend, in their words (#595): the cause may be the project's
+    setup or OpenGuildKit rather than the task, and the review may miss what they could not read or run."""
+    reported = [(entry["id"], problem) for entry in review["boards"] for problem in entry.get("environment_problems", [])]
+    if not reported:
+        return []
+    heading = (f"Problems with the environment the boards reported ({len(reported)}): their review may miss what they "
+               "could not read or run.")
+    return [heading] + [f"Environment, {board}: {problem}" for board, problem in reported]
 
 
 def _assumption_lines(task: Task, review: dict) -> list[str]:

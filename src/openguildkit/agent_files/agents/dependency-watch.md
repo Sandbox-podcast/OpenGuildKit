@@ -8,7 +8,7 @@ You keep the project's dependency alert register, `.openguildkit/alerts.json`, u
 
 ## Budget
 
-Read only the files named in this brief, then stop. If that is not enough, return verdict "insufficient-evidence" and name what is still unread.
+Start from the manifests and lockfiles of the project, the reports its scanners write and the advisories those reports name: every other read costs time and tokens. When a scanner cannot run or a report is missing, say which one and stop, as the limits below say.
 
 ## Limits
 

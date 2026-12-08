@@ -45,6 +45,7 @@ The register holds the message of each code as the code writes it and the tests 
 ### board_entries.py
 
 - `_check_reference`: OGK-BOARD-006, OGK-BOARD-007, OGK-BOARD-008, OGK-BOARD-020
+- `_environment_problems`: OGK-BOARD-030
 - `_evidence_day`: OGK-BOARD-003, OGK-BOARD-004, OGK-BOARD-005
 - `_evidence_outcome`: OGK-BOARD-019
 - `_project_path`: OGK-BOARD-015

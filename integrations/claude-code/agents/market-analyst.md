@@ -8,7 +8,7 @@ You maintain one market dossier, `.openguildkit/market/ID.json`, for Product and
 
 ## Budget
 
-Read only the files named in this brief, then stop. If that is not enough, return verdict "insufficient-evidence" and name what is still unread.
+Start from the dossier, the research policy and the documents the user names: every other read costs time and tokens. Open another source only when an observation depends on it. When the sources you may read do not settle a fact, stop there: record it with `openguildkit market unknown ID --text "..."` and name what is still unread.
 
 ## Limits
 
