@@ -5,7 +5,7 @@ OpenGuildKit cannot stop a host agent from using its tools. Some hosts can, thro
 their own project settings. This module writes those settings for the hosts it knows
 and tells the requester which rules remain instructions or human checks.
 
-Entry: signers_rule, approval_warning, host_controls, apply_host_settings, board_control
+Entry: signers_rule, approval_warning, host_controls, apply_host_settings, board_control, claude_denied
 Tests: tests/test_audit_log.py, tests/test_managed_settings.py
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import audit_log
 from .errors import OgkError
-from .project import restricted_paths
+from .project import STATE_DIR, restricted_paths
 from .records import Profile
 from .storage import load_json, write_text
 
@@ -158,7 +158,7 @@ def _check_hook_groups(hooks: object, path: Path) -> None:
                                  "Fix or remove it, then run openguildkit host apply.")
 
 
-def _claude_denied(root: Path) -> set[str]:
+def claude_denied(root: Path) -> set[str]:
     permissions = _claude_settings(root).get("permissions", {})
     deny = permissions.get("deny", []) if isinstance(permissions, dict) else []
     return {rule for rule in deny if isinstance(rule, str)}
@@ -422,7 +422,7 @@ def _board_control(root: Path, host: str, guard: str) -> dict:
     only = None
     if host == "claude-code":
         settings = _claude_settings(root)
-        missing = [rule for rule in CLAUDE_PROTECTED_RULES if rule not in _claude_denied(root)]
+        missing = [rule for rule in CLAUDE_PROTECTED_RULES if rule not in claude_denied(root)]
         hooks = settings.get("hooks", {})
         unblocked = guard == "enforce" and not _blocks_on_failure(hooks)
         switchable = guard == "enforce" and settings.get("disableAllHooks") is not False
@@ -479,7 +479,7 @@ _APPROVAL_TITLE = "The agent cannot run the approval command"
 def _claude_controls(root: Path, profile: Profile, local_only: bool) -> list[dict]:
     """The research and approval controls of Claude Code: the deny rules of its project settings."""
     controls = []
-    denied = _claude_denied(root)
+    denied = claude_denied(root)
     if local_only:
         missing = [rule for rule in CLAUDE_RESEARCH_RULES if rule not in denied]
         controls.append(_control(
@@ -558,7 +558,7 @@ def _restricted_control(root: Path, profile: Profile, host: str) -> list[dict]:
     controls = []
     paths = restricted_paths(profile)
     if paths and host == "claude-code":
-        missing = [rule for rule in restricted_rules(profile) if rule not in _claude_denied(root)]
+        missing = [rule for rule in restricted_rules(profile) if rule not in claude_denied(root)]
         controls.append(_control(
             "restricted-paths", "Paths the team closes to the agent are denied to its file tools",
             "missing" if missing else "enforced",
@@ -588,6 +588,9 @@ def host_controls(root: Path, profile: Profile, other_tools: bool = True) -> lis
     else:
         controls += _other_host_controls(local_only)
     controls += _restricted_control(root, profile, host)
+    from .tool_rules import rules_control  # The MCP tools the instructions forbid (#588); not for the edit hook.
+
+    controls += [control for control in (rules_control(root, host),) if control]
     guard = profile.get("guard", "off")
     if guard != "off":
         controls.append(_board_control(root, host, guard))
@@ -626,6 +629,9 @@ def _apply_claude(root: Path, profile: Profile, local_only: bool, host: str) -> 
     deny.extend(rule for rule in wanted if rule not in deny)
     if not local_only:
         deny[:] = [rule for rule in deny if rule not in CLAUDE_RESEARCH_RULES]
+    from .tool_rules import apply_claude_rules  # The MCP tools the instructions forbid (#588); not for the edit hook.
+
+    apply_claude_rules(root, deny)
     if profile.get("guard", "off") != "off":
         settings["hooks"] = _merge_hooks(settings.get("hooks"), host, profile.get("guard") == "enforce")
     if profile.get("guard") == "enforce":
@@ -667,6 +673,10 @@ def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> l
                 "Remove it yourself, or set research to local-only."
             )
         write_text(path, updated)
+        written.append(CODEX_CONFIG_FILE.as_posix())
+    from .tool_connections import write_codex_block  # disabled_tools of the forbidden MCP tools (#588)
+
+    if write_codex_block(root, root / STATE_DIR) and CODEX_CONFIG_FILE.as_posix() not in written:
         written.append(CODEX_CONFIG_FILE.as_posix())
     return written
 

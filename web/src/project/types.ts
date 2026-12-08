@@ -445,7 +445,10 @@ export interface MockListing {
   tools: { name: string; read_only: boolean; description: string; arguments: string; example: Record<string, unknown> }[];
 }
 
-/** A server of `tools instructions --json`, with the sections of its instructions file (#572). */
+/**
+ * A server of `tools instructions --json`, with the sections of its instructions file (#572). `changed`: the file of a
+ * live server is no longer the one a person accepted at a terminal (#589).
+ */
 export interface McpServer {
   key: string;
   connection: 'live' | 'mock' | 'by-hand' | 'none';
@@ -455,13 +458,23 @@ export interface McpServer {
   covers: string[];
   files: string[];
   path: string | null;
-  state: 'ready' | 'incomplete' | 'missing';
+  state: 'ready' | 'changed' | 'incomplete' | 'missing';
   problems: string[];
   purpose: string;
   allowed: string[];
   forbidden: string[];
+  /** Exact names of the server's tools that host apply makes the host refuse (#588). */
+  forbidden_tools: string[];
   ask_first: string[];
   notes: string;
+  /** With one server: for each host, the forbidden tools it refuses and those that stay instructions. */
+  host_rules?: McpHostRule[];
+}
+export interface McpHostRule {
+  host: string;
+  refused: string[];
+  not_refused: string[];
+  next: string;
 }
 export interface McpVault {
   folder: string;
