@@ -25,8 +25,8 @@ from openguildkit.web_requests import Refused, check_request
 from tests.support import run_cli, write_mcp_instructions
 
 COMPLETE = {"purpose": "Cite the support tickets of project SUP.", "allowed": ["Search and read the issues of SUP."],
-            "forbidden": ["Create, edit, move or delete an issue."], "ask_first": ["Add a comment to an issue."],
-            "notes": ""}
+            "forbidden": ["Create, edit, move or delete an issue."], "forbidden_tools": [],
+            "ask_first": ["Add a comment to an issue."], "notes": ""}
 
 
 class FileTests(unittest.TestCase):
@@ -54,7 +54,8 @@ class FileTests(unittest.TestCase):
         self.assertIn("or remove the section.", problems[-1])
         text = render_file("x", COMPLETE) + "\n## Secrets\n\n- x\n\n## Allowed\n\n- again\n"
         _, problems = parse_instructions(text)
-        self.assertEqual(problems[:2], ["Unknown section Secrets: the sections are Purpose, Allowed, Forbidden, Ask first, Notes.",
+        self.assertEqual(problems[:2], [("Unknown section Secrets: the sections are Purpose, Allowed, Forbidden, Forbidden "
+                                         "tools, Ask first, Notes."),
                                         "The section Allowed appears twice: keep one."])
 
     def test_issue_572_items_continue_and_comments_are_left_out(self):

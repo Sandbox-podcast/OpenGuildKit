@@ -3,12 +3,13 @@ person first; `tools instructions` lists, shows and writes them, and `tools appl
 
 Each file is .openguildkit/mcp/SERVER.md, committed with the project and named after the server as the host knows it:
 the `key` tools apply records in tools.json, or the name in the project's MCP settings. Purpose, Allowed and Forbidden
-are required and keep no PLACEHOLDER; Ask first and Notes are optional. The managed block of AGENTS.md tells the agent
+are required and keep no PLACEHOLDER; Forbidden tools (exact tool names, which host apply makes the host refuse, #588),
+Ask first and Notes are optional. The managed block of AGENTS.md tells the agent
 to read them with `openguildkit tools instructions SERVER` before it calls a server (#572). tools apply records the
 SHA-256 of the file with each live connection; a file that no longer matches reads as changed until a person accepts
 it at a terminal with --accept (#589).
 
-Entry: FOLDER, SECTIONS, PLACEHOLDER, CHANGED, instructions_path, parse_instructions, read_instructions, render_file,
+Entry: FOLDER, SECTIONS, PLACEHOLDER, CHANGED, TOOL_NAME, instructions_path, parse_instructions, read_instructions, render_file,
 starting_file, write_instructions, check_live_instructions, plan_instructions, instructions_line, file_digest,
 accepted_digests, connection_states, run_instructions
 Tests: tests/test_tool_instructions.py
@@ -33,6 +34,7 @@ SECTIONS = (
     ("purpose", "Purpose", True, False),
     ("allowed", "Allowed", True, True),
     ("forbidden", "Forbidden", True, True),
+    ("forbidden_tools", "Forbidden tools", False, True),
     ("ask_first", "Ask first", False, True),
     ("notes", "Notes", False, False),
 )
@@ -41,6 +43,9 @@ READY, INCOMPLETE, MISSING = "ready", "incomplete", "missing"
 CHANGED = "changed"
 # The field of a live connection in tools.json that holds the SHA-256 of the instructions file a person accepted.
 DIGEST = "instructions_sha256"
+# A tool of a server, as Forbidden tools names it: the characters Claude Code keeps as they are in the name of an MCP
+# tool (https://code.claude.com/docs/en/mcp, read 2026-12-08), so that the deny rule is the tool's own name.
+TOOL_NAME = lazy_re.compile(r"[A-Za-z0-9_-]{1,64}")
 # A server's name as a file name: what registry IDs and most MCP settings use.
 SERVER_NAME = lazy_re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # The agent reads the file before each server it calls: bounded like the rest of what it reads.
@@ -54,8 +59,8 @@ _COMMENT = lazy_re.compile(r"<!--.*?-->", re.S)
 _BY_TITLE = {title.casefold(): key for key, title, _, _ in SECTIONS}
 _TITLES = ", ".join(title for _, title, _, _ in SECTIONS)
 GUIDE = ("<!-- The agent reads this file before it calls the server, with openguildkit tools instructions {key}. "
-         "Allowed: what it may do there. Forbidden: what it never does. Ask first: what it asks the person before "
-         "doing. One item per line. -->")
+         "Allowed: what it may do there. Forbidden: what it never does. Forbidden tools, optional: the exact names of "
+         "the server's tools the host refuses. Ask first: what it asks the person before doing. One item per line. -->")
 EXAMPLES = {
     "purpose": "Why the team connects this server, such as: cite the support tickets of project SUP in reviews.",
     "allowed": "What the agent may do there, such as: search and read the issues of project SUP.",
@@ -98,6 +103,15 @@ def _text(lines: list[str]) -> str:
     return re.sub(r"\n{3,}", "\n\n", text)
 
 
+def _tool_names(listed: list[str] | str) -> tuple[list[str], list[str]]:
+    """The names of Forbidden tools, a name in backquotes read without them, and what keeps one from being a name."""
+    names = [name.strip("`") for name in listed]
+    wrong = [name for name in names if not TOOL_NAME.fullmatch(name)]
+    problem = (f"Forbidden tools lists {wrong[0][:60]!r}, which is not a tool name: write the exact name of one tool per "
+               "line, with letters, digits, hyphens or underscores, such as create_issue." if wrong else None)
+    return names, [problem] if problem else []
+
+
 def parse_instructions(text: str) -> tuple[dict, list[str]]:
     """The sections of an instructions file, and what keeps them from being complete."""
     bodies: dict[str, list[str]] = {}
@@ -120,6 +134,9 @@ def parse_instructions(text: str) -> tuple[dict, list[str]]:
     for key, title, required, listed in SECTIONS:
         body = bodies.get(key)
         value = _items(body or []) if listed else _text(body or [])
+        if key == "forbidden_tools":
+            value, wrong = _tool_names(value)
+            problems += wrong
         values[key] = value
         if required and not value:
             problems.append(f"The section {title} is {'missing' if body is None else 'empty'}.")
@@ -243,6 +260,7 @@ def write_instructions(state: Path, key: str, values: dict) -> dict:
             given[name] = [item.strip() for item in value if item.strip()]
         else:
             given[name] = _text(str(value).splitlines())
+    given["forbidden_tools"] = _tool_names(given["forbidden_tools"])[0]
     text = render_file(key, given)
     kind = credential_kind(text)
     if kind:
@@ -394,7 +412,7 @@ def _sections_file(path: Path) -> dict:
                                   if names[name] else isinstance(value, str)) for name, value in data.items()
     ):
         raise OgkError("OGK-TOOLS-047", f"{path.name} must hold a JSON object of sections: purpose and notes as texts, "
-                       "allowed, forbidden and ask_first as lists of texts.")
+                       "allowed, forbidden, forbidden_tools and ask_first as lists of texts.")
     return data
 
 
@@ -468,6 +486,16 @@ def _accept_file(state: Path, row: dict, as_json: bool) -> int:
     return 0
 
 
+def _print_host_rules(row: dict) -> None:
+    """Which forbidden tools each host refuses, and which stay instructions (#588)."""
+    for rule in row.get("host_rules", []):
+        if rule["refused"]:
+            print(f"{rule['host']} refuses {', '.join(rule['refused'])}: its settings deny them.")
+        if rule["not_refused"]:
+            print(f"{rule['host']} does not refuse {', '.join(rule['not_refused'])}: never call them, they stay "
+                  f"instructions ({rule['next']}).")
+
+
 def _print_server(row: dict) -> None:
     label = {"live": "Live server", "mock": "Mock with synthetic data", "by-hand": "Server written by hand in "
              + ", ".join(row["files"]), "none": "No MCP server of this name in the project"}[row["connection"]]
@@ -477,6 +505,7 @@ def _print_server(row: dict) -> None:
         print(f"- {problem}")
     if row["state"] in (READY, CHANGED):
         _print_sections(row)
+    _print_host_rules(row)
     if row["state"] == CHANGED:
         print(f"These instructions changed since a person accepted them. Ask the person before you call {row['key']}: "
               f"they read {row['path']} and accept it at their own terminal with openguildkit tools instructions "
@@ -492,7 +521,7 @@ def _print_server(row: dict) -> None:
         print("A mock serves synthetic data: instructions are optional. Change nothing in a tool during a review.")
 
 
-def run_instructions(args, root: Path, state: Path, tools: dict) -> int:
+def run_instructions(args, root: Path, state: Path, tools: dict, host: str | None = None) -> int:
     """tools instructions: the instructions of every server, of one, or write them."""
     _usage(args)
     rows = _known_servers(root, state, tools)
@@ -521,6 +550,9 @@ def run_instructions(args, root: Path, state: Path, tools: dict) -> int:
             else:
                 write_instructions(state, key, sections)
     shown = _vault_row(state, row)
+    from .tool_rules import server_rules  # It imports this module.
+
+    shown["host_rules"] = server_rules(root, state, shown, host)
     if args.json:
         print_json({**shown, **({"written": True} if args.init or args.file else {})})
         return 0

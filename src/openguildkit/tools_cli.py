@@ -471,9 +471,9 @@ def run(command: Command) -> int:
         return _list(args, tools, mocks, catalog)
     if action == "show":
         return _show(args, tools, mocks)
-    if action == "instructions":
-        return run_instructions(args, root, state, tools)
     profile = load_profile(state, catalog)
+    if action == "instructions":
+        return run_instructions(args, root, state, tools, profile.get("host"))
     if action == "scenario":
         return _scenario(args, root, state, tools, profile)
     if action == "recommend":

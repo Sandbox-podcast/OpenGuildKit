@@ -3,6 +3,7 @@
  * l'agent ce qu'il peut faire sur le serveur, ce qu'il n'y fait jamais et ce qu'il demande d'abord ; `tools apply`
  * refuse un serveur réel sans consignes complètes. La page lit, crée le modèle et écrit par la commande (#572). Un
  * fichier modifié après son acceptation attend qu'une personne l'accepte à son terminal : la page y renvoie (#589).
+ * Les outils interdits par leur nom deviennent des règles de l'hôte, écrites par `host apply` (#588).
  */
 import { useState } from 'react';
 import { Badge, Button, Empty, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -210,6 +211,22 @@ function Shown({ server: s, onEdit }: { server: McpServer; onEdit: () => void })
           <p>{s.purpose}</p>
           <List title="Autorisé" items={s.allowed} />
           <List title="Interdit" items={s.forbidden} />
+          <List title="Outils interdits par leur nom" items={s.forbidden_tools} />
+          {(s.host_rules ?? []).map((rule) => (
+            <p key={rule.host} className="small">
+              {rule.refused.length > 0 && (
+                <>
+                  <span lang="en">{rule.host}</span> refuse <span lang="en">{rule.refused.join(', ')}</span>.{' '}
+                </>
+              )}
+              {rule.not_refused.length > 0 && (
+                <>
+                  <span lang="en">{rule.host}</span> ne refuse pas encore <span lang="en">{rule.not_refused.join(', ')}</span> : ce
+                  sont des consignes (<span lang="en">{rule.next}</span>).
+                </>
+              )}
+            </p>
+          ))}
           <List title="Demander d’abord" items={s.ask_first} />
           {s.notes && (
             <>
@@ -243,6 +260,7 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
     purpose: s.purpose.includes(FILL) ? '' : s.purpose,
     allowed: own(s.allowed),
     forbidden: own(s.forbidden),
+    forbidden_tools: s.forbidden_tools.join('\n'),
     ask_first: own(s.ask_first),
     notes: s.notes,
   });
@@ -254,6 +272,7 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
       purpose: values.purpose.trim(),
       allowed: lines(values.allowed),
       forbidden: lines(values.forbidden),
+      forbidden_tools: lines(values.forbidden_tools),
       ask_first: lines(values.ask_first),
       notes: values.notes.trim(),
     };
@@ -294,6 +313,13 @@ function Editor({ server: s, onDone }: { server: McpServer; onDone: () => void }
         value={values.forbidden}
         onChange={set('forbidden')}
         required
+      />
+      <TextArea
+        label="Outils interdits"
+        hint="Le nom exact de chaque outil du serveur que l’hôte refuse, une ligne par outil (create_issue). Facultatif."
+        rows={2}
+        value={values.forbidden_tools}
+        onChange={set('forbidden_tools')}
       />
       <TextArea
         label="Demander d’abord"

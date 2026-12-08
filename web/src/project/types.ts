@@ -463,8 +463,18 @@ export interface McpServer {
   purpose: string;
   allowed: string[];
   forbidden: string[];
+  /** Exact names of the server's tools that host apply makes the host refuse (#588). */
+  forbidden_tools: string[];
   ask_first: string[];
   notes: string;
+  /** With one server: for each host, the forbidden tools it refuses and those that stay instructions. */
+  host_rules?: McpHostRule[];
+}
+export interface McpHostRule {
+  host: string;
+  refused: string[];
+  not_refused: string[];
+  next: string;
 }
 export interface McpVault {
   folder: string;

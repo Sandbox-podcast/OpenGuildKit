@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- An MCP server's instructions can list `## Forbidden tools` by exact name: `host apply` writes a Claude Code deny rule `mcp__SERVER__TOOL` for each and Codex `disabled_tools`, removes only the rules it added, `host check` controls them and `tools instructions` says which the host refuses (#588)
 - `tools apply` records the SHA-256 of each live server's instructions file; a changed file reads as `changed` in `tools instructions`, `tools status` and the Forge, the agent asks before calling the server, and a person accepts it at a terminal with `tools instructions SERVER --accept` (#589)
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
