@@ -1,6 +1,7 @@
 /**
  * Forge: implement approved tasks (handoff, checks, verification, results, completion), start business
- * deliverables, connect the tools of the stack with their MCP servers or mocks, and extract a design system.
+ * deliverables, connect the tools of the stack with their MCP servers or mocks, keep the instructions of each server,
+ * and extract a design system.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setQuery, useRoute } from '@/shared/router';
@@ -46,6 +47,7 @@ import {
   useRemembered,
 } from '../parts';
 import { errorText, notRecorded } from '../refusals';
+import { McpInstructions } from './McpInstructions';
 import type { BlockerItem, ExpectedCheck, MockListing, ProposalItem, ProposalStatus, StorybookProposals, TaskRecord, Tool } from '../types';
 
 export function Forge({ tab = 'quetes' }: { tab?: string }) {
@@ -61,10 +63,21 @@ export function Forge({ tab = 'quetes' }: { tab?: string }) {
           { id: 'quetes', label: 'À réaliser', icon: 'anvil' },
           { id: 'livrables', label: 'Livrables', icon: 'scroll' },
           { id: 'outils', label: 'Outils et MCP', icon: 'key' },
+          { id: 'consignes', label: 'Consignes MCP', icon: 'lock' },
           { id: 'storybook', label: 'Storybook', icon: 'grid' },
         ]}
       />
-      {tab === 'livrables' ? <Deliverables /> : tab === 'outils' ? <Tools /> : tab === 'storybook' ? <Storybook /> : <ToBuild />}
+      {tab === 'livrables' ? (
+        <Deliverables />
+      ) : tab === 'outils' ? (
+        <Tools />
+      ) : tab === 'consignes' ? (
+        <McpInstructions />
+      ) : tab === 'storybook' ? (
+        <Storybook />
+      ) : (
+        <ToBuild />
+      )}
     </div>
   );
 }
