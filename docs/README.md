@@ -15,7 +15,7 @@ The first line after the title of every page names its reader.
 - [Managed settings](managed-settings.md): the file an MDM deploys for each host, and the workstation policy.
 - [Audit log](audit-log.md): one chained event per line, to verify and export to a SIEM.
 - [Support and deprecation policy](support.md).
-- [Tools and MCP servers](tools.md), [stack patterns and work methods](patterns.md) and [project documentation and sharing](documentation.md).
+- [Tools and MCP servers](tools.md), [MCP server instructions](mcp-instructions.md), [stack patterns and work methods](patterns.md) and [project documentation and sharing](documentation.md).
 - [Personal data the tool records](personal-data.md).
 
 ## Security reviewer

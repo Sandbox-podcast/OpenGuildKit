@@ -223,8 +223,10 @@ def _host_scan(args, root: Path, state: Path) -> int:
     could mislead an agent. The profile, when there is one, gives the guard; the project's own tools join the registry."""
     from .surfaces import render_scan, scan_exit_code, scan_report, scan_sarif  # 11 ms that only host scan needs.
 
-    profile: Profile | dict = load_profile(state, project_catalog(args, state)) if (state / "project.json").is_file() else {}
-    result = scan_report(root, profile, load_tools(state / "catalog" / "tools"), args.allow)
+    initialized = (state / "project.json").is_file()
+    profile: Profile | dict = load_profile(state, project_catalog(args, state)) if initialized else {}
+    # In a project, each MCP server needs its instructions file before the agent calls it (#590).
+    result = scan_report(root, profile, load_tools(state / "catalog" / "tools"), args.allow, state if initialized else None)
     if args.format == "sarif":
         print(scan_sarif(result, root), end="")
     elif args.json:

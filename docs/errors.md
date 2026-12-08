@@ -655,6 +655,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### tool_instructions.py
 
+- `_accept_file`: OGK-TOOLS-048, OGK-TOOLS-049, OGK-TOOLS-050, OGK-TOOLS-051
 - `_resolve`: OGK-TOOLS-043
 - `_sections_file`: OGK-TOOLS-047
 - `_usage`: OGK-TOOLS-044
