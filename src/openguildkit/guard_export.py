@@ -339,7 +339,10 @@ def changes_since_approval(root: Path, task: Task) -> list[str] | None:
 
 
 def print_written(args, root: Path, path: Path, withdrawn: bool) -> None:
-    """The path of the record task export wrote, relative to the project when it is inside, or as JSON with --json."""
+    """Report the record path, unless the record itself was sent to standard output."""
+    if path in STDOUT_PATHS:
+        return
+    path = path.resolve()
     shown = path.relative_to(root).as_posix() if root in path.parents else str(path)
     if args.json:
         print_json({"task": args.id, "path": shown, "withdrawn": withdrawn})
