@@ -562,6 +562,19 @@ class McpInstructionsTests(SurfaceCase):
                          [".cursor/mcp.json", ".mcp.json"])
         self.assertIn(".openguildkit/tools.json", [item["path"] for item in result["scanned"]["skipped"]])
 
+    def test_issue_590_a_live_server_whose_instructions_changed_since_a_person_accepted_them_is_judged(self):
+        """Issue #590: once tools apply connected a live server, a change of its instructions file that no person
+        accepted (#589) keeps the warning, with the command that accepts it at a terminal."""
+        self.init_project(host="claude-code")
+        write_mcp_instructions(self.root, "atlassian-rovo")
+        run_cli(self.root, "tools", "apply", "jira", "--yes", stdin="")
+        self.assertEqual(self.without_instructions(), [])
+        path = self.root / ".openguildkit" / "mcp" / "atlassian-rovo.md"
+        path.write_text(path.read_text(encoding="utf-8") + "- Close an issue.\n", encoding="utf-8")
+        (changed,) = self.without_instructions()
+        self.assertEqual((changed["path"], changed["level"]), (".mcp.json", "warning"))
+        self.assertIn("openguildkit tools instructions atlassian-rovo --accept at a terminal", changed["message"])
+
 
 class DocumentationTests(unittest.TestCase):
     def test_the_page_says_what_each_code_means_and_what_the_scan_does_not_prove(self):

@@ -386,18 +386,41 @@ def _permissive(configs: _Configs) -> list[dict]:
     return found
 
 
+def _instructions_problem(state: Path, name: str, server: str, changed: dict[str, str]) -> str | None:
+    """Why the agent does not call a server without asking, or None when its instructions are ready and accepted."""
+    from .tool_instructions import CHANGED, MISSING, READY, SERVER_NAME, read_instructions
+
+    if not SERVER_NAME.fullmatch(name):
+        return (f"{server} has a name that cannot name an instructions file, so the agent does not call it. Rename it "
+                "with letters, digits, dots, hyphens or underscores, then write its instructions: openguildkit tools "
+                "instructions NAME --init.")
+    instructions = read_instructions(state, name)
+    path = instructions["path"]
+    if instructions["state"] == MISSING:
+        return (f"{server} has no instructions file, so the agent does not call it. Write it with the person: "
+                f"openguildkit tools instructions {name} --init, then fill {path}.")
+    if instructions["state"] != READY:
+        return (f"{server} has incomplete instructions in {path}, so the agent does not call it: openguildkit tools "
+                f"instructions {name} says what to complete.")
+    if changed.get(name) == CHANGED:
+        return (f"{server} has instructions no person accepted since they changed, so the agent asks before calling it: "
+                f"the person reads {path} and runs openguildkit tools instructions {name} --accept at a terminal.")
+    return None
+
+
 def _without_instructions(state: Path, named: list[tuple[str, str, str, str]], skipped: list[dict]) -> list[dict]:
-    """mcp-without-instructions (#590): each server of the MCP settings whose instructions file is missing or
-    incomplete, so the agent does not call it. A server tools apply connected as a mock for that host needs none, as
-    tools instructions says; a tools.json that cannot be read is listed as not read, and its mocks are judged too."""
+    """mcp-without-instructions (#590): each server of the MCP settings whose instructions file is missing,
+    incomplete, or changed since a person accepted it (#589), so the agent does not call it without asking. A server
+    tools apply connected as a mock for that host needs none, as tools instructions says; a tools.json that cannot be
+    read is listed as not read, and its mocks are judged too."""
     from .errors import OgkError
     from .tool_connections import MANIFEST, read_manifest
-    from .tool_instructions import MISSING, READY, SERVER_NAME, read_instructions
+    from .tool_instructions import connection_states
 
     try:
-        connections = read_manifest(state)["connections"]
+        connections, changed = read_manifest(state)["connections"], connection_states(state)
     except OgkError:
-        connections = []
+        connections, changed = [], {}
         skipped.append({"path": f"{state.name}/{MANIFEST}", "reason": "cannot be read: a mock it connected is judged "
                                                                        "as a server written by hand"})
     modes: dict[tuple, set] = {}
@@ -408,22 +431,10 @@ def _without_instructions(state: Path, named: list[tuple[str, str, str, str]], s
     for name, relative, host, text in named:
         if modes.get((name, host), {"live"}) == {"mock"}:
             continue
-        server = f'MCP server "{visible_text(name)[:60]}"'
-        if not SERVER_NAME.fullmatch(name):
-            message = (f"{server} has a name that cannot name an instructions file, so the agent does not call it. "
-                       "Rename it with letters, digits, dots, hyphens or underscores, then write its instructions: "
-                       "openguildkit tools instructions NAME --init.")
-        else:
-            instructions = read_instructions(state, name)
-            if instructions["state"] == READY:
-                continue
-            message = (f"{server} has no instructions file, so the agent does not call it. Write it with the person: "
-                       f"openguildkit tools instructions {name} --init, then fill {instructions['path']}."
-                       if instructions["state"] == MISSING else f"{server} has incomplete instructions in "
-                       f"{instructions['path']}, so the agent does not call it: openguildkit tools instructions {name} "
-                       "says what to complete.")
-        found.append(scan_finding("mcp-without-instructions", "warning", message, relative,
-                                  server_line(name, relative, text)))
+        message = _instructions_problem(state, name, f'MCP server "{visible_text(name)[:60]}"', changed)
+        if message:
+            found.append(scan_finding("mcp-without-instructions", "warning", message, relative,
+                                      server_line(name, relative, text)))
     return found
 
 
