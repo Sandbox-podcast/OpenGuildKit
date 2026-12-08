@@ -199,6 +199,36 @@ The exit code is the one of the text form.
 It does not go with `--json`, and it is for `host scan` only.
 [The upload to GitHub](sarif.md#upload-to-github-code-scanning) is described there.
 
+## Advice on instructions written for older models
+
+Some lines of an instruction file were written for models that needed them, and a current model pays for them in output with no gain.
+The scan lists them as advice, apart from the findings: a line to rewrite, not a risk.
+The four codes and their words are those of issue #596, after the article "Unhobbling agent harnesses" (claude.dev, 8 December 2026) and the prompt audit guide of Anthropic; neither was re-read for this page: à vérifier.
+
+| Advice | What the line does | What to write instead |
+|---|---|---|
+| `pressure-language` | It shouts a whole word in capitals (IMPORTANT, CRITICAL, MUST, NEVER, ALWAYS, MANDATORY; CRITIQUE, JAMAIS, TOUJOURS, IMPÉRATIF, OBLIGATOIRE) or calls for caution in general ("be extra careful", "soyez particulièrement prudents"). | Say the rule once, plainly, with its reason. If the agent's work looks shallow, raise its effort setting. |
+| `verification-ritual` | It asks the agent to check again: "double-check", "re-verify", "verify your work", "check your work", "revérifie", "vérifie deux fois", "double vérification". | Current models check their work: name the check that proves the task done (a test, a command), or remove the line. |
+| `reasoning-scaffold` | It tells the agent how to think: "think step by step", "think out loud", "take a deep breath", "show your reasoning", "write out your thinking", the tags `<thinking>`, `<scratchpad>` and `<brainstorm>`, "réfléchis étape par étape". | Models that think before they answer do it unprompted, and the line costs output and can be refused. Set the effort instead. |
+| `delegation-mandate` | It makes delegation a standing rule: "always use subagents", "always delegate", "one subagent per file", "delegate every task", "un sous-agent par fichier", "toujours déléguer". | Each subagent reads again what it needs: say when delegating pays (separate pieces, a different reading) and let the agent decide. |
+
+The lever for deeper work is the agent's effort setting, not louder words.
+
+What is not read for advice:
+
+- a word that is not all capitals ("Never" at the start of a sentence, "must"), part of an identifier (`logging.CRITICAL`, "MUST-READ"), a GitHub callout (`[!IMPORTANT]`), quoted to name it (`"MUST"` in RFC 2119) or alone in a table cell (a severity such as `| CRITICAL |`);
+- a fenced code block (```` ``` ```` or `~~~`) and inline code in backticks;
+- the YAML front matter at the top of a file: the `description` of a Skill is routing text and may carry urgency;
+- the block OpenGuildKit manages in `AGENTS.md` and `CLAUDE.md`;
+- the settings and MCP files (`.mcp.json`, `.claude/settings.json` and the others read for `remote-execution` only).
+
+The words are matched narrowly on purpose: a sentence about subagents ("each subagent reads what it needs") or a guide to follow "step by step" is not advised, and another wording passes.
+
+Advice never changes the exit code, `--strict` or the SARIF document: a CI job that runs `host scan --strict` keeps passing on a project whose only remarks are advice.
+The text adds, only when there is advice, a line `Advice on instructions written for older models (not findings; ...)` and one line per code with its count and first place.
+`--json` lists each item under `advice`, sorted like the findings: a `code`, a `message`, a `path`, a `line` and an `excerpt` made as for a finding (a credential is `[redacted]`), and no `level`.
+A file lists the first 25 lines of a code and one more item that counts the rest.
+
 ## What it does not prove
 
 - It blocks nothing.

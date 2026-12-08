@@ -10,6 +10,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Let a board report what in the environment kept it from reviewing (`environment_problems`), shown by `task submit`, `task challenge` and `task retro` (#595)
 - Each MCP server gets an instructions file, `.openguildkit/mcp/SERVER.md`, of what the agent may do, never does and asks first: `tools instructions` writes it, `tools apply` refuses a live server without it, the Forge shows it, and `AGENTS.md` (layout 4, run `openguildkit sync`) tells the agent to read it (#572)
 - Keep release-note links usable on GitHub and check the development tag and approval boundaries (#567)
+- `host scan` advises, apart from its findings, on instructions written for older models (`pressure-language`, `verification-ritual`, `reasoning-scaffold`, `delegation-mandate`, in English and French): one line per code in the text and every line under `advice` in `--json`; the findings, the exit code, `--strict` and SARIF do not change (#596)
 
 ## 0.18.0
 
