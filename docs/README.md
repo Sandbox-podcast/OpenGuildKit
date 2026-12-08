@@ -11,6 +11,7 @@ The first line after the title of every page names its reader.
 - [Exit codes](exit-codes.md) of the commands, for a CI job or a script.
 - [Troubleshooting](troubleshooting.md): the refusals most often met, with the next command.
 - [Host coverage](host-coverage.md): what each host and surface enforces.
+- [OpenGuildKit in Sillage](sillage.md): set up a project in the Sillage workspace, what holds there and what is not established.
 - [Managed settings](managed-settings.md): the file an MDM deploys for each host, and the workstation policy.
 - [Audit log](audit-log.md): one chained event per line, to verify and export to a SIEM.
 - [Support and deprecation policy](support.md).

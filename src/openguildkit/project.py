@@ -1,8 +1,8 @@
 """Finds a project and its state folder, and validates and loads its profile.
 
-Entry: project_root, state_path, validate_profile, load_profile
+Entry: project_root, state_path, main_checkout_state, worktree_note, validate_profile, load_profile
 Tests: tests/test_brain_knowledge.py, tests/test_gemini_host.py, tests/test_host_scan.py, tests/test_host_surfaces.py,
-tests/test_profile_reference.py, tests/test_rule_checks.py, tests/test_source_dates.py
+tests/test_profile_reference.py, tests/test_rule_checks.py, tests/test_source_dates.py, tests/test_task_list.py
 """
 
 import re
@@ -39,6 +39,39 @@ def project_root(path: Path | None) -> Path:
         if (candidate / STATE_DIR / "project.json").is_file():
             return candidate
     return current
+
+
+def main_checkout_state(state: Path) -> Path | None:
+    """The state folder of the same project in the repository folder when state sits in a linked Git worktree, else
+    None. Read from the worktree's `.git` file and the `commondir` it points to, without starting Git: the hooks call
+    it before a request. A submodule's `.git` file names no `commondir`, and a bare repository has no checkout."""
+    project = state.parent
+    top = next((folder for folder in (project, *project.parents) if (folder / ".git").exists()), None)
+    if top is None or not (top / ".git").is_file():
+        return None
+    try:
+        line = (top / ".git").read_text(encoding="utf-8").strip()
+        if not line.startswith("gitdir:"):
+            return None
+        own = top / line.removeprefix("gitdir:").strip()  # An absolute path replaces top.
+        git_dir = (own / (own / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    except OSError:
+        return None
+    if git_dir.name != ".git":
+        return None
+    main = git_dir.parent / project.relative_to(top) / state.name
+    return main if main.is_dir() and main.resolve() != state.resolve() else None
+
+
+def worktree_note(state: Path) -> str:
+    """For a message that found no task: the task records of the repository folder a linked worktree cannot see."""
+    main = main_checkout_state(state)
+    count = len(list((main / "tasks").glob("*.json"))) if main and (main / "tasks").is_dir() else 0
+    if not main or not count:
+        return ""
+    return (f"This checkout is a linked Git worktree: the task records of the repository folder {main.parent.as_posix()} "
+            f"({count}) are not visible here, because task records stay in the checkout where task new ran. Run a task "
+            "from task new to task export in one checkout.")
 
 
 def state_path(root: Path) -> Path:
