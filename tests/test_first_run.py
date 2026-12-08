@@ -98,6 +98,24 @@ class InteractiveInitTest(unittest.TestCase):
         self.assertEqual(self.written(), [])
 
 
+
+class ClaudeFileTest(unittest.TestCase):
+    def test_init_does_not_offer_to_delete_a_file_check_requires(self):
+        """init said "Delete CLAUDE.md if nobody uses Claude Code: check does not require it", and check then failed."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            answers = root / "answers.json"
+            answers.write_text(json.dumps({"personal_data": "no", "host": "other"}), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(["--project", str(root), "init", "--answers", str(answers)]), 0)
+            self.assertNotIn("Delete CLAUDE.md", out.getvalue())
+            self.assertIn("check reports CLAUDE.md missing", out.getvalue())
+            (root / "CLAUDE.md").unlink()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(main(["--project", str(root), "check"]), 1)
+            self.assertIn("OGK-PROJECT-077", error.getvalue())
+
 class NormsAnswersTest(unittest.TestCase):
     def test_the_first_refusal_gives_the_norms_object_to_paste_and_the_readmes_name_norms(self):
         """Issue #529: init --answers refused personal_data=yes without showing the norms object to write."""
