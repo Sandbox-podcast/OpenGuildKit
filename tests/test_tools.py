@@ -12,6 +12,7 @@ from unittest import mock as patching
 
 from openguildkit.catalog import CatalogError, load_catalog
 from openguildkit.mcp_mock import call_tool, describe, example_arguments, list_all_arguments, reference_problems
+from openguildkit.storage import write_json
 from openguildkit.tool_connections import apply_connections, connection_status, read_manifest, remove_connections
 from openguildkit.tool_registry import CATEGORIES, _validate_tool, check_tool_links, load_tools
 from openguildkit.tools import (
@@ -24,7 +25,7 @@ from openguildkit.tools import (
     plan_connections,
     scenario_records,
 )
-from tests.support import run_cli
+from tests.support import run_cli, write_mcp_instructions
 
 TOOLS = load_tools()
 REMOTE = {
@@ -44,6 +45,12 @@ def run(*args: str) -> tuple[int, str, str]:
     result = run_cli(project, *rest, expect=None)
     return result.returncode, result.stdout, result.stderr
 
+
+
+def init_project(root, **profile) -> None:
+    """openguildkit init in root, from answers that need no question."""
+    write_json(Path(root) / "a.json", {"personal_data": "no", "name": "x", **profile})
+    assert run("--project", root, "init", "--answers", Path(root) / "a.json")[0] == 0
 
 class RegistryTests(unittest.TestCase):
     def test_the_bundled_registry_is_complete_and_linked_to_the_brains(self):
@@ -176,6 +183,7 @@ class ProjectCatalogToolTests(unittest.TestCase):
             self.assertEqual(out.count("[project catalog]"), 1)
             plan = json.loads(run("--project", root, "tools", "plan", "acme", "jira", "--json")[1])
             self.assertEqual([item.get("origin") for item in plan], ["project", None])
+            write_mcp_instructions(root, "acme-remote")
             code, out, err = run("--project", root, "tools", "apply", "acme", "--yes")
             self.assertEqual(code, 0, err)
             self.assertIn("acme [project catalog]: server `acme-remote`", out)
@@ -518,6 +526,7 @@ class CommandTests(unittest.TestCase):
             answers = root / "profile.json"
             answers.write_text(json.dumps({"personal_data": "no", "name": "Portal", "host": "claude-code"}), encoding="utf-8")
             self.assertEqual(run("--project", root, "init", "--answers", answers)[0], 0)
+            write_mcp_instructions(root, "sentry-remote")
             apply = ("--project", root, "tools", "apply", "Sentry")
             config = root / ".mcp.json"
             for response, expected in (("no\n", 1), ("yes\n", 0)):
@@ -924,8 +933,7 @@ class ReviewPlanTests(unittest.TestCase):
     def test_tool_names_are_accepted_whatever_their_case(self):
         self.assertEqual(plan_connections(TOOLS, ["Notion", "JIRA", "GitHub/GitHub-Local"], "codex")[2]["key"], "github-local")
         with tempfile.TemporaryDirectory() as directory:
-            (Path(directory) / "a.json").write_text(json.dumps({"personal_data": "no", "name": "x", "host": "codex"}), encoding="utf-8")
-            run("--project", directory, "init", "--answers", Path(directory) / "a.json")
+            init_project(directory, host="codex")
             code, out, _ = run("--project", directory, "tools", "plan", "Notion", "SonarQube", "--read-only")
             self.assertEqual(code, 0)
             self.assertIn("notion: server `notion-remote`", out)
@@ -937,8 +945,8 @@ class ReviewPlanTests(unittest.TestCase):
     def test_applying_a_live_server_needs_a_yes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "a.json").write_text(json.dumps({"personal_data": "no", "name": "x", "host": "claude-code"}), encoding="utf-8")
-            run("--project", directory, "init", "--answers", root / "a.json")
+            init_project(root, host="claude-code")
+            write_mcp_instructions(root, "sentry-remote", "atlassian-rovo")
             with patching.patch("sys.stdin", io.StringIO("")):
                 code, _, err = run("--project", directory, "tools", "apply", "sentry")
             self.assertEqual(code, 1)
@@ -968,8 +976,8 @@ class ApplyOutcomeTests(unittest.TestCase):
         self._directory = tempfile.TemporaryDirectory()
         self.addCleanup(self._directory.cleanup)
         self.root = Path(self._directory.name)
-        (self.root / "a.json").write_text(json.dumps({"personal_data": "no", "name": "x", "host": "codex"}), encoding="utf-8")
-        run("--project", self.root, "init", "--answers", self.root / "a.json")
+        init_project(self.root, host="codex")
+        write_mcp_instructions(self.root, "atlassian-rovo")
 
     def apply(self, *args: str) -> tuple[int, str, str]:
         with patching.patch("sys.stdin", io.StringIO("")):
@@ -1013,7 +1021,6 @@ class MockEvidenceTests(unittest.TestCase):
     """Evidence read from a mock is labelled as synthetic in the approval prompt, the decision brief and the record."""
 
     def test_an_approved_decision_that_cites_a_mock_says_so_everywhere(self):
-        from openguildkit.storage import write_json
         example = Path(__file__).resolve().parents[1] / "examples" / "request-status"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1068,8 +1075,8 @@ class MockWriteAndApplyDetailTests(unittest.TestCase):
     def test_plan_apply_remove_and_recommend_details(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "a.json").write_text(json.dumps({"personal_data": "no", "name": "x", "host": "codex", "tools": ["Jira"]}), encoding="utf-8")
-            run("--project", root, "init", "--answers", root / "a.json")
+            init_project(root, host="codex", tools=["Jira"])
+            write_mcp_instructions(root, "github-remote")
             code, _, err = run("--project", root, "tools", "plan", "kubernetes")
             self.assertEqual(code, 0)
             self.assertIn("nothing in this plan can be connected", err)
@@ -1131,8 +1138,7 @@ class PolishTests(unittest.TestCase):
     def test_an_unknown_tool_is_left_unconnected_and_the_others_connect(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "a.json").write_text(json.dumps({"personal_data": "no", "name": "x", "host": "codex", "tools": ["Jira", "Steam"]}), encoding="utf-8")
-            run("--project", root, "init", "--answers", root / "a.json")
+            init_project(root, host="codex", tools=["Jira", "Steam"])
             code, out, err = run("--project", root, "tools", "apply", "jira", "steam", "--mock")
             self.assertEqual(code, 2, err)
             self.assertEqual(out.splitlines()[-1], "Connected mocks: jira. Tools without a mock: steam.")
