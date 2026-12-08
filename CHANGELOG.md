@@ -12,6 +12,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - scripts/demo.py --no-install keeps a space between each command of the tour and what it does (#583)
 - init no longer offers to delete CLAUDE.md, which check requires: commit it with AGENTS.md (#584)
 - docs/existing-harness.md says which parts of OpenGuildKit a team with its own harness can take alone, what each needs and writes, what it keeps of the team's files and the usual combinations; the READMEs and integrations/README.md link to it (#573)
+- Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
+- Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 
 ## 0.18.0
 

@@ -34,6 +34,7 @@ A command prints its error on standard error and exits with 1; [exit codes](exit
 | Message | Cause | What to do |
 |---|---|---|
 | `Unknown task:` | No task has this ID; the message gives the closest ID when one is near | `openguildkit task list` |
+| `This checkout is a linked Git worktree` | Task records stay in the checkout where `task new` ran, and Git ignores them: a worktree does not see the tasks of the repository folder, nor the reverse | Run a task from `task new` to `task export` in one checkout, or pass `--project` with the folder the message names |
 | `Run checks for an approved task that is not done yet` | `task verify` ran on a task that is not approved, or already closed | `openguildkit task show ID` gives the status and the next command |
 | `Results belong to an approved task that is not done yet.` | `task result` ran before the approval, or after the closing | Approve the task first, or open a linked task with `task new --follows` |
 | `The result has` | A result file has several problems; the message lists each under its entry (`criteria[1]`, `checks[2]`) | Fix every line, then run `task result ID --file FILE` again; `task result ID --template` shows the shape |

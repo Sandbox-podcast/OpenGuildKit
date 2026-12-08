@@ -90,6 +90,7 @@ Each file below is in `references/`, next to this file. Read one only when its c
 - `references/dependency-alerts.md`: read it when the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts.
 - `references/storybook.md`: read it when the project has a Storybook or the user wants the company's design system.
 - `references/tools-and-mcp.md`: read it when the user names the tools the company works with or asks to connect them.
+- `references/sillage.md`: read it when the session runs in Sillage (its `notify_user` or `start_session` tools are present).
 
 ## Board guard
 
