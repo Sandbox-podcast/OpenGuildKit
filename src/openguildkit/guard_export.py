@@ -25,7 +25,7 @@ from .decisions import (
 from .errors import OgkError
 from .project import STATE_DIR
 from .records import Profile, Task
-from .storage import print_json, read_json, write_json
+from .storage import answering, print_json, read_json, write_json
 
 
 def export_decision(root: Path, state: Path, task: Task, profile: Profile, output: Path | None = None) -> Path:
@@ -39,7 +39,8 @@ def export_decision(root: Path, state: Path, task: Task, profile: Profile, outpu
         raise TaskStateError("OGK-GUARD-017", "Only an approved or completed task can be exported.")
     check_decision(task, root, profile)
     path = output if output is not None else state / DECISIONS_DIR / f"{task['id']}.json"
-    _refuse_foreign_record(root, path, task)
+    if path not in STDOUT_PATHS:
+        _refuse_foreign_record(root, path, task)
     decision = task["decision"]
     record = {
         "schema_version": RECORD_VERSION,
@@ -76,10 +77,15 @@ def export_decision(root: Path, state: Path, task: Task, profile: Profile, outpu
     _export_extras(root, task, record)
     # What was added after the approval (completion, result) is covered by a digest of the whole record.
     record["record_sha256"] = export_digest(record)
-    write_json(path, record)
+    if path in STDOUT_PATHS:
+        with answering(None):
+            print_json(record)
+    else:
+        write_json(path, record)
     return path
 
 
+STDOUT_PATHS = (Path("/dev/stdout"), Path("/dev/fd/1"))
 RECORD_VERSION = 2
 
 
@@ -333,7 +339,10 @@ def changes_since_approval(root: Path, task: Task) -> list[str] | None:
 
 
 def print_written(args, root: Path, path: Path, withdrawn: bool) -> None:
-    """The path of the record task export wrote, relative to the project when it is inside, or as JSON with --json."""
+    """Report the record path, unless the record itself was sent to standard output."""
+    if path in STDOUT_PATHS:
+        return
+    path = path.resolve()
     shown = path.relative_to(root).as_posix() if root in path.parents else str(path)
     if args.json:
         print_json({"task": args.id, "path": shown, "withdrawn": withdrawn})
