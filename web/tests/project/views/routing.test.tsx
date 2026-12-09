@@ -81,4 +81,17 @@ describe('Routing', () => {
     expect(container.textContent).toContain('Un ajout ou un retrait a besoin d’un motif.');
     expect(button(container, 'Réunir le Conseil').disabled).toBe(true);
   });
+
+  /** Issue #613: a brief can be revised at any consultation, not only after a request for changes. */
+  it.each(['draft', 'consulting'])('lets the person correct the brief of a %s task, sent as the brief file', async (status) => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands, files);
+    const draft = { ...task('typo'), status } as TaskRecord;
+    const { container } = await mount(<Routing task={draft} answers={answers} />);
+    await wait(10);
+    await type(field(container, 'Brief révisé (facultatif)'), 'Send a satisfaction survey when a request closes.');
+    await click(button(container, /^(Réunir le Conseil|Consulter à nouveau)$/));
+    const sent = api.sent('task consult').at(-1)!;
+    expect(sent).toContain('--brief-file @upload:brief.md');
+  });
 });

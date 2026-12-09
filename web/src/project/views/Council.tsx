@@ -2,7 +2,7 @@
  * Conseil: frame a task with the questionnaire, preview and adjust the boards, consult, follow each board's
  * pass, read the reviews, deliberate, clear blockers and decide. Approval stays in the person's terminal.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
 import { Dialog } from '@/shared/ui/overlay';
@@ -10,7 +10,7 @@ import { Markdown } from '@/shared/ui/markdown';
 import { Icon } from '@/shared/pixel/icons';
 import { listFiles, run, terminalCommand } from '../api';
 import { boardTitle, useBrains, useBrainTitles, useProfile, useTasks } from '../data';
-import { invalidate, showTerminal, useAction, useCli, useCliText, useQuery } from '../query';
+import { showTerminal, useAction, useCli, useCliText, useQuery } from '../query';
 import {
   BASIS,
   BRAIN_FR,
@@ -19,7 +19,6 @@ import {
   DATA,
   DATA_PHRASE,
   KIND,
-  PASS,
   QUESTION_FR,
   QUESTION_HELP_FR,
   QUESTION_UNSURE_FR,
@@ -36,6 +35,7 @@ import {
 } from '../labels';
 import {
   ActionForm,
+  BY_HINT,
   CommandLine,
   ErrorNotice,
   FilePick,
@@ -54,7 +54,8 @@ import { usePrefs } from '../prefs';
 import { errorText } from '../refusals';
 import { isMultiple, questionList, toggleChoice, unanswered } from '../answers';
 import { useWords } from '../words';
-import type { Answers, BlockerItem, Brain, Deliberation, PassProgress, Question, QuestionSet, Route, TaskRecord } from '../types';
+import type { Answers, BlockerItem, Brain, Deliberation, Question, QuestionSet, Route, TaskRecord } from '../types';
+import { BriefDialog, Passes, Revoke } from './CouncilPasses';
 
 const LABELS: Record<string, Record<string, string>> = { kind: KIND, surface: SURFACE, data: DATA, research: RESEARCH, concerns: CONCERNS };
 
@@ -191,6 +192,7 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
               {t.status === 'approved' && <a href={`#/forge/${t.id}`}>Passer à la Forge</a>}
             </Notice>
           )}
+          {t.status === 'approved' && !reconsult && <Revoke task={t} />}
         </div>
       )}
     </Q>
@@ -353,6 +355,9 @@ function QuestionHelp({ q }: { q: Question }) {
   );
 }
 
+/** The states in which `task consult --brief-file` revises the brief (tasks_review.record_consultation). */
+const REVISABLE = new Set(['draft', 'consulting', 'changes-requested']);
+
 export function Routing({ task, answers }: { task: TaskRecord; answers: Answers }) {
   const brains = useBrainTitles();
   const profile = useProfile();
@@ -362,8 +367,10 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
   const [reason, setReason] = useState('');
   const [delegates, setDelegates] = useState<Record<string, string>>({});
   const [market, setMarket] = useState('');
-  // After a request for changes, the person can revise the brief; the previous one stays in the task's history.
+  // The CLI revises the brief at any consultation (draft, consulting, after a change request, #613); the previous one stays
+  // in the task's history.
   const [revised, setRevised] = useState('');
+  const revisable = REVISABLE.has(task.status);
   const adjustments = (why: string, names: Record<string, string>) => [
     ...add.flatMap((b) => ['--add', b]),
     ...remove.flatMap((b) => ['--remove', b]),
@@ -408,7 +415,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
   const required = profile.data?.required_boards ?? [];
   const needsReason = (add.length > 0 || remove.length > 0) && !reason.trim();
 
-  const brief = task.status === 'changes-requested' && revised.trim() && revised.trim() !== task.brief.trim() ? revised.trim() : null;
+  const brief = revisable && revised.trim() && revised.trim() !== task.brief.trim() ? revised.trim() : null;
   const consult = () =>
     act(
       [
@@ -542,7 +549,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
             hint="Ce cerveau n’est pas activé dans le profil : l’agent préparera la revue pour cette personne."
           />
         ))}
-      {task.status === 'changes-requested' && (
+      {revisable && (
         <TextArea
           label="Brief révisé (facultatif)"
           hint="Laisse vide pour garder le brief actuel. L’ancien brief reste dans l’historique de la tâche."
@@ -578,223 +585,6 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
         </Button>
       </div>
     </Section>
-  );
-}
-
-/* ------------------------------------------------------------------ board passes */
-
-function Passes({ task }: { task: TaskRecord }) {
-  const progress = useCli<PassProgress[]>(['task', 'progress', task.id, '--json']);
-  const brains = useBrainTitles();
-  const { mode } = usePrefs();
-  const [pass, setPass] = useState<{ board: string; start: boolean } | null>(null);
-  const [summary, setSummary] = useState('');
-  const [showBrief, setShowBrief] = useState(false);
-  const { act, busy, error } = useAction();
-  const done = (progress.data ?? []).filter((p) => p.status === 'done').length;
-  const all = progress.data?.length ?? 0;
-  const prompt = `Run the OpenGuildKit board passes of task ${task.id}: one independent pass per board with openguildkit task pass, then openguildkit task submit.`;
-
-  return (
-    <>
-      <Section
-        title={mode === 'explorer' ? 'Les sièges du Conseil' : 'Avis par cerveau'}
-        icon="council"
-        actions={
-          <>
-            <Button size="small" icon="scroll" onClick={() => setShowBrief(true)}>
-              Brief de consultation
-            </Button>
-            <Button
-              size="small"
-              icon="copy"
-              onClick={() => void run(['task', 'template', task.id], undefined, { raw: true }).then((r) => copyText(r.stdout))}
-            >
-              Copier le modèle d’avis
-            </Button>
-          </>
-        }
-      >
-        <Notice tone="ai" title="Les avis viennent de ton agent.">
-          Claude Code ou Codex lance une passe indépendante par cerveau et dépose chaque avis. Demande-lui :{' '}
-          <CommandLine command={prompt} label="Consigne pour l’agent" />
-        </Notice>
-        <Q q={progress} label="Lecture des passes">
-          {(list) => (
-            <ul className={`plain board-seats ${mode === 'explorer' ? 'rpg' : ''}`}>
-              {list.map((p) => {
-                const s = PASS[p.status]!;
-                return (
-                  <li key={p.board} className={`board-seat board-seat-${p.status}`}>
-                    <span className="board-seat-icon">
-                      <Icon
-                        name={p.status === 'done' ? 'check' : p.status === 'started' ? 'play' : p.status === 'failed' ? 'cross' : 'guild'}
-                        size={18}
-                      />
-                    </span>
-                    <strong>{boardTitle(brains.data, p.board)}</strong>
-                    <Badge tone={s.tone} icon={s.icon}>
-                      {s.label}
-                    </Badge>
-                    {p.error && (
-                      <span className="tiny pre-line" lang="en">
-                        {p.error}
-                      </span>
-                    )}
-                    {p.status === 'started' && (
-                      <span className="tiny muted">Passe interrompue ? Relance-la pour ce cerveau seulement.</span>
-                    )}
-                    <span className="row">
-                      <Button size="small" onClick={() => setPass({ board: p.board, start: p.status === 'missing' })}>
-                        {p.status === 'missing' ? 'Préparer la passe' : 'Revoir la passe'}
-                      </Button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Q>
-        <p className="small">
-          {done}/{all} avis déposés.
-        </p>
-        {error && (
-          <Notice tone="danger" title="Avis refusé :">
-            <span className="pre-line" lang={errorText(error).lang}>
-              {errorText(error).text.replace(/\nFix these points in the file and send it again:.*$/s, '')}
-            </span>
-            <span className="block small">
-              Corrige le fichier et dépose-le à nouveau : la passe reste ouverte, sans nouvelle tentative.
-            </span>
-          </Notice>
-        )}
-        <div className="grid-2">
-          <FilePick
-            label="Déposer l’avis d’un cerveau (JSON)"
-            hint="L’entrée remplie renvoyée par la passe."
-            onText={(text) =>
-              void act(['task', 'submit', task.id, '--file', '@upload:entry.json'], {
-                uploads: { 'entry.json': text },
-                success: 'Avis déposé',
-              })
-            }
-          />
-          <FilePick
-            label="Ou déposer la revue complète (JSON)"
-            hint="Un fichier avec consultation_id, summary et une entrée par cerveau."
-            onText={(text) =>
-              void act(['task', 'review', task.id, '--file', '@upload:review.json'], {
-                uploads: { 'review.json': text },
-                success: 'Revue enregistrée',
-              })
-            }
-          />
-        </div>
-        <TextArea
-          label="Synthèse pour assembler la revue"
-          hint="Où les cerveaux s’accordent, où ils divergent, et l’étape suivante. Disponible quand chaque cerveau a rendu son avis."
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          rows={3}
-        />
-        <div className="row">
-          <Button
-            variant="primary"
-            busy={busy !== null}
-            disabled={!summary.trim() || done < all || all === 0}
-            onClick={() => void act(['task', 'review', task.id, '--summary', summary.trim()], { success: 'Revue assemblée' })}
-          >
-            Assembler la revue
-          </Button>
-        </div>
-      </Section>
-      <PassDialog task={task.id} board={pass?.board ?? null} start={!!pass?.start} onClose={() => setPass(null)} />
-      <BriefDialog id={task.id} open={showBrief} onClose={() => setShowBrief(false)} />
-    </>
-  );
-}
-
-/** A pass not started yet is started with task pass (it counts an attempt); an open or finished one is read again
- * with task brief --board, which changes nothing. */
-function PassDialog({ task, board, start, onClose }: { task: string; board: string | null; start: boolean; onClose: () => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    setText(null);
-    setError(null);
-    if (!board) return;
-    const argv = start ? ['task', 'pass', task, board, '--mode', 'sequential'] : ['task', 'brief', task, '--board', board];
-    run(argv, undefined, { raw: true })
-      .then((r) => {
-        setText(r.stdout);
-        if (start) invalidate('project');
-      })
-      .catch((e: Error) => setError(e.message));
-  }, [task, board, start]);
-  return (
-    <Dialog
-      open={!!board}
-      onClose={onClose}
-      wide
-      title={`Passe du cerveau ${board ?? ''}`}
-      footer={
-        <>
-          <Button onClick={onClose}>Fermer</Button>
-          {text && (
-            <Button variant="primary" icon="copy" onClick={() => void copyText(text)}>
-              Copier pour l’agent
-            </Button>
-          )}
-        </>
-      }
-    >
-      <p className="small muted">
-        La passe ne montre à ce cerveau que la tâche, son brief, les règles de ses packs qui la concernent et son modèle d’entrée, rien des
-        autres cerveaux. Préparée, elle est marquée « commencée » jusqu’au dépôt de l’avis ; la relire ne la relance pas.
-      </p>
-      {error && (
-        <Notice tone="danger">
-          <span lang="en">{error}</span>
-        </Notice>
-      )}
-      {text ? (
-        <div className="scroll-box" tabIndex={0}>
-          <Markdown text={text} />
-        </div>
-      ) : (
-        !error && <p className="muted">Préparation…</p>
-      )}
-    </Dialog>
-  );
-}
-
-function BriefDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
-  const brief = useCliText(open ? ['task', 'brief', id] : null);
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      wide
-      title="Brief de consultation"
-      footer={
-        <>
-          <Button onClick={onClose}>Fermer</Button>
-          {brief.data && (
-            <Button variant="primary" icon="copy" onClick={() => void copyText(brief.data!)}>
-              Copier
-            </Button>
-          )}
-        </>
-      }
-    >
-      <Q q={brief}>
-        {(text) => (
-          <div className="scroll-box" tabIndex={0}>
-            <Markdown text={text} />
-          </div>
-        )}
-      </Q>
-    </Dialog>
   );
 }
 
@@ -1248,7 +1038,7 @@ export function Decide({ task }: { task: TaskRecord }) {
         </Notice>
       )}
       <div className="grid-2">
-        <TextField label="Personne qui décide" value={by} onChange={(e) => setBy(e.target.value)} />
+        <TextField label="Personne qui décide" hint={BY_HINT} value={by} onChange={(e) => setBy(e.target.value)} />
         <TextField
           label="Motif"
           value={reason}

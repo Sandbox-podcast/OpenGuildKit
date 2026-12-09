@@ -127,7 +127,11 @@ export function signalsOf(overview: Record<string, CliResult> | undefined): Proj
     offPath: !!check && check.code !== 0 && offPath(check),
     reconsult: tasks.filter(needsReconsult),
     unreadable: tasks.filter((t) => t.status === 'unreadable'),
-    alertsOpen: (alerts?.summary.by_status.open ?? 0) + (alerts?.summary.by_status.confirmed ?? 0),
+    // A confirmed alert linked to a fix task waits for that task, not for a person's review (#618).
+    alertsOpen:
+      (alerts?.summary.by_status.open ?? 0) +
+      (alerts?.summary.by_status.confirmed ?? 0) -
+      (alerts?.alerts ?? []).filter((a) => a.status === 'confirmed' && a.tasks?.length).length,
     sharesExpired: json<Share[]>('shares', []).filter((s) => shareState(s.state) === 'expired').length,
     marketDue: json<MarketDue | null>('due', null)?.due.length ?? 0,
     updates: update?.changes.length ?? 0,

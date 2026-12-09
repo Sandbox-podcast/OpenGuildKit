@@ -261,6 +261,13 @@ test('refuses an external action here and hands an allowance to the terminal', a
   await page.getByRole('button', { name: 'J’ai compris' }).click();
 });
 
+/** Saves the profile from Blueprint with who and why, which the history of changes keeps (#614). */
+async function saveProfile(page: Page, reason: string) {
+  await page.getByLabel('Tes initiales').fill('CM');
+  await page.getByLabel('Raison du changement').fill(reason);
+  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+}
+
 test('shows an approval that no longer holds as work for a person, and names the tasks a change of rules touched', async ({ page }) => {
   await open(page, '/blueprint');
   const profilePath = join(await projectRoot(page), '.openguildkit', 'project.json');
@@ -273,7 +280,7 @@ test('shows an approval that no longer holds as work for a person, and names the
   const check = page.getByLabel('Ajouter : Commandes de vérification');
   await check.fill('python -m compileall -q .');
   await check.press('Enter');
-  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await saveProfile(page, 'Test journey');
   const touched = page.locator('.touched-notice');
   await expect(touched).toContainText('request-history');
   await expect(touched).toContainText('la consulter à nouveau avec ses réponses (task consult request-history --reuse-answers)');
@@ -308,7 +315,7 @@ test('shows an approval that no longer holds as work for a person, and names the
   // Removing the check again lowers a protection: the page refuses it and names the person's terminal command.
   await page.goto('/#/blueprint');
   await page.getByRole('button', { name: 'Retirer python -m compileall -q .' }).click();
-  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await saveProfile(page, 'Test journey');
   await expect(page.getByText('Ce changement affaiblit une protection du profil', { exact: false }).first()).toBeVisible();
   await expect(page.getByText('profile remove check', { exact: false }).first()).toBeVisible();
 
@@ -779,14 +786,14 @@ test('edits the profile and synchronizes the instructions', async ({ page }) => 
   await open(page, '/blueprint');
   await page.getByLabel('Ajouter : Conventions de l’équipe').fill('Keep pull requests under 400 lines.');
   await page.getByLabel('Ajouter : Conventions de l’équipe').press('Enter');
-  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await saveProfile(page, 'Test journey');
   await expect(page.getByText('Profil enregistré et instructions synchronisées')).toBeVisible();
   const agents = await api<{ text: string }>(page, './api/files/read', { path: 'AGENTS.md' });
   expect(agents.body.text).toContain('Keep pull requests under 400 lines.');
 
   await page.getByRole('tab', { name: 'project.json' }).click();
   await page.getByLabel('Profil (JSON)').fill('{"name": "Portail support", "research": "everywhere"}');
-  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await saveProfile(page, 'Test journey');
   await expect(page.getByText('Profil refusé, version précédente remise')).toBeVisible();
   await page.getByRole('tab', { name: 'Règles en vigueur' }).click();
   await expect(page.getByText('Agent workflow')).toBeVisible();
@@ -797,7 +804,7 @@ test('edits the profile and synchronizes the instructions', async ({ page }) => 
 test('hands a profile change that weakens a protection to the terminal', async ({ page }) => {
   await open(page, '/blueprint');
   await page.getByLabel('Recherche publique').selectOption('public-sources');
-  await page.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await saveProfile(page, 'Test journey');
   const terminal = page.getByRole('dialog', { name: /Changement du profil : à faire dans ton terminal/ });
   await expect(terminal.getByLabel('Commande')).toContainText('profile set research public-sources --by INITIALS --reason WHY');
   await terminal.getByRole('button', { name: 'J’ai compris' }).click();

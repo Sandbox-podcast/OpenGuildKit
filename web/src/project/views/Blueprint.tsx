@@ -11,7 +11,7 @@ import { useBrainTitles, useProfile } from '../data';
 import { invalidate, reportTouched, showTerminal, useAction, useCli } from '../query';
 import { toast } from '@/shared/ui/toast';
 import { NORM_FR } from '../labels';
-import { ActionForm, En, JsonDetails, ListEditor, Q, TableBox, useRemembered } from '../parts';
+import { ActionForm, BY_HINT, En, JsonDetails, ListEditor, Q, TableBox, useRemembered } from '../parts';
 import { errorText } from '../refusals';
 import type { Profile, Recommendation, RulePlan } from '../types';
 
@@ -90,10 +90,34 @@ export function Blueprint({ tab = 'profil' }: { tab?: string }) {
   );
 }
 
-async function save(next: Profile | string) {
+/** Who saves the profile and why: the server writes them in its history of changes, like every `profile` command (#614). */
+function useSaver() {
+  const [by, setBy] = useRemembered('decider');
+  const [reason, setReason] = useState('');
+  return {
+    by: by.trim(),
+    reason: reason.trim(),
+    ready: !!by.trim() && !!reason.trim(),
+    clear: () => setReason(''),
+    fields: (
+      <div className="row wrap">
+        <TextField label="Tes initiales" hint={BY_HINT} value={by} onChange={(e) => setBy(e.target.value)} required />
+        <TextField
+          label="Raison du changement"
+          hint="Gardée dans l’historique du profil."
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          required
+        />
+      </div>
+    ),
+  };
+}
+
+async function save(next: Profile | string, by: string, reason: string) {
   const text = typeof next === 'string' ? next : `${JSON.stringify(next, null, 2)}\n`;
   try {
-    const result = await saveProfile(text);
+    const result = await saveProfile(text, by, reason);
     if (result.code !== 0) {
       toast({ tone: 'danger', title: 'Profil refusé, version précédente remise', text: cliMessage(result).slice(0, 240), lang: 'en' });
       return false;
@@ -131,6 +155,7 @@ function ProfileEditor() {
   const brains = useBrainTitles();
   const [draft, setDraft] = useState<Profile | null>(null);
   const [busy, setBusy] = useState(false);
+  const saver = useSaver();
   useEffect(() => {
     if (profile.data) setDraft(profile.data);
   }, [profile.data]);
@@ -299,14 +324,15 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
+      {dirty && saver.fields}
       <div className="sticky-actions row">
         <Button
           variant="primary"
           busy={busy}
-          disabled={!dirty}
+          disabled={!dirty || !saver.ready}
           onClick={async () => {
             setBusy(true);
-            await save(draft);
+            if (await save(draft, saver.by, saver.reason)) saver.clear();
             setBusy(false);
           }}
         >
@@ -397,6 +423,7 @@ function RawProfile() {
   const profile = useProfile();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const saver = useSaver();
   useEffect(() => {
     if (profile.data) setText(`${JSON.stringify(profile.data, null, 2)}\n`);
   }, [profile.data]);
@@ -421,13 +448,14 @@ function RawProfile() {
         onChange={(e) => setText(e.target.value)}
         rows={24}
       />
+      {saver.fields}
       <Button
         variant="primary"
         busy={busy}
-        disabled={!!error}
+        disabled={!!error || !saver.ready}
         onClick={async () => {
           setBusy(true);
-          await save(text);
+          if (await save(text, saver.by, saver.reason)) saver.clear();
           setBusy(false);
         }}
       >

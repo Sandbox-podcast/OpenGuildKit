@@ -18,6 +18,8 @@ export interface FakeApi {
   commands: string[];
   /** The commands that start with `prefix`. */
   sent: (prefix: string) => string[];
+  /** Every body the page sent to /api/profile/save: the profile text, and who and why when the page sends them. */
+  profiles: { text: string; by?: string; reason?: string }[];
 }
 
 /**
@@ -27,6 +29,7 @@ export interface FakeApi {
  */
 export async function fakeApi(commands: Record<string, unknown>, files: Record<string, string> = {}): Promise<FakeApi> {
   const sent: string[] = [];
+  const profiles: FakeApi['profiles'] = [];
   const answer = (argv: string[], uploads: Record<string, string> = {}): CliResult => {
     const line = argv.join(' ');
     sent.push(line);
@@ -50,6 +53,10 @@ export async function fakeApi(commands: Record<string, unknown>, files: Record<s
       });
     if (input.endsWith('/api/files/read')) return json({ path: body.path, text: files[body.path] ?? null });
     if (input.endsWith('/api/files/list')) return json({ entries: [] });
+    if (input.endsWith('/api/profile/save')) {
+      profiles.push(body);
+      return json(ok(null));
+    }
     if (body.batch)
       return json({
         results: Object.fromEntries(Object.entries(body.batch as Record<string, string[]>).map(([name, argv]) => [name, answer(argv)])),
@@ -57,7 +64,7 @@ export async function fakeApi(commands: Record<string, unknown>, files: Record<s
     return json(answer(body.argv, body.uploads));
   });
   await detectSession();
-  return { commands: sent, sent: (prefix) => sent.filter((line) => line.startsWith(prefix)) };
+  return { commands: sent, sent: (prefix) => sent.filter((line) => line.startsWith(prefix)), profiles };
 }
 
 export interface Mounted {
