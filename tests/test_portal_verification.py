@@ -130,6 +130,10 @@ class RecordingProxy(BaseHTTPRequestHandler):
 
 class PortalVerificationTests(CapturedCli, unittest.TestCase):
     def setUp(self):
+        # Issue #605: day() and the command read one instant, so a test that runs across midnight UTC sees one day.
+        frozen = patch("openguildkit.clock.real_now", return_value=clock.real_now())
+        frozen.start()
+        self.addCleanup(frozen.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
