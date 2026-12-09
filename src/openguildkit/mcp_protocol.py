@@ -136,6 +136,6 @@ def serve(
                 if on_message:
                     on_message(message)
         if answer is not None:
-            stdout.write(json.dumps(answer, ensure_ascii=False).encode("utf-8") + b"\n")
+            stdout.write(json.dumps(answer, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
             stdout.flush()
     return 0
