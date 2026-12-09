@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit import project_mcp
 from openguildkit.storage import write_json
 from tests.support import subprocess_environment
 from tests.test_results import EXAMPLE, TASK, ResultCase
@@ -73,7 +74,7 @@ class ProjectMcpTests(ResultCase):
         tools = listed["result"]["tools"]
         self.assertEqual([tool["name"] for tool in tools],
                          ["project_profile", "project_rule", "task_status", "task_check_results",
-                          "task_list", "task_next", "task_blockers"])
+                          "task_list", "task_next", "task_blockers", "task_context"])
         self.assertTrue(all(tool["annotations"]["readOnlyHint"] for tool in tools))
         results = [response["result"] for response in responses]
         profile, rule, status, outcomes = [result["structuredContent"] for result in results]
@@ -91,6 +92,77 @@ class ProjectMcpTests(ResultCase):
         for private in ("Private convention marker", "Camille", check["evidence"], str(self.root)):
             self.assertNotIn(private, serialized)
         self.assertEqual(snapshot, self.snapshot())
+
+    def test_task_context_matches_separate_reads_and_loads_the_task_once(self):
+        """Issue #628: a filtered task context composes the existing safe projections in one read."""
+        self.approved(git_project=True)
+        self.run_cli("task", "verify", TASK)
+        state = self.root / ".openguildkit"
+        sections = ["status", "next", "blockers", "checks"]
+        with patch("openguildkit.project_mcp.read_task", wraps=project_mcp.read_task) as read:
+            direct = project_mcp._task_context(state, TASK, sections)
+        self.assertEqual(read.call_count, 1)
+        self.assertEqual(list(direct["sections"]), sections)
+
+        before = self.snapshot()
+        separate_output = self.exchange(
+            call(1, "task_status", task_id=TASK),
+            call(2, "task_next", task_id=TASK),
+            call(3, "task_blockers", task_id=TASK),
+            call(4, "task_check_results", task_id=TASK),
+        )
+        self.assertEqual((separate_output.returncode, separate_output.stderr), (0, ""))
+        separate = [json.loads(line) for line in separate_output.stdout.splitlines()]
+        for item in separate:
+            self.assertIn("structuredContent", item.get("result", {}), json.dumps(item))
+        combined_output = self.exchange(call(5, "task_context", task_id=TASK, sections=sections))
+        self.assertEqual((combined_output.returncode, combined_output.stderr), (0, ""))
+        combined_responses = [json.loads(line) for line in combined_output.stdout.splitlines()]
+        self.assertEqual(len(combined_responses), 1)
+        combined, = combined_responses
+        expected = dict(zip(sections, [item["result"]["structuredContent"] for item in separate], strict=True))
+        self.assertEqual(direct, {"id": TASK, "sections": expected})
+        self.assertEqual(combined["result"]["structuredContent"], direct)
+        self.assertEqual(json.loads(combined["result"]["content"][0]["text"]), direct)
+        self.assertEqual(len(separate), 4)
+        separate_bytes = len(separate_output.stdout.encode())
+        combined_bytes = len(combined_output.stdout.encode())
+        self.assertGreater(separate_bytes, 0)
+        self.assertGreater(combined_bytes, 0)
+        with patch("openguildkit.project_mcp.read_task", wraps=project_mcp.read_task) as read:
+            for name, arguments in (
+                ("task_status", {"task_id": TASK}),
+                ("task_next", {"task_id": TASK}),
+                ("task_blockers", {"task_id": TASK}),
+                ("task_check_results", {"task_id": TASK}),
+            ):
+                project_mcp._call(state, name, arguments)
+            self.assertEqual(read.call_count, 4)
+            read.reset_mock()
+            project_mcp._call(state, "task_context", {"task_id": TASK, "sections": sections})
+            self.assertEqual(read.call_count, 1)
+        self.assertEqual(before, self.snapshot())
+
+    def test_task_context_requires_known_unique_sections_and_rejects_bad_task_ids(self):
+        """Issue #628: a read request cannot select unknown fields or escape the chosen project."""
+        errors = self.replies(
+            call(1, "task_context", task_id=TASK, sections=[]),
+            call(2, "task_context", task_id=TASK, sections=["status", "unknown"]),
+            call(3, "task_context", task_id=TASK, sections=["status", "status"]),
+            call(4, "task_context", task_id="../outside", sections=["status"]),
+            call(5, "task_context", task_id=TASK, sections=[["status"]]),
+        )
+        self.assertEqual([error["error"]["code"] for error in errors], [-32602] * 5)
+        self.assertNotIn("../outside", json.dumps(errors))
+
+    def test_task_context_can_return_only_requested_sections(self):
+        """Issue #628: a client receives only the explicitly requested task sections."""
+        self.approved()
+        before = self.snapshot()
+        answer, = self.replies(call(1, "task_context", task_id=TASK, sections=["status"]))
+        self.assertEqual(set(answer["result"]["structuredContent"]["sections"]), {"status"})
+        self.assertEqual(answer["result"]["structuredContent"]["sections"]["status"]["status"], "approved")
+        self.assertEqual(before, self.snapshot())
 
     def blocked_review(self):
         """The example task reviewed with two security blockers, the first cleared by Camille, and a draft beside it."""

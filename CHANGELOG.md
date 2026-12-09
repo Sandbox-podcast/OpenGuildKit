@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- A project MCP client can request selected task status, next step, blockers and check outcomes in one read-only response; the task record is loaded once and existing redactions remain in force. (#628)
 - Onboarding shares a resumable project draft, preview, and deployment checks between the web and Codex, Claude Code, OpenCode, or another Agent Skills host. A team profile can be imported and its identifier travels with the deployed profile. (#622)
 - The web interface asks who requested a new task when the profile separates requester and approver, and sends it as `--requested-by`; it could not open a task in such a project (#612)
 - The web interface lets a person correct the brief of a draft or consulting task when consulting the boards, as `task consult --brief-file` allows, not only after a change request (#613)
