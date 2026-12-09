@@ -10,7 +10,7 @@ This proposal depends on the team onboarding model and the phased harness roadma
 
 Resolve each obligation to its ID, trigger, reason, prerequisites and satisfying evidence. Use the same projection in CLI JSON, the web interface and the agent skill. An unknown fact only blocks a step that needs it. For example, an unanswered client-data question can block approval of a customer export while leaving read-only inspection available. A routine change under an existing policy can go directly to its applicable checks. Both paths go through the same completion check.
 
-Use the current task reader and profile fingerprint as migration boundaries. Read existing tasks with the existing lifecycle and preserve old decision payloads byte for byte. Preview obligations for a new contract before adoption. When a profile or intent change alters the approved scope or required controls, show which decision needs renewal. Preserve compatible evidence whose inputs still match.
+Use the current task reader and profile fingerprint as migration boundaries. Read existing tasks with the existing lifecycle and preserve old decision payloads byte for byte. If issue #618 adds an `abandoned` state, preserve it as a terminal outcome with its history and the person's recorded decision. An abandoned task does not count as a successful completion. Preview obligations for a new contract before adoption. When a profile or intent change alters the approved scope or required controls, show which decision needs renewal. Preserve compatible evidence whose inputs still match.
 
 ## One audit per feature
 
@@ -28,7 +28,7 @@ Use one path classifier for [the local guard](../src/openguildkit/guard.py) and 
 
 [Issue #626](https://github.com/Sandbox-podcast/OpenGuildKit/issues/626) links criteria to `task verify` and `task result`. A proof entry identifies the criterion, check, delivered revision, relevant profile and check fingerprints, and the result. For a required human check, identify the proof and decision needed. Keep failed, inaccessible and waiting-for-human states distinct. An excerpt from a failure should identify the relevant criterion and control. Keep raw logs separate from the shared record.
 
-Reuse a proof only while its required inputs match. A new revision or a changed check invalidates the dependent proof. A bounded retry budget for automatic checks comes from policy. Human approvals remain explicit. Use the customer export at `examples/request-status` to verify allowed and denied access with synthetic data, and verify that completion refuses a missing or stale required proof.
+Reuse a proof only while its required inputs match. A new revision or a changed check invalidates the dependent proof. A bounded retry budget for automatic checks comes from policy. Human approvals remain explicit. Use the customer export at `examples/request-status` to verify allowed and denied access with synthetic data, and verify that completion refuses a missing or stale required proof. Use the evaluation protocol from issue #630 for the controlled replay. When the task filter for `scripts/agent_cost.py` from issue #599 is available, use it to report cost per completed task, repeated passes, insufficient-evidence verdicts and interventions outside required human decisions.
 
 ## Budget visibility
 
