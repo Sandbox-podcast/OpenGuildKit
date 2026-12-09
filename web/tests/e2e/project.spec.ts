@@ -952,7 +952,10 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('.onb-recap')).toContainText('Nouveau portail');
   await expect(page.locator('.onb-review')).toContainText('Lois acceptées');
   await expect(install).toBeEnabled();
+  // The install sets #/accueil, then reloads the page: wait for that load before reading through the page (#605).
+  const reloaded = page.waitForEvent('load');
   await install.click();
+  await reloaded;
 
   // The launch follows: the agent, the check, the files to commit, the first request.
   await expect(page).toHaveURL(/#\/accueil/);
@@ -996,7 +999,9 @@ test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who 
   await expect(stepTitle(page)).toHaveText('Relis, puis scelle');
   await expect(page.locator('.onb-recap')).toContainText('refusée (CM)');
   await expect(page.getByText(/La commande a échoué|n’est pas encore valide/)).toHaveCount(0);
+  const reloaded = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Installer la guilde' }).click();
+  await reloaded;
   await expect(page).toHaveURL(/#\/accueil/);
   const profile = await savedProfile(page);
   expect(profile.name).toBe('Nouvelle boutique');
