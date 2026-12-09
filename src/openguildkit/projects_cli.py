@@ -175,6 +175,9 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool) -> dict:
         row.update(_inventory(root, profile, load_tools(own) if own.is_dir() else _bundled_tools()),
                    lock=lock.get("generated_by"), catalog_commit=(lock.get("organization") or {}).get("commit"),
                    last_decision=_last_decision(read, state))
+        version = state / "onboarding-profile.json"
+        if version.is_file() and version.resolve() == version:
+            row["onboarding_profile"] = read_json(version)
     if policy is not None:
         row["drift"] = _gaps(policy, row, profile)
     return row

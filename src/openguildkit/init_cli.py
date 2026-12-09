@@ -1,6 +1,6 @@
 """The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`.
 
-Entry: run, setup_questions.
+Entry: run, setup_questions, require_setup_answers.
 Tests: tests/test_setup_questionnaire.py, tests/test_first_run.py, tests/test_proportionate_setup.py.
 """
 
@@ -14,6 +14,7 @@ from .doc_links import doc_link
 from .errors import OgkError
 from .hosts import HOOK_HOSTS
 from .lock import apply_lock, build_lock, installed_catalog, read_lock, unshipped_records, write_lock
+from .onboarding_draft import deployment_pending
 from .patterns import patterns_to_review
 from .profile_changes import print_touched
 from .project import RULES_NOTE, load_profile, profile_recommendations
@@ -222,6 +223,8 @@ def _detected_host(root: Path) -> str | None:
         return "codex"
     if (root / ".gemini").is_dir() or (root / "GEMINI.md").is_file():
         return "gemini-cli"
+    if any((root / name).exists() for name in (".opencode", "opencode.json", "opencode.jsonc")):
+        return "opencode"
     return None
 
 
@@ -301,7 +304,7 @@ def _confirm_rule_plan(plan: dict) -> None:
         raise OgkError("OGK-INIT-002", "Setup cancelled. Nothing was written.")
 
 
-def _require_answers(answers: dict, questions: list[dict]) -> None:
+def require_setup_answers(answers: dict, questions: list[dict]) -> None:
     """The questions an answers file cannot leave out: those without a default, such as personal data, which
     decides whether the laws on personal data are proposed."""
     missing = [question for question in questions if question.get("required") and question["id"] not in answers]
@@ -316,7 +319,7 @@ def _require_answers(answers: dict, questions: list[dict]) -> None:
 def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
     """Print the setup questionnaire, or write the profile, the instructions and the catalog lock from the answers;
     with --web, serve the guided setup page, which sends its answers to init --answers (#559)."""
-    if not args.questions and (state / "project.json").exists():
+    if not args.questions and (state / "project.json").exists() and not (args.web and deployment_pending(state)):
         raise OgkError("OGK-INIT-004", ALREADY_INITIALIZED)
     if args.web:
         from . import webui  # Only this mode serves pages; every other one starts without the web server.
@@ -331,7 +334,7 @@ def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
                          "--questions, save the answers as JSON, then run openguildkit init --answers PATH.")
     answers = read_json(args.answers) if args.answers else _interactive_init(questions, catalog, registry)
     if args.answers and isinstance(answers, dict):
-        _require_answers(answers, questions)
+        require_setup_answers(answers, questions)
     if isinstance(answers, dict):
         for note in unsure_answers(answers, questions)[1]:
             print(f"OpenGuildKit: {note}", file=sys.stderr)

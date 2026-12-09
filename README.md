@@ -208,11 +208,11 @@ Dans un script ou depuis ton agent, `openguildkit init --questions` imprime le q
 
 ### Dans ton navigateur
 
-`openguildkit init --web` ouvre une page guidée qui pose les mêmes questions, une par écran, regroupées par thème : le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent et son garde-fou, les habitudes de l'équipe. La page dit pourquoi chaque question est posée et ce que garde la réponse par défaut, et montre au fil des réponses les règles qu'elles apportent.
+Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Les deux parcours partagent le questionnaire et le brouillon du projet. La page pose les mêmes questions, une par écran, regroupées par thème : le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent et son garde-fou, les habitudes de l'équipe. Elle dit pourquoi chaque question est posée et ce que garde la réponse par défaut, et montre au fil des réponses les règles qu'elles apportent.
 
 Un parcours express ne pose que ce qui n'a pas de réponse sûre par défaut : le nom, le secteur, les données personnelles, chaque norme proposée et l'agent hôte.
 
-Rien n'est écrit avant que tu confirmes le plan de `preview`. La page lance alors `init --answers`, branche l'agent (`host apply`, `integrations`, `host check`), lance `check`, liste les fichiers à commiter et rédige ta première demande à l'agent. `openguildkit ui` ouvre la même page sur un projet sans profil.
+Rien n'est écrit avant que tu confirmes le plan de `preview`. La page lance alors `init --answers`, branche l'agent (`host apply`, `integrations`, `host check`), lance `check`, liste les fichiers à commiter et rédige ta première demande à l'agent. Tu peux reprendre dans une nouvelle session ou passer du navigateur à un agent. Pour lire l'étape en cours, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre la même page sur un projet sans profil. [Configurer ou reprendre le harnais](docs/onboarding.md).
 
 ### Un second dépôt comme le premier
 

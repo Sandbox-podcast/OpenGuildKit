@@ -6,7 +6,7 @@ export interface Session {
   app: 'openguildkit-ui';
   version: string;
   token: string;
-  project: { root: string; name: string; initialized: boolean };
+  project: { root: string; name: string; initialized: boolean; onboarding_pending?: boolean };
   /** What the project keeps for the page (#463); absent from a server older than this page. */
   prefs?: ServerPrefs;
   human_only: string[];

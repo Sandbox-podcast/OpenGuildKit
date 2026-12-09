@@ -57,7 +57,8 @@ class QuestionnaireTests(unittest.TestCase):
         self.assertLess(order.index("norms"), order.index("patterns"))
         self.assertEqual(questions["tools"]["default"], ["github"])
         self.assertEqual(questions["tools"]["detected"][0]["tool"], "github")
-        self.assertEqual([choice["id"] for choice in questions["host"]["choices"]], ["claude-code", "codex", "gemini-cli", "other"])
+        self.assertEqual([choice["id"] for choice in questions["host"]["choices"]],
+                         ["claude-code", "codex", "gemini-cli", "opencode", "other"])
         self.assertEqual(questions["host"]["default"], "other")
         detected = self.questions(host="codex")["host"]
         self.assertEqual((detected["default"], detected["detected"]), ("other", "codex"))
@@ -303,15 +304,14 @@ class InteractiveInitTests(unittest.TestCase):
 
 
 class SkillSetupTests(unittest.TestCase):
-    def test_the_skill_asks_the_questions_in_the_questionnaire_order_and_never_answers_for_the_user(self):
-        # The setup procedure is a reference file of the skill: SKILL.md says when to read it.
+    def test_issue_622_the_skill_uses_the_shared_questions_and_waits_for_the_user_to_confirm_the_plan(self):
+        """Issue #622: the browser and the agent continue the same project draft."""
         folder = Path(__file__).resolve().parents[1] / "integrations" / "skills" / "openguildkit"
-        self.assertRegex((folder / "SKILL.md").read_text(encoding="utf-8"), r"references/setup\.md[^\n]*\bwhen\b")
+        self.assertIn("continue the shared draft", (folder / "SKILL.md").read_text(encoding="utf-8"))
         setup = (folder / "references" / "setup.md").read_text(encoding="utf-8")
-        self.assertIn("Never answer a question for the user", setup)
-        order = [question["id"] for question in init_questions(load_catalog(), "Ledger")]
-        positions = [setup.index(f"`{question_id}`") for question_id in order]
-        self.assertEqual(positions, sorted(positions), order)
+        self.assertIn("`next.question`", setup)
+        self.assertIn("Ask before recording a consequential answer", setup)
+        self.assertIn("Ask the person to approve this plan before passing its `confirm`", setup)
 
 
 if __name__ == "__main__":

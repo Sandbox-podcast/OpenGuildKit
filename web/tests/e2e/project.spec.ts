@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -916,6 +917,25 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await page.keyboard.press('Enter');
   // Each choice says why it is asked, and each sector names the laws it proposes.
   await expect(stepTitle(page)).toHaveText(/Dans quel secteur/);
+  type DraftResponse = { draft: { revision: number; step: string; answers: { name: string } } };
+  await expect.poll(async () => (await cli<DraftResponse>(page, ['onboarding', '--json'])).json.draft.step).toBe('q:sector');
+  const saved = (await cli<DraftResponse>(page, ['onboarding', '--json'])).json.draft;
+  expect(saved.answers.name).toBe('Brouillon');
+  const resumed = await cli<DraftResponse>(page, [
+    'onboarding',
+    '--answer',
+    'name',
+    '--value',
+    'Brouillon partagé',
+    '--revision',
+    String(saved.revision),
+    '--json',
+  ]);
+  expect(resumed.json.draft.answers.name).toBe('Brouillon partagé');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(stepTitle(page)).toHaveText(/Dans quel secteur/);
   await expect(page.getByText('Pourquoi on te le demande.')).toBeVisible();
   await expect(page.locator('[data-choice="healthcare"]')).toContainText('Santé');
   await expect(page.locator('[data-choice="financial-services"]')).toContainText('DORA pour les entités financières');
@@ -938,7 +958,8 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
 
   // The seal shows the plan; a refusal of the plan reads once and keeps the install off.
   await page.route('**/api/run', async (route) => {
-    if (route.request().postDataJSON()?.argv?.[0] !== 'preview') return route.continue();
+    const argv = route.request().postDataJSON()?.argv;
+    if (argv?.[0] !== 'onboarding' || !argv.includes('--preview')) return route.continue();
     await route.fulfill({ json: { code: 1, stdout: '', stderr: 'OpenGuildKit: Sample refusal of the plan.', json: null } });
   });
   await page.locator('.onb-rail').getByRole('button', { name: 'Le sceau' }).click();
@@ -969,7 +990,9 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
-test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why, then connects the agent', async ({ page }) => {
+test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why, then connects the agent', async ({
+  page,
+}, testInfo) => {
   await settingUp(page, STRIPE, 'new-shop');
   await page.getByRole('button', { name: /Parcours express/ }).click();
   await page.getByLabel('Nom du projet').fill('Nouvelle boutique');
@@ -1013,12 +1036,36 @@ test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who 
   await page.getByRole('button', { name: 'Installer les réglages de Claude Code' }).click();
   await expect(page.getByRole('heading', { name: 'Ce que Claude Code fait respecter' })).toBeVisible();
   await expect(page.locator('.onb-controls')).toContainText('Appliquée par l’hôte');
-  await proceed(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Vérifier l’installation' })).toBeVisible();
   await page.getByRole('button', { name: 'Lancer la vérification' }).click();
   await expect(page.getByText(/Tout est en ordre|point\(s\) à reprendre/)).toBeVisible();
   await proceed(page);
   await expect(page.locator('.command-line').first()).toContainText('git add .openguildkit AGENTS.md CLAUDE.md .claude');
   await page.getByRole('button', { name: 'C’est fait' }).click();
+  const project = await projectRoot(page);
+  const probe = JSON.parse(
+    execFileSync(process.env.OGK_PYTHON ?? 'python', ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', '--json'], {
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
+        PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
+      },
+    }),
+  );
+  expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', passes: true, skill: 'openguildkit' });
+  expect(probe.draft.deployment.seconds_to_first_check).toBeGreaterThanOrEqual(0);
+  await testInfo.attach('onboarding-receipt', {
+    body: JSON.stringify({
+      seconds_to_first_check: probe.draft.deployment.seconds_to_first_check,
+      manual_steps: ['Answer both regulations', 'Approve the plan', 'Connect the host', 'Run the reference check from the terminal'],
+    }),
+    contentType: 'application/json',
+  });
+  await page.getByRole('button', { name: 'Relire le résultat' }).click();
+  await expect(page.getByText('La vérification de référence a réussi.')).toBeVisible();
   await page.getByLabel('Que veux-tu changer en premier ?').fill('Show the order status');
   await expect(page.locator('.onb-message')).toContainText(
     'consulte le conseil, puis attends ma décision avant de modifier le code : Show the order status',

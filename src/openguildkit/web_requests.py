@@ -171,6 +171,9 @@ def check_request(args, argv: list[str], root: Path) -> None:
                       reason="not-in-page")
     if command == "init" and not (args.questions or args.answers):
         raise Refused("OGK-WEB-008", REFUSALS["send-setup-answers"], status=HTTPStatus.BAD_REQUEST, reason="send-setup-answers")
+    if command == "onboarding" and args.probe:
+        raise Refused("OGK-WEB-057", "Run the onboarding reference check from your agent's installed skill.",
+                      reason="not-in-page")
     if command == "task" and action == "consult" and not args.answers:
         raise Refused("OGK-WEB-009", REFUSALS["send-task-answers"], status=HTTPStatus.BAD_REQUEST, reason="send-task-answers")
 

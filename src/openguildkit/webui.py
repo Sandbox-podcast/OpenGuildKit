@@ -38,6 +38,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import cli, profile_changes, task_files
 from .errors import OgkError, error_line, named_command
 from .lock import package_version
+from .onboarding_draft import deployment_pending
 from .storage import SCHEMA_VERSION, write_text
 from .web_requests import (
     HUMAN_ONLY_TEXT,
@@ -546,12 +547,14 @@ class WebApp:
         return asset
 
     def session(self) -> dict:
+        state = self.root / ".openguildkit"
         return {
             "app": "openguildkit-ui",
             "version": self.version,
             "token": self.token,
             "project": {"root": str(self.root), "name": self.root.name,
-                        "initialized": (self.root / ".openguildkit" / "project.json").is_file()},
+                        "initialized": (state / "project.json").is_file(),
+                        **({"onboarding_pending": True} if deployment_pending(state) else {})},
             "prefs": read_prefs(self.root),
             "human_only": ["task decide --approve", "task revoke", "task clear", "task waive",
                            "task authorize --allow", "task verify --cannot-run", "task verify --withdraw",

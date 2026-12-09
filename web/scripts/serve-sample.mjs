@@ -34,6 +34,16 @@ const env = { ...process.env, PYTHONPATH: [join(repo, 'src'), process.env.PYTHON
 const name = stripe ? 'new-shop' : empty ? 'new-portal' : gdpr ? 'gdpr-portal' : 'portal';
 const root = mkdtempSync(join(tmpdir(), 'ogk-e2e-'));
 const project = join(root, name);
+const bin = join(root, 'bin');
+mkdirSync(bin);
+const windows = process.platform === 'win32';
+writeFileSync(
+  join(bin, windows ? 'openguildkit.cmd' : 'openguildkit'),
+  windows ? '@"%OGK_PYTHON%" -m openguildkit %*\r\n' : '#!/bin/sh\nexec "$OGK_PYTHON" -m openguildkit "$@"\n',
+  { mode: 0o755 },
+);
+env.PATH = [bin, env.PATH].filter(Boolean).join(delimiter);
+env.OGK_PYTHON = python;
 let server;
 // Playwright ends this script with SIGTERM (gracefulShutdown in its config): the sample project goes with it.
 process.on('exit', () => {
