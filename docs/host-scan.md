@@ -218,7 +218,7 @@ The four codes and their words are those of issue #596, after the article ["Unho
 | `reasoning-scaffold` | It tells the agent how to think: "think step by step", "think out loud", "take a deep breath", "show your reasoning", "write out your thinking", the tags `<thinking>`, `<scratchpad>` and `<brainstorm>`, "réfléchis étape par étape". | Models that think before they answer do it unprompted, and the line costs output and can be refused. Set the effort instead. |
 | `delegation-mandate` | It makes delegation a standing rule: "always use subagents", "always delegate", "one subagent per file", "delegate every task", "un sous-agent par fichier", "toujours déléguer". | Each subagent reads again what it needs: say when delegating pays (separate pieces, a different reading) and let the agent decide. |
 
-The lever for deeper work is the agent's effort setting, not louder words.
+The lever for deeper work is the agent's effort setting, not louder words: [reasoning effort, host by host](host-coverage.md#reasoning-effort-host-by-host) says where each host sets it.
 
 What is not read for advice:
 
