@@ -20,6 +20,7 @@ Without `move_card` (turned off for the project), add the notes alone.
 |---|---|---|
 | `draft` | `in_progress` | The brief in one line. |
 | `consulting` | `in_progress` | None. |
+| `abandoned` | `abandoned` | The person's reason. |
 | `reviewed` | `review` | Your `task review` summary and the verdict count of `task challenge`. |
 | `changes-requested` | `in_progress` | The person's reason. |
 | `approved` | `in_progress` | Who approved, and why. |
