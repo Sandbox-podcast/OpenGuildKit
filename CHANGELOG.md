@@ -10,6 +10,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - The share form of the web interface no longer says a recipient is missing right after a share is recorded (#615)
 - The share form says the portal address ends with `/p/` and the space, and the page says in French why an address without a space is refused (#616)
 - Every field of the web interface sent as `--by` says it takes initials or a team handle, committed to Git (#617)
+- The web interface redoes a board pass (`task pass --again` for a submitted one), gives the `task revoke` command for an approved task, no longer counts a confirmed alert linked to a fix task as one to review, and says in French that a task identifier is taken and that `--by` takes initials (#618)
 - Write only the decision record to standard output when task export targets /dev/stdout (#585)
 - Announce only the approvals newly voided by a profile change (#586)
 - Generate a CLI reference index and a separate page for each command (#591)

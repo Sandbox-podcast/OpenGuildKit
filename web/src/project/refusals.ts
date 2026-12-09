@@ -54,6 +54,7 @@ export function refusalText(reason: string | null | undefined, english: string):
  * the page. The CLI's English stays as the detail. results._check_entry, results._text and publishing write them.
  */
 const CLI_FR: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^Task already exists: (\S+)$/, (m) => `La tâche ${m[1]} existe déjà : choisis un autre identifiant, ou laisse-le vide.`],
   [
     /^--portal (\S+) names no space\./,
     (m) =>
@@ -89,6 +90,24 @@ export function cliText(message: string): string | null {
     if (m) return fr(m);
   }
   return null;
+}
+
+/** Warnings a command printed after it succeeded, known to the page in French (#618). cli_surface.BY_RULE writes the first. */
+const WARNING_FR: [RegExp, string][] = [
+  [
+    /^`--by` is committed with the profile, the task or the decision: write your initials or a team handle, not a name or an address/,
+    'Le nom saisi est enregistré dans Git avec le profil, la tâche ou la décision : la prochaine fois, écris tes initiales ou un nom d’équipe, pas un nom complet ni une adresse.',
+  ],
+];
+/** The warnings of a command, one per line, each in French when the page knows it. */
+export function warningText(stderr: string): string {
+  return stderr
+    .split('\n')
+    .map((line) => {
+      const bare = line.trim().replace(/^OpenGuildKit(?: \[OGK-[A-Z]+-\d{3}\])?:\s*/, '');
+      return WARNING_FR.find(([re]) => re.test(bare))?.[1] ?? line;
+    })
+    .join('\n');
 }
 
 /** The answers task result did not record ("Not recorded: …" on stderr, exit 0), in French when the page knows them. */

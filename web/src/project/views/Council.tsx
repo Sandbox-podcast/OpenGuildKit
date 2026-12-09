@@ -192,6 +192,7 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
               {t.status === 'approved' && <a href={`#/forge/${t.id}`}>Passer à la Forge</a>}
             </Notice>
           )}
+          {t.status === 'approved' && !reconsult && <Revoke task={t} />}
         </div>
       )}
     </Q>
@@ -587,13 +588,29 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
   );
 }
 
+/** Withdrawing an approval is the person's act at a terminal (withdraw-at-terminal): the page gives the command (#618). */
+export function Revoke({ task }: { task: TaskRecord }) {
+  return (
+    <details className="small">
+      <summary>Retirer l’approbation</summary>
+      <p className="muted">
+        La tâche revient à « changements demandés ». Seule une personne le fait, dans son terminal, avec ses initiales et la raison.
+      </p>
+      <CommandLine
+        label="Commande pour retirer l’approbation"
+        command={terminalCommand(['task', 'revoke', task.id, '--by', 'TES_INITIALES', '--reason', 'Motif du retrait'])}
+      />
+    </details>
+  );
+}
+
 /* ------------------------------------------------------------------ board passes */
 
-function Passes({ task }: { task: TaskRecord }) {
+export function Passes({ task }: { task: TaskRecord }) {
   const progress = useCli<PassProgress[]>(['task', 'progress', task.id, '--json']);
   const brains = useBrainTitles();
   const { mode } = usePrefs();
-  const [pass, setPass] = useState<{ board: string; start: boolean } | null>(null);
+  const [pass, setPass] = useState<{ board: string; start: boolean; again?: boolean } | null>(null);
   const [summary, setSummary] = useState('');
   const [showBrief, setShowBrief] = useState(false);
   const { act, busy, error } = useAction();
@@ -654,6 +671,11 @@ function Passes({ task }: { task: TaskRecord }) {
                       <Button size="small" onClick={() => setPass({ board: p.board, start: p.status === 'missing' })}>
                         {p.status === 'missing' ? 'Préparer la passe' : 'Revoir la passe'}
                       </Button>
+                      {(p.status === 'done' || p.status === 'failed') && (
+                        <Button size="small" onClick={() => setPass({ board: p.board, start: true, again: p.status === 'done' })}>
+                          Refaire la passe
+                        </Button>
+                      )}
                     </span>
                   </li>
                 );
@@ -714,29 +736,44 @@ function Passes({ task }: { task: TaskRecord }) {
           </Button>
         </div>
       </Section>
-      <PassDialog task={task.id} board={pass?.board ?? null} start={!!pass?.start} onClose={() => setPass(null)} />
+      <PassDialog task={task.id} board={pass?.board ?? null} start={!!pass?.start} again={!!pass?.again} onClose={() => setPass(null)} />
       <BriefDialog id={task.id} open={showBrief} onClose={() => setShowBrief(false)} />
     </>
   );
 }
 
 /** A pass not started yet is started with task pass (it counts an attempt); an open or finished one is read again
- * with task brief --board, which changes nothing. */
-function PassDialog({ task, board, start, onClose }: { task: string; board: string | null; start: boolean; onClose: () => void }) {
+ * with task brief --board, which changes nothing. A failed pass starts again with task pass, a submitted one with
+ * task pass --again, whose entry the next submit replaces (#618). */
+function PassDialog({
+  task,
+  board,
+  start,
+  again,
+  onClose,
+}: {
+  task: string;
+  board: string | null;
+  start: boolean;
+  again?: boolean;
+  onClose: () => void;
+}) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setText(null);
     setError(null);
     if (!board) return;
-    const argv = start ? ['task', 'pass', task, board, '--mode', 'sequential'] : ['task', 'brief', task, '--board', board];
+    const argv = start
+      ? ['task', 'pass', task, board, '--mode', 'sequential', ...(again ? ['--again'] : [])]
+      : ['task', 'brief', task, '--board', board];
     run(argv, undefined, { raw: true })
       .then((r) => {
         setText(r.stdout);
         if (start) invalidate('project');
       })
       .catch((e: Error) => setError(e.message));
-  }, [task, board, start]);
+  }, [task, board, start, again]);
   return (
     <Dialog
       open={!!board}
