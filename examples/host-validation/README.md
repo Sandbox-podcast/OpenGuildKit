@@ -2,6 +2,8 @@
 
 A fictional support portal (`project/`, synthetic data only) and three tasks (`tasks.json`) to check that an agent host can run the whole OpenGuildKit flow: board passes with evidence, a disagreement between boards, a board without enough evidence, a person's decision and the results of the work.
 
+See the [harness evaluation protocol](protocol.md) for controlled comparisons of instructions, tools and effort.
+
 | Task | What it exercises |
 |---|---|
 | `request-export` (feature, personal data) | Board passes with evidence on the project files, objections between boards, a blocker to clear, approval, `task verify`, `task result`, `task complete` |

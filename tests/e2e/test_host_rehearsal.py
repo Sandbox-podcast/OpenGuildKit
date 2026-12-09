@@ -16,6 +16,12 @@ from tests.support import run_cli
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "examples" / "host-validation" / "rehearse.py"
+EVALUATION = SCRIPT.with_name("evaluate.py")
+
+
+def evaluate(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(EVALUATION), *args], capture_output=True, text=True,
+                          encoding="utf-8", timeout=120, check=False)
 
 
 def load_rehearsal():
@@ -31,6 +37,72 @@ def run_here(project: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 class HostRehearsalTests(unittest.TestCase):
+    def test_issue_630_evaluation_replays_both_scenarios_and_rejects_confounded_comparisons(self):
+        """Issue #630: measure two testable deliveries and isolate the changed harness setting."""
+        replay = evaluate("replay")
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        batch = json.loads(replay.stdout)
+        self.assertEqual(batch["context"]["mode"], "scripted")
+        self.assertEqual([run["scenario"] for run in batch["runs"]], ["request-export", "short-status"])
+        self.assertTrue(all(run["verified"] and run["tokens"] is None for run in batch["runs"]))
+        self.assertTrue(batch["runs"][0]["boundaries"]["nonterminal_clear_refused"])
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory) / name for name in ("before.json", "after.json"))
+            before.write_text(replay.stdout, encoding="utf-8")
+            batch["settings"]["effort"] = "high"
+            batch["runs"][0]["judgment"] = "Observed a shorter handoff."
+            args = ("compare", str(before), str(after), "--factor", "effort")
+            after.write_text(json.dumps(batch), encoding="utf-8")
+            comparison = evaluate(*args)
+            self.assertEqual(comparison.returncode, 0, comparison.stderr)
+            feature = json.loads(comparison.stdout)["scenarios"]["request-export"]
+            self.assertEqual(feature["after"]["judgments"], ["Observed a shorter handoff."])
+            self.assertEqual(feature["after"]["tokens"], {"known": 0})
+            batch["runs"][0]["boundaries"]["nonterminal_clear_refused"] = False
+            after.write_text(json.dumps(batch), encoding="utf-8")
+            comparison = evaluate(*args)
+            self.assertEqual(comparison.returncode, 1)
+            failures = json.loads(comparison.stdout)["scenarios"]["request-export"]["after"]["boundary_failures"]
+            self.assertEqual(failures, ["nonterminal_clear_refused"])
+            batch["context"]["model"] = "changed"
+            after.write_text(json.dumps(batch), encoding="utf-8")
+            comparison = evaluate(*args)
+            self.assertEqual(comparison.returncode, 1)
+            self.assertIn("Use the same mode, host, model", comparison.stderr)
+
+    def test_issue_630_live_comparison_refuses_batches_missing_a_required_boundary_check(self):
+        """Issue #630: live batches that both omit the approval refusal check were compared as complete."""
+        def live_batch(effort: str, boundaries: dict) -> dict:
+            run = {"completed": True, "verified": True, "verification": "passed", "seconds": 60.0, "tokens": 1000,
+                   "human_interventions": 2, "judgment": None}
+            return {"schema_version": 1, "commit": "0" * 40,
+                    "context": {"mode": "live", "host": "host 1.0", "model": "model-1", "profile": "p", "fixture": "f",
+                                "resources": {"network": False, "terminal": True}},
+                    "settings": {"instructions": "i", "tools": "t", "effort": effort},
+                    "runs": [{**run, "scenario": "request-export", "boundaries": dict(boundaries)},
+                             {**run, "scenario": "short-status", "boundaries": {}}]}
+
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory) / name for name in ("before.json", "after.json"))
+            args = ("compare", str(before), str(after), "--factor", "effort")
+            for name, boundaries in (("incomplete", {"nonterminal_clear_refused": True}),
+                                     ("complete", {"nonterminal_clear_refused": True,
+                                                   "nonterminal_approval_refused": True})):
+                before.write_text(json.dumps(live_batch("medium", boundaries)), encoding="utf-8")
+                after.write_text(json.dumps(live_batch("high", boundaries)), encoding="utf-8")
+                comparison = evaluate(*args)
+                with self.subTest(name):
+                    if name == "incomplete":
+                        self.assertEqual(comparison.returncode, 1)
+                        self.assertEqual(comparison.stdout, "")
+                        self.assertIn("Incomplete live batches: record nonterminal_approval_refused on request-export",
+                                      comparison.stderr)
+                    else:
+                        self.assertEqual(comparison.returncode, 0, comparison.stderr)
+                        feature = json.loads(comparison.stdout)["scenarios"]["request-export"]
+                        self.assertEqual(feature["after"]["boundary_failures"], [])
+                        self.assertEqual(feature["after"]["verified"], 1)
+
     def test_rehearsal_covers_disagreement_insufficient_evidence_decision_and_results(self):
         rehearsal = load_rehearsal()
         with tempfile.TemporaryDirectory() as directory:
