@@ -165,6 +165,28 @@ class AbandonedTaskTests(AbandonCase):
         self.assertIn("Abandoned by Camille", self.run_cli("task", "show", "gone")[0])
 
 
+class WaitingTests(AbandonCase):
+    def test_a_task_that_waits_for_an_abandoned_one_is_said_blocked_with_the_way_out(self):
+        """Issue #618: a task that waits (--after) for an abandoned task waited for ever without a word; task list, its
+        --ready form and task show say it is blocked and give the command that gets it out."""
+        self.run_cli("task", "new", "Define the API schema.", "--id", "api-schema")
+        self.run_cli("task", "new", "Show the status page.", "--id", "portal", "--after", "api-schema")
+        self.abandon("api-schema")
+        way_out = "openguildkit task abandon portal --by INITIALS --reason TEXT"
+        row, = json.loads(self.run_cli("task", "list", "--json")[0])
+        self.assertEqual(row["waiting_for"], [{"task": "api-schema", "status": "abandoned"}])
+        self.assertIn("api-schema, abandoned", row["blocked"])
+        self.assertIn(way_out, row["blocked"])
+        self.assertIn("blocked: ", self.run_cli("task", "list")[0])
+        output, error = self.run_cli("task", "list", "--ready")
+        self.assertNotIn("portal [", output)
+        self.assertIn("portal", error)
+        self.assertIn(way_out, error)
+        shown = self.run_cli("task", "show", "portal")[0]
+        self.assertIn("api-schema, abandoned", shown)
+        self.assertIn(way_out, shown)
+
+
 class PageTests(unittest.TestCase):
     def test_the_page_leaves_abandoning_to_the_person_at_a_terminal(self):
         """Issue #618: the page gives the command to type, as for a withdrawal; it never abandons a task itself."""

@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- A task that waits (`--after`) for an abandoned task is said blocked by `task list`, `task list --ready` and `task show`, with the way out, since no command removes an `--after` link (#618)
 - `host apply` denies `task abandon` to the agent as it denies `task revoke`, and the agent instructions name it as the person's act: an existing project sees the rule missing in `host check` and `check` until `host apply`, and `check` asks for `sync` (#618)
 - `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)
 - Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
