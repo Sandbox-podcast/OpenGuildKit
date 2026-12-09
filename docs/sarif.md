@@ -14,7 +14,7 @@ openguildkit guard --ci --base origin/main --format sarif > openguildkit-guard.s
 - **The exit code is the one of the text form**: `check` exits 1 on a problem that ends it, `guard --ci` exits 1 on a problem when the guard of the base revision enforces.
   A file with warnings only comes with exit 0.
 - **`--format` is `text` by default.** `--format sarif` and `--json` together are refused with the command to type, and `guard --format sarif` needs `--ci`.
-  `check` has no `--json` form.
+  `check --json` prints whether the check passes and the same findings as an object (`passes`, `findings`).
 - The file is written by [`sarif.py`](architecture.md), which does not know about `check`: `host scan --format sarif` gives it its findings too, under the rules of [its page](host-scan.md#what-the-findings-mean), and [`check_findings.py`](architecture.md) gives the findings of `check` and `guard --ci`.
 
 ## What the file holds
@@ -45,13 +45,13 @@ How a given dashboard uses the key is not tested here.
 ## What the file does not hold
 
 - **The first problem that ends the command.** `check` reports every approval that no longer holds, then stops at the first of: instructions out of date, host settings missing, catalog lock out of date.
-  The warnings it prints after them (`catalog-update-pending`, `source-undated`, `task-id-clash`, `evidence-unshared`) are in the file only when none of these stopped it.
+  The warnings it prints after them (`catalog-update-pending`, `source-undated`, `task-id-clash`, `evidence-unshared`) and the policy errors (`policy-below-floor`, `policy-frozen`) are in the file only when none of these stopped it.
   Fix the problem and run it again to see the next.
   `guard --ci` gathers every problem of the records it reads in one pass.
 - **A command that cannot run.** A profile that cannot be read, a base revision Git does not have, a folder that is not a Git repository: the command prints its error on the standard error, exits as before and prints no file.
   That is a failure of the job, not a finding about the project.
 - **A line.** None of these problems has a line: no result carries a `region`.
-  `sarif.py` writes `startLine` when a command gives one, for the commands that will.
+  `sarif.py` writes `startLine` when a command gives one, as `host scan` does.
 - **The lines that report no problem.** `check` prints an approval that holds through the signers of the revision it was signed at, and the exported decisions that name tasks absent from this copy, which is what every checkout of a repository that keeps `tasks/` out of Git shows.
   Neither is a finding.
   The exported decisions that are notes for `check` (a withdrawn record, a record exported before digests) are not findings either; `guard --ci` does refuse them.
@@ -70,7 +70,7 @@ A note stays a note.
 #### `instructions-drift`
 
 `error`.
-`AGENTS.md`, `CLAUDE.md` or `.openguildkit/.gitignore` no longer matches the profile and the catalog lock; one result per file.
+`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` (when the profile's host is `gemini-cli`) or `.openguildkit/.gitignore` no longer matches the profile and the catalog lock; one result per file.
 Run `openguildkit sync`.
 
 #### `instructions-edited`
@@ -125,7 +125,7 @@ If the person agrees, run `openguildkit org-catalog accept COLLECTION/ID --by IN
 
 `warning` for `check`, which says it when the guard is `enforce` and approvals are only sealed locally; on the profile.
 A local seal only detects accidental edits.
-For `guard --ci` it is a `note` on the same condition, and an `error` (a `warning` outside `enforce`) with `--require-signed`.
+For `guard --ci` it is a `note` whenever the guard of the base revision is not `off` and its approvals are local, and an `error` (a `warning` outside `enforce`) with `--require-signed`.
 Require signed approvals ([signed approvals](workflow/decide.md#signed-approvals)).
 
 #### `task-unreadable`
@@ -297,7 +297,7 @@ The change edits a workflow that runs this check, and GitHub runs the pull reque
 ## Upload to GitHub code scanning
 
 GitHub code scanning reads SARIF 2.1.0 files that the `github/codeql-action/upload-sarif` action sends ([GitHub's documentation](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)).
-`--format sarif` is not in v0.17.0: install a release that has it.
+`--format sarif` shipped in v0.18.0: install that release or a later one.
 The job below runs `guard --ci` and sends the file even when the command exits 1, so the exit code stays the job's verdict.
 For `check`, replace the command with `openguildkit check --format sarif > openguildkit-check.sarif` (and drop `--base`); for `host scan`, with `openguildkit host scan --format sarif > openguildkit-scan.sarif`.
 

@@ -68,7 +68,7 @@ The line limit of `tests/test_architecture.py` lets `tasks_cli.py` reach 94,758 
 
 **Check.** `tests/test_architecture.py`, to extend: `git ls-files` compared with a ceiling file, failure above 40,000 bytes outside the list or above a listed ceiling.
 
-**Today.** Line limit only.
+**Today.** Done for code: `ModuleShapeTests` holds each tracked code file under 40,000 bytes or under its ceiling in `tests/byte_budget.json` (20 files), which only goes down; `tests/test_workflow_pages.py` does it for Markdown.
 Issue #486.
 
 ### `greppable-doc-lines`
@@ -85,7 +85,7 @@ Issue #505.
 
 ### `handler-named-after-command`
 
-**Rule.** The function that runs a command bears its name (`task verify` runs `_verify`).
+**Rule.** The function that runs a command bears its name (`task verify` runs `run_verify`).
 A dispatch table never maps a string to a function of another name without the index of the commands saying so.
 
 **Why.** A bug arrives named by its command.
@@ -93,7 +93,7 @@ A dispatch table never maps a string to a function of another name without the i
 
 **Check.** A test that compares each key of `tasks_cli.HANDLERS` with the name of its function.
 
-**Today.** 22 actions of `task` of 29.
+**Today.** Done: the 29 actions of `tasks_cli.HANDLERS` run in `run_<action>`, which `ModuleShapeTests` checks.
 Issue #530.
 
 ### `unique-function-names`
@@ -105,7 +105,7 @@ A helper several modules need lives once, in a shared module (`git.py`, `storage
 
 **Check.** `tests/test_architecture.py`, to extend: names defined in several modules, 0 for public names outside `run` and `add_parser` of command modules, a ratchet for private ones.
 
-**Today.** 95 % of names are unique.
+**Today.** 96 % of names are unique: 64 shared of 1,775, at the ceiling `MAX_SHARED_FUNCTION_NAMES = 64`.
 Issues #530 and #459.
 
 ### `no-computed-dispatch`
@@ -117,7 +117,7 @@ Issues #530 and #459.
 
 **Check.** `tests/test_architecture.py`, to extend: an AST walk that fails on a `getattr` whose second argument is not a constant, outside the list.
 
-**Today.** 8 sites, no marker.
+**Today.** 15 sites (13 `getattr`, 2 `import_module`), no marker.
 Issue #462.
 
 ### `test-file-mirrors-module`
@@ -128,7 +128,7 @@ Issue #462.
 
 **Check.** `tests/test_architecture.py`, to extend: each module has its test file or is in an exception list that can only shrink; no test file name contains `fixes`, `audit`, `core` or `misc`.
 
-**Today.** 54 % of modules; `test_core.py` and `test_audit_fixes.py` are gone, their 15 tests moved to `test_approval_lifecycle.py`, `test_catalog_sources.py`, `test_upgrades.py`, `test_alerts.py` and `test_project_checks.py`.
+**Today.** 38 % of modules (48 of 128); `test_core.py` and `test_audit_fixes.py` are gone, their 15 tests moved to `test_approval_lifecycle.py`, `test_catalog_sources.py`, `test_upgrades.py`, `test_alerts.py` and `test_project_checks.py`.
 Issue #488.
 
 ## Diagnose
@@ -142,7 +142,7 @@ Of 22 errors provoked, a search for the first 40 characters of the message found
 
 **Check.** `OPENGUILDKIT_DEBUG=1 PYTHONPATH=src python -m openguildkit task show nope 2>&1 | grep -c '^Traceback'` prints 1, and 0 without the variable.
 
-**Today.** No switch, no `logging`.
+**Today.** Done: `cli_errors.py` prints the traceback with `OPENGUILDKIT_DEBUG=1`, and `tests/test_cli_errors.py` runs an error with and without it.
 Issue #504.
 
 ### `stable-error-codes`
@@ -154,7 +154,7 @@ A code is found by one search and returns one line.
 
 **Check.** A test that walks the AST of `src/openguildkit`, requires a code for each error shown, uniqueness, an entry in the register and a test that cites the code.
 
-**Today.** `errors.OgkError` carries the code, `cli.main` prints `OpenGuildKit [OGK-TASK-004]: ...`, and `scripts/build_errors.py` writes [`errors.json`](errors.json) and `docs/errors.md`; `tests/test_error_codes.py` refuses a code raised twice or cited by no test, a `ValueError` without code in `tasks.py` and `tasks_cli.py`, and a rise of the 717 left elsewhere.
+**Today.** `errors.OgkError` carries the code, `cli.main` prints `OpenGuildKit [OGK-TASK-004]: ...`, and `scripts/build_errors.py` writes [`errors.json`](errors.json) and `docs/errors.md`; `tests/test_error_codes.py` refuses a code raised twice or cited by no test, and any error a person reads built without a code, in any module (`UNCODED_CEILING = 0`).
 Issue #487.
 
 ### `json-envelope`
@@ -178,7 +178,7 @@ Issue #484.
 
 **Check.** A ratchet test that counts the comparisons of `["status"]` per module and fails when the count goes up outside the module that declares the table.
 
-**Today.** Required fields per status declared in `tasks.py`; transitions not declared.
+**Today.** Required fields per status declared in `tasks_record.py` (`STATUSES`); transitions not declared.
 Issue #506.
 
 ### `fail-fast-toolchain`
@@ -191,7 +191,7 @@ Versions are typed 6 times in `ci.yml`; `web/package.json` has no `engines` fiel
 
 **Check.** `/usr/bin/python3 -m openguildkit --version` names Python 3.11 on a workstation whose system Python is older; `ci.yml` reads a version file.
 
-**Today.** Absent.
+**Today.** Done but for one version file: `__main__.py` and six scripts, `check_fast.py` and `run_tests.py` among them, answer an older Python in one line that names 3.11, `scripts/doctor.py` names each missing tool, `ci.yml` reads `.python-version` and `.nvmrc` outside its matrices, and `web/package.json` has `engines`.
 Issue #520.
 
 ## Fix and prove
@@ -217,7 +217,7 @@ Issue #488.
 
 **Check.** A test that reads each line as JSON with its five fields, checks that the file of the cause exists and that the test loads.
 
-**Today.** Done: `docs/agents/fixes.jsonl` holds the 31 issues of the fifth audit and #485, and `FixLedgerTests` reads it.
+**Today.** Done: `docs/agents/fixes.jsonl` holds 51 lines, and `FixLedgerTests` reads it.
 `commit` is the commit of the fix, which a squash merge replaces.
 Issue #488.
 
@@ -247,7 +247,7 @@ The detail lives in the documentation.
 **Check.** `tests/test_release.py`, to extend with the shape above.
 
 **Today.** `ChangelogShapeTest` in `tests/test_release.py` checks `## Unreleased`.
-The 84 entries that predate it are in `docs/agents/changelog-shape-base.json`, a list that can only shrink; released sections are left as they are.
+`docs/agents/changelog-shape-base.json`, the list of the entries that predate it, is empty now; released sections are left as they are.
 Issue #483.
 
 ### `protected-oracle-diff`
@@ -280,7 +280,7 @@ Issue #522.
 
 **Check.** `grep -rnE 'noqa|type: ignore|eslint-disable|@ts-(ignore|expect-error)' src tests scripts web/src integrations/ci | grep -vc INTENTIONAL` prints 0.
 
-**Today.** Done: the 25 suppressions (24 in the issue and one in `web/scripts`) carry the marker, and `SuppressionTests` in `tests/test_agent_native.py` fails on one without.
+**Today.** Done: the 38 suppressions carry the marker, and `SuppressionTests` in `tests/test_agent_native.py` fails on one without.
 Issue #522.
 
 ## Verify fast
@@ -307,7 +307,7 @@ The count of findings per rule can only go down.
 
 **Check.** A CI job that compares the counts with a committed baseline.
 
-**Today.** Absent.
+**Today.** Done: the `lint` job runs `scripts/lint_ratchet.py` (ruff and mypy at the versions of `pyproject.toml`, per rule against `scripts/lint-baseline.json`), and the `web` job runs `npm run lint`, `format:check` and `check:ratchet`.
 Issues #501 and #515.
 
 ### `typed-records`
@@ -339,14 +339,14 @@ Issue #485.
 
 ### `hook-latency-budget`
 
-**Rule.** The guard hook, which runs at every tool call of the agent, imports only what its decision needs, and its timed budget stays within twice its measured median; so does the start of the CLI.
+**Rule.** The guard hook, which runs at every tool call of the agent, imports only what its decision needs, and its timed budget stays within three times its measured ratio; so does the start of the CLI.
 
 **Why.** The hook imports 32 modules of the package and `tempfile`, and the CLI imports 53 modules and compiles 123 regular expressions before any command: `--version` takes 115 ms for 23 ms of interpreter.
 The budgets of `tests/test_performance.py` are 2.2 to 7.5 times the measured time, so a regression of several times goes unseen.
 
-**Check.** `tests/test_performance.py`, budgets tightened to twice the median, and a test that lists the modules the hook imports against an allowed set.
+**Check.** `tests/test_performance.py`, budgets held to three times the measured ratio, and a test that lists the modules the hook imports against an allowed set.
 
-**Today.** Budgets loose, imports eager.
+**Today.** Done: `BudgetTableTests` holds each budget at three times at most the ratio `docs/testing/performance.md` records, and `StartupTests` lists what the hook imports.
 Issues #538 and #539.
 
 ### `read-once-per-command`
@@ -358,7 +358,7 @@ Every listing command has a timed test on a project of 1,000 tasks.
 
 **Check.** A test that counts file reads per command on a project of 50 tasks, and timed tests at 1,000 tasks in `tests/test_performance.py`.
 
-**Today.** Absent.
+**Today.** Reads counted without a clock (`tests/test_catalog_load.py`, `CheckReadTests`, `ClosedTaskReadTests`), one `git cat-file --batch` for `guard --ci`; the timed tests run at 500 tasks, not 1,000.
 Issues #534, #533 and #532.
 
 ## One source

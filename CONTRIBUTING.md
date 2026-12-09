@@ -20,11 +20,11 @@ Before large work, open an issue with the matching template so a steward or main
 
 For larger changes, use an issue to discuss scope. Fork the repository, create a branch for the change and open a pull request against `main`. Use `Closes #123` for the issue the PR resolves, or `Refs #123` for related work. Include the part of the catalog or workflow you exercised.
 
-`python scripts/check_fast.py` runs the tests [docs/agents/map.json](docs/agents/map.json) attaches to the files changed since `origin/main`, working tree included. Add a module to that map when you add one under `src/openguildkit/`. The full suite remains `python -m unittest discover -s tests`. A coding agent starts with [AGENTS.md](AGENTS.md); [conventions for agents](docs/agents/conventions.md) lists what keeps the repository fast to search and to fix, each convention with its check.
+`python scripts/check_fast.py` runs the tests [docs/agents/map.json](docs/agents/map.json) attaches to the files changed since `origin/main`, working tree included. When you add a module under `src/openguildkit/`, give its docstring an `Entry:` and a `Tests:` line and run `python scripts/build_map.py`: it writes the module into that map and into the table of `docs/architecture.md`. The full suite remains `python -m unittest discover -s tests`. A coding agent starts with [AGENTS.md](AGENTS.md); [conventions for agents](docs/agents/conventions.md) lists what keeps the repository fast to search and to fix, each convention with its check.
 
 GitHub labels PRs from their changed files and requests a review from the owners in `.github/CODEOWNERS`.
 The `contribution-checks` status combines the list of the changed files, the test matrix (Python 3.11 and 3.15 on Linux, macOS and Windows on a push to `main`; on a pull request, 3.11 and 3.15 on Linux, 3.15 on macOS and 3.11 on Windows), the timed performance tests (Python 3.15 on each system), the wheel build, the installation of the wheel on each system, the CI coordinator, the checks and journeys of the web interface, the lint ratchet of the Python code, and the conventions for agents (the text of the pull request, the assertions it removes); a job that runs past its time limit fails.
-The CI coordinator, the web checks and the web journeys start only when a file they read changed: a pull request that touches only `docs/` runs none of them, and `contribution-checks` counts them as passed.
+The CI coordinator, the web checks and the web journeys start only when a file they read changed: a pull request that touches only `docs/` runs none of them, unless it changes `docs/glossary.md`, which the web checks read, and `contribution-checks` counts them as passed.
 
 Two kinds of cancelled jobs are not failures of your change:
 
@@ -47,6 +47,8 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
 The last line makes `git blame` skip the commits listed in `.git-blame-ignore-revs` (a formatting pass and two bulk squashes), so a line leads to the commit that wrote it rather than to a squash of 387 or 523 files; a line that only such a squash wrote keeps it. [Merging](GOVERNANCE.md#merging) says why `main` has these squashes and how a pull request of several issues is merged.
+
+`python scripts/doctor.py` names what this machine lacks: Python 3.11 or later, Git, the Node of `.nvmrc`, npm, `origin/main` or `web/node_modules`.
 
 The web interface (`web/`, React and TypeScript) needs Node 22.12 or 24 and has its own checks; `npm run bundle` copies the build into the package, where `openguildkit ui` serves it:
 
@@ -136,7 +138,7 @@ A maintainer validates every replacement in the pull request that makes it. Run 
 - `python scripts/lint_ratchet.py` counts what `ruff` and `mypy` find against `scripts/lint-baseline.json` and fails when a count goes up: a finding your change adds fails the `lint` job. Fix it, or do not add it; the file only ever goes down ([testing](docs/testing.md#lint-and-types)).
 - Keep the CLI offline. It must never call a model provider or the network. The one exception is `docs share verify`, which a person runs to read their own Documentalist instance; do not add another without discussing it in an issue.
 - Add unit tests in `tests/` and, for a new command, an end-to-end test in `tests/e2e/`: `tests/test_cli_coverage.py` fails when a command has no test that runs it. Run the CLI from a test with `tests/support.py` (`run_cli`, `CapturedCli`, `copy_initialized_project`): it runs in the test process unless the test needs a real one ([testing](docs/testing.md#how-the-suite-runs-the-cli)).
-- Keep messages short and actionable, prefixed `OpenGuildKit:` on errors.
+- Keep messages short and actionable. An error a person reads is raised as `errors.OgkError("OGK-AREA-NNN", ...)` and prints as `OpenGuildKit [OGK-AREA-NNN]: ...`: each code is raised from one place and cited by a test; run `python scripts/build_errors.py` to refresh `docs/errors.md` and `docs/agents/errors.json`.
 - Name options the same way in every command (`tests/test_cli_surface.py` checks the parser): an identifier is an argument, a destination is `--output` (an old name stays accepted, hidden), machine output is `--json`, a person is `--by INITIALS`, and each option that takes a value has a placeholder (`FILE`, `WHY`, `TASK`).
 - Write code, rule packs and documentation in English, except the web interface. The web interface is written in French, because its screens are in French and the team that builds and uses it so far is French-speaking: `web/` (its screens, `web/README.md` and `web/docs/`) stays in French. Reference entries can keep their original language. Dated acceptance reports stay in the language they were written in, because translating a report changes the evidence it records: `examples/export-expiry/resume-check-2026-11-24.md` and `examples/export-expiry/resume-check-2026-11-25.md` are in French, like the other French acceptance reports under `examples/`. The French README is maintained alongside the English one.
 

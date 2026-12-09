@@ -72,15 +72,15 @@ If you changed triggers, add a brief that must and one that must not select the 
 ```bash
 git commit -am "Add a health and safety lens to the HR brain"
 git push -u origin brain/hr-health-and-safety
-gh pr create --fill
+gh pr create --web
 ```
 
-Fill the template: what changes, the issue (`Closes #123` if the pull request resolves it, `Refs #123` otherwise), the effect on projects that use the catalog, and what you verified.
+Fill the template: what changes, the issue (`Closes #123` with one line `#123 what it fixes` under it, `Refs #123` otherwise), the effect on projects that use the catalog, what you verified, and under `## Not verified` what you did not run, or `nothing`: the `conventions` job fails when that section is empty.
 GitHub labels the pull request from the files it changes.
 
 ## 6. Follow the checks
 
-The pull request page shows `contribution-checks`, which combines the test matrix on Linux, macOS and Windows, the wheel build and the CI coordinator tests.
+The pull request page shows `contribution-checks`, which combines every job of `ci.yml`: the test matrix on Linux, macOS and Windows, the timed performance tests, the wheel build and its installation, the lint ratchet, the conventions job that reads the text of your pull request, and, for a catalog change, the web checks and journeys.
 Open "Details" next to a failed job to read the log, fix, and push again on the same branch.
 A job cancelled before any step ran never got a runner: `contribution-checks` names it under `These jobs never started`, and rerunning it is enough ([CONTRIBUTING.md](../CONTRIBUTING.md#open-a-pull-request)).
 A maintainer or the steward of the domain reviews and merges with a squash.

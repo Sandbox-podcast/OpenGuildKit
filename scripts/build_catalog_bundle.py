@@ -8,6 +8,7 @@ bundle lists each record file with its size; when one was added, removed or resi
 as in a checkout without the bundle. Git ignores the bundle: the record files stay the source.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -38,7 +39,9 @@ def write_bundle(registry: Path) -> Path:
     return path
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # No option: the parser answers --help and refuses an unknown word before anything is written.
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
     path = write_bundle(REGISTRY)
     print(f"Wrote {path.relative_to(ROOT).as_posix()}: {len(bundle_sources(REGISTRY))} record files, "
           f"{path.stat().st_size} bytes.")

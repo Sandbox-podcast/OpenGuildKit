@@ -2,7 +2,9 @@
 
 For: an administrator or a developer who reads a refusal of `openguildkit` and wants to know the cause and the next command, and the agent that meets one.
 
-Each row starts with the beginning of a message as the CLI prints it, after the `OpenGuildKit: ` prefix.
+Each row starts with the beginning of a message as the CLI prints it, after its prefix: `OpenGuildKit [OGK-TASK-021]: ` for an error that carries a stable code ([error codes](errors.md)), `OpenGuildKit: ` for the others.
+Search the code rather than the sentence.
+`OPENGUILDKIT_DEBUG=1` in front of the command prints the Python traceback first.
 `tests/test_doc_pages.py` fails when a message of this page is no longer in the code.
 A command prints its error on standard error and exits with 1; [exit codes](exit-codes.md) lists the exceptions.
 

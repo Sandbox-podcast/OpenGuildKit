@@ -6,9 +6,32 @@
 
 OpenGuildKit est un framework open source pour les équipes qui développent avec des agents IA. Tu choisis les règles que tes agents doivent suivre et tu consultes les métiers concernés avant de valider un changement.
 
-Le questionnaire, les commandes et tout ce que la CLI affiche sont en anglais, comme la documentation, sauf celle de l'interface web (`web/`), écrite en français comme ses écrans. Tu peux écrire tes demandes en français : le choix des boards lit le français, et « formulaire de paiement » appelle le design et la finance. L'agent te pose les questions dans ta langue. Le [glossaire](docs/glossary.md) traduit les mots du produit.
+C'est un outil en ligne de commande écrit en Python, sans dépendance à l'exécution, avec un catalogue de règles et de boards et une interface web locale. Il n'appelle aucun modèle : ton agent de code rédige les avis, avec ses propres outils pour les recherches que tu autorises. OpenGuildKit choisit les boards, contrôle et enregistre ce qu'ils rendent, et attend qu'une personne valide dans un terminal avant de remettre à l'agent le brief d'implémentation.
+
+Le questionnaire, les commandes et tout ce que la CLI affiche sont en anglais, comme la documentation, sauf celle de l'interface web (`web/`), écrite en français comme ses écrans. Tu peux écrire tes demandes en français : le choix des boards lit le français, et "formulaire de paiement" appelle le design et la finance. L'agent te pose les questions dans ta langue. Le [glossaire](docs/glossary.md) traduit les mots du produit.
 
 https://github.com/user-attachments/assets/d4e4e58d-fa36-41c1-8c8e-2a18d33faa72
+
+## Ce que tu obtiens
+
+- **Des règles que tes agents lisent.** Un questionnaire traduit ta stack, ton secteur et les réglementations que tu rencontres en packs de règles, nommés dans `AGENTS.md` par l'identifiant de chaque règle et figés dans un fichier de verrou. Le catalogue contient plus de 120 packs de règles, plus de 100 patterns (stacks, méthodes de travail, réglementations) et plus de 500 références.
+- **Un board de 27 brains.** Un par métier d'un éditeur de logiciels, de la sécurité au juridique et à la finance. Les brains qu'un changement concerne le relisent séparément, puis répondent aux objections des autres.
+- **Une décision qui reste la tienne.** Tu valides, tu demandes des modifications ou tu retires une approbation dans ton propre terminal. L'approbation est scellée, et un projet peut l'exiger signée.
+- **Un garde-fou dans l'agent et en CI.** Les hooks de Claude Code, Codex et Gemini CLI rappellent le board à l'agent à chaque demande et peuvent refuser une modification qu'aucune tâche approuvée ne couvre. Un contrôle CI exige l'enregistrement de la décision dans chaque pull request, quel que soit l'agent.
+- **Une trace de chaque décision.** La décision, ses preuves et les fichiers qu'elle couvre sont commités avec le travail. Tu peux les retrouver depuis un fichier, les rassembler pour un auditeur ou les exporter vers un SIEM.
+- **Une interface web locale.** Le même projet dans ton navigateur, sur 127.0.0.1, avec les mêmes commandes.
+
+Chaque changement suit la même boucle :
+
+```mermaid
+flowchart TB
+    S["Configurer le projet"] --> R["Profil et règles dans AGENTS.md"]
+    R --> B["Cadrer une tâche avec l'agent"]
+    B --> V["Consulter les boards concernés"]
+    V --> D{"Tu décides"}
+    D -- demander des modifications --> B
+    D -- valider --> H["Brief d'implémentation avec périmètre et contrôles"]
+```
 
 ## Pour commencer
 
@@ -19,7 +42,7 @@ Choisis la première ligne qui correspond à ce que tu veux, puis suis les étap
 | Voir OpenGuildKit fonctionner en deux minutes | [2. Le voir fonctionner](#2-le-voir-fonctionner) |
 | Le tester, en mainteneur ou en relecteur, sur un projet qui a une tâche dans chaque état | [3. L'essayer dans le projet de démo](#3-lessayer-dans-le-projet-de-démo) |
 | L'utiliser sur ton dépôt | [4. Configurer ton projet](#4-configurer-ton-projet) |
-| Travailler avec Claude Code, Codex ou Gemini CLI | [5. Travailler avec ton agent](#5-travailler-avec-ton-agent) |
+| Travailler avec Claude Code, Codex, Gemini CLI ou un autre agent | [5. Travailler avec ton agent](#5-travailler-avec-ton-agent) |
 | L'installer sur chaque poste d'une équipe | [6. L'installer pour une équipe](#6-linstaller-pour-une-équipe) |
 
 ### 1. Récupérer le code
@@ -64,11 +87,17 @@ Une page guidée pose les questions de configuration une par écran, dit pourquo
 openguildkit integrations --host claude-code
 ```
 
-Utilise `--host codex` ou `--host gemini-cli` pour les deux autres. La commande copie la Skill et les sous-agents dans le projet. Dans ton agent, depuis le dossier du projet, écris `With OpenGuildKit, frame this request with me, consult the board, then wait for my decision before changing the code:` suivi de ta demande. L'agent cadre la tâche et joue chaque board, puis s'arrête : tu valides dans ton propre terminal, et il n'implémente qu'ensuite. [Le board avant chaque changement](integrations/README.md#the-board-before-every-change) dit ce que les hooks refusent.
+Utilise `--host codex` ou `--host gemini-cli` pour les deux autres, et `--host other` pour tout agent qui lit le dossier Agent Skills `.agents/skills/`. La commande copie la Skill dans le projet et, pour Claude Code, trois sous-agents : le board, l'analyste de marché et la veille des dépendances. Dans ton agent, depuis le dossier du projet, écris `With OpenGuildKit, frame this request with me, consult the board, then wait for my decision before changing the code:` suivi de ta demande. L'agent cadre la tâche et joue chaque board, puis s'arrête : tu valides dans ton propre terminal, et il n'implémente qu'ensuite. [Le board avant chaque changement](integrations/README.md#the-board-before-every-change) dit ce que les hooks refusent.
 
 ### 6. L'installer pour une équipe
 
-Pour une équipe, installe plutôt sur chaque poste la dernière [release GitHub](https://github.com/Sandbox-podcast/OpenGuildKit/releases). Cette ligne télécharge sa roue, vérifie son empreinte SHA-256 dans le `SHA256SUMS.txt` de la release, puis seulement l'installe avec pipx, ou uv si pipx manque ; pour une autre version, remplace le `sh` final par `sh -s -- --version X.Y.Z` :
+Pour une équipe, installe plutôt sur chaque poste une [release GitHub](https://github.com/Sandbox-podcast/OpenGuildKit/releases). L'installeur télécharge la roue, vérifie son empreinte SHA-256 dans le `SHA256SUMS.txt` de la release, puis seulement l'installe avec pipx, ou uv si pipx manque. Nomme la version, ici `X.Y.Z`, telle que la page des releases l'affiche, sans son `v` :
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/vX.Y.Z/install.sh | sh -s -- --version X.Y.Z
+```
+
+La ligne plus courte prend la dernière release stable. Une release du canal `pilot` est une pré-version, que GitHub ne sert jamais comme la dernière : tant que toutes les releases publiées en sont, cette ligne répond 404.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh
@@ -78,11 +107,9 @@ OpenGuildKit n'est pas sur PyPI. À la main, la même roue s'installe avec pipx 
 
 ## Interface web
 
-`openguildkit ui` ouvre ton projet dans le navigateur, sur 127.0.0.1 : les tâches par état, la consultation des brains et la passe de chacun, les avis et les blocages, les vérifications et les résultats, les alertes de dépendances, les dossiers de marché, les livrables, les outils et serveurs MCP, l'export de la documentation et ses partages. Chaque action lance une commande de la CLI. Les validations, dérogations et autres décisions qui demandent une personne restent dans ton terminal : la page affiche la commande à taper. [Interface d'un projet](web/docs/interface-projet.md)
+`openguildkit ui` ouvre ton projet dans le navigateur, sur 127.0.0.1 : les tâches par état, la consultation des brains et la passe de chacun, les avis et les blocages, les vérifications et les résultats, les alertes de dépendances, les dossiers de marché, les livrables, les outils et serveurs MCP, l'export de la documentation et ses partages. Chaque action lance une commande de la CLI. Les validations, dérogations et autres décisions qui demandent une personne restent dans ton terminal : la page affiche la commande à taper. La roue d'une release embarque l'interface construite ; dans un clone, construis-la une fois avec `cd web && npm ci --ignore-scripts && npm run build`. [Interface d'un projet](web/docs/interface-projet.md)
 
-La roue d'une release embarque l'interface construite ; dans un clone, construis-la une fois avec `cd web && npm ci --ignore-scripts && npm run build`.
-
-La même interface fonctionne en démo, sans la CLI, depuis un clone (`cd web && npm ci --ignore-scripts && npm run dev`) ; la roue ne l'embarque pas. Explore Atelier Nova, un éditeur de logiciels fictif. Retrouve les règles du projet, compare les avis, valide une décision et suis le livrable jusqu'aux contrôles. Comme dans le produit, « Approuver » et « Refuser » affichent la commande qu'une personne tape dans son terminal ; la démo simule ensuite sa saisie. Ses rôles et ses validations de chaque version de livrable n'existent que dans la démo. La démo simule les services externes et enregistre les modifications dans ton navigateur. [Lancer la démo web](web/README.md).
+La même interface fonctionne en démo, sans la CLI, depuis un clone (`cd web && npm ci --ignore-scripts && npm run dev`) ; la roue ne l'embarque pas. Explore Atelier Nova, un éditeur de logiciels fictif. Retrouve les règles du projet, compare les avis, valide une décision et suis le livrable jusqu'aux contrôles. Comme dans le produit, "Approuver" et "Refuser" affichent la commande qu'une personne tape dans son terminal ; la démo simule ensuite sa saisie. Ses rôles et ses validations de chaque version de livrable n'existent que dans la démo. La démo simule les services externes et enregistre les modifications dans ton navigateur. [Lancer la démo web](web/README.md).
 
 ## Le board des brains
 
@@ -102,27 +129,31 @@ openguildkit host apply
 openguildkit check
 ```
 
-Avec Claude Code, Codex ou Gemini CLI comme agent hôte, `check` échoue tant que `host apply` n'a pas installé les réglages et les hooks de l'hôte : lance-le d'abord. Avec un autre agent, passe-le ; il n'écrit rien pour cet hôte. Sans terminal, dans un script ou depuis ton agent, `openguildkit init --questions` imprime le questionnaire en JSON et `openguildkit init --answers reponses.json` lit les réponses dans un fichier. Le fichier doit répondre à `personal_data` (`yes`, `no` ou `unsure`, qui propose les lois sur les données personnelles) : sans cette réponse, `init` n'écrit rien et nomme la question. Avec `yes` ou `unsure`, il doit aussi répondre à `norms`, une entrée par norme que le projet rencontre, par exemple `"norms": {"gdpr-personal-data": "yes"}` : le premier refus imprime la ligne à coller.
+Avec Claude Code, Codex ou Gemini CLI comme agent hôte, `check` échoue tant que `host apply` n'a pas installé les réglages et les hooks de l'hôte : lance-le d'abord. Avec un autre agent, passe-le ; il n'écrit rien pour cet hôte.
 
-Pour répondre dans ton navigateur, lance `openguildkit init --web`. Une page guidée pose les mêmes questions, une par écran, regroupées par thème (le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent et son garde-fou, les habitudes de l'équipe), dit pourquoi chacune est posée et ce que garde la réponse par défaut, et montre au fil des réponses les règles qu'elles apportent. Un parcours express ne pose que ce qui n'a pas de réponse sûre par défaut : le nom, le secteur, les données personnelles, chaque norme proposée et l'agent hôte. Rien n'est écrit avant que tu confirmes le plan de `preview` ; la page lance alors `init --answers`, branche l'agent (`host apply`, `integrations`, `host check`), lance `check`, liste les fichiers à commiter et rédige ta première demande à l'agent. `openguildkit ui` ouvre la même page sur un projet sans profil.
+### Sans terminal
 
-Pour configurer un second dépôt comme le premier, lance `openguildkit profile export > answers.json` dans le premier et `openguildkit init --answers answers.json` dans le second : mêmes patterns, packs, boards, garde-fou et conventions. Les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants et les commandes de vérification restent dans le premier, et un réglage qui nomme une personne ou abaisse une protection se tape de nouveau au terminal, par la personne, dans le second ; l'export imprime chacun ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
+Dans un script ou depuis ton agent, `openguildkit init --questions` imprime le questionnaire en JSON et `openguildkit init --answers reponses.json` lit les réponses dans un fichier. Le fichier doit répondre à `personal_data` (`yes`, `no` ou `unsure`, qui propose les lois sur les données personnelles) : sans cette réponse, `init` n'écrit rien et nomme la question. Avec `yes` ou `unsure`, il doit aussi répondre à `norms`, une entrée par norme que le projet rencontre, par exemple `"norms": {"gdpr-personal-data": "yes"}` : le premier refus imprime la ligne à coller.
 
-`init` enregistre ton profil dans `.openguildkit/project.json` et écrit un bloc géré dans `AGENTS.md` : le workflow des tâches, les décisions du projet et chaque pack de règles avec les identifiants de ses règles, dont une passe de board ou `openguildkit task brief ID --pack PACK` imprime le texte. Il ajoute un import dans `CLAUDE.md` pour Claude Code. Les règles en vigueur sont figées dans `.openguildkit/catalog.lock.json` : après une mise à jour d'OpenGuildKit, `openguildkit update` montre la date du catalogue installé (le jour où ses sources ont été vérifiées pour la dernière fois), le nombre d'enregistrements modifiés et ce qui changerait, et `openguildkit update --apply` l'adopte. Il affiche ensuite les étapes suivantes qui s'appliquent, comme `openguildkit host apply` pour ton agent et `openguildkit tools plan ...` pour les outils que le registre connaît. [Installe le skill](integrations/) pour répondre au questionnaire dans Claude Code ou Codex et lancer des tâches depuis la conversation. Pour changer le profil ensuite (adopter ou refuser une réglementation, ajouter un contrôle, changer d'agent ou de garde-fou), utilise `openguildkit profile` : la commande enregistre qui, quand et pourquoi, et réécrit `AGENTS.md` ([patterns](docs/patterns.md#change-the-profile-after-setup)).
+### Dans ton navigateur
 
-```mermaid
-flowchart TB
-    S["Configurer le projet"] --> R["Profil et règles dans AGENTS.md"]
-    R --> B["Cadrer une tâche avec l'agent"]
-    B --> V["Consulter les boards concernés"]
-    V --> D{"Tu décides"}
-    D -- demander des modifications --> B
-    D -- valider --> H["Brief d'implémentation avec périmètre et contrôles"]
-```
+Lance `openguildkit init --web`. Une page guidée pose les mêmes questions, une par écran, regroupées par thème (le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent et son garde-fou, les habitudes de l'équipe), dit pourquoi chacune est posée et ce que garde la réponse par défaut, et montre au fil des réponses les règles qu'elles apportent. Un parcours express ne pose que ce qui n'a pas de réponse sûre par défaut : le nom, le secteur, les données personnelles, chaque norme proposée et l'agent hôte. Rien n'est écrit avant que tu confirmes le plan de `preview` ; la page lance alors `init --answers`, branche l'agent (`host apply`, `integrations`, `host check`), lance `check`, liste les fichiers à commiter et rédige ta première demande à l'agent. `openguildkit ui` ouvre la même page sur un projet sans profil.
+
+### Un second dépôt comme le premier
+
+Lance `openguildkit profile export > answers.json` dans le premier et `openguildkit init --answers answers.json` dans le second : mêmes patterns, packs, boards, garde-fou et conventions. Les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants et les commandes de vérification restent dans le premier, et un réglage qui nomme une personne ou abaisse une protection se tape de nouveau au terminal, par la personne, dans le second ; l'export imprime chacun ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
+
+### Ce qu'écrit `init`
+
+`init` enregistre ton profil dans `.openguildkit/project.json` et écrit un bloc géré dans `AGENTS.md` : le workflow des tâches, les décisions du projet et chaque pack de règles avec les identifiants de ses règles, dont une passe de board ou `openguildkit task brief ID --pack PACK` imprime le texte. Il ajoute un import dans `CLAUDE.md` pour Claude Code, et dans `GEMINI.md` pour Gemini CLI. Commite-les avec `.openguildkit/` (Git ignore déjà ses dossiers locaux) et les réglages qu'a écrits `host apply` (`.claude/`, `.codex/` ou `.gemini/`) : sans eux, `check` échoue dans tout autre clone et en CI. [Installe la Skill](integrations/) pour répondre au questionnaire dans ton agent et lancer des tâches depuis la conversation.
+
+Les règles en vigueur sont figées dans `.openguildkit/catalog.lock.json` : après une mise à jour d'OpenGuildKit, `openguildkit update` montre la date du catalogue installé (le jour où ses sources ont été vérifiées pour la dernière fois), le nombre d'enregistrements modifiés et ce qui changerait, et `openguildkit update --apply` l'adopte. Il affiche ensuite les étapes suivantes qui s'appliquent, comme `openguildkit host apply` pour ton agent et `openguildkit tools plan ...` pour les outils que le registre connaît.
+
+Pour changer le profil ensuite (adopter ou refuser une réglementation, ajouter un contrôle, changer d'agent ou de garde-fou), utilise `openguildkit profile` : la commande enregistre qui, quand et pourquoi, et réécrit `AGENTS.md` ([patterns](docs/patterns.md#change-the-profile-after-setup)).
+
+### Le garde-fou du board
 
 Un nouveau projet démarre en `"guard": "observe"` : une fois les hooks installés par `host apply`, le board est rappelé à l'agent à chaque demande et une modification sans tâche approuvée est signalée, sans être bloquée. Les projets créés avant gardent leur mode (`off` quand le profil n'en dit rien). Avec `"guard": "enforce"`, le board n'est plus facultatif : les hooks de l'agent le rappellent à chaque demande, refusent les modifications faites par les outils d'édition de l'agent tant qu'aucune tâche n'est approuvée, et un contrôle CI exige la décision approuvée dans chaque PR. Les écritures par le shell ne passent pas par les hooks ; le contrôle CI les rattrape. Une approbation locale ne détecte que les modifications accidentelles : passe aux approbations signées si l'agent ne doit pas pouvoir approuver à ta place. [Board automatique](integrations/README.md#the-board-before-every-change)
-
-La CLI choisit les boards et enregistre leurs avis en local. Ton agent rédige ces avis et utilise ses outils pour les recherches que tu autorises. Tu valides le périmètre dans ton terminal avant que la CLI affiche le brief d'implémentation.
 
 ## Le parcours d'une tâche
 
@@ -229,13 +260,73 @@ openguildkit patterns --id python-fastapi-postgresql
 openguildkit brains --id product
 ```
 
-`catalog` liste les packs, les boards et les secteurs, avec les packs que chaque secteur présélectionne (services financiers, assurance, santé, secteur public, e-commerce, éducation, infrastructures critiques). L'index donne accès aux sources et aux méthodes. Chaque pattern indique quand il s'applique et quels packs alimentent `AGENTS.md`. [Références](docs/references.md) · [Choix des patterns](docs/patterns.md)
+`catalog` liste les packs, les boards et les secteurs que tu peux utiliser dans un projet, avec les packs que chaque secteur présélectionne (aéronautique, automobile, infrastructures critiques, e-commerce, éducation, services financiers, santé, assurance, secteur public, éditeurs de logiciels). L'[index des références](docs/references.md) donne les résumés et les liens vers les sources. Les packs contiennent les consignes et les contrôles que `AGENTS.md` nomme par identifiant de règle et qu'une tâche imprime en entier. Chaque pattern dit quand il s'applique et quels packs il apporte ([patterns](docs/patterns.md)).
 
-`openguildkit recommend` propose les packs de règles pertinents pour le projet. `openguildkit guard --ci` et `openguildkit check` contrôlent une pull request en CI ([le board avant chaque changement](integrations/README.md#the-board-before-every-change)). `openguildkit ci-check` est l'exemple d'une règle centrale : il évalue une seule règle, `export-link-expiry`, lue dans un dépôt de politique ([exemple](examples/export-expiry/README.md)).
+`openguildkit recommend` montre les patterns que présélectionnent la stack, le secteur et les métiers de ton projet, et les packs qu'ils apportent. `openguildkit guard --ci` et `openguildkit check` contrôlent une pull request en CI ([le board avant chaque changement](integrations/README.md#the-board-before-every-change)). `openguildkit ci-check` est l'exemple d'une règle centrale : il évalue une seule règle, `export-link-expiry`, lue dans un dépôt de politique ([exemple](examples/export-expiry/README.md)).
+
+## Au-delà de la tâche
+
+La même CLI suit le travail, alimente les boards et répond à une revue de sécurité. Chaque ligne montre une commande de sa page, qui dit ce dont la commande a besoin et ce qu'elle affiche.
+
+**Suivre le travail**
+
+| Tu veux | Commande | Page |
+|---|---|---|
+| Voir ce qu'attend chaque tâche | `openguildkit task list` | [Inspecter une tâche](docs/workflow.md#inspecting-a-task) |
+| Passer un petit changement devant un seul board, sans questionnaire, une fois la voie courte ouverte par une personne | `openguildkit task new "Corriger une coquille du guide" --lane light --paths docs/guide.md` | [Voie courte](docs/workflow/short-lane.md) |
+| Faire relire par chaque board le diff qu'une tâche a livré, avant sa clôture | `openguildkit task diff-review statut-demandes` | [Relecture du diff livré](docs/workflow/delivered-diff-review.md) |
+| Retrouver les décisions qui couvrent un fichier | `openguildkit trace src/app.py` | [D'un fichier à ses décisions](docs/workflow/from-a-file-to-its-decisions.md) |
+| Lire ce que les tâches closes laissent à apprendre | `openguildkit task retro --all` | [Rétrospective](docs/workflow/retrospective.md) |
+| Voir plusieurs projets d'un coup d'œil | `openguildkit projects ~/code` | [Plusieurs projets](docs/workflow/several-projects.md) |
+| Refuser toute modification des agents pendant un incident | `openguildkit profile set freeze on --by CM --reason "Modèle compromis"` | [Réponse à un incident](docs/workflow/incident-response.md) |
+
+**Alimenter les boards et livrer**
+
+| Tu veux | Commande | Page |
+|---|---|---|
+| Importer le rapport d'un scanner et trier ses alertes | `openguildkit alerts import audit.json` | [Alertes de dépendances](docs/alerts.md) |
+| Lister les pages de concurrents à revoir | `openguildkit market due --all` | [Dossiers de marché](docs/market.md) |
+| Démarrer un livrable métier depuis une tâche approuvée | `openguildkit deliverable list` | [Livrables](docs/deliverables.md) |
+| Inventorier les composants d'une application React | `openguildkit storybook extract --src src` | [Storybook](docs/storybook.md) |
+| Exporter la documentation des tâches terminées | `openguildkit docs export --tasks statut-demandes --output docs-site --version 1.0` | [Documentation](docs/documentation.md) |
+| Brancher les outils de l'entreprise par leurs serveurs MCP | `openguildkit tools recommend` | [Outils](docs/tools.md) |
+| Activer ou désactiver un outil pour le projet | `openguildkit features list` | [Fonctionnalités](docs/tools.md#features) |
+| Laisser un client MCP lire les règles et les tâches du projet | `openguildkit --project . mcp` | [Serveur MCP du projet](docs/tools.md#read-an-openguildkit-project-through-mcp) |
+
+**Sécurité et conformité**
+
+| Tu veux | Commande | Page |
+|---|---|---|
+| Voir ce que chaque hôte et chaque surface font respecter | `openguildkit host check --matrix` | [Couverture des hôtes](docs/host-coverage.md) |
+| Analyser les fichiers qu'un agent lit | `openguildkit host scan` | [Analyse de l'hôte](docs/host-scan.md) |
+| Produire le fichier de réglages qu'un MDM déploie | `openguildkit host managed --host claude-code --os macos` | [Réglages gérés](docs/managed-settings.md) |
+| Exiger des approbations signées | `openguildkit profile set approval signed --signers .openguildkit/allowed_signers --approver CM --by CM --reason "Mode enforce"` | [Approbations signées](docs/workflow/decide.md#signed-approvals) |
+| Envoyer les constats de `check` à l'analyse de code | `openguildkit check --format sarif` | [SARIF](docs/sarif.md) |
+| Vérifier le journal d'audit, désactivé par défaut, avant qu'un SIEM le collecte | `openguildkit audit verify` | [Journal d'audit](docs/audit-log.md) |
+| Rassembler les décisions d'une période pour un auditeur | `openguildkit evidence export --output evidence-2026-q4 --since 2026-10-01` | [Dossier de preuves](docs/compliance.md#the-evidence-dossier) |
+| Suivre le catalogue de ton organisation | `openguildkit org-catalog show` | [Catalogue d'organisation](docs/catalog-format/organization-catalog.md) |
+
+`openguildkit sync` réécrit le bloc géré de `AGENTS.md` à partir du profil, et `openguildkit completion zsh` (ou `bash`) imprime le script qui complète les commandes dans ton shell. La [référence des commandes](docs/cli.md) liste chaque commande et chaque option.
+
+## Ne prendre que ce qu'il te faut
+
+Tes agents ont peut-être déjà leurs fichiers d'instructions, leurs hooks, leurs sous-agents, leur orchestrateur et leurs contrôles CI. Chaque brique d'OpenGuildKit fonctionne seule et laisse en place ce que tu as écrit : `catalog`, `detect`, `host scan` et `host managed` n'ont pas besoin de profil et n'écrivent rien ; `init` n'écrit qu'entre ses marqueurs dans `AGENTS.md` et `CLAUDE.md` ; `host apply` ajoute ses hooks et ses règles `deny` à côté des tiens ; `integrations` garde un sous-agent à toi qui porte le nom d'un des siens. Avec `"host": "other"` et `"guard": "off"`, tu as les règles dans `AGENTS.md` et un `check` pour la CI, sans aucun réglage d'agent. [La page des briques](docs/existing-harness.md), en anglais, liste chaque brique, ce qu'elle demande et ce qu'elle écrit, et les combinaisons courantes.
+
+## État et limites
+
+- **Alpha.** OpenGuildKit est dans sa série 0.x, avec un seul mainteneur. Chaque release publiée est une pré-version du canal `pilot`, et seule la dernière reçoit des correctifs ([politique de support](docs/support.md)).
+- **Où il tourne.** La CI lance les tests sous Linux, macOS et Windows, avec Python 3.11 et 3.15.
+- **Ce que tient le garde-fou.** OpenGuildKit ne peut pas empêcher un agent d'utiliser ses outils. Les hooks couvrent les outils d'édition de fichiers de Claude Code, Codex et Gemini CLI sur un poste, pas une écriture par le shell, ni toutes les surfaces de chaque hôte. `guard --ci` est le contrôle qui tient quel que soit l'agent ([couverture des hôtes](docs/host-coverage.md), [modèle de menaces](docs/threat-model.md)).
+- **Ce que prouve une approbation.** Une approbation locale détecte une modification accidentelle. Seule une approbation signée résiste à un agent qui peut écrire des fichiers.
+- **Ce qu'est le catalogue.** Les packs aident une équipe à poser les bonnes questions. Ce n'est pas un audit, et le dossier de preuves n'affirme aucune conformité ([contrôles et référentiels](docs/compliance.md)).
 
 ## Documentation
 
+L'[index de la documentation](docs/README.md) range chaque page sous le lecteur pour qui elle est écrite : administrateur, relecteur sécurité, développeur et agent, contributeur.
+
 - [Installer une release GitHub](docs/install.md) et [journal des changements](CHANGELOG.md)
+- [Guide d'administration](docs/admin-guide.md), [référence du profil de projet](docs/profile-reference.md) et [dépannage](docs/troubleshooting.md)
+- [Référence des commandes](docs/cli.md) et [codes d'erreur](docs/errors.md)
 - [Codes de sortie des commandes, pour un job de CI ou un script](docs/exit-codes.md)
 
 - [Vérifier une règle de catalogue en CI](examples/export-expiry/README.md)
@@ -254,8 +345,14 @@ openguildkit brains --id product
 - [Correspondance avec la stack et méthodes de travail](docs/patterns.md)
 - [Tests de bout en bout avec ChaosFolk, en option](integrations/chaosfolk/)
 
+- [Modèle de menaces](docs/threat-model.md) et [ce que chaque hôte et chaque surface font respecter](docs/host-coverage.md)
+- [Réglages gérés qu'un MDM déploie](docs/managed-settings.md) et [journal d'audit pour un SIEM](docs/audit-log.md)
+- [Contrôles, référentiels auxquels ils peuvent répondre et dossier de preuves](docs/compliance.md)
+- [Politique de support et de dépréciation](docs/support.md) et [politique de sécurité](SECURITY.md)
+
 - [Glossaire des mots du produit, en anglais et en français](docs/glossary.md)
 - [Données personnelles que l'outil enregistre, et comment remplacer un nom](docs/personal-data.md)
 - [Architecture](docs/architecture.md) et [parcours d'une tâche](docs/workflow.md)
-- [Contribuer](CONTRIBUTING.md), [format du catalogue](docs/catalog-format.md) et [tests](docs/testing.md)
-- [Feuille de route](docs/roadmap.md) et [licence MIT](LICENSE)
+- [Contribuer](CONTRIBUTING.md), [ta première contribution](docs/first-contribution.md), [format du catalogue](docs/catalog-format.md) et [tests](docs/testing.md)
+- [Couverture du catalogue](docs/coverage.md), [feuille de route](docs/roadmap.md) et [gouvernance](GOVERNANCE.md)
+- [Code de conduite](CODE_OF_CONDUCT.md) et [licence MIT](LICENSE)

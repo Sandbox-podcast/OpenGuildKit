@@ -12,9 +12,9 @@ openguildkit task diff-review ID --board security   # one board's brief, in its 
 openguildkit task diff-review ID --submit findings.json
 ```
 
-A board's brief holds the diff limited to the files of the change (the tool's `.openguildkit/` folder left out), cut at 6 000 characters with the `git diff` command that prints the rest; when the working tree is delivered rather than a commit, the new files Git does not track yet are named, to be read in full.
+A board's brief names the files of the change (the tool's `.openguildkit/` folder left out) and, when the working tree is delivered rather than a commit, the new files Git does not track yet, to be read in full.
 Then what the decision asked: the expected outcome, who approved and why, the board's recommendation, verdict and failure mode at approval, the questions it left open, its blockers and how they were resolved, the disagreements left open that concern it, and its decision criteria.
-Then its lens (the purpose and the focus of each specialist) and the format to return.
+Then its lens (the purpose and the focus of each specialist), the diff limited to those files, cut at 6 000 characters with the `git diff` command that prints the rest, and the format to return.
 `--json` prints the same as JSON.
 
 The board returns one JSON file: `{"board": "security", "findings": [{"file": "api/auth.py", "line": 42, "severity": "blocking", "action": "fix", "finding": "..."}]}`.

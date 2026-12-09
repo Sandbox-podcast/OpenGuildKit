@@ -61,7 +61,7 @@ The quoted words are in the page named.
 | The check runs the pull request's own copy of a workflow until the workflow is protected | [Integrations](../integrations/README.md): "GitHub runs the copy of the workflow file that the pull request carries" |
 | An approval covers the work, not a list of files | [Integrations](../integrations/README.md): "an approval covers the work, not a list of files" |
 | A cloud session or a CI run of an agent may not load the hooks | [Host coverage](host-coverage.md): "cloud session" and the rows `not established` |
-| The hooks were not seen in a live host session | [Integrations](../integrations/README.md): "Not verified in a live host session yet" |
+| The hooks were not seen in a live session of Gemini CLI | [Integrations](../integrations/README.md): "The hook is not seen in a live session of Gemini CLI" |
 | `host scan` blocks nothing and a clean scan does not say the files are safe | [Host scan](host-scan.md): "It blocks nothing." |
 | Names and reasons are recorded in files the team commits | [Personal data](personal-data.md): "OpenGuildKit records who decided what" |
 | One maintainer answers a security report | [SECURITY.md](../SECURITY.md): "OpenGuildKit has one maintainer today" |

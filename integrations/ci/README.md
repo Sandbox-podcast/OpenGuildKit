@@ -6,7 +6,7 @@ The CI coordinator is an optional Node.js integration for OpenGuildKit. It recon
 
 Use the [verified archive from a GitHub release](https://github.com/Sandbox-podcast/OpenGuildKit/blob/v0.18.0/docs/install.md) for a team deployment.
 
-From the root of a trusted checkout, with Node.js 22+, npm and Git:
+From the root of a trusted checkout of the `v0.18.0` tag, with Node.js 22+, npm and Git:
 
 ```bash
 npm pack ./integrations/ci

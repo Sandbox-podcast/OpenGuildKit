@@ -45,17 +45,17 @@ It is reserved for the tests, which serve a fake release from a local folder: do
 
 ## Download and verify
 
-Download the wheel, the optional Node archive and `SHA256SUMS.txt`.
+Download the wheel, the optional Node archive, the SBOM, the one-line installers and `SHA256SUMS.txt`.
 For v0.18.0, use the following GitHub CLI command.
 
 ```sh
-gh release download v0.18.0 --repo Sandbox-podcast/OpenGuildKit --pattern 'openguildkit-0.18.0-py3-none-any.whl' --pattern 'openguildkit-0.18.0.tgz' --pattern SHA256SUMS.txt
+gh release download v0.18.0 --repo Sandbox-podcast/OpenGuildKit --pattern 'openguildkit-0.18.0-py3-none-any.whl' --pattern 'openguildkit-0.18.0.tgz' --pattern 'openguildkit-0.18.0.cdx.json' --pattern 'install.*' --pattern SHA256SUMS.txt
 ```
 
 On Linux use `sha256sum -c SHA256SUMS.txt`.
 On macOS use `shasum -a 256 -c SHA256SUMS.txt`.
-On Windows use `Get-FileHash .\openguildkit-0.18.0-py3-none-any.whl, .\openguildkit-0.18.0.tgz -Algorithm SHA256` in PowerShell and compare each hash to the corresponding line in `SHA256SUMS.txt`.
-From the first release that ships the one-line installers, `SHA256SUMS.txt` also lists `install.sh` and `install.ps1`, and from the first that ships the SBOM, `openguildkit-X.Y.Z.cdx.json`: add `--pattern 'install.*' --pattern '*.cdx.json'` to the download, or the Linux and macOS checks report them missing and fail.
+On Windows use `Get-FileHash .\openguildkit-0.18.0-py3-none-any.whl, .\openguildkit-0.18.0.tgz, .\openguildkit-0.18.0.cdx.json, .\install.sh, .\install.ps1 -Algorithm SHA256` in PowerShell and compare each hash to the corresponding line in `SHA256SUMS.txt`.
+Since 0.18.0, `SHA256SUMS.txt` also lists `install.sh`, `install.ps1` and `openguildkit-X.Y.Z.cdx.json`: download them too, as above, or the Linux and macOS checks report them missing and fail.
 
 ### Verify the release tag
 
@@ -74,7 +74,7 @@ Earlier tags are not signed.
 
 ## Verify where the files come from
 
-From the first release that ships attestations, the workflow that builds a release signs the SHA-256 of each of its files (the wheel, the Node archive, the SBOM, both installers and `SHA256SUMS.txt`) with a short-lived Sigstore certificate that GitHub issues to that workflow run, and stores the signature with the repository ([artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations), read on 2026-11-26).
+Since 0.18.0, the workflow that builds a release signs the SHA-256 of each of its files (the wheel, the Node archive, the SBOM, both installers and `SHA256SUMS.txt`) with a short-lived Sigstore certificate that GitHub issues to that workflow run, and stores the signature with the repository ([artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations), read on 2026-11-26).
 With the GitHub CLI, signed in:
 
 ```sh
@@ -124,14 +124,14 @@ Until a channel is announced in `CHANGELOG.md`, a package named `openguildkit` o
 
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml` on GitHub Actions, on `ubuntu-latest`, from the tagged commit.
 The workflow stops if the tag differs from the version in `pyproject.toml` or `integrations/ci/package.json`.
-It sets `SOURCE_DATE_EPOCH` to the date of the commit and builds the web interface with Node.js 24 (`npm ci --ignore-scripts`, `npm run build`, then `npm run bundle`, which copies it into `src/openguildkit/web_dist` and fails above its size budget), then the wheel with Python 3.11, the floor that the tests run on (`python -m build --wheel`).
+It sets `SOURCE_DATE_EPOCH` to the date of the commit and builds the web interface with Node.js 24 (`npm ci --ignore-scripts`, `npm run build`, then `npm run bundle`, which copies it into `src/openguildkit/web_dist` and fails above its size budget), then the catalog bundle (`python scripts/build_catalog_bundle.py`) and the wheel with Python 3.11, the floor that the tests run on (`python -m build --wheel`).
 The versions of `build` and of setuptools come from `.github/build-constraints.txt`, which the job gives to pip as `PIP_CONSTRAINT`: the `Generator` line of the wheel names the setuptools that built it.
-It refuses a wheel that does not contain `openguildkit/web_dist/index.html`, then builds the wheel a second time from sources whose file dates it has changed and stops unless both builds have the same SHA-256 (the web interface is built once).
+It refuses a wheel that does not contain `openguildkit/web_dist/index.html` or `openguildkit/registry/catalog.bundle.json`, then builds the wheel a second time from sources whose file dates it has changed and stops unless both builds have the same SHA-256 (the web interface is built once).
 It writes the CycloneDX SBOM of the web interface (`scripts/make_sbom.py`), packs the Node archive (`npm pack ./integrations/ci`), copies the one-line installers `scripts/install.sh` and `scripts/install.ps1`, and writes `SHA256SUMS.txt` with `sha256sum`, one line per file.
 A separate job, the only one that holds `attestations: write`, attests the build provenance of the six files; only then does the last job attach them to the release of the tag.
 When that release does not exist yet, the workflow creates it as a draft, which a maintainer reviews and publishes.
 The run log on the Actions tab prints the hashes it computed.
-The `package` job of `.github/workflows/ci.yml` builds the wheel with the same steps on every pull request, installs it on Linux, macOS and Windows (with `pipx` on Windows), and checks that `openguildkit ui` serves the interface.
+The `wheel` job of `.github/workflows/ci.yml` builds the wheel with the same steps on every pull request; the `package` job installs it on Linux, macOS and Windows (with `pipx` on Windows) and checks that `openguildkit ui` serves the interface.
 Once the release is published, `.github/workflows/release-check.yml` downloads its files, checks their hashes and their attestations, compares the SBOM with the lock of the tag, and installs them on the same three systems, the wheel also with `--no-index`.
 
 ## Install the Python CLI
@@ -174,7 +174,7 @@ py -3 -m venv .venv
 Check the version you installed with `openguildkit --version`.
 From the project to equip, run `openguildkit init`, then `openguildkit host apply` when the host is Claude Code, Codex or Gemini CLI (`check` fails until the host settings are applied), then `openguildkit check`.
 On Windows, use the full path to `openguildkit.exe` from the installed environment, or activate that environment first.
-Commit the generated profile, `.openguildkit/catalog.lock.json` and the instructions for the team.
+Commit the generated profile, `.openguildkit/catalog.lock.json`, `.openguildkit/.gitignore`, the instructions for the team (`AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` for Gemini CLI) and the host settings `host apply` wrote (`.claude/`, `.codex/` or `.gemini/`): without them `check` fails in every other clone and in CI.
 `openguildkit ui` then opens the project in the browser, on 127.0.0.1: the wheel ships the built interface.
 
 ## Complete the commands
@@ -203,13 +203,13 @@ For a project set up before, change the host with `openguildkit profile set host
 
 For another agent (the host `other`), the whole path is:
 
-1. `openguildkit init`, choosing `other`: it writes `AGENTS.md`, which most agents read, and `CLAUDE.md`, one line for Claude Code that you can delete.
+1. `openguildkit init`, choosing `other`: it writes `AGENTS.md`, which most agents read, and `CLAUDE.md`, one line for Claude Code that `check` requires even when nobody uses Claude Code.
 2. `openguildkit integrations --host other`: the skill goes to `.agents/skills/openguildkit/`, `SKILL.md` and its `references/` folder; copy the whole folder to the folder your agent reads skills or instructions from if it is another one.
 3. `openguildkit host check`: every rule shows `by instruction` or `by a person`, since no setting of this agent can enforce it.
    `openguildkit host apply` writes nothing for this host, says so and exits with 1.
 4. `openguildkit tools plan TOOL...`: prints each MCP server as an `mcpServers` entry to copy into your agent's MCP settings.
    `tools apply` writes only for `--host claude-code` or `--host codex`.
-5. `openguildkit check`, then commit `AGENTS.md`, `.openguildkit/project.json` and `.openguildkit/catalog.lock.json`.
+5. `openguildkit check`, then commit `AGENTS.md`, `CLAUDE.md`, `.openguildkit/.gitignore`, `.openguildkit/project.json` and `.openguildkit/catalog.lock.json`.
    The board guard has no hook here: the AGENTS.md instruction and `openguildkit guard --ci` in CI are the controls.
    The hooks of the board guard call `openguildkit` by name: start the agent from the activated environment, or install the CLI on the PATH (for example with `pipx`).
    When the command is not on the PATH, `host check`, `host apply` and `check` report the guard as `missing`, say that the PATH is the cause and fail; running `host apply` again does not fix it, installing the CLI or activating its environment does.

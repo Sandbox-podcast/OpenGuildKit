@@ -40,7 +40,8 @@ The reading is bounded like the machine checks of the rule packs (`rule_checks.p
 - a symbolic link that leaves the project is not followed, and a link that stays in the project is read once, under the first name in alphabetical order (`CLAUDE.md` linked to `AGENTS.md` is `AGENTS.md`);
 - `.git`, `node_modules`, `.venv` and `.openguildkit/tasks` are not read, and neither is a file that looks binary.
 
-Each file left alone is listed in `scanned.skipped` of the JSON with the reason, and the text output counts them: a scan that skips a file says so.
+A file left alone for its size, for a limit on files, folders or entries, for a link that leaves the project or leads nowhere, or because it cannot be read is listed in `scanned.skipped` of the JSON with the reason, and the text output counts them.
+A file that looks binary and what the four folders above hold are left alone without an entry.
 A settings or MCP file that is not valid JSON (comments and trailing commas are accepted, as in `.vscode/mcp.json`) or TOML is listed the same way.
 
 ## What it lists
@@ -85,7 +86,7 @@ Since the managed block of `AGENTS.md` reaches every tool that reads the file, t
   `host apply` installs the hooks of the profile's host only: a project of host `claude-code` that also holds a `.codex` or `.gemini` folder has no Codex or Gemini CLI hook, and the scan says so.
   The hooks of Gemini CLI are those of [its section](../integrations/README.md#gemini-cli), not seen in a live session.
 - `cursor` and `copilot`: they document a hook that can refuse a tool before it runs, but their pages, read on 2026-11-26, give no path of the file an edit tool is about to change ([Cursor hooks](https://cursor.com/docs/agent/hooks); GitHub Copilot [hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) and [CLI hooks reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference)), so OpenGuildKit installs no hook for them ([what was read](../integrations/README.md#hooks-of-other-tools-what-was-read-and-why-none-was-added)).
-  Their line says `no edit blocked, guard --ci is the only barrier (hook docs read 2026-11-26)`; `--json` carries the pages and the day under `coverage.source`, and `host check` prints the same sentence as a rule `by instruction`.
+  Their line says `no edit blocked, guard --ci is the only barrier (hook docs read 2026-11-26)`; `--json` carries the full sentence under `coverage.detail` and the pages and the day under `coverage.source`; `host check` prints that full sentence as a rule `by instruction`.
 - every other tool: no hook blocks an edit made through it, and the CI check (`guard --ci`) is the only barrier.
 
 A present tool whose hooks are not enforced is a `surface-uncovered` finding: a `note`, a `warning` when the profile says `"guard": "enforce"`.
@@ -176,7 +177,7 @@ The exit code is 1 when a finding is an `error`, and with `--strict` when there 
 ```json
 {
   "surfaces": [
-    {"id": "cursor", "name": "Cursor", "files": [".cursor"], "reads_agents_md": true, "agents_md": "listed",
+    {"id": "windsurf", "name": "Windsurf", "files": [".windsurf"], "reads_agents_md": true, "agents_md": "listed",
      "agents_md_text": "reads AGENTS.md (agents.md list, read 2026-11-25)",
      "coverage": {"status": "none", "detail": "no hook blocks an edit; the CI check (guard --ci) is the only barrier"}}
   ],
