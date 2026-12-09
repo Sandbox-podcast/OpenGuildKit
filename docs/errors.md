@@ -303,12 +303,13 @@ The register holds the message of each code as the code writes it and the tests 
 ### onboarding_cli.py
 
 - `_apply_setup_plan`: OGK-ONBOARDING-013, OGK-ONBOARDING-014, OGK-ONBOARDING-015
-- `_edit_setup_answers`: OGK-ONBOARDING-020, OGK-ONBOARDING-022, OGK-ONBOARDING-023
+- `_edit_setup_answers`: OGK-ONBOARDING-022, OGK-ONBOARDING-023
 - `_files`: OGK-ONBOARDING-012
 - `_finish`: OGK-ONBOARDING-017
 - `_import_answers`: OGK-ONBOARDING-019
 - `_probe`: OGK-ONBOARDING-016
 - `_profile_from_draft`: OGK-ONBOARDING-024
+- `_refuse_installed`: OGK-ONBOARDING-020
 
 ### onboarding_draft.py
 

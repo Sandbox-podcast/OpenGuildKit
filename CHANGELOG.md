@@ -4,6 +4,9 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- `onboarding` resumes a draft whose saved step express or the answers no longer show at the next step shown, not at the first question, and turning express on moves the saved step there too (#622)
+- `onboarding --preview` and `--apply` say the repository already has a profile (OGK-ONBOARDING-020) instead of "the setup changed since the preview", which no new preview could fix (#622)
+- `host apply` on Codex writes the approval rules and the hooks before refusing a `web_search` or sandbox network setting the team must change, and the refusal names the files written and the one left unchanged (#622)
 - A task that waits (`--after`) for an abandoned task is said blocked by `task list`, `task list --ready` and `task show`, with the way out, since no command removes an `--after` link (#618)
 - `host apply` denies `task abandon` to the agent as it denies `task revoke`, and the agent instructions name it as the person's act: an existing project sees the rule missing in `host check` and `check` until `host apply`, and `check` asks for `sync` (#618)
 - `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)
