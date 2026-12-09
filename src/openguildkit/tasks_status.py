@@ -53,6 +53,9 @@ def next_step(task: Task, profile: Profile | None = None) -> str:
         return _approved_step(task) + _conditions_step(task, profile) + _abandoned_step(task)
     if status == "done-with-reservations":
         return f"Done with reservations: see the open points with openguildkit task show {task['id']} --closing."
+    if status == "abandoned":
+        gone = task["abandoned"]
+        return f"Abandoned by {gone['by']} on {gone['at'][:10]}: {gone['reason']}"
     return "Done."
 
 
@@ -96,6 +99,8 @@ def next_command(task: Task) -> str:
         if not task.get("result"):
             return f"implement the handoff (openguildkit task handoff {task_id}), then openguildkit task verify {task_id}"
         return f"openguildkit task verify {task_id}, then openguildkit task complete {task_id}"
+    if status == "abandoned":
+        return 'if the work comes back, open a new task: openguildkit task new "BRIEF"'
     return f'open a follow-up task: openguildkit task new "BRIEF" --follows {task_id}'
 
 
@@ -178,7 +183,8 @@ def task_row(task: Task, problem: dict | None, profile: Profile | None, fingerpr
     # An approval that holds through the signers of the revision it was signed at keeps its next step.
     note = problem if problem and problem["kind"] == EARLIER_SIGNERS else None
     row = {"id": task["id"], "status": task["status"], "created": task["created_at"][:10],
-           "owner": None if problem and problem["kind"] == "invalid-seal" else task.get("decision", {}).get("by"),
+           "owner": None if problem and problem["kind"] == "invalid-seal" else
+           task["abandoned"]["by"] if task["status"] == "abandoned" else task.get("decision", {}).get("by"),
            "brief": task["brief"].splitlines()[0][:80],
            "next": problem["message"] if problem and not note else next_step(task, profile)}
     if fingerprints is not None and task["status"] == "reviewed" and \
@@ -265,6 +271,8 @@ def decision_words(task: Task, problem: dict | None = None) -> str | None:
     """Who took the task's current decision, in the words task list prints: "approved by X", "changes requested by
     X", "withdrawn by X (approved by Y)", or that the approval no longer holds (problem is its approval_problem)."""
     decision = task.get("decision")
+    if task["status"] == "abandoned":
+        return f"abandoned by {task['abandoned']['by']}"
     if not decision:
         return None
     by = decision["by"]

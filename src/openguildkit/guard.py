@@ -66,7 +66,7 @@ def read_task_lazily(state: Path, task_id: str) -> Task:
 
 # The statuses of tasks.STATUSES that cannot cover an edit, named here so that the hook reads the status index without
 # importing tasks (tests/test_performance.py compares the two).
-NOT_COVERING = ("draft", "consulting", "reviewed", "changes-requested", "done", "done-with-reservations")
+NOT_COVERING = ("draft", "consulting", "reviewed", "changes-requested", "done", "done-with-reservations", "abandoned")
 
 
 def covering_approvals(root: Path, state: Path, profile: Profile, catalog: Catalog) -> list[dict]:

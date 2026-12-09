@@ -226,6 +226,7 @@ For another agent (the host `other`), the whole path is:
    When the instructions already follow a newer catalog than the lock, `check`, `task new`, `task consult`, `task decide` and `task handoff` refuse and point to `openguildkit update`; when the installed catalog changes locked rules, `check` and `sync` say so.
    `sync` keeps the lock's rules: it rewrites the instructions from the lock and never adopts a newer catalog.
 4. Run `openguildkit check` and commit the updated files.
+   A release that adds a command to the agent's deny rules, as `task abandon` joins `task revoke`, leaves the rule missing in `host check` and `check` until `openguildkit host apply` writes it; when it changes the instructions given to agents, `check` asks for `openguildkit sync`.
 
 From 0.16.1, also follow "Upgrading from 0.16.1" at the end of the 0.17.0 section of the [changelog](../CHANGELOG.md): run `openguildkit sync` before `check`, and set the agent host before `openguildkit host apply`.
 

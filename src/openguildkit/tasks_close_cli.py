@@ -40,7 +40,7 @@ from .results import (
 from .sensitive import redact_data
 from .storage import print_json, project_lock, read_json, write_json
 from .task_files import read_task, task_path
-from .tasks import waiting_for, waits_line, write_task
+from .tasks import status_of, waiting_for, waits_line, write_task
 from .tasks_blockers import verification_blocker_problems
 from .tasks_closing import SENSITIVE_GROUP, complete_task, defer_evidence, points_left_open, record_result
 from .tasks_command import TaskCommand
@@ -447,18 +447,11 @@ def run_handoff(command: TaskCommand) -> None:
         evidence = [check for check in checks or [] if check["concerned"] and check["kind"] == "evidence"]
     output = handoff(task, evidence, checks, root)
     require_instructions(args, root, state, profile, catalog)
-    waits = waiting_for(task, {name: _status_of(state, name) for name in task.get("after", [])})
+    waits = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     if task["status"] == "approved" and waits:
         print(f"Waits for {waits_line(waits)}: deliver {'it' if len(waits) == 1 else 'them'} first; the order stays "
               "the person's decision.")
     print(output)
-
-
-def _status_of(state: Path, task_id: str) -> str:
-    try:
-        return read_task(state, task_id)["status"]
-    except ValueError:
-        return "unknown"
 
 
 DIFF_REVIEW_HELP = "Have each board review the diff the task delivered, then record its findings."

@@ -3,7 +3,7 @@
 For: a team that runs its coding agents in Sillage and wants the board and the guard there too.
 
 [Sillage](https://github.com/MarlBurroW/sillage) is an open source workspace (MIT) that drives six coding agents with the user's own accounts: Claude Code, Codex, OpenCode, Grok Build, Antigravity and GitHub Copilot CLI. It runs each vendor's CLI with its own settings and permission flow, so OpenGuildKit works there as in a terminal, within the limits below.
-What this page says was read on 2026-12-08 in Sillage's repository and in the Claude Agent SDK 0.3.337 that Sillage uses. No Sillage session was run.
+What this page says was read on 2026-12-08 in Sillage's repository and in the Claude Agent SDK 0.3.337 that Sillage uses, and on 2026-12-09 for the cards. No Sillage session was run.
 
 ## Set up a project
 
@@ -34,6 +34,19 @@ An agent can run a command in a panel terminal through a project action (`regist
 
 An answer to a Sillage decision request (`request_decision`) or to a permission prompt goes back to the agent: it never approves a task. The skill tells the agent to send a notification (`notify_user`) when a task waits on the person.
 
+## Cards of the board
+
+A session attached to a card of Sillage's board moves it with the task, one way: the task decides.
+At each change of the task's status, the skill has the agent move the card with Sillage's `move_card` tool and add a note with `add_card_note`: the summary of the review, the reason of the person's decision, then the closing state.
+The [skill's reference](../integrations/skills/openguildkit/references/sillage.md) holds the column and the note of each status; a test fails when a status of the CLI has no row there.
+
+- The card is in progress while the agent scopes, consults or implements, and awaiting review while the person decides.
+- A task done puts the card back in awaiting review, for the pull request: Sillage leaves done to the person, and moving a card there closes the GitHub issue it tracks.
+- A card moved by hand changes nothing in the task. The guard, `task list` and the decision record read the task record only.
+- The agent uses its own Sillage tools (`attach_card`, `move_card`, `add_card_note`). No bridge calls Sillage's API and no token is stored.
+
+Sillage's board has five fixed columns, `todo`, `in_progress`, `review`, `done` and `abandoned`: a project cannot add its own.
+
 ## Worktrees
 
 Sillage can start a session in a worktree of its own. OpenGuildKit keeps the task records in `.openguildkit/tasks/`, which Git ignores, so a worktree does not see the tasks of the repository folder, nor the reverse. In a linked worktree, `task list`, a task ID that is not found and the guard's refusal name the repository folder and how many task records it holds ([#574](https://github.com/Sandbox-podcast/OpenGuildKit/issues/574)).
@@ -54,5 +67,6 @@ The decision record that `task export` writes is committed on the session's bran
 ## Sources
 
 - Sillage, read 2026-12-08: `README.md`, `docs/sillage-md.md`, `docs/skill-library.md`, `docs/mcp.md`, `docs/api.md`, `docs/SPEC.md`, `apps/server/src/agents/claude/runner.ts`, `apps/server/src/agents/codex/runner.ts` and `apps/server/src/mcp/sillage-mcp.mjs`.
+- Sillage at commit `c8c53307`, read 2026-12-09 for the cards: `docs/mcp.md`, `docs/api.md`, the card tools of `apps/server/src/mcp/sillage-mcp.mjs`, `packages/protocol/src/cards.ts` and `apps/server/src/board/columns.ts`.
 - Claude Agent SDK 0.3.337, `sdk.d.ts`, the `settingSources` option.
-- A deeper integration (cards of the board, board passes on several vendors, schedules, skill source) is an open proposal: [#576](https://github.com/Sandbox-podcast/OpenGuildKit/issues/576).
+- A deeper integration was decided on 2026-12-09 in [#576](https://github.com/Sandbox-podcast/OpenGuildKit/issues/576): the cards follow the task ([#620](https://github.com/Sandbox-podcast/OpenGuildKit/issues/620)); board passes on several vendors wait until it is known in which folder a session started by `start_session` runs; schedules and Sillage as a skill source were declined.

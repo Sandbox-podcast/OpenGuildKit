@@ -44,6 +44,7 @@ REFUSALS = {
     "approve-at-terminal": "Approving a task needs a person at a terminal, or a signature in a project with signed "
                            "approvals.",
     "withdraw-at-terminal": "Withdrawing an approval needs the person at a terminal.",
+    "abandon-at-terminal": "Abandoning a task needs the person at a terminal.",
     "cannot-run-at-terminal": "Declaring that a check command cannot run here, or withdrawing it, needs the person "
                               "at a terminal.",
     "clear-at-terminal": "Clearing a blocker without a signature needs the person at a terminal.",
@@ -81,6 +82,7 @@ WITHDRAW_ACTION = "revoke"
 # The acts a person records at a terminal, by command and action, with the code of their refusal.
 TERMINAL_ACTS = {
     ("task", "decide"): "approve-at-terminal", ("task", WITHDRAW_ACTION): "withdraw-at-terminal",
+    ("task", "abandon"): "abandon-at-terminal",
     ("task", "verify"): "cannot-run-at-terminal", ("task", "clear"): "clear-at-terminal",
     ("task", "complete"): "complete-at-terminal", ("task", "waive"): "waiver-at-terminal",
     ("task", "authorize"): "external-action-at-terminal", ("tools", "apply"): "live-plan-at-terminal",
@@ -146,7 +148,7 @@ def _needs_person(args) -> bool:
                     or action == "verify" and (args.cannot_run or args.withdraw)
                     or action == "clear" and not args.signature and not args.payload
                     or action == "complete" and args.by
-                    or action in ("waive", WITHDRAW_ACTION)
+                    or action in ("waive", WITHDRAW_ACTION, "abandon")
                     or action == "authorize" and args.allow)
     return bool(command == "tools" and (action == "apply" and not args.mock or action == "instructions" and args.accept)
                 or command == "alerts" and action in ("accept", "severity"))

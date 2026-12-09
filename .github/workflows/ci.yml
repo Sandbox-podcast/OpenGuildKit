@@ -21,12 +21,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS has its own job, below (#603).
+        os: [ubuntu-latest, windows-latest]
         # 3.11 is the floor of requires-python; 3.15 is the version the maintainers work with (.python-version).
         python: ["3.11", "3.15"]
-        # A pull request runs 4 of the 6 cells: both Pythons on Ubuntu, 3.15 on macOS and 3.11 on Windows, so each
-        # system and each Python is tried; a push to main runs all six (#474).
-        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"macos-latest","python":"3.11"},{"os":"windows-latest","python":"3.15"}]' || '[]') }}
+        # A pull request runs 4 of the 6 cells: both Pythons on Ubuntu, 3.15 on macOS (in the macos job) and 3.11 on
+        # Windows, so each system and each Python is tried; a push to main runs all six (#474).
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","python":"3.15"}]' || '[]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 2026-07-20 v7.0.1
         with:
@@ -55,9 +56,9 @@ jobs:
         run: openguildkit brains --check
 
       - name: Unit and end-to-end tests
-        # One process per test file, several at once, and only the output of a failed file (#451). macOS runners
-        # have three processors. `python -m unittest discover -s tests --durations 25` lists the slowest tests.
-        run: python scripts/run_tests.py --jobs ${{ matrix.os == 'macos-latest' && 3 || 4 }}
+        # One process per test file, several at once, and only the output of a failed file (#451).
+        # `python -m unittest discover -s tests --durations 25` lists the slowest tests.
+        run: python scripts/run_tests.py --jobs 4
 
       - name: Replay the request status example
         run: python examples/request-status/replay.py
@@ -69,7 +70,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS has its own job, below (#603).
+        os: [ubuntu-latest, windows-latest]
     env:
       OPENGUILDKIT_PERF: "1"
       PYTHONPATH: src
@@ -146,12 +148,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS installs it in its own job, below (#603).
+        os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.15"]
-        # Install the wheel once on macOS to limit use of hosted macOS runners.
-        exclude:
-          - os: macos-latest
-            python: "3.11"
     defaults:
       run:
         shell: bash
@@ -188,6 +187,103 @@ jobs:
         run: python .github/scripts/check-installed-cli.py -- "$OPENGUILDKIT"
 
       - name: Set up a test project with the installed command
+        run: |
+          project="$RUNNER_TEMP/test-project"
+          mkdir -p "$project"
+          cd "$project"
+          "$OPENGUILDKIT" catalog > /dev/null
+          "$OPENGUILDKIT" references --id conventional-commits > /dev/null
+          "$OPENGUILDKIT" patterns > /dev/null
+          printf '{"name": "Wheel check", "stack": ["Python"], "personal_data": "no"}' > answers.json
+          "$OPENGUILDKIT" init --answers answers.json
+          "$OPENGUILDKIT" check
+          "$OPENGUILDKIT" integrations --host claude-code
+          test -f .claude/skills/openguildkit/SKILL.md
+          test -f .claude/skills/openguildkit/references/setup.md
+          test -f .claude/agents/guild-board.md
+
+  # Hosted macOS runners are scarce: on 8 December, 44 of the 100 macOS jobs never got one, and each of them failed
+  # contribution-checks (#603). One job takes one runner and does on macOS what the test, performance and package
+  # jobs do on Linux and Windows: the tests, the CLI benchmarks, then the wheel. A pull request runs it with 3.15; a
+  # push to main adds the floor, 3.11, for the tests only, as the matrix of the test job did (#474).
+  macos:
+    name: Python ${{ matrix.python }} on macos-latest, with the benchmarks and the wheel
+    runs-on: macos-latest
+    # About 10 minutes in December 2026: 7 for the tests, 2 for the benchmarks, under 1 for the wheel.
+    timeout-minutes: 30
+    needs: wheel
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.15"]
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"python":"3.11"}]' || '[]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 2026-07-20 v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # 2026-10-22 v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install
+        run: python -m pip install -e .
+
+      - name: Validate the catalog
+        run: openguildkit catalog --json > /dev/null
+
+      - name: Validate the reference library
+        run: openguildkit references
+
+      - name: Validate the pattern library
+        run: openguildkit patterns
+
+      - name: Validate the brain catalog
+        run: openguildkit brains --check
+
+      - name: Unit and end-to-end tests
+        # macOS runners have three processors (#451).
+        run: python scripts/run_tests.py --jobs 3
+
+      - name: Replay the request status example
+        run: python examples/request-status/replay.py
+
+      # The performance job, after the tests: time what the wheel ships (#533).
+      - name: Build the catalog bundle
+        if: matrix.python == '3.15'
+        run: python scripts/build_catalog_bundle.py
+
+      - name: CLI performance
+        if: matrix.python == '3.15'
+        env:
+          OPENGUILDKIT_PERF: "1"
+          PYTHONPATH: src
+        run: python -m unittest tests.test_performance.PerformanceTests -v
+
+      # The package job, last: the wheel the wheel job built, in a fresh virtual environment (docs/install.md).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # 2026-10-07 v8.0.2
+        if: matrix.python == '3.15'
+        with:
+          name: wheel
+          path: dist
+
+      - name: Install the wheel in a clean environment
+        if: matrix.python == '3.15'
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install dist/*.whl
+          echo "OPENGUILDKIT=$RUNNER_TEMP/wheel-env/bin/openguildkit" >> "$GITHUB_ENV"
+
+      - name: Run the installed command and its web interface
+        if: matrix.python == '3.15'
+        run: python .github/scripts/check-installed-cli.py -- "$OPENGUILDKIT"
+
+      - name: Set up a test project with the installed command
+        if: matrix.python == '3.15'
         run: |
           project="$RUNNER_TEMP/test-project"
           mkdir -p "$project"
@@ -411,7 +507,7 @@ jobs:
   contribution-checks:
     name: contribution-checks
     if: ${{ !cancelled() }}
-    needs: [changes, test, performance, wheel, package, ci-coordinator, web, web-e2e, lint, conventions]
+    needs: [changes, test, performance, wheel, package, macos, ci-coordinator, web, web-e2e, lint, conventions]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Reads the jobs of this run, to tell a job that no runner picked up from a job that failed.
@@ -426,16 +522,17 @@ jobs:
           PERFORMANCE_RESULT: ${{ needs.performance.result }}
           WHEEL_RESULT: ${{ needs.wheel.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
           COORDINATOR_RESULT: ${{ needs.ci-coordinator.result }}
           WEB_RESULT: ${{ needs.web.result }}
           WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           CONVENTIONS_RESULT: ${{ needs.conventions.result }}
         run: |
-          printf 'Changed files: %s\nTests: %s\nPerformance: %s\nWheel build: %s\nWheel install: %s\nCI coordinator: %s\nWeb: %s\nWeb journeys: %s\nLint: %s\nConventions: %s\n' "$CHANGES_RESULT" "$TEST_RESULT" "$PERFORMANCE_RESULT" "$WHEEL_RESULT" "$PACKAGE_RESULT" "$COORDINATOR_RESULT" "$WEB_RESULT" "$WEB_E2E_RESULT" "$LINT_RESULT" "$CONVENTIONS_RESULT"
+          printf 'Changed files: %s\nTests: %s\nPerformance: %s\nWheel build: %s\nWheel install: %s\nmacOS: %s\nCI coordinator: %s\nWeb: %s\nWeb journeys: %s\nLint: %s\nConventions: %s\n' "$CHANGES_RESULT" "$TEST_RESULT" "$PERFORMANCE_RESULT" "$WHEEL_RESULT" "$PACKAGE_RESULT" "$MACOS_RESULT" "$COORDINATOR_RESULT" "$WEB_RESULT" "$WEB_E2E_RESULT" "$LINT_RESULT" "$CONVENTIONS_RESULT"
           # The CI coordinator, the web checks and the web journeys are skipped when no file they read changed: that
           # counts as a pass, but only when the job that decided it succeeded.
-          if test "$CHANGES_RESULT" = success && test "$TEST_RESULT" = success && test "$PERFORMANCE_RESULT" = success && test "$WHEEL_RESULT" = success && test "$PACKAGE_RESULT" = success && { test "$COORDINATOR_RESULT" = success || test "$COORDINATOR_RESULT" = skipped; } && { test "$WEB_RESULT" = success || test "$WEB_RESULT" = skipped; } && { test "$WEB_E2E_RESULT" = success || test "$WEB_E2E_RESULT" = skipped; } && test "$LINT_RESULT" = success && test "$CONVENTIONS_RESULT" = success; then
+          if test "$CHANGES_RESULT" = success && test "$TEST_RESULT" = success && test "$PERFORMANCE_RESULT" = success && test "$WHEEL_RESULT" = success && test "$PACKAGE_RESULT" = success && test "$MACOS_RESULT" = success && { test "$COORDINATOR_RESULT" = success || test "$COORDINATOR_RESULT" = skipped; } && { test "$WEB_RESULT" = success || test "$WEB_RESULT" = skipped; } && { test "$WEB_E2E_RESULT" = success || test "$WEB_E2E_RESULT" = skipped; } && test "$LINT_RESULT" = success && test "$CONVENTIONS_RESULT" = success; then
             exit 0
           fi
           # A job cancelled before any step ran never got a runner: GitHub gave up waiting for one. That says

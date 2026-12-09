@@ -1,5 +1,6 @@
 import contextlib
 import io
+import re
 import tempfile
 import tomllib
 import unittest
@@ -38,6 +39,14 @@ class IntegrationTests(CapturedCli, unittest.TestCase):
         for name in ("guild-board", "market-analyst", "dependency-watch"):
             self.assertEqual(packaged_file(f"agents/{name}.md"),
                              (REPO / f"integrations/claude-code/agents/{name}.md").read_text(encoding="utf-8"))
+
+    def test_issue_599_the_board_agent_numbers_only_the_steps_of_the_cli(self):
+        """Issue #599: guild-board.md imposed six numbered steps that describe what the entry holds, not a state of the
+        CLI; the agent reaches the result in its own order, and a numbered step must name the command it runs."""
+        for text in (packaged_file("agents/guild-board.md"),
+                     (REPO / "integrations/claude-code/agents/guild-board.md").read_text(encoding="utf-8")):
+            steps = [line for line in text.splitlines() if re.match(r"\s*\d+\.\s", line)]
+            self.assertEqual([step[:60] for step in steps if "openguildkit task " not in step], [])
 
     def test_the_market_and_dependency_agents_are_installed_with_the_board(self):
         self.run_cli("integrations", "--host", "claude-code")

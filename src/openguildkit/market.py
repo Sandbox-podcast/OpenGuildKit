@@ -28,7 +28,7 @@ _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _SPACE = re.compile(r"[ \t\r\n]*")
 STALE_DAYS = 180
 TO_DESCRIBE = "To describe."
-COMPETITOR_FIELDS = ("id", "name", "kind", "url", "segment")
+COMPETITOR_FIELDS = ("id", "name", "kind", "url", "segment", "archived")
 # Words that say nothing about a feature, in English and French, left out of the relevance check.
 _COMMON_WORDS = frozenset({
     "the", "and", "for", "with", "from", "that", "this", "our", "their", "should", "whether", "what", "which", "when",
@@ -91,9 +91,17 @@ def _source(value, field: str) -> dict:
     return source
 
 
+def _archived(value, field: str) -> dict:
+    """Who archived an entry, why and on which day (market archive): it stays in the file, out of the active lists."""
+    if not isinstance(value, dict) or value.keys() != {"by", "reason", "date"}:
+        raise OgkError("OGK-MARKET-037", f"{field} needs by, reason and date.")
+    return {"by": _one_text_line(value["by"], f"{field}.by"), "reason": _one_text_line(value["reason"], f"{field}.reason"),
+            "date": _day(value["date"], f"{field}.date")}
+
+
 def validate_dossier(dossier: dict, dossier_id: str) -> dict:
-    """Check a dossier's shape: competitors, dated observations, an optional watch."""
-    allowed = {"id", "title", "market", "audience", "feature", "competitors", "observations", "unknowns", "watch"}
+    """Check a dossier's shape: competitors, dated observations, an optional watch, what is archived."""
+    allowed = {"id", "title", "market", "audience", "feature", "competitors", "observations", "unknowns", "watch", "archived"}
     if not isinstance(dossier, dict) or not {"id", "market", "audience", "feature", "competitors"} <= dossier.keys() <= allowed:
         raise OgkError("OGK-MARKET-017", "A dossier needs id, market, audience, feature and competitors.")
     if dossier["id"] != dossier_id:
@@ -104,20 +112,34 @@ def validate_dossier(dossier: dict, dossier_id: str) -> dict:
             result[field] = _one_text_line(dossier[field], field)
     competitors = {}
     for item in dossier["competitors"] if isinstance(dossier["competitors"], list) else [None]:
-        if not isinstance(item, dict) or not {"id", "name", "kind"} <= item.keys() <= {"id", "name", "kind", "url", "segment"}:
-            raise OgkError("OGK-MARKET-019", "Each competitor needs id, name and kind (direct or substitute), and can add url and segment.")
+        if not isinstance(item, dict) or not {"id", "name", "kind"} <= item.keys() <= set(COMPETITOR_FIELDS):
+            raise OgkError("OGK-MARKET-019", "Each competitor needs id, name and kind (direct or substitute), and can add url, segment "
+                                             "and archived.")
         if not _ID.fullmatch(str(item["id"])) or item["id"] in competitors:
             raise OgkError("OGK-MARKET-020", f"Competitor IDs are unique lowercase slugs: {item['id']!r}.")
         if item["kind"] not in KINDS:
             raise OgkError("OGK-MARKET-021", "A competitor's kind is direct or substitute.")
-        competitors[item["id"]] = {key: (_one_text_line(item[key], key) if key != "kind" else item[key])
+        competitors[item["id"]] = {key: (item[key] if key == "kind" else _archived(item[key], f"competitor {item['id']} archived")
+                                         if key == "archived" else _one_text_line(item[key], key))
                                    for key in COMPETITOR_FIELDS if key in item}
     result["competitors"] = list(competitors.values())
+    result["observations"] = _observations(dossier, competitors)
+    result["unknowns"] = [_one_text_line(item, "unknown") for item in _list(dossier, "unknowns", "unknowns")]
+    if "watch" in dossier:
+        result["watch"] = validate_watch(dossier["watch"], competitors)
+    if "archived" in dossier:
+        result["archived"] = _archived(dossier["archived"], "archived")
+    return result
+
+
+def _observations(dossier: dict, competitors: dict) -> list[dict]:
+    """The dated, sourced observations of a dossier, each about one of its competitors, with unique IDs."""
     observations = []
     for index, item in enumerate(_list(dossier, "observations", "observations"), start=1):
-        if not isinstance(item, dict) or not {"id", "competitor", "claim", "source"} <= item.keys() <= {"id", "competitor", "claim", "source", "feature"}:
-            raise OgkError("OGK-MARKET-022", "Each observation needs id, competitor, claim and source, and can add feature.")
-        observation = {
+        if not isinstance(item, dict) or not {"id", "competitor", "claim", "source"} <= item.keys() <= {
+                "id", "competitor", "claim", "source", "feature", "archived"}:
+            raise OgkError("OGK-MARKET-022", "Each observation needs id, competitor, claim and source, and can add feature and archived.")
+        observation: dict[str, object] = {
             "id": _one_text_line(item["id"], "observation id"),
             "competitor": _competitor(item, competitors, f"Observation {index}"),
             "claim": _one_text_line(item["claim"], "claim"),
@@ -125,14 +147,12 @@ def validate_dossier(dossier: dict, dossier_id: str) -> dict:
         if "feature" in item:
             observation["feature"] = _one_text_line(item["feature"], "feature")
         observation["source"] = _source(item["source"], f"observation {index} source")
+        if "archived" in item:
+            observation["archived"] = _archived(item["archived"], f"observation {index} archived")
         observations.append(observation)
     if len({item["id"] for item in observations}) != len(observations):
         raise OgkError("OGK-MARKET-023", "Observation IDs must be unique.")
-    result["observations"] = observations
-    result["unknowns"] = [_one_text_line(item, "unknown") for item in _list(dossier, "unknowns", "unknowns")]
-    if "watch" in dossier:
-        result["watch"] = validate_watch(dossier["watch"], competitors)
-    return result
+    return observations
 
 
 def validate_watch(watch: dict, competitors: dict) -> dict:
@@ -373,6 +393,49 @@ def record_change(dossier: dict, change: dict, today: str | None = None) -> dict
     return validate_dossier({**dossier, "watch": watch}, dossier["id"])
 
 
+def archive_entry(dossier: dict, competitor: str | None, observation: str | None, by: str, reason: str) -> dict:
+    """Archive the dossier, or one competitor or observation entered by mistake (#618): it stays in the file with who
+    archived it, why and when, out of the gaps, the watch and the consultations. Nothing is deleted."""
+    stamp = {"by": _one_text_line(by, "--by"), "reason": _one_text_line(reason, "--reason"),
+             "date": clock.real_today().isoformat()}
+    if competitor and observation:
+        raise OgkError("OGK-MARKET-038", "Archive one entry at a time: --competitor or --observation, or neither for the whole "
+                                         "dossier.")
+    if not competitor and not observation:
+        return validate_dossier({**dossier, "archived": stamp}, dossier["id"])
+    key, kind, wanted = ("competitors", "competitor", competitor) if competitor else ("observations", "observation", observation)
+    entry = next((item for item in dossier[key] if item["id"] == wanted), None)
+    if entry is None:
+        raise OgkError("OGK-MARKET-039", f"The dossier has no {kind} {wanted}. Run market check, or read the dossier file.")
+    if "archived" in entry:
+        raise OgkError("OGK-MARKET-040", f"{kind.capitalize()} {wanted} is {archived_words(entry['archived'])}.")
+    items = [{**item, "archived": stamp} if item is entry else item for item in dossier[key]]
+    return validate_dossier({**dossier, key: items}, dossier["id"])
+
+
+def archived_words(stamp: dict) -> str:
+    return f"already archived by {stamp['by']} on {stamp['date']} ({stamp['reason']})"
+
+
+def active_entries(dossier: dict) -> tuple[list[dict], list[dict]]:
+    """The competitors and observations not archived, an observation of an archived competitor left out too."""
+    competitors = [item for item in dossier["competitors"] if "archived" not in item]
+    kept = {item["id"] for item in competitors}
+    return competitors, [item for item in dossier["observations"] if "archived" not in item and item["competitor"] in kept]
+
+
+def require_active(dossier: dict, competitor: str | None, observation: str | None = None) -> None:
+    """Refuse to add to an archived competitor, or to replace an archived observation: both stay as they were."""
+    found = next((item for item in dossier["competitors"] if item["id"] == competitor and "archived" in item), None)
+    if found:
+        raise OgkError("OGK-MARKET-041", f"Competitor {competitor} is archived ({found['archived']['reason']}): add the "
+                                         "competitor again under another ID.")
+    found = next((item for item in dossier["observations"] if item["id"] == observation and "archived" in item), None)
+    if found:
+        raise OgkError("OGK-MARKET-042", f"Observation {observation} is archived ({found['archived']['reason']}): record the "
+                                         "new one under another ID.")
+
+
 def set_paused(dossier: dict, paused: bool) -> dict:
     return validate_dossier({**dossier, "watch": {**_watch(dossier), "paused": paused}}, dossier["id"])
 
@@ -409,16 +472,17 @@ def dossier_gaps(dossier: dict, research: str, today: date | None = None) -> lis
     for field in ("market", "audience", "feature"):
         if dossier[field] == TO_DESCRIBE:
             gaps.append(f"Describe the dossier's {field}: openguildkit market describe {dossier['id']} --{field} TEXT.")
-    kinds = {item["kind"] for item in dossier["competitors"]}
+    competitors, observations = active_entries(dossier)
+    kinds = {item["kind"] for item in competitors}
     for kind in KINDS:
         if kind not in kinds:
             gaps.append(f"No {kind} competitor is listed.")
     provided = {item["url"] for item in dossier.get("watch", {}).get("sources", []) if "provided_by" in item}
-    observed = {item["competitor"] for item in dossier["observations"]}
-    for competitor in dossier["competitors"]:
+    observed = {item["competitor"] for item in observations}
+    for competitor in competitors:
         if competitor["id"] not in observed:
             gaps.append(f"No dated observation for {competitor['name']}.")
-    for item in dossier["observations"]:
+    for item in observations:
         age = (today - date.fromisoformat(item["source"]["date"])).days
         if age > STALE_DAYS:
             gaps.append(f"Observation {item['id']} is {age} days old.")
@@ -436,11 +500,11 @@ def dossier_gaps(dossier: dict, research: str, today: date | None = None) -> lis
 def due_sources(dossier: dict, today: date | None = None) -> list[dict]:
     """Watched sources whose review is due."""
     watch = dossier.get("watch")
-    if not watch or watch["paused"]:
+    if not watch or watch["paused"] or "archived" in dossier:
         return []
     today = today or clock.real_today()
-    due = []
-    for source in watch["sources"]:
+    due, kept = [], {item["id"] for item in active_entries(dossier)[0]}
+    for source in (source for source in watch["sources"] if source["competitor"] in kept):
         last = source.get("last_checked")
         if last is None or (today - date.fromisoformat(last)).days >= watch["every_days"]:
             due.append(source)
@@ -468,10 +532,14 @@ def relevance_note(dossier: dict, brief: str) -> str | None:
 
 def scope_entry(dossier: dict, research: str, today: date | None = None, brief: str | None = None) -> dict:
     """What a consultation carries: observations and verified changes with their age, the gaps, and a relevance note."""
+    if "archived" in dossier:
+        raise OgkError("OGK-MARKET-043", f"Market dossier {dossier['id']} is {archived_words(dossier['archived'])}: attach "
+                                         "another dossier, or none.")
     today = today or clock.real_today()
-    entry = {key: dossier[key] for key in ("id", "market", "audience", "feature", "competitors")}
+    competitors, observations = active_entries(dossier)
+    entry = {**{key: dossier[key] for key in ("id", "market", "audience", "feature")}, "competitors": competitors}
     entry["observations"] = [
-        {**item, "age_days": (today - date.fromisoformat(item["source"]["date"])).days} for item in dossier["observations"]
+        {**item, "age_days": (today - date.fromisoformat(item["source"]["date"])).days} for item in observations
     ]
     if dossier.get("watch", {}).get("changes"):
         entry["changes"] = [
