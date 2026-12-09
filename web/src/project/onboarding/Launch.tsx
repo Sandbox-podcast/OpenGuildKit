@@ -10,9 +10,10 @@ import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { ApiError, cliMessage, run, type CliResult } from '../api';
 import { useProfile } from '../data';
 import { hostControl } from '../labels';
-import { CommandLine, En, ErrorNotice, copyText } from '../parts';
-import { invalidate } from '../query';
+import { CommandLine, En, ErrorNotice, Q, copyText } from '../parts';
+import { invalidate, useCli } from '../query';
 import { HOST_CARDS } from './copy';
+import type { Deployment, SetupState } from './draft';
 import { roomImage } from './panels';
 import './onboarding.css';
 
@@ -38,9 +39,24 @@ const STAGES: { id: StageId; title: string; icon: PixelIconName }[] = [
 ];
 
 export function Launch() {
+  const setup = useCli<SetupState>(['onboarding', '--json']);
+  return (
+    <Q q={setup} label="Lecture de la mise en route">
+      {({ draft }) => <LaunchJourney deployment={draft.deployment} source={draft.source} />}
+    </Q>
+  );
+}
+
+function LaunchJourney({ deployment, source }: { deployment?: Deployment | null; source?: SetupState['draft']['source'] }) {
   const profile = useProfile();
-  const [stage, setStage] = useState<StageId>('agent');
-  const [written, setWritten] = useState<string[]>([]);
+  const [stage, setStage] = useState<StageId>(
+    deployment?.phase === 'ready' || deployment?.phase === 'verified'
+      ? 'quest'
+      : deployment?.phase === 'connected' && deployment.host_check_passed
+        ? 'check'
+        : 'agent',
+  );
+  const [written, setWritten] = useState<string[]>(deployment?.written ?? []);
   const host = String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
   const index = STAGES.findIndex((s) => s.id === stage);
   const next = () => setStage(STAGES[index + 1]?.id ?? 'quest');
@@ -79,10 +95,10 @@ export function Launch() {
             </span>
           </div>
           <section className="onb-card">
-            {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} />}
-            {stage === 'check' && <CheckStage onNext={next} />}
+            {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} deployment={deployment} />}
+            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} />}
             {stage === 'share' && <ShareStage host={host} written={written} onNext={next} />}
-            {stage === 'quest' && <QuestStage />}
+            {stage === 'quest' && <QuestStage deployment={deployment} source={source} />}
           </section>
         </main>
       </div>
@@ -96,21 +112,32 @@ function AgentStage({
   written,
   onWritten,
   onNext,
+  deployment,
 }: {
   host: string;
   written: string[];
   onWritten: (lines: string[]) => void;
   onNext: () => void;
+  deployment?: Deployment | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [controls, setControls] = useState<Control[] | null>(null);
+  const [controls, setControls] = useState<Control[] | null>(deployment?.controls ?? null);
   const hooks = HOOK_HOSTS.includes(host);
   const name = HOST_CARDS[host]?.title ?? host;
   const connect = async () => {
     setBusy(true);
     setError(null);
     try {
+      if (deployment) {
+        if (deployment.phase === 'applying') await run(['onboarding', '--apply', deployment.approval, '--json']);
+        const { json } = await run<SetupState>(['onboarding', '--connect', '--json']);
+        const connected = json?.draft.deployment;
+        onWritten(connected?.written ?? []);
+        setControls(connected?.controls ?? []);
+        invalidate('project');
+        return;
+      }
       const lines: string[] = [];
       // host apply writes the settings, then reports each control: a control still missing (openguildkit off the PATH)
       // makes it exit 1 after writing. Only a run that wrote nothing failed.
@@ -120,7 +147,7 @@ function AgentStage({
           throw new ApiError(cliMessage(applied), 200, { result: applied, lang: 'en' });
         lines.push(...applied.stdout.trim().split('\n'));
       }
-      lines.push(...(await run(['integrations', '--host', hooks ? host : 'other'])).stdout.trim().split('\n'));
+      lines.push(...(await run(['integrations', '--host', hooks || host === 'opencode' ? host : 'other'])).stdout.trim().split('\n'));
       onWritten(lines.filter(Boolean));
       if (hooks) setControls((await run<Control[]>(['host', 'check', '--json'], undefined, { allowFailure: true })).json ?? []);
       invalidate('project');
@@ -142,7 +169,7 @@ function AgentStage({
           ? `La guilde écrit les réglages et les hooks de ${name} dans le projet, et installe la Skill OpenGuildKit : ton agent saura cadrer une tâche et consulter le conseil.`
           : 'Ton agent lit les règles dans AGENTS.md. La guilde installe aussi la Skill OpenGuildKit dans le dossier Agent Skills, .agents/skills/.'}
       </p>
-      {!written.length && (
+      {(!written.length || !!error || Boolean(controls?.some((control) => control.status === 'missing'))) && (
         <Button variant="primary" icon="tower" busy={busy} onClick={() => void connect()} className="onb-start">
           {hooks ? `Installer les réglages de ${name}` : 'Installer la Skill'}
         </Button>
@@ -199,18 +226,33 @@ function AgentStage({
 }
 
 /** openguildkit check: the instructions match the profile, the host settings are in place. */
-function CheckStage({ onNext }: { onNext: () => void }) {
+function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean }) {
   const [result, setResult] = useState<CliResult<{ passes: boolean; findings: Finding[] }> | null>(null);
+  const [deployment, setDeployment] = useState<Deployment | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const check = async () => {
     setBusy(true);
+    setError(null);
     try {
-      setResult(await run<{ passes: boolean; findings: Finding[] }>(['check', '--json'], undefined, { allowFailure: true }));
+      if (shared) {
+        const { json } = await run<SetupState>(['onboarding', '--verify', '--json']);
+        setDeployment(json?.draft.deployment ?? null);
+      } else {
+        setResult(await run<{ passes: boolean; findings: Finding[] }>(['check', '--json'], undefined, { allowFailure: true }));
+      }
+    } catch (error) {
+      setError(error as ApiError);
     } finally {
       setBusy(false);
     }
   };
-  const verdict = result?.json;
+  const verdict = deployment?.check
+    ? {
+        passes: deployment.phase === 'verified' || deployment.phase === 'ready',
+        findings: deployment.check.message ? [{ code: 'check', level: 'error', message: deployment.check.message }] : [],
+      }
+    : result?.json;
   return (
     <div className="stack">
       <h1 className="onb-title">Vérifier l’installation</h1>
@@ -218,8 +260,9 @@ function CheckStage({ onNext }: { onNext: () => void }) {
         <code>openguildkit check</code> vérifie que les règles d’AGENTS.md suivent le profil et que les réglages de l’agent sont en place.
       </p>
       <Button variant="primary" icon="check" busy={busy} onClick={() => void check()} className="onb-start">
-        {result ? 'Vérifier de nouveau' : 'Lancer la vérification'}
+        {result || deployment ? 'Vérifier de nouveau' : 'Lancer la vérification'}
       </Button>
+      <ErrorNotice error={error} title="Le contrôle n’a pas abouti" />
       {verdict?.passes && (
         <Notice tone="success" title="Tout est en ordre.">
           Les règles, le profil et les réglages de l’agent concordent.
@@ -238,10 +281,10 @@ function CheckStage({ onNext }: { onNext: () => void }) {
         </Notice>
       )}
       {result && !verdict && <pre className="code-block pre-wrap">{result.stderr || result.stdout}</pre>}
-      {result && (
+      {(result || deployment) && (
         <div className="onb-nav">
           <span className="grow" />
-          <Button variant="primary" onClick={onNext}>
+          <Button variant="primary" onClick={onNext} disabled={shared && !verdict?.passes}>
             Continuer
           </Button>
         </div>
@@ -314,12 +357,43 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
 ];
 
 /** The four steps of a task, and the first request to give the agent. */
-function QuestStage() {
+function QuestStage({ deployment, source }: { deployment?: Deployment | null; source?: SetupState['draft']['source'] }) {
   const [request, setRequest] = useState('');
+  const [probe, setProbe] = useState(deployment?.probe?.passes ?? false);
+  const probeMessage = 'Charge la skill OpenGuildKit et lance la vérification de référence de l’onboarding dans ce dépôt.';
   const message = `Avec OpenGuildKit, cadre cette demande avec moi, consulte le conseil, puis attends ma décision avant de modifier le code : ${request.trim() || '…'}`;
   return (
     <div className="stack">
       <h1 className="onb-title">Ta première quête</h1>
+      {deployment && (
+        <div className="stack">
+          <h2 className="onb-section-title">Vérifie la skill dans ton agent</h2>
+          <p>{probe ? 'La vérification de référence a réussi.' : probeMessage}</p>
+          <p className="tiny muted">
+            Profil déployé <code>{deployment.profile_sha256.slice(0, 12)}</code>
+          </p>
+          {source && (
+            <p className="tiny muted">
+              Profil d’équipe <code>{source.sha256.slice(0, 12)}</code> · {source.name}
+            </p>
+          )}
+          <div className="row">
+            <Button size="small" icon="copy" onClick={() => void copyText(probeMessage)}>
+              Copier la demande
+            </Button>
+            <Button
+              size="small"
+              icon="replace"
+              onClick={async () => {
+                const { json } = await run<SetupState>(['onboarding', '--json']);
+                setProbe(json?.draft.deployment?.probe?.passes ?? false);
+              }}
+            >
+              Relire le résultat
+            </Button>
+          </div>
+        </div>
+      )}
       <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>
       <ol className="plain onb-cycle">
         {CYCLE.map((s, i) => (

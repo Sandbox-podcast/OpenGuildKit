@@ -483,7 +483,7 @@ class GeminiHostListTests(GeminiCase):
         write_json(self.root / "answers.json", {"personal_data": "no", "name": "Portal", "host": "nope"})
         _, error = self.run_cli("init", "--answers", self.root / "answers.json", code=1)
         # OGK-PROJECT-020
-        self.assertIn("host must be one of claude-code, codex, gemini-cli, other", error)
+        self.assertIn("host must be one of claude-code, codex, gemini-cli, opencode, other", error)
 
     def question(self) -> dict:
         questions = init_questions(load_catalog(), "Ledger", host=_detected_host(self.root))
@@ -491,7 +491,7 @@ class GeminiHostListTests(GeminiCase):
 
     def test_the_questionnaire_offers_it_and_the_gemini_folder_suggests_it(self):
         question = self.question()
-        self.assertEqual([choice["id"] for choice in question["choices"]], ["claude-code", "codex", "gemini-cli", "other"])
+        self.assertEqual([choice["id"] for choice in question["choices"]], ["claude-code", "codex", "gemini-cli", "opencode", "other"])
         self.assertEqual(question["default"], "other")
         self.assertNotIn("detected", question)
         (self.root / ".gemini").mkdir()

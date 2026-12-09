@@ -55,7 +55,7 @@ The quoted words are in the page named.
 | Risk | Established by |
 |---|---|
 | A local seal can be recomputed by an agent that can write files: only a signed approval resists it | [Architecture](architecture.md): "Only a signed approval resists an agent that can write files" |
-| A write by the shell or by a script does not go through the hooks | [README](../README.md): "Writes through the shell do not go through the hooks; the CI check catches them." |
+| A write by the shell or by a script does not go through the hooks | [README](../README.en.md): "Writes through the shell do not go through the hooks; the CI check catches them." |
 | Deny rules match a command line only: `sh -c`, an absolute path or a script file get around them | [Architecture](architecture.md): "Deny rules match the command line only and the hosts say they are not a security boundary" |
 | A commit can add a key to the signers file | [Architecture](architecture.md): "A commit can still add a key, since an agent with a shell can run `git commit`" |
 | The check runs the pull request's own copy of a workflow until the workflow is protected | [Integrations](../integrations/README.md): "GitHub runs the copy of the workflow file that the pull request carries" |

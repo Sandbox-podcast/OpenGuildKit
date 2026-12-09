@@ -79,11 +79,12 @@ export function ProjectApp() {
   }, []);
   const [a, b, c] = route.parts;
   const initialized = currentSession()?.project.initialized ?? false;
+  const pending = currentSession()?.project.onboarding_pending ?? false;
 
   useEffect(() => {
     if (!initialized && a !== 'installation') navigate('/installation', { replace: true });
-    else if (initialized && (!a || a === 'installation')) navigate('/royaume', { replace: true });
-  }, [a, initialized]);
+    else if (initialized && (!a || a === 'installation')) navigate(pending ? '/accueil' : '/royaume', { replace: true });
+  }, [a, initialized, pending]);
 
   // Before the profile, the guided setup; right after it, the launch (#559). Both fill the screen, without the places.
   if (!initialized || a === 'accueil')

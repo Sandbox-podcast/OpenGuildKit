@@ -30,7 +30,7 @@ Dates are written `YYYY-MM-DD`, and a text that records a person is one line.
 | `required_boards` | List of board IDs every task consults. Absent when empty | Absent | `profile add required-board` and `profile remove required-board` |
 | `required_rules` | List of `PACK` or `PACK/RULE`: rules every task is asked. Absent when empty | Absent | `profile add required-rule` and `profile remove required-rule` |
 | `research` | `local-only` or `public-sources` | `local-only` | `profile set research VALUE` |
-| `host` | `claude-code`, `codex`, `gemini-cli` or `other`; absent in a profile written before the field | `other` | `profile set host VALUE` |
+| `host` | `claude-code`, `codex`, `gemini-cli`, `opencode` or `other`; absent in a profile written before the field | `other` | `profile set host VALUE` |
 | `guard` | `off`, `observe` or `enforce`; absent in a profile written before the field, which then reads as `off` | `observe` for a new project | `profile set guard VALUE`; lowering it is typed by a person at a terminal |
 | `waivers` | `{"allowed_by": [names], "max_days": 1 to 366}`. Absent when waivers are not allowed | Absent | `profile set waivers allowed --allowed-by NAME --max-days DAYS`; `none` removes it |
 | `approval` | `{"mode": "local"}` or `{"mode": "signed", "allowed_signers": PATH, "approvers": [names]}`; the path is inside the project. Either may add `max_age_days` (1 to 366) and `roles` (each board ID with its people) | Absent: local seals | `profile set approval local` or `signed --signers PATH --approver NAME`; `profile set max-approval-age DAYS` and `profile set approver-roles BOARD NAME...` ([roles by board](workflow/roles-by-board.md)) |

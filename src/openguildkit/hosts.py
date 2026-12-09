@@ -25,7 +25,7 @@ from .storage import load_json, write_text
 
 # The edit hook loads this module: doc_links is imported in the functions that use it (#539).
 
-HOSTS = ("claude-code", "codex", "gemini-cli", "other")
+HOSTS = ("claude-code", "codex", "gemini-cli", "opencode", "other")
 # The hosts whose hooks `host apply` writes and `host check` reports.
 HOOK_HOSTS = ("claude-code", "codex", "gemini-cli")
 # Agent tools with a hook that can refuse a tool, whose pages (with the titles docs/host-coverage.md shows), read on
@@ -642,17 +642,8 @@ def _apply_claude(root: Path, profile: Profile, local_only: bool, host: str) -> 
     return written
 
 
-def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> list[str]:
-    """Write the rules, the hooks and the web search setting of Codex. Returns the files written."""
-    written = []
-    write_text(root / CODEX_RULES_FILE, _codex_rules())
-    written.append(CODEX_RULES_FILE.as_posix())
-    if profile.get("guard", "off") != "off":
-        hooks_path = root / CODEX_HOOKS_FILE
-        current = _codex_hooks(root)
-        current["hooks"] = _merge_hooks(current.get("hooks"), host)
-        write_text(hooks_path, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
-        written.append(CODEX_HOOKS_FILE.as_posix())
+def codex_search_update(root: Path, local_only: bool) -> str | None:
+    """The new Codex settings, if the research choice requires a change the project can make."""
     path = root / CODEX_CONFIG_FILE
     config = _codex_config(root)
     current = path.read_bytes().decode("utf-8-sig") if path.is_file() else ""
@@ -663,8 +654,7 @@ def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> l
         if isinstance(sandbox, dict) and sandbox.get("network_access") is True:
             raise OgkError("OGK-HOST-015", f"{path.as_posix()} allows sandbox network access. Turn it off yourself.")
         if "web_search" not in config:
-            write_text(path, _codex_disable_web_search(path, current, config))
-            written.append(CODEX_CONFIG_FILE.as_posix())
+            return _codex_disable_web_search(path, current, config)
     elif config.get("web_search") == "disabled":
         updated = _codex_lift_web_search(path, current, config)
         if updated is None:
@@ -672,7 +662,24 @@ def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> l
                 f'{path.as_posix()} sets web_search = "disabled" but the research policy is public-sources. '
                 "Remove it yourself, or set research to local-only."
             )
-        write_text(path, updated)
+        return updated
+    return None
+
+
+def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> list[str]:
+    """Write the rules, the hooks and the web search setting of Codex. Returns the files written."""
+    updated = codex_search_update(root, local_only)
+    written = []
+    write_text(root / CODEX_RULES_FILE, _codex_rules())
+    written.append(CODEX_RULES_FILE.as_posix())
+    if profile.get("guard", "off") != "off":
+        hooks_path = root / CODEX_HOOKS_FILE
+        current = _codex_hooks(root)
+        current["hooks"] = _merge_hooks(current.get("hooks"), host)
+        write_text(hooks_path, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
+        written.append(CODEX_HOOKS_FILE.as_posix())
+    if updated is not None:
+        write_text(root / CODEX_CONFIG_FILE, updated)
         written.append(CODEX_CONFIG_FILE.as_posix())
     from .tool_connections import write_codex_block  # disabled_tools of the forbidden MCP tools (#588)
 

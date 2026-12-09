@@ -23,7 +23,7 @@ Instructions for a coding agent that changes this repository. `tests/test_agent_
 
 ## Change
 
-- Code, CLI and documentation in English; `web/` and `README.fr.md` in French.
+- Code, CLI and documentation in English; `web/` and `README.md` in French, `README.en.md` its English version.
 - `tests/test_architecture.py` holds code files under 40,000 bytes (`tests/byte_budget.json` lists the ceilings of larger ones), `cli.py` under 400 lines, a `tasks*.py` module at 500 at most, and every function at 80 lines, a complexity of 25 and a nesting of 4 at most.
 - After adding a module, a test file or an entry point, run `python scripts/build_map.py`, or `tests/test_agent_native.py` fails.
 - A new command gets a test that runs it (`tests/test_cli_coverage.py`). Tests run the CLI through `tests/support.py`.

@@ -14,7 +14,7 @@ from .doc_links import doc_link
 # The root page lists the commands under these headings, in this order; a command named nowhere fails
 # tests/test_cli_surface.py, so that none is left under the wrong heading.
 GROUPS = (
-    ("Set up a project", ("init", "detect", "recommend", "preview", "sync", "check", "update", "profile", "features",
+    ("Set up a project", ("init", "onboarding", "detect", "recommend", "preview", "sync", "check", "update", "profile", "features",
                           "org-catalog", "host", "integrations")),
     ("Take a task to its closing", ("task", "guard", "deliverable", "docs", "alerts", "market", "storybook", "trace",
                                     "audit", "evidence")),

@@ -35,6 +35,7 @@ HOST_FILES = {
     "codex": _skill_files(".agents"),
     # Gemini CLI reads the workspace skills of .gemini/skills/ and of its alias .agents/skills/.
     "gemini-cli": _skill_files(".agents"),
+    "opencode": _skill_files(".agents"),
     # Other agents: the folder of the Agent Skills format, which Codex and other agents read.
     "other": _skill_files(".agents"),
 }
