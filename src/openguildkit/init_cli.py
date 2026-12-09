@@ -1,6 +1,6 @@
 """The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`.
 
-Entry: run, setup_questions.
+Entry: run, setup_questions, require_setup_answers.
 Tests: tests/test_setup_questionnaire.py, tests/test_first_run.py, tests/test_proportionate_setup.py.
 """
 
@@ -304,7 +304,7 @@ def _confirm_rule_plan(plan: dict) -> None:
         raise OgkError("OGK-INIT-002", "Setup cancelled. Nothing was written.")
 
 
-def _require_answers(answers: dict, questions: list[dict]) -> None:
+def require_setup_answers(answers: dict, questions: list[dict]) -> None:
     """The questions an answers file cannot leave out: those without a default, such as personal data, which
     decides whether the laws on personal data are proposed."""
     missing = [question for question in questions if question.get("required") and question["id"] not in answers]
@@ -334,7 +334,7 @@ def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
                          "--questions, save the answers as JSON, then run openguildkit init --answers PATH.")
     answers = read_json(args.answers) if args.answers else _interactive_init(questions, catalog, registry)
     if args.answers and isinstance(answers, dict):
-        _require_answers(answers, questions)
+        require_setup_answers(answers, questions)
     if isinstance(answers, dict):
         for note in unsure_answers(answers, questions)[1]:
             print(f"OpenGuildKit: {note}", file=sys.stderr)

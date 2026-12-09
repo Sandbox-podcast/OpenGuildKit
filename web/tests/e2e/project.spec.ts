@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -1044,15 +1044,16 @@ test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who 
   await proceed(page);
   await expect(page.locator('.command-line').first()).toContainText('git add .openguildkit AGENTS.md CLAUDE.md .claude');
   await page.getByRole('button', { name: 'C’est fait' }).click();
+  const project = await projectRoot(page);
   const probe = JSON.parse(
-    execFileSync(
-      process.env.PYTHON ?? 'python',
-      ['-m', 'openguildkit', '--project', await projectRoot(page), 'onboarding', '--probe', '--json'],
-      {
-        encoding: 'utf-8',
-        env: { ...process.env, PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src') },
+    execFileSync(process.env.OGK_PYTHON ?? 'python', ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', '--json'], {
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
+        PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
       },
-    ),
+    }),
   );
   expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', passes: true, skill: 'openguildkit' });
   expect(probe.draft.deployment.seconds_to_first_check).toBeGreaterThanOrEqual(0);

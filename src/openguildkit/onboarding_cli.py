@@ -23,7 +23,7 @@ from .hosts import (
     codex_search_update,
     host_controls,
 )
-from .init_cli import _require_answers, setup_questions
+from .init_cli import require_setup_answers, setup_questions
 from .integrations import HOST_FILES, VERSION_FILE, install_agent_files, packaged_file
 from .lock import build_lock, installed_catalog, read_lock, write_lock
 from .onboarding_draft import (
@@ -106,7 +106,7 @@ def _files(command: Command, profile: Profile) -> list[dict]:
 def _profile_from_draft(draft: dict, questions: list[dict], catalog: Catalog) -> Profile:
     plan = recommendations(draft, questions, catalog)
     answers = plan_answers(draft, plan, catalog)
-    _require_answers(answers, questions)
+    require_setup_answers(answers, questions)
     undecided = [item["id"] for item in plan["matched"] if is_norm(catalog["patterns"][item["id"]])
                  and item["id"] not in answers.get("norms", {})]
     if undecided:

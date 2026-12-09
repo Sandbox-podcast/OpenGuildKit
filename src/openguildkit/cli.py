@@ -42,7 +42,8 @@ def _init_parser(commands) -> None:
 
 
 def _onboarding_parser(commands) -> None:
-    onboarding = commands.add_parser("onboarding", help="Build and resume the same harness setup as the guided page.")
+    onboarding = commands.add_parser("onboarding", usage="%(prog)s [OPTIONS]",
+                                     help="Build and resume the same harness setup as the guided page.")
     onboarding.add_argument("--json", action="store_true", help="Show the draft, next question, plan or deployment result.")
     onboarding.add_argument("--questions", action="store_true", help="Include the complete questionnaire for a guided interface.")
     onboarding.add_argument("--revision", type=int, help="The revision printed with the last draft.")

@@ -242,8 +242,8 @@ The register holds the message of each code as the code writes it and the tests 
 ### init_cli.py
 
 - `_confirm_rule_plan`: OGK-INIT-002
-- `_require_answers`: OGK-INIT-003
 - `init`: OGK-INIT-004, OGK-INIT-005
+- `require_setup_answers`: OGK-INIT-003
 
 ### integrations.py
 
