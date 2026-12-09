@@ -3,16 +3,43 @@ import { useCallback, useRef } from 'react';
 import { run } from '../api';
 import type { Draft, SetupQuestion } from './journey';
 
+/** A control of `host check`, with what it relies on once the host is connected: the host, the CI or a person. */
+export interface HostControl {
+  id: string;
+  title: string;
+  status: string;
+  detail: string;
+  cause?: string;
+  relies_on?: 'host' | 'ci' | 'person';
+}
+
+/** A finding of `check --json`: its code, its level, its message and the file it concerns. */
+export interface CheckFinding {
+  code: string | null;
+  level: string;
+  message: string;
+  path?: string | null;
+}
+
 export interface Deployment {
   phase: 'applying' | 'installed' | 'connected' | 'verified' | 'ready';
   approval: string;
   profile_sha256: string;
   host?: string;
   written?: string[];
-  controls?: { id: string; title: string; status: string; detail: string; cause?: string }[];
+  controls?: HostControl[];
   host_check_passed?: boolean;
-  check?: { passes: boolean; message: string | null };
-  probe?: { host: string; skill: string; passes: boolean };
+  check?: { passes: boolean; message: string | null; findings?: CheckFinding[] };
+  probe?: { host: string; host_source?: 'environment' | 'profile'; agent_version?: string; skill: string; passes: boolean };
+  seconds_to_first_check?: number;
+}
+
+/** A rule, tool or setting the repository already holds, with the file and the keys it comes from. */
+export interface Provenance {
+  kind: 'instructions' | 'settings' | 'skills' | 'tool' | 'check' | 'host';
+  path: string;
+  keys: string[];
+  id?: string;
 }
 
 export interface SharedDraft extends Draft {
@@ -26,7 +53,9 @@ export interface SetupState {
   initialized: boolean;
   questions?: SetupQuestion[];
   existing?: string[];
+  provenance?: Provenance[];
   next?: { key: string };
+  blocked?: string | null;
 }
 
 const fields = ({ answers, norms, edits, express, step }: Draft): Draft => ({ answers, norms, edits, express, step });

@@ -9,7 +9,7 @@ import { GUARD, NORM_FR, reasonLabel } from '../labels';
 import { En, ExternalLink } from '../parts';
 import type { NormDraft } from '../setup';
 import { GUARD_CARDS, HOST_CARDS, stepTitle } from './copy';
-import { OptionCards } from './fields';
+import { OptionCards, useProblem } from './fields';
 import { chapter, type Answers, type CatalogNorm, type ChapterId, type Step } from './journey';
 
 export const roomImage = (room: string) => `./assets/rooms/${room}.webp`;
@@ -52,6 +52,8 @@ export function NormStep({
   decider: string;
   onChange: (draft: NormDraft) => void;
 }) {
+  const byProblem = useProblem(!draft?.by?.trim());
+  const reasonProblem = useProblem(!draft?.reason?.trim());
   if (!norm) return null;
   const why = reasons.map((r) => reasonLabel(r) ?? r).join(' · ');
   return (
@@ -81,6 +83,7 @@ export function NormStep({
       <OptionCards
         legend="Cette loi s’applique-t-elle ?"
         name={`norm-${norm.id}`}
+        invalid={!draft}
         value={draft?.answer}
         onChange={(answer) =>
           onChange(answer === 'yes' ? { answer: 'yes' } : { answer: 'no', by: draft?.by ?? decider, reason: draft?.reason ?? '' })
@@ -99,12 +102,18 @@ export function NormStep({
               value={draft.by ?? ''}
               onChange={(e) => onChange({ ...draft, by: e.target.value })}
               autoComplete="off"
+              {...byProblem}
             />
             <p className="hint">Tes initiales ou ton équipe : ce nom est commité avec le profil.</p>
           </div>
           <div className="field">
             <label htmlFor={`why-${norm.id}`}>Pourquoi</label>
-            <input id={`why-${norm.id}`} value={draft.reason ?? ''} onChange={(e) => onChange({ ...draft, reason: e.target.value })} />
+            <input
+              id={`why-${norm.id}`}
+              value={draft.reason ?? ''}
+              onChange={(e) => onChange({ ...draft, reason: e.target.value })}
+              {...reasonProblem}
+            />
             <p className="hint">Une phrase, relue plus tard par l’équipe et l’auditeur.</p>
           </div>
         </div>

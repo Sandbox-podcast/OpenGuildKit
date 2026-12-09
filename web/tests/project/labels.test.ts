@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ApiError } from '@/project/api';
 import { BRAIN_FR, DATA_PHRASE, QUESTION_HELP_FR, QUESTION_UNSURE_FR, brainName, checkOutcome, isRequiredCheck, mustSupplyLabel } from '@/project/labels';
 import { cliText, errorText, notRecorded, warningText } from '@/project/refusals';
+import { setupChoice } from '@/project/setup';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
@@ -53,6 +54,14 @@ describe('French of the task questionnaire and the brains', () => {
       expect([id, QUESTION_UNSURE_FR[id]]).toEqual([id, expect.any(String)]);
     }
     expect(QUESTION_UNSURE_FR.data).toMatch(/données personnelles/);
+  });
+
+  it('names in French every agent host the setup offers, OpenCode included (#622)', () => {
+    const source = readFileSync(join(repo, 'src', 'openguildkit', 'project_setup.py'), 'utf-8');
+    const start = source.indexOf('HOST_CHOICES = (');
+    const ids = [...source.slice(start, source.indexOf('\n)\n', start)).matchAll(/^ {4}\("([a-z-]+)", /gm)].map((m) => m[1]!);
+    expect(ids).toContain('opencode');
+    for (const id of ids) expect([id, setupChoice('host', { id, label: 'English label' }, {}).lang]).toEqual([id, undefined]);
   });
 
   it('names every brain of the catalog in French', () => {

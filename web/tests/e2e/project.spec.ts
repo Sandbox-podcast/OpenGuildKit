@@ -990,40 +990,105 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
-test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why, then connects the agent', async ({
+/** Tab until the element has the focus, as a person without a mouse does; fails after 40 presses. */
+const tabTo = async (page: Page, target: ReturnType<Page['locator']>) => {
+  for (let i = 0; i < 40; i++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('The element never took the keyboard focus.');
+};
+const pythonEnv = (project: string) => ({
+  ...process.env,
+  PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
+  PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
+  // The agent hosts' own variables: cleared, so that the reference check names the profile's host.
+  AI_AGENT: '',
+  CLAUDECODE: '',
+});
+/** The person at their own terminal: the CLI asks them to type a value, which they type (#622). */
+const atTerminal = (project: string, typed: string, argv: string[]) =>
+  execFileSync(
+    process.env.OGK_PYTHON ?? 'python',
+    [
+      '-c',
+      'import sys\nfrom unittest import mock\nfrom openguildkit.cli import main\nproject, typed, *argv = sys.argv[1:]\n' +
+        "with mock.patch('openguildkit.terminal.interactive', return_value=True), mock.patch('builtins.input', return_value=typed):\n" +
+        "    sys.exit(main(['--project', project, *argv]))",
+      project,
+      typed,
+      ...argv,
+    ],
+    { encoding: 'utf-8', env: pythonEnv(project) },
+  );
+
+test('sets up a project with Stripe at the keyboard: PCI DSS accepted, a norm declined at the terminal, then connects the agent', async ({
   page,
 }, testInfo) => {
   await settingUp(page, STRIPE, 'new-shop');
-  await page.getByRole('button', { name: /Parcours express/ }).click();
-  await page.getByLabel('Nom du projet').fill('Nouvelle boutique');
-  await proceed(page);
-  await proceed(page);
-  await pick(page, 'personal_data', 'yes');
-  await proceed(page);
-  await proceed(page);
+  // Without a mouse from the welcome to the plan: Tab, the arrows, Space and Enter (#622).
+  await tabTo(page, page.getByRole('button', { name: /Parcours express/ }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Nom du projet')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('Nouvelle boutique');
+  await page.keyboard.press('Enter');
+  await expect(stepTitle(page)).toHaveText(/Dans quel secteur/);
+  await page.keyboard.press('Enter');
+  await expect(stepTitle(page)).toHaveText(/données personnelles/);
+  // A step that cannot be left says why next to the field, and takes the focus there.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('pas de réponse par défaut');
+  const yes = page.locator('[data-question="personal_data"] input[value="yes"]');
+  await expect(yes).toBeFocused();
+  await expect(yes).toHaveAttribute('aria-describedby', 'onb-problem');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(stepTitle(page)).toHaveText(/choisit-il des personnes/);
+  // The laws the answer brings are computed first: Enter waits for them, as the button does.
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeEnabled();
+  await page.keyboard.press('Enter');
   // Each proposed law on its own screen, in the order recommend lists them.
-  const decide = async (id: string, answer: 'yes' | 'no') => {
-    await expect(page.locator(`[data-norm="${id}"]`)).toBeVisible();
-    await page.locator(`[data-norm="${id}"] [data-choice="${answer}"]`).click();
-    if (answer === 'no') {
-      await proceed(page);
-      await expect(page.getByRole('alert')).toContainText('qui décide');
-      await page.getByLabel('Personne qui refuse').fill('CM');
-      await page.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
-    }
-    await proceed(page);
-  };
   await expect(page.locator('.onb-rail')).toContainText('PCI DSS pour les données de carte de paiement');
-  await decide('gdpr-personal-data', 'no');
+  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('décision d’une personne');
+  await expect(page.locator('[data-norm="gdpr-personal-data"] input[value="yes"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-norm="gdpr-personal-data"] input[value="no"]')).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('qui décide');
+  await expect(page.getByLabel('Personne qui refuse')).toBeFocused();
+  await page.keyboard.type('CM');
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Pourquoi', { exact: true })).toBeFocused();
+  await page.keyboard.type('The pilot stores company accounts only');
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-norm="pci-dss-cardholder-data"]')).toContainText('pile : Stripe');
-  await decide('pci-dss-cardholder-data', 'yes');
-  await pick(page, 'host', 'claude-code');
-  await proceed(page);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-norm="pci-dss-cardholder-data"] input[value="yes"]')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(stepTitle(page)).toHaveText(/agent de code/);
+  await tabTo(page, page.locator('[data-question="host"] input:checked'));
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-question="host"] input[value="claude-code"]')).toBeChecked();
+  await page.keyboard.press('Enter');
   await expect(stepTitle(page)).toHaveText('Relis, puis scelle');
   await expect(page.locator('.onb-recap')).toContainText('refusée (CM)');
   await expect(page.getByText(/La commande a échoué|n’est pas encore valide/)).toHaveCount(0);
+
+  // A declined law weakens a protection: the page gives the command, and the person applies the plan at their terminal.
+  await expect(page.getByText('Ce plan affaiblit une protection')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Installer la guilde' })).toHaveCount(0);
+  const command = (await page.getByLabel('Commande à taper dans ton terminal').textContent()) ?? '';
+  const approval = /--apply (\S+)/.exec(command)![1]!;
+  const project = await projectRoot(page);
+  atTerminal(project, approval.slice(0, 8), ['onboarding', '--apply', approval, '--json']);
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('button', { name: 'Installer la guilde' }).click();
+  await tabTo(page, page.getByRole('button', { name: 'J’ai appliqué le plan' }));
+  await page.keyboard.press('Enter');
   await reloaded;
   await expect(page).toHaveURL(/#\/accueil/);
   const profile = await savedProfile(page);
@@ -1035,7 +1100,9 @@ test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who 
 
   await page.getByRole('button', { name: 'Installer les réglages de Claude Code' }).click();
   await expect(page.getByRole('heading', { name: 'Ce que Claude Code fait respecter' })).toBeVisible();
-  await expect(page.locator('.onb-controls')).toContainText('Appliquée par l’hôte');
+  // The controls by what holds them: the host's settings, then what is left to a person.
+  await expect(page.getByRole('region', { name: 'Tenu par Claude Code' })).toContainText('Appliquée par l’hôte');
+  await expect(page.getByRole('region', { name: 'Tenu par une personne' })).toBeVisible();
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Vérifier l’installation' })).toBeVisible();
@@ -1044,23 +1111,29 @@ test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who 
   await proceed(page);
   await expect(page.locator('.command-line').first()).toContainText('git add .openguildkit AGENTS.md CLAUDE.md .claude');
   await page.getByRole('button', { name: 'C’est fait' }).click();
-  const project = await projectRoot(page);
+  const reference = readFileSync(join(project, '.claude', 'skills', 'openguildkit', 'references', 'reference-check.md'), 'utf-8');
+  const value = /onboarding --probe (\S+) --json/.exec(reference)![1]!;
   const probe = JSON.parse(
-    execFileSync(process.env.OGK_PYTHON ?? 'python', ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', '--json'], {
-      encoding: 'utf-8',
-      env: {
-        ...process.env,
-        PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
-        PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
+    execFileSync(
+      process.env.OGK_PYTHON ?? 'python',
+      ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', value, '--json'],
+      {
+        encoding: 'utf-8',
+        env: pythonEnv(project),
       },
-    }),
+    ),
   );
-  expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', passes: true, skill: 'openguildkit' });
+  expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', host_source: 'profile', passes: true, skill: 'openguildkit' });
   expect(probe.draft.deployment.seconds_to_first_check).toBeGreaterThanOrEqual(0);
   await testInfo.attach('onboarding-receipt', {
     body: JSON.stringify({
       seconds_to_first_check: probe.draft.deployment.seconds_to_first_check,
-      manual_steps: ['Answer both regulations', 'Approve the plan', 'Connect the host', 'Run the reference check from the terminal'],
+      manual_steps: [
+        'Answer both regulations',
+        'Apply the plan at the terminal',
+        'Connect the host',
+        'Run the reference check from the terminal',
+      ],
     }),
     contentType: 'application/json',
   });
