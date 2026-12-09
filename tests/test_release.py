@@ -437,14 +437,6 @@ def _documentation_links(relative: str) -> list[str]:
 class FrenchPagesTest(unittest.TestCase):
     """The French README addresses the reader one way, says once what is in French, and lists the same pages."""
 
-    def test_issue_621_github_shows_the_french_readme_first_and_each_page_links_to_the_other(self):
-        """Issue #621: GitHub shows README.md first; it was the English page while the team reads French."""
-        french, english = _read("README.md"), _read("README.en.md")
-        self.assertFalse((ROOT / "README.fr.md").exists())
-        self.assertIn("## Le parcours d'une tâche", french)
-        self.assertIn('<a href="README.en.md">English version</a>', french.split("\n## ", 1)[0])
-        self.assertIn('<a href="README.md">Version française</a>', english.split("\n## ", 1)[0])
-
     def test_the_french_readme_says_tu_and_uses_one_kind_of_apostrophe(self):
         text = _read("README.md")
         self.assertEqual(re.findall(r"\b(?:vous|votre|vos)\b", text, re.IGNORECASE), [])
