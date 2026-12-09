@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Harness evaluation adds two replayable scenarios, independent delivery checks and controlled comparisons of instructions, tools and effort with a coverage grid (#630)
 - `onboarding` resumes a draft whose saved step express or the answers no longer show at the next step shown, not at the first question, and turning express on moves the saved step there too (#622)
 - `onboarding --preview` and `--apply` say the repository already has a profile (OGK-ONBOARDING-020) instead of "the setup changed since the preview", which no new preview could fix (#622)
 - `host apply` on Codex writes the approval rules and the hooks before refusing a `web_search` or sandbox network setting the team must change, and the refusal names the files written and the one left unchanged (#622)
