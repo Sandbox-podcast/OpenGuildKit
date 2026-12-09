@@ -1,4 +1,4 @@
-"""Read-only MCP access to the selected project’s profile, rule references, task status and check outcomes.
+"""Read-only MCP access to the selected project’s profile, rule references and filtered task context.
 
 Entry: serve_project
 Tests: tests/test_project_mcp.py
@@ -57,6 +57,7 @@ _PACK = _object_schema(id=_TEXT, version=_TEXT, scope={"type": ["array", "null"]
 _CHECK = _object_schema(check=_TEXT, status={**_TEXT, "enum": list(RESULT_STATUSES)}, revision=_REVISION)
 _TASK_STATUS = {**_TEXT, "enum": [*STATUSES, "unreadable"]}
 _MAYBE_TEXT = {"type": ["string", "null"]}
+TASK_CONTEXT_SECTIONS = ("status", "next", "blockers", "checks")
 BLOCKER_STATES = ("open", "cleared", "waived", "waiver-expired")
 _BLOCKER = _object_schema(id=_TEXT, board=_TEXT, phase={**_TEXT, "enum": ["approval", "verification"]},
                           finding=_TEXT, owner=_MAYBE_TEXT, clears_when=_MAYBE_TEXT,
@@ -84,6 +85,37 @@ TOOLS = [
                          needs_person={"type": "boolean"}), "task_id"),
     _tool("task_blockers", "Read a task's review blockers: owner, what clears each one, and whether it is still open.",
           _object_schema(id=_TEXT, blockers={"type": "array", "items": _BLOCKER}), "task_id"),
+    {
+        "name": "task_context",
+        "description": "Read selected task sections in one request. Sections: status, next, blockers, checks.",
+        "inputSchema": _object_schema(
+            task_id={"type": "string", "pattern": f"^{SLUG}$"},
+            sections={"type": "array", "items": {"type": "string", "enum": list(TASK_CONTEXT_SECTIONS)},
+                      "minItems": 1, "maxItems": len(TASK_CONTEXT_SECTIONS), "uniqueItems": True},
+        ),
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "id": _TEXT,
+                "sections": {
+                    "type": "object",
+                    "properties": {
+                        "status": _object_schema(id=_TEXT, status={**_TEXT, "enum": list(STATUSES)}),
+                        "next": _object_schema(id=_TEXT, status={**_TEXT, "enum": list(STATUSES)},
+                                                command=_TEXT, needs_person={"type": "boolean"}),
+                        "blockers": _object_schema(id=_TEXT, blockers={"type": "array", "items": _BLOCKER}),
+                        "checks": _object_schema(id=_TEXT, revision=_REVISION,
+                                                 checks={"type": "array", "items": _CHECK},
+                                                 omitted=_COUNT, failed_omitted=_COUNT),
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            "required": ["id", "sections"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
 ]
 
 
@@ -143,6 +175,10 @@ def _load_task(state: Path, task_id: str) -> Task:
 
 def _status(state: Path, task_id: str) -> dict:
     task = _load_task(state, task_id)
+    return _status_record(task)
+
+
+def _status_record(task: Task) -> dict:
     return {"id": task["id"], "status": task["status"]}
 
 
@@ -155,7 +191,11 @@ def _revision(value: object) -> str | None:
 
 
 def _results(state: Path, task_id: str) -> dict:
-    report = _load_task(state, task_id).get("result", {})
+    return _results_record(_load_task(state, task_id))
+
+
+def _results_record(task: Task) -> dict:
+    report = task.get("result", {})
     checks, omitted = [], []
     for item in report.get("checks", []):
         if CHECK_ID.fullmatch(item["check"]) and item["status"] in RESULT_STATUSES:
@@ -163,7 +203,7 @@ def _results(state: Path, task_id: str) -> dict:
                            "revision": _revision(item.get("revision"))})
         else:
             omitted.append(item["status"])
-    return {"id": task_id, "revision": _revision(report.get("revision")), "checks": checks,
+    return {"id": task["id"], "revision": _revision(report.get("revision")), "checks": checks,
             "omitted": len(omitted), "failed_omitted": omitted.count("failed")}
 
 
@@ -209,6 +249,11 @@ def _task_list(state: Path) -> dict:
 def _task_next(state: Path, task_id: str) -> dict:
     profile, catalog = _project(state)
     task = _load_task(state, task_id)
+    return _task_next_record(state, task, profile, catalog)
+
+
+def _task_next_record(state: Path, task: Task, profile: Profile, catalog: Catalog) -> dict:
+    task_id = task["id"]
     problem = approval_problem(task, profile, catalog, state.parent)
     needs_person = task["status"] == "reviewed"
     if problem and problem["severity"] == "error":
@@ -233,12 +278,35 @@ def _blocker_state(resolution: dict | None) -> str:
 def _task_blockers(state: Path, task_id: str) -> dict:
     """task blockers --json, with each resolution reduced to its state: who cleared or waived it, the evidence and
     the reason stay in the terminal."""
-    task = _load_task(state, task_id)
-    return {"id": task_id, "blockers": [
+    return _task_blockers_record(_load_task(state, task_id))
+
+
+def _task_blockers_record(task: Task) -> dict:
+    """Return the safe blocker projection without rereading the task record."""
+    return {"id": task["id"], "blockers": [
         {"id": item["id"], "board": item["board"], "phase": item.get("phase", "approval"),
          "finding": redact_credentials(item["finding"]), "owner": _maybe_redacted(item.get("owner")),
          "clears_when": _maybe_redacted(item.get("clears_when")), "state": _blocker_state(item["resolution"])}
         for item in blocker_list(task)]}
+
+
+def _task_context(state: Path, task_id: str, sections: list[str]) -> dict:
+    """Compose selected read projections while loading the task record only once."""
+    task = _load_task(state, task_id)
+    selected = {}
+    project: tuple[Profile, Catalog] | None = None
+    for section in sections:
+        if section == "status":
+            selected[section] = _status_record(task)
+        elif section == "next":
+            if project is None:
+                project = _project(state)
+            selected[section] = _task_next_record(state, task, project[0], project[1])
+        elif section == "blockers":
+            selected[section] = _task_blockers_record(task)
+        elif section == "checks":
+            selected[section] = _results_record(task)
+    return {"id": task_id, "sections": selected}
 
 
 HANDLERS = {
@@ -249,6 +317,7 @@ HANDLERS = {
     "task_list": _task_list,
     "task_next": _task_next,
     "task_blockers": _task_blockers,
+    "task_context": _task_context,
 }
 SCHEMAS = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
 
@@ -260,11 +329,11 @@ def _call(state: Path, name: str, arguments: object) -> dict:
     if arguments is None:
         arguments = {}
     fields = schema["required"]
-    if not isinstance(arguments, dict) or arguments.keys() != set(fields) or any(
-        not isinstance(value, str) or not ID_PATTERN.fullmatch(value) for value in arguments.values()
-    ):
+    if not _valid_arguments(schema, arguments):
         expected = ", ".join(fields) or "no arguments"
-        raise ProtocolError(INVALID_PARAMS, f"Expected {expected}. IDs use lowercase letters, digits and hyphens.")
+        detail = ("Sections must be unique names chosen from status, next, blockers and checks."
+                  if name == "task_context" else "IDs use lowercase letters, digits and hyphens.")
+        raise ProtocolError(INVALID_PARAMS, f"Expected {expected}. {detail}")
     try:
         data = HANDLERS[name](state, **arguments)
     except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError):
@@ -276,12 +345,35 @@ def _call(state: Path, name: str, arguments: object) -> dict:
     return {"content": [{"type": "text", "text": json.dumps(data)}], "structuredContent": data}
 
 
+def _valid_arguments(schema: dict, arguments: object) -> bool:
+    """Validate the small JSON schema subset used by this read-only server."""
+    if not isinstance(arguments, dict) or arguments.keys() != set(schema["required"]):
+        return False
+    for key, value in arguments.items():
+        field = schema["properties"][key]
+        if field["type"] == "string":
+            if not isinstance(value, str) or not re.fullmatch(field["pattern"], value):
+                return False
+            continue
+        if field["type"] != "array" or not isinstance(value, list):
+            return False
+        if len(value) < field.get("minItems", 0) or len(value) > field.get("maxItems", len(value)):
+            return False
+        choices = field["items"].get("enum", [])
+        if any(not isinstance(item, str) or item not in choices for item in value):
+            return False
+        if field.get("uniqueItems") and len(set(value)) != len(value):
+            return False
+    return True
+
+
 def serve_project(state: Path) -> int:
     """Serve only the explicitly selected project's read operations."""
     return serve(ToolServer(
         info={"name": "openguildkit", "version": package_version()},
-        instructions="Consult the selected OpenGuildKit project's rule metadata, its tasks, their next command and "
-                     "blockers, and recorded task outcomes. Nothing here runs a command or changes the project.",
+        instructions="Consult the selected OpenGuildKit project's rule metadata and filtered task context: status, "
+                     "next command, blockers and recorded task outcomes. Nothing here runs a command or changes "
+                     "the project.",
         tools=TOOLS,
         call=lambda name, arguments: _call(state, name, arguments),
     ))
