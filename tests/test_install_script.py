@@ -380,7 +380,7 @@ class ReleaseAssetsTest(unittest.TestCase):
 
 class InstallDocsTest(unittest.TestCase):
     def test_the_readmes_and_the_install_guide_give_the_line(self):
-        for page in ("README.md", "README.fr.md", "docs/install.md"):
+        for page in ("README.md", "README.en.md", "docs/install.md"):
             with self.subTest(page=page):
                 text = (ROOT / page).read_text(encoding="utf-8")
                 self.assertIn(LINE, text)
