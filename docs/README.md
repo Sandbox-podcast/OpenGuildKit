@@ -41,6 +41,7 @@ The first line after the title of every page names its reader.
 - [Your first contribution](first-contribution.md), [catalog format](catalog-format.md) and [reference library](references.md).
 - [Try the demo](try-the-demo.md): install a portal with a task in every state on your machine, and see how the tool answers and how the guard reacts to your agent.
 - [Architecture](architecture.md), [testing](testing.md), [catalog coverage](coverage.md) and [roadmap](roadmap.md).
+- [Task contract design](harness-task-contract.md) for the next task workflow.
 
 ## Other pages
 
