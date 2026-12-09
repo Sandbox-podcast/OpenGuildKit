@@ -4,6 +4,7 @@ import { batch, cliError, readJson, type CliResult } from './api';
 import { useCli, useQuery, type Query } from './query';
 import type { AlertRegister, Brain, Guard, HostControl, MarketDue, Profile, Share, StaleTask, TaskListItem, Update } from './types';
 import type { PlaceKey } from '@/shared/pixel/buildings';
+import type { ProfileRecord } from './onboarding/draft';
 import { brainName, isBlocked, needsReconsult, shareState } from './labels';
 
 export const ARGV = {
@@ -56,6 +57,20 @@ export function useCheck(): Query<CliResult> {
     loading: overview.data === undefined && !overview.error,
     reload: overview.reload,
   };
+}
+
+/** The onboarding record: the profile in force, the team profile it came from and the first check (#622). */
+export function useProfileRecord() {
+  return useQuery<ProfileRecord | null>(
+    'file:onboarding-profile',
+    useCallback(async () => {
+      try {
+        return await readJson<ProfileRecord>('.openguildkit/onboarding-profile.json');
+      } catch {
+        return null;
+      }
+    }, []),
+  );
 }
 
 export function useProfile() {

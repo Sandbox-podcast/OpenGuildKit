@@ -41,6 +41,8 @@ class ProfileRecordTests(unittest.TestCase):
         run_cli(self.root, "profile", "set", "guard", "enforce", "--by", "LH", "--reason", "Hold the agent")
         self.assertEqual(self.record()["profile_sha256"], self.live())
         self.assertEqual(self.record()["source"], source)
+        deployed = self.onboarding()["deployed"]
+        self.assertEqual((deployed["profile_sha256"], deployed["record"]["current"]), (self.live(), True))
 
     def test_issue_622_the_fleet_view_shows_the_profile_in_force_and_the_time_to_the_first_check(self):
         """Issue #622: the time to the first passing check lived only in the draft that Git ignores."""

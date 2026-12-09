@@ -30,12 +30,22 @@ export function Launch() {
   const setup = useCli<SetupState>(['onboarding', '--json']);
   return (
     <Q q={setup} label="Lecture de la mise en route">
-      {({ draft }) => <LaunchJourney deployment={draft.deployment} source={draft.source} />}
+      {({ draft, deployed }) => (
+        <LaunchJourney deployment={draft.deployment} source={deployed?.record?.source ?? draft.source} deployed={deployed} />
+      )}
     </Q>
   );
 }
 
-function LaunchJourney({ deployment, source }: { deployment?: Deployment | null; source?: SetupState['draft']['source'] }) {
+function LaunchJourney({
+  deployment,
+  source,
+  deployed,
+}: {
+  deployment?: Deployment | null;
+  source?: SetupState['draft']['source'];
+  deployed?: SetupState['deployed'];
+}) {
   const profile = useProfile();
   const [stage, setStage] = useState<StageId>(
     deployment?.phase === 'ready' || deployment?.phase === 'verified'
@@ -86,7 +96,7 @@ function LaunchJourney({ deployment, source }: { deployment?: Deployment | null;
             {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} deployment={deployment} />}
             {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} />}
             {stage === 'share' && <ShareStage host={host} written={written} onNext={next} />}
-            {stage === 'quest' && <QuestStage deployment={deployment} source={source} />}
+            {stage === 'quest' && <QuestStage deployment={deployment} source={source} deployed={deployed} />}
           </section>
         </main>
       </div>
@@ -346,7 +356,15 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
 ];
 
 /** The four steps of a task, and the first request to give the agent. */
-function QuestStage({ deployment, source }: { deployment?: Deployment | null; source?: SetupState['draft']['source'] }) {
+function QuestStage({
+  deployment,
+  source,
+  deployed,
+}: {
+  deployment?: Deployment | null;
+  source?: SetupState['draft']['source'];
+  deployed?: SetupState['deployed'];
+}) {
   const [request, setRequest] = useState('');
   const [probe, setProbe] = useState(deployment?.probe);
   const probeMessage = 'Charge la skill OpenGuildKit et lance la vérification de référence de l’onboarding dans ce dépôt.';
@@ -367,8 +385,14 @@ function QuestStage({ deployment, source }: { deployment?: Deployment | null; so
             </p>
           )}
           <p className="tiny muted">
-            Profil déployé <code>{deployment.profile_sha256.slice(0, 12)}</code>
+            Profil en vigueur <code>{(deployed?.profile_sha256 ?? deployment.profile_sha256).slice(0, 12)}</code>
           </p>
+          {deployed?.record && !deployed.record.current && (
+            <Notice tone="warn" title="Le relevé de l’installation ne nomme pas le profil en vigueur.">
+              <code>.openguildkit/project.json</code> a été modifié hors des commandes d’OpenGuildKit. Relance{' '}
+              <code>openguildkit profile</code> pour un changement, ou rétablis le fichier.
+            </Notice>
+          )}
           {source && (
             <p className="tiny muted">
               Profil d’équipe <code>{source.sha256.slice(0, 12)}</code> · {source.name}

@@ -34,6 +34,14 @@ export interface Deployment {
   seconds_to_first_check?: number;
 }
 
+/** .openguildkit/onboarding-profile.json: the profile it names, the team profile it came from, the first check. */
+export interface ProfileRecord {
+  profile_sha256: string;
+  current?: boolean;
+  source: { name: string; sha256: string } | null;
+  first_check?: { seconds: number; host: string; at: string; openguildkit: string };
+}
+
 /** A rule, tool or setting the repository already holds, with the file and the keys it comes from. */
 export interface Provenance {
   kind: 'instructions' | 'settings' | 'skills' | 'tool' | 'check' | 'host';
@@ -56,6 +64,8 @@ export interface SetupState {
   provenance?: Provenance[];
   next?: { key: string };
   blocked?: string | null;
+  /** The profile in force and the onboarding record, which follows every profile change. */
+  deployed?: { profile_sha256: string; record: ProfileRecord | null };
 }
 
 const fields = ({ answers, norms, edits, express, step }: Draft): Draft => ({ answers, norms, edits, express, step });

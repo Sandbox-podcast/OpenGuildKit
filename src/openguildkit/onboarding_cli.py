@@ -49,7 +49,7 @@ from .onboarding_hosts import (
     running_agent,
     write_reference_check,
 )
-from .onboarding_record import RECORD_FILE, record_first_check, write_record
+from .onboarding_record import RECORD_FILE, deployed_profile, record_first_check, write_record
 from .project import load_profile
 from .project_instructions import initialize, sync_instructions
 from .project_rules import require_resolved_conflicts, rule_plan
@@ -75,6 +75,9 @@ def _snapshot(command: Command, draft: dict, questions: list[dict]) -> dict:
     if draft["deployment"]:
         draft = {**draft, "deployment": {key: value for key, value in draft["deployment"].items() if key != "profile"}}
     result = {"draft": draft, "initialized": (command.state / "project.json").is_file()}
+    live, record = deployed_profile(command.state)
+    if live is not None:
+        result["deployed"] = {"profile_sha256": live, "record": record}  # The profile in force, not the approved one.
     if not draft["deployment"]:
         plan = recommendations(draft, questions, command.catalog)
         upcoming = next_onboarding_step(draft, questions, plan, command.catalog)
