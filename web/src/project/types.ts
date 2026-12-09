@@ -1,7 +1,7 @@
 /** Shapes of the JSON the OpenGuildKit CLI prints. Only the fields the interface reads are typed. */
 
 export type TaskStatus =
-  'draft' | 'consulting' | 'reviewed' | 'approved' | 'changes-requested' | 'done' | 'done-with-reservations' | 'unreadable';
+  'draft' | 'consulting' | 'reviewed' | 'approved' | 'changes-requested' | 'done' | 'done-with-reservations' | 'abandoned' | 'unreadable';
 
 /** A row of `task list --json`. approval_problem and severity say that the task's approval no longer holds (error) or
  * that a completed task was approved under other rules (note); closed_by names who closed it with reservations.
@@ -150,6 +150,8 @@ export interface TaskRecord {
   deliverables?: { deliverable: string; path: string; tool?: string; created_at: string }[];
   authorizations?: { action: string; target: string; decision: 'allow' | 'deny'; by: string; reason: string; at: string }[];
   passes?: Record<string, unknown>;
+  /** task abandon (#618): who ended the task before any approval, why, when, and the status it left. */
+  abandoned?: { by: string; reason: string; at: string; from: string };
 }
 
 /** A question of `init --questions` or `task questions`. help: one line in plain words; unsure: what a "don't know"
@@ -483,15 +485,29 @@ export interface McpVault {
   servers: McpServer[];
 }
 
+/** market archive (#618): who archived a dossier or one of its entries, why and on which day; it stays in the file. */
+export interface Archived {
+  by: string;
+  reason: string;
+  date: string;
+}
 export interface Dossier {
   id: string;
   title: string;
   market: string;
   audience: string;
   feature: string;
-  competitors: { id: string; name: string; kind: 'direct' | 'substitute'; segment?: string; url?: string }[];
-  observations: { id: string; competitor: string; claim: string; feature?: string; source: { ref: string; date: string } }[];
+  competitors: { id: string; name: string; kind: 'direct' | 'substitute'; segment?: string; url?: string; archived?: Archived }[];
+  observations: {
+    id: string;
+    competitor: string;
+    claim: string;
+    feature?: string;
+    source: { ref: string; date: string };
+    archived?: Archived;
+  }[];
   unknowns: string[];
+  archived?: Archived;
   watch?: {
     every_days: number;
     paused: boolean;
@@ -502,6 +518,8 @@ export interface Dossier {
 export interface MarketDue {
   dossiers: { dossier: string; due: { competitor: string; url: string; kind: string; dossier: string }[]; paused: boolean }[];
   due: { competitor: string; url: string; kind: string; dossier: string }[];
+  /** The archived dossiers, out of the watch and of the list of dossiers (#618). */
+  archived?: string[];
 }
 
 /** One proposal of `.openguildkit/storybook/proposals.json`: a component, a variant or a token, and its decision. */

@@ -36,6 +36,7 @@ EVENTS = {
     "guard.flagged": ("host", "mode", "paths"),
     "task.approved": ("task", "by", "signer", "seal"),
     "task.revoked": ("task", "by"),
+    "task.abandoned": ("task", "by"),
     "blocker.cleared": ("task", "blocker", "by", "signer"),
     "blocker.waived": ("task", "blocker", "by", "until"),
     "task.authorized": ("task", "action", "target", "decision", "by"),

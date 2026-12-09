@@ -112,6 +112,24 @@ Without a terminal the command is refused, and `host apply` adds it to the agent
 A completed task keeps its approval as history.
 The guard puts no time limit on an approval: withdrawing it is how an abandoned task stops covering edits, and `task list` names the command for an approval older than 14 days with no result recorded.
 
+## Abandoning a task
+
+A task opened by mistake, or no longer wanted, is abandoned by the person in their own terminal, who types the task ID to confirm:
+
+```bash
+openguildkit task abandon export-typo --by CM --reason "Opened twice by mistake"
+```
+
+Its record is never deleted: it is evidence for `guard --ci`, the export and the history.
+The task goes to `abandoned`, with `abandoned` in its record (who, why, when, and the status it left), and `task list` leaves it out; `task list --status abandoned` lists it.
+Only a task without an approval is abandoned: `draft`, `consulting` or `changes-requested`.
+A `reviewed` task waits for the person's decision: they request changes first.
+An approved task is refused, and the message names `task revoke` to withdraw the approval first; a completed task is history, and an abandoned one is refused a second time.
+An abandoned task covers no edit, like a completed one, and every command that would change it is refused with who abandoned it and why; `task show`, the other readers and `task export` (to write the withdrawal of an earlier approval) still answer.
+If the work comes back, open a new task.
+Without a terminal the command is refused, and `host apply` adds it to the agent's deny rules, like `task revoke`; the web interface gives the command to type and never runs it.
+With the audit log on, `task.abandoned` records the task and who ([audit log](../audit-log.md)).
+
 ## Signed approvals
 
 A local approval is sealed with a SHA-256 of data that all sits in the task file.

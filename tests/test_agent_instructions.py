@@ -1,6 +1,6 @@
 """The task journey reads the same in AGENTS.md, the skill and both READMEs, up to the closing, and the skill
 carries, in its reference files, the market and dependency procedures for the hosts that install no agent file
-(issue 42).
+(issue 42) and a Sillage card column for each task status (#620).
 
 Each document writes in full, with `openguildkit`, the commands a step runs; a command named in passing is written
 `task ACTION`. Only the commands of the journey below are compared; reading commands such as `task brief` are not.
@@ -171,6 +171,31 @@ class AgentProcedureTests(unittest.TestCase):
         for words in ("never dismiss a critical alert", "Never run `openguildkit alerts accept`",
                       "only after the task is approved"):
             self.assertIn(words, watch)
+
+
+# A Sillage card sits in one of five columns, a closed list: `cardColumnSchema` in packages/protocol/src/cards.ts and
+# the `column` of the `move_card` tool in apps/server/src/mcp/sillage-mcp.mjs, read on 2026-12-09 at commit c8c53307.
+SILLAGE_COLUMNS = {"todo", "in_progress", "review", "done", "abandoned"}
+
+
+def task_statuses() -> set[str]:
+    """The statuses `openguildkit task list --status` accepts, read from the parser."""
+    parser = command_parser()
+    for name in ("task", "list"):
+        parser = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction)).choices[name]
+    return set(next(action for action in parser._actions if "--status" in action.option_strings).choices)
+
+
+class SillageCardTests(unittest.TestCase):
+    def test_every_task_status_has_one_card_column_of_sillage(self):
+        """Issue #620: the Sillage reference gives each task status of the CLI one card column, and no other status."""
+        text = (REFERENCES / "sillage.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| `([a-z-]+)` \| `([a-z_-]+)` \|", text, re.MULTILINE)
+        mapping = dict(rows)
+        self.assertEqual(len(mapping), len(rows), "a status has two rows")
+        self.assertEqual(sorted(task_statuses() - set(mapping)), [], "a status of the CLI has no row")
+        self.assertEqual(sorted(set(mapping) - task_statuses()), [], "a row names a status the CLI does not have")
+        self.assertLessEqual(set(mapping.values()), SILLAGE_COLUMNS, "a row names a column Sillage does not have")
 
 
 if __name__ == "__main__":

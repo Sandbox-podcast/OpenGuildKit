@@ -1033,7 +1033,7 @@ class BeforeTheShortLaneTests(unittest.TestCase):
         self.assertEqual(run_cli(self.root, "sync").stdout, "OpenGuildKit instructions updated.\n")
         block = (self.root / "AGENTS.md").read_text(encoding="utf-8")
         self.assertNotIn("--by NAME", block)
-        self.assertEqual(block.count("--by INITIALS"), 4)
+        self.assertEqual(block.count("--by INITIALS"), 5)  # clear, decide twice, revoke and abandon (#618)
         for name, content in BEFORE["files"].items():
             if name != "AGENTS.md":
                 self.assertEqual((self.root / name).read_text(encoding="utf-8"), content, name)

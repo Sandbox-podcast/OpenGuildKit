@@ -556,7 +556,7 @@ class WebApp:
                         "initialized": (state / "project.json").is_file(),
                         **({"onboarding_pending": True} if deployment_pending(state) else {})},
             "prefs": read_prefs(self.root),
-            "human_only": ["task decide --approve", "task revoke", "task clear", "task waive",
+            "human_only": ["task decide --approve", "task revoke", "task abandon", "task clear", "task waive",
                            "task authorize --allow", "task verify --cannot-run", "task verify --withdraw",
                            "task complete --by", "alerts accept", "alerts severity",
                            "alerts set or task alerts --set (critical alert dismissed or taken back)",

@@ -36,6 +36,10 @@ openguildkit task consult TASK --answers answers.json --market ID
 ```
 
 `market new` creates a dossier that `market check` accepts; what is not given yet is marked "To describe." and listed as a gap.
+A dossier, a competitor or an observation entered by mistake is archived, never deleted: `market archive ID --by CM --reason "Same as support-portals"` archives the dossier, and `--competitor C` or `--observation O` one entry.
+It stays in the file with `archived` (who, why and the day), and leaves the gaps, the watch and the consultations: an archived competitor takes its observations and watched pages with it.
+`market due --all` names archived dossiers apart, `task consult --market` refuses one, and a market command refuses to change it.
+An archived competitor takes no new observation, page or change, and an archived observation is not replaced: record the new one under another ID.
 `market observe` with an existing observation ID replaces it, so a refresh keeps one entry.
 
 `market check` validates the dossier and lists its gaps: a field to describe, a missing kind of competitor, a competitor without an observation, observations older than 180 days, and, under the `local-only` research policy, observations and changes that cite a public page (to confirm a person provided them) and public research still to do.

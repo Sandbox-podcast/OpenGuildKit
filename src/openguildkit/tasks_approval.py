@@ -1,7 +1,7 @@
 """What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a
 stale review; `approval_check.py` says whether it holds.
 
-Entry: require_approval, rule_changes, require_current_scope
+Entry: require_approval, rule_changes, require_current_scope, abandoned_message
 Tests: tests/test_approval_lifecycle.py, tests/test_rule_changes.py
 """
 
@@ -62,6 +62,15 @@ def revoke_command(task_id: str) -> str:
     return f"openguildkit task revoke {task_id} --by INITIALS --reason TEXT"
 
 
+def abandoned_message(task: Task) -> str:
+    """What every refusal says of an abandoned task (task abandon): who abandoned it, when and why, and what runs
+    instead."""
+    gone = task["abandoned"]
+    return (f"Task {task['id']} was abandoned by {gone['by']} on {gone['at'][:10]} ({gone['reason']}): its record stays "
+            "as evidence and takes no more changes. If the work comes back, open a new task: openguildkit task new "
+            '"BRIEF".')
+
+
 def require_approval(task: Task, profile: Profile, catalog: Catalog, root: Path | None = None) -> None:
     """Refuse to act on an approved task whose approval no longer holds, with the one message every reader prints."""
     problem = approval_problem(task, profile, catalog, root)
@@ -76,6 +85,8 @@ def decided_message(task: Task, problem: dict | None = None) -> str | None:
     handoff, which would refuse it.
     """
     decision, task_id, status = task.get("decision"), task["id"], task["status"]
+    if status == "abandoned":
+        return abandoned_message(task)
     if not decision:
         return None
     who = f"by {decision['by']} on {decision['at'][:10]}"
