@@ -162,6 +162,7 @@ A message is counted once however many lines it fills.
 Each model has its rate in `RATES`, and a model without one is named as `unpriced_model` and left out of the cost.
 The wait is the time between a tool call and its result.
 It does not measure a live session and it sends nothing.
+`--task .openguildkit/tasks/ID.json` adds the four measures of that task: its cost once closed, the passes redone, the `insufficient-evidence` verdicts and the person's messages beyond their own acts; [measure a change of what the agent reads](testing/agent-measures.md) compares two commits with them (#599).
 
 ## Code coverage
 
