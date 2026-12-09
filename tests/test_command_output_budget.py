@@ -1,10 +1,8 @@
-"""A size budget for what each command prints, not only for the task path (issue 362).
+"""Bound CLI stdout and stderr together as UTF-8 bytes (issue #362).
 
-An agent reads again, at every turn, what it has read. tests/test_output_size.py and tests/test_task_weight.py bound the
-consultation, the board passes and the handoff; this file bounds every other command: each command of
-tests/test_cli_coverage.py runs on an example project and must print at most DEFAULT_BUDGET bytes, stdout and stderr
-counted together, in UTF-8. A command, or a form of it, that prints more is listed in EXCEPTIONS with a ceiling and the
-reason its output is large. A command added to the CLI without an example here, and without a reason in NOT_RUN, fails.
+Each command in tests/test_cli_coverage.py needs an example here or a reason in NOT_RUN.
+Examples use DEFAULT_BUDGET unless EXCEPTIONS records a higher ceiling with its reason.
+Tests for task output, consultation and handoff also live in test_output_size.py and test_task_weight.py.
 """
 
 import argparse
