@@ -1,6 +1,8 @@
 # Task contracts for the harness
 
-For maintainers designing the next task workflow. This proposal depends on the team onboarding model and the phased harness roadmap. It defines what each surface reads, where the guard makes its decision and what the first end-to-end fixtures must prove.
+For: maintainers designing the next task workflow.
+
+This proposal depends on the team onboarding model and the phased harness roadmap. It defines what each surface reads, where the guard makes its decision and what the first end-to-end fixtures must prove.
 
 ## Task intent and obligations
 
