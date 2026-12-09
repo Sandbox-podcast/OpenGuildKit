@@ -133,7 +133,7 @@ class NormsAnswersTest(unittest.TestCase):
             answers.write_text(json.dumps({"personal_data": "yes", "host": "claude-code", "norms": pasted}), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(["--project", str(root), "init", "--answers", str(answers)]), 0)
-        for page in ("README.md", "README.fr.md"):
+        for page in ("README.md", "README.en.md"):
             with self.subTest(page=page):
                 self.assertIn("`norms`", (REPO / page).read_text(encoding="utf-8"))
 
@@ -173,8 +173,8 @@ class WebInitTest(unittest.TestCase):
 
 class ReadmeFirstRunTest(unittest.TestCase):
     PAGES = {
-        "README.md": ("Set up your project", "A task from request to closing", "required"),
-        "README.fr.md": ("Configurer ton projet", "Le parcours d'une tâche", "obligatoire"),
+        "README.en.md": ("Set up your project", "A task from request to closing", "required"),
+        "README.md": ("Configurer ton projet", "Le parcours d'une tâche", "obligatoire"),
     }
 
     def test_host_apply_comes_before_the_first_check(self):

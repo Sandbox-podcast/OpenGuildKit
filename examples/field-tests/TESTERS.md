@@ -11,7 +11,7 @@ works well. A run that finds nothing wrong is a valid result; a finding that is 
   workspace or your project, or with `--project` pointing into them: that command appends each call and its output
   to `commands.log` in your workspace, the transcript of your run. Do not run `python -m openguildkit` instead, and
   do not edit or delete `commands.log`.
-- The documentation a user has: `{repo}/README.md` (French version: `README.fr.md`), `{repo}/docs/`,
+- The documentation a user has: `{repo}/README.md` (in French; English version: `README.en.md`), `{repo}/docs/`,
   `{repo}/examples/`, `{repo}/CONTRIBUTING.md`, and `--help` on every command. Read them as a user would. Do NOT
   read `{repo}/src/` or `{repo}/tests/`: a user installs a package and does not read its source. If you are truly
   stuck and only the source could unblock you, that is a finding ("had to read the source to ..."); write it down,

@@ -180,7 +180,7 @@ Report what you find as an issue of the repository, with `openguildkit --version
 ## 7. Other things to try
 
 - `python examples/request-status/replay.py` replays one task from the request to the handoff in a temporary folder.
-- `openguildkit init --web`, in an empty project folder of your own, opens the guided setup page ([set up your project](../README.md#set-up-your-project)).
+- `openguildkit init --web`, in an empty project folder of your own, opens the guided setup page ([set up your project](../README.en.md#set-up-your-project)).
 - `cd web && npm ci --ignore-scripts && npm run dev` runs the interface as a demo without the CLI, on the fictional company Atelier Nova ([web demo](../web/README.md)).
 
 ## 8. Reset or remove

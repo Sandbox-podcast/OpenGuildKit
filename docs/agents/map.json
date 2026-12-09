@@ -152,7 +152,7 @@
     {"path": "Dockerfile", "tests": ["tests/test_release_jobs.py"]},
     {"path": "GOVERNANCE.md", "tests": ["tests/test_blame_ignore.py", "tests/test_release.py", "tests/test_workflows.py"]},
     {"path": "LICENSE", "tests": ["tests/test_release.py"]},
-    {"path": "README.fr.md", "tests": ["tests/test_entry_pages.py"]},
+    {"path": "README.en.md", "tests": ["tests/test_entry_pages.py", "tests/test_release.py"]},
     {"path": "README.md", "tests": ["tests/test_entry_pages.py", "tests/test_release.py"]},
     {"path": "SECURITY.md", "tests": ["tests/test_doc_pages.py", "tests/test_personal_data_doc.py", "tests/test_release.py"]},
     {"path": "assets/", "tests": ["tests/test_entry_pages.py"]},
