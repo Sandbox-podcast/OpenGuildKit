@@ -78,6 +78,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `decisions.py` | Seals an approval to what was approved, verifies signed approvals against the allowed signers in Git, and reads exported records. |
 | `deliverables.py` | Business deliverable templates: inputs, tool actions that need approval, reviewer checks; the architecture decision record filled from a decision task. |
 | `delivered_review.py` | The boards' review of the delivered diff (`task diff-review`): each board's brief with the diff since the approved revision, its findings by file and line, and the open points the closing keeps of them. |
+| `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository. |
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |

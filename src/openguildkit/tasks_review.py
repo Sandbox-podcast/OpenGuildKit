@@ -15,7 +15,7 @@ from typing import Any, cast
 from . import clock, requester, short_lane
 from .alerts import resolution_line, resolved_by_import
 from .approval_check import approval_problem
-from .board_entries import review_warnings, validate_board_entry, validate_review
+from .board_entries import ENVIRONMENT, review_warnings, validate_board_entry, validate_review
 from .code_lookup import code_lookup
 from .consultation import consult
 from .errors import OgkError
@@ -290,13 +290,21 @@ def submit_pass(task: Task, entry: dict, mode: str | None = None, root: Path | N
     return result
 
 
+def _pass_environment(item: dict, entry: dict) -> dict:
+    problems = entry.get(ENVIRONMENT)
+    if isinstance(problems, list) and problems:
+        item[ENVIRONMENT] = problems
+    return item
+
+
 def pass_progress(task: Task) -> list[dict]:
     """Each selected board with its pass status: done, failed, started (or interrupted) or missing.
 
     Once the review is recorded, the passes are part of it: each of its boards is done, in the review.
     """
     if task["status"] != "consulting" and "review" in task:
-        return [{"board": entry["id"], "status": "done", "in": "review"} for entry in task["review"]["boards"]]
+        return [_pass_environment({"board": entry["id"], "status": "done", "in": "review"}, entry)
+                for entry in task["review"]["boards"]]
     passes = task.get("passes") if task["status"] == "consulting" else None
     if passes and passes.get("consultation_id") != task["consultation"]["id"]:
         passes = None
@@ -308,6 +316,8 @@ def pass_progress(task: Task) -> list[dict]:
             item.update({key: state[key] for key in ("mode", "attempts", "error") if key in state})
             if state["status"] == "started" and isinstance(state.get("started_at"), str):
                 item["started_at"] = state["started_at"]
+            if state["status"] == "done":
+                _pass_environment(item, state.get("entry") or {})
         progress.append(item)
     return progress
 

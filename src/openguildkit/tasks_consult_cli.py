@@ -447,3 +447,5 @@ def run_progress(command: TaskCommand) -> None:
             print(f"{item['board']}: {item['status']}{f' ({details})' if details else ''}")
             if "error" in item:
                 print(f"    {item['error']}")
+            for problem in item.get("environment_problems", []):
+                print(f"    Environment: {problem}")

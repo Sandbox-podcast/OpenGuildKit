@@ -113,6 +113,29 @@ class CommandTests(CapturedCli, unittest.TestCase):
         self.assertIn("Problems with the environment the boards reported (2)", brief)
         self.assertIn(f"Environment, {board}: {REFUSED}", brief)
 
+    def test_progress_shows_environment_problems_before_and_after_the_review(self):
+        """Issue #637: council progress keeps environment problems visible while the other passes are open."""
+        board = self.boards[0]
+        self.run_cli("task", "pass", TASK, board)
+        submitted = {**copy.deepcopy(example_entries()[board]), "environment_problems": [MISSING]}
+        write_json(self.root / "entry.json", submitted)
+        self.run_cli("task", "submit", TASK, "--file", self.root / "entry.json")
+        progress = json.loads(self.run_cli("task", "progress", TASK, "--json")[0])
+        self.assertEqual(next(item for item in progress if item["board"] == board)["environment_problems"], [MISSING])
+        self.assertIn(f"Environment: {MISSING}", self.run_cli("task", "progress", TASK)[0])
+        self.assertNotIn("environment_problems", next(item for item in progress if item["status"] == "missing"))
+
+        template = json.loads(self.run_cli("task", "template", TASK)[0])
+        review = {"consultation_id": template["consultation_id"], **json.loads((EXAMPLE / "review.json").read_text())}
+        review["boards"] = [item for item in review["boards"] if item["id"] in self.boards]
+        next(item for item in review["boards"] if item["id"] == board)["environment_problems"] = [REFUSED]
+        write_json(self.root / "review.json", review)
+        self.run_cli("task", "review", TASK, "--file", self.root / "review.json")
+        progress = json.loads(self.run_cli("task", "progress", TASK, "--json")[0])
+        completed = next(item for item in progress if item["board"] == board)
+        self.assertEqual(completed["in"], "review")
+        self.assertEqual(completed["environment_problems"], [REFUSED])
+
     def test_issue_595_the_pass_says_when_to_report_a_problem_with_the_environment(self):
         brief = self.run_cli("task", "pass", TASK, self.boards[0])[0]
         self.assertIn('add "environment_problems": one sentence for each', brief)
