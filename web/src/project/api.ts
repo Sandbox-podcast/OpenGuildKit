@@ -162,7 +162,8 @@ const parseOrNull = <T>(text: string | null) => (text === null ? null : (JSON.pa
 /** A JSON file of the project, or null when it does not exist yet. */
 export const readJson = async <T>(path: string) => parseOrNull<T>(await readFile(path));
 export const writeFile = (path: string, text: string) => post<{ written: boolean }>('./api/files/write', { path, text });
-export const saveProfile = (text: string) => post<CliResult>('./api/profile/save', { text });
+/** Saves the profile; `by` and `reason` go to its history of changes, as with every `profile` command (#614). */
+export const saveProfile = (text: string, by: string, reason: string) => post<CliResult>('./api/profile/save', { text, by, reason });
 export const savePrefs = (prefs: ServerPrefs) => post<{ prefs: ServerPrefs }>('./api/prefs', { prefs });
 
 // Words each shell reads as typed, as src/openguildkit/shell.py lists them (letters and digits are Unicode ones).

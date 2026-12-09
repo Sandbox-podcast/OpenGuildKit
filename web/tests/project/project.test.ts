@@ -248,6 +248,11 @@ describe('project signals', () => {
     expect(s.toBuild.map((t) => t.id)).toEqual(['c']);
     expect([s.alertsOpen, s.sharesExpired, s.marketDue, s.updates, s.hostMissing]).toEqual([2, 1, 1, 2, 1]);
     expect(s.staleTasks.map((t) => t.id)).toEqual(['c']);
+    const linked = { id: 'x', status: 'confirmed', tasks: ['c'] };
+    const alone = { id: 'y', status: 'confirmed', tasks: [] };
+    const register = { summary: { total: 3, by_status: { open: 1, confirmed: 2 }, by_severity: {}, imports: [] }, alerts: [linked, alone] };
+    // Issue #618: a confirmed alert linked to a fix task waits for that task, not for a person's review.
+    expect(signalsOf({ ...overview, alerts: ok(register) }).alertsOpen).toBe(2);
     const counts = placeCounts(s);
     expect(counts.quetes?.n).toBe(1);
     expect(counts.conseil?.n).toBe(2);

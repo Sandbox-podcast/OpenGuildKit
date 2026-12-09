@@ -6,7 +6,7 @@ import { Dialog } from '@/shared/ui/overlay';
 import { Icon } from '@/shared/pixel/icons';
 import { norm } from '@/shared/text';
 import { projectPath } from '../api';
-import { useBrainTitles, useTasks, boardTitle } from '../data';
+import { useBrainTitles, useProfile, useTasks, boardTitle } from '../data';
 import { useAction, useCli } from '../query';
 import {
   CLOSING_GROUP,
@@ -39,16 +39,28 @@ export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onCl
   const [brief, setBrief] = useState('');
   const [id, setId] = useState('');
   const [after, setAfter] = useState(follows ?? '');
+  const [requester, setRequester] = useState('');
+  // separate-requester on: task new refuses a task without the person who asked for it (OGK-TASK-016, #612).
+  const needsRequester = useProfile().data?.separate_requester === true;
   const w = useWords();
   const { act, busy } = useAction();
   const idError = id && (!SLUG.test(id) || id.length > 64) ? 'Minuscules, chiffres et tirets simples, 64 caractères au plus.' : null;
   const submit = async () => {
-    const argv = ['task', 'new', '--file', '@upload:brief.md', ...(id ? ['--id', id] : []), ...(after ? ['--follows', after] : [])];
+    const argv = [
+      'task',
+      'new',
+      '--file',
+      '@upload:brief.md',
+      ...(id ? ['--id', id] : []),
+      ...(after ? ['--follows', after] : []),
+      ...(needsRequester ? ['--requested-by', requester.trim()] : []),
+    ];
     const result = await act(argv, { uploads: { 'brief.md': brief.trim() + '\n' }, success: 'Tâche ouverte' });
     if (result) {
       const created = result.stdout.trim().split(/\s+/).pop() ?? id;
       setBrief('');
       setId('');
+      setRequester('');
       onClose();
       navigate(`/conseil/${created}`);
     }
@@ -61,7 +73,12 @@ export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onCl
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" busy={busy !== null} disabled={!brief.trim() || !!idError} onClick={() => void submit()}>
+          <Button
+            variant="primary"
+            busy={busy !== null}
+            disabled={!brief.trim() || !!idError || (needsRequester && !requester.trim())}
+            onClick={() => void submit()}
+          >
             Ouvrir la {w.task}
           </Button>
         </>
@@ -86,6 +103,15 @@ export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onCl
         error={idError}
         onChange={(e) => setId(e.target.value.trim())}
       />
+      {needsRequester && (
+        <TextField
+          label="Demandé par"
+          hint="Initiales ou nom d’équipe de la personne qui a demandé ce travail, enregistrés dans Git. Le projet sépare demandeur et approbateur : cette personne ne pourra pas approuver la tâche."
+          value={requester}
+          onChange={(e) => setRequester(e.target.value)}
+          required
+        />
+      )}
       <div className="field">
         <label htmlFor="follows">Fait suite à (facultatif)</label>
         <select id="follows" className="input" value={after} onChange={(e) => setAfter(e.target.value)}>

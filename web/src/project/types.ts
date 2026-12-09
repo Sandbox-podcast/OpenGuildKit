@@ -258,6 +258,8 @@ export interface Profile {
   changes?: { change: string; by: string; on: string; reason: string }[];
   personal_data?: boolean;
   people_decisions?: boolean;
+  /** `profile set separate-requester on`: task new names its requester, who cannot approve it. */
+  separate_requester?: boolean;
 }
 
 export interface Rule {

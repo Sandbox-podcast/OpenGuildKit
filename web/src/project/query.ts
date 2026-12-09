@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ApiError, run, type CliResult, type RunOptions } from './api';
 import { toast } from '@/shared/ui/toast';
 import { touchedTasks } from './labels';
-import { errorText } from './refusals';
+import { errorText, warningText } from './refusals';
 
 interface Entry {
   data?: unknown;
@@ -244,7 +244,7 @@ export function useAction() {
       const named = reportTouched(argv, result.stdout);
       const revoke = argv[0] === 'docs' && argv[1] === 'share' && argv[2] === 'revoke';
       const relatedShares = revoke ? result.stdout.trim().split('\n').slice(2).join('\n') : '';
-      const warnings = [result.stderr.trim(), relatedShares].filter(Boolean).join('\n');
+      const warnings = [warningText(result.stderr.trim()), relatedShares].filter(Boolean).join('\n');
       if (warnings) showActionWarning(warnings);
       const printed = result.stdout.trim().split('\n').slice(0, 2).join(' ').slice(0, 180);
       if (!opts.quiet)

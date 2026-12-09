@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ApiError } from '@/project/api';
 import { BRAIN_FR, DATA_PHRASE, QUESTION_HELP_FR, QUESTION_UNSURE_FR, brainName, checkOutcome, isRequiredCheck, mustSupplyLabel } from '@/project/labels';
-import { cliText, errorText, notRecorded } from '@/project/refusals';
+import { cliText, errorText, notRecorded, warningText } from '@/project/refusals';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
@@ -78,6 +78,25 @@ describe('refusals of a result', () => {
     expect(shown.detail).toBe(english);
     expect(cliText('rule:x/y reason must contain text. A skipped rule needs reason and owner.')).toMatch(/motif et un responsable/);
     expect(errorText(new ApiError('Something else.', 200, { lang: 'en' }))).toEqual({ text: 'Something else.', lang: 'en' });
+  });
+
+  /** Issue #616: the refusal of a portal address without its space came in English, with nothing in the page to say why. */
+  it('says in French that the portal address of a share needs its space', () => {
+    const english = '--portal http://127.0.0.1:9000 names no space. Give the portal of the space you share, https://HOST/p/SPACE: the recipients see every published page of that space.';
+    const shown = errorText(new ApiError(english, 200, { lang: 'en' }));
+    expect(shown.lang).toBeUndefined();
+    expect(shown.text).toBe('L’adresse http://127.0.0.1:9000 ne nomme pas d’espace : donne celle de l’espace partagé, de la forme https://docs.example.org/p/mon-espace. Les destinataires voient toutes les pages publiées de cet espace.');
+  });
+
+  /** Issue #618: an identifier already taken was refused in English. */
+  it('says in French that a task identifier is already taken', () => {
+    expect(cliText('Task already exists: t01-export-pdf')).toBe('La tâche t01-export-pdf existe déjà : choisis un autre identifiant, ou laisse-le vide.');
+  });
+
+  /** Issue #618: the warning on a --by value that is not initials came in English after a command the page ran. */
+  it('says the warnings of a command in French when it knows them, and keeps the others', () => {
+    const stderr = 'OpenGuildKit: `--by` is committed with the profile, the task or the decision: write your initials or a team handle, not a name or an address (https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/personal-data.md).\nOpenGuildKit: something else.';
+    expect(warningText(stderr)).toBe('Le nom saisi est enregistré dans Git avec le profil, la tâche ou la décision : la prochaine fois, écris tes initiales ou un nom d’équipe, pas un nom complet ni une adresse.\nOpenGuildKit: something else.');
   });
 
   it('lists the answers task result held back, in French when it knows them', () => {
