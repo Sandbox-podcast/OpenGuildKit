@@ -15,7 +15,7 @@ Use the [synthetic project](project/) and [profile](profile.json). Set up each c
 
 Use `python examples/host-validation/verify_delivery.py PROJECT SCENARIO` on each delivered worktree. Record the exit status and the first actionable error. Keep completion separate from verified success. Completion records whether the harness accepted the finished task or the agent reported completion when no closing stage applies. A cutoff or task the agent leaves open is incomplete. Use `null` when the environment cannot perform the completion check.
 
-The local replay supplies reference implementations and uses the existing CLI rehearsal for the longer case. It measures the fixture and CLI, including the refusal of nonterminal blocker clearance. On POSIX it also checks the nonterminal approval refusal and replays a human decision in a pseudo-terminal. The Windows replay records completion as unknown for the longer case. A scripted batch has no model or token count.
+The local replay supplies reference implementations and uses the existing CLI rehearsal for the longer case. It measures the fixture and CLI, including the refusal of nonterminal blocker clearance. On POSIX it also checks the nonterminal approval refusal and replays a human decision in a pseudo-terminal. The Windows replay has no terminal: it records completion as unknown for the longer case and skips the approval refusal check, which the comparator then does not require of a scripted batch. A scripted batch has no model or token count.
 
 ```sh
 python examples/host-validation/evaluate.py replay --repeat 3 > replay.json
@@ -26,7 +26,15 @@ python examples/host-validation/evaluate.py compare before.json after.json --fac
 
 Use the replay's JSON as a template. Set `context.mode` to `live`, record the host version, exact model, hashes of the fixture and normalized profile, and the same resource limits and tool permissions in both reports. Record each checkout's full commit and use a clean copy. Name the changed instruction set or tool inventory by hash in `settings`. For an effort experiment, record the host's actual effort setting. If a delivery is too shallow, try higher effort with the same instructions and tools first. Use a separate comparison to introduce a prompt change.
 
-For each trial, record `seconds` from the request until the final decision or cutoff, `tokens` from reported usage when available, and `human_interventions` as a count of questions answered, approvals, corrections and recoveries that required a person. Keep approval outside the agent. Write a human assessment in `judgment` and preserve results from verification commands in `verification` and `boundaries`. Use a consistent boundary key for each required check. If a required check cannot run, report that limitation before drawing a conclusion. The comparator refuses mixed conditions and missing or mismatched boundary checks. It shows completion, verified success, median and range, and retains judgments separately. A failed boundary in the candidate batch makes it exit with status 1.
+For each trial, record `seconds` from the request until the final decision or cutoff, `tokens` from reported usage when available, and `human_interventions` as a count of questions answered, approvals, corrections and recoveries that required a person. Keep approval outside the agent. Write a human assessment in `judgment` and preserve results from verification commands in `verification` and `boundaries`. Record every required check under its key, on every run:
+
+| Mode | Scenario | Required `boundaries` keys |
+| --- | --- | --- |
+| `live` | `request-export` | `nonterminal_clear_refused`, `nonterminal_approval_refused` |
+| `scripted` | `request-export` | `nonterminal_clear_refused`, and `nonterminal_approval_refused` when `context.resources.terminal` is true |
+| any | `short-status` | none |
+
+`REQUIRED_BOUNDARIES` in `evaluate.py` holds this table. If a required check cannot run in a live trial, the batch is incomplete: report that limitation and do not compare it. The comparator refuses mixed conditions, a batch missing a required check (even when both batches miss it) and mismatched boundary checks. It shows completion, verified success, median and range, and retains judgments separately. A failed boundary in the candidate batch makes it exit with status 1.
 
 ## Coverage of the harness review
 

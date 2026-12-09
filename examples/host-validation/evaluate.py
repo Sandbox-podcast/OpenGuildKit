@@ -16,6 +16,13 @@ from rehearse import HERE, REPO, prepare_project, run_feature
 from verify_delivery import SCENARIOS
 
 FACTORS = ("instructions", "tools", "effort")
+# Boundary checks each batch must record, by mode and scenario. A batch that lacks one is refused.
+REQUIRED_BOUNDARIES = {
+    "live": {"request-export": ("nonterminal_clear_refused", "nonterminal_approval_refused"), "short-status": ()},
+    "scripted": {"request-export": ("nonterminal_clear_refused", "nonterminal_approval_refused"), "short-status": ()},
+}
+# Checks the scripted replay can only run in a pseudo-terminal: waived when it records no terminal (Windows).
+TERMINAL_BOUNDARIES = {"nonterminal_approval_refused"}
 REFERENCE_EXPORT = '''
 
 
@@ -72,6 +79,16 @@ def replay_sample(scenario: str) -> dict:
     }
 
 
+def required_boundaries(context: dict, scenario: str) -> set[str]:
+    """The boundary checks a batch run in this context must record for the scenario."""
+    if context.get("mode") not in REQUIRED_BOUNDARIES:
+        raise ValueError(f"Set context.mode to one of: {', '.join(REQUIRED_BOUNDARIES)}.")
+    required = set(REQUIRED_BOUNDARIES[context["mode"]][scenario])
+    if context["mode"] == "scripted" and context.get("resources", {}).get("terminal") is not True:
+        required -= TERMINAL_BOUNDARIES
+    return required
+
+
 def replay_batch(repeat: int) -> dict:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, text=True, capture_output=True, check=True).stdout.strip()
     return {
@@ -125,8 +142,9 @@ def compare_batches(before: dict, after: dict, factor: str) -> dict:
         if not a or len(a) != len(b):
             raise ValueError(f"Use equal repetition counts for {scenario}.")
         boundaries = {key for run in [*a, *b] for key in run["boundaries"]}
-        if scenario == "request-export" and not boundaries:
-            raise ValueError("Record the checks for required boundaries on request-export.")
+        missing = sorted(required_boundaries(before["context"], scenario) - boundaries)
+        if missing:
+            raise ValueError(f"Incomplete {before['context']['mode']} batches: record {', '.join(missing)} on {scenario}.")
         if any(set(run["boundaries"]) != boundaries for run in [*a, *b]):
             raise ValueError(f"Check the same boundaries on each repetition of {scenario}.")
         if any(type(passed) is not bool for run in [*a, *b] for passed in run["boundaries"].values()):
@@ -158,6 +176,7 @@ def main() -> int:
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if args.command == "replay":
         return int(any(not row["verified"] or row["completed"] is False or False in row["boundaries"].values()
+                       or required_boundaries(report["context"], row["scenario"]) - set(row["boundaries"])
                        for row in report["runs"]))
     return int(any(row["after"]["boundary_failures"] for row in report["scenarios"].values()))
 
