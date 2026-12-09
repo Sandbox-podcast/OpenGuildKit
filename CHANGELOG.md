@@ -6,6 +6,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 - Refresh council pass progress in the web interface and show the age of running passes and reported environment problems (#637)
 - Compare team profile fingerprints, local settings and host controls across repositories with `projects --team-profile`. Agents can also record environment incidents on open tasks and find them in the team inventory (#638)
+- A project MCP client can request selected task status, next step, blockers and check outcomes in one read-only response; the task record is loaded once and existing redactions remain in force. (#628)
 - A task that waits (`--after`) for an abandoned task is said blocked by `task list`, `task list --ready` and `task show`, with the way out, since no command removes an `--after` link (#618)
 - `host apply` denies `task abandon` to the agent as it denies `task revoke`, and the agent instructions name it as the person's act: an existing project sees the rule missing in `host check` and `check` until `host apply`, and `check` asks for `sync` (#618)
 - `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)

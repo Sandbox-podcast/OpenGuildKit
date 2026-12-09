@@ -122,7 +122,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `project.py` | Finds a project and its state folder, and validates and loads its profile. |
 | `project_checks.py` | Proposes the project's test commands at setup and explains why a check command failed. |
 | `project_instructions.py` | Renders the managed block of `AGENTS.md`, syncs the instruction files and checks that they are current. |
-| `project_mcp.py` | Read-only MCP access to the selected project’s profile, rule references, task status and check outcomes. |
+| `project_mcp.py` | Read-only MCP access to the selected project’s profile, rule references and filtered task context. |
 | `project_rules.py` | Resolves the packs of a profile, their conflicts and scopes, the rule plan and the profile fingerprint. |
 | `project_setup.py` | Builds the setup questionnaire of `init` and completes its answers into a profile. |
 | `projects_cli.py` | The `projects` command: several projects at a glance and a search across them; a folder that is not a project, or a project that cannot be read, is named and the others listed. Reads only. |
