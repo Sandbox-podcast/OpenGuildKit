@@ -335,7 +335,7 @@ class ProfileCommandTests(unittest.TestCase):
         """A change a profile command makes is documented with that command, not as an edit of project.json."""
         repo = Path(__file__).resolve().parents[1]
         pages = sorted([*(repo / "docs").glob("*.md"), *(repo / "web" / "docs").glob("*.md"), repo / "README.md",
-                        repo / "README.fr.md", repo / "CONTRIBUTING.md"])
+                        repo / "README.en.md", repo / "CONTRIBUTING.md"])
         edit = re.compile(r"\b(edit|add|adds|remove|set)\b[^.]*`?\.openguildkit/project\.json", re.I)
         # A setting written as JSON for the reader to put in the profile: "with `"required_boards": [...]` in its
         # profile", "set `"ask_every_rule": true`". A sentence that only says what the profile holds is fine.

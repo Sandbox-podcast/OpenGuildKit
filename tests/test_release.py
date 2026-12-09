@@ -1,5 +1,5 @@
 """Delivery: one version everywhere, a wheel built and checked as CI proves it, release notes from the last stable
-release, required and bounded CI jobs, and the entry documents (governance, security, French README) kept true."""
+release, required and bounded CI jobs, and the entry documents (governance, security, the French README shown first) kept true."""
 
 import argparse
 import hashlib
@@ -90,12 +90,13 @@ class VersionTest(unittest.TestCase):
         self.assertEqual(head, published, f"{tag} already names a different commit")
 
     def test_every_top_level_command_has_a_documented_invocation(self):
-        docs = _read("README.md") + "\n" + _read("CHANGELOG.md")
         commands = next(action.choices for action in command_parser()._actions
                         if isinstance(action, argparse._SubParsersAction))
-        for command in commands:
-            with self.subTest(command=command):
-                self.assertRegex(docs, rf"openguildkit (?:--project [^ ]+ )?{re.escape(command)}\b")
+        for page in ("README.md", "README.en.md"):
+            docs = _read(page) + "\n" + _read("CHANGELOG.md")
+            for command in commands:
+                with self.subTest(page=page, command=command):
+                    self.assertRegex(docs, rf"openguildkit (?:--project [^ ]+ )?{re.escape(command)}\b")
 
     def test_the_release_steps_name_every_versioned_file(self):
         named = set(release_files())
@@ -230,10 +231,11 @@ class InstallGuideTest(unittest.TestCase):
         self.assertIn(f"pipx install ./openguildkit-{version}-py3-none-any.whl", guide)
         self.assertIn(f"uv tool install ./openguildkit-{version}-py3-none-any.whl", guide)
         self.assertIn("not published on PyPI", guide)
-        readme = _read("README.md")
-        paragraph = next(block for block in readme.split("\n\n") if "pipx install" in block)
-        self.assertIn("docs/install.md", paragraph)
-        self.assertIn("uv tool install", paragraph)
+        for page in ("README.md", "README.en.md"):
+            paragraph = next(block for block in _read(page).split("\n\n") if "pipx install" in block)
+            with self.subTest(page=page):
+                self.assertIn("docs/install.md", paragraph)
+                self.assertIn("uv tool install", paragraph)
 
     def test_the_guides_describe_the_web_build_of_the_release(self):
         section = _read("docs/install.md").split("## How the release assets are built", 1)[1].split("\n## ", 1)[0]
@@ -436,13 +438,13 @@ class FrenchPagesTest(unittest.TestCase):
     """The French README addresses the reader one way, says once what is in French, and lists the same pages."""
 
     def test_the_french_readme_says_tu_and_uses_one_kind_of_apostrophe(self):
-        text = _read("README.fr.md")
+        text = _read("README.md")
         self.assertEqual(re.findall(r"\b(?:vous|votre|vos)\b", text, re.IGNORECASE), [])
         self.assertNotIn("\u2019", text)
         self.assertEqual(text.count("Chaque brain traite la demande sous plusieurs angles"), 0)
 
     def test_both_readmes_list_the_same_documentation(self):
-        english, french = _documentation_links("README.md"), _documentation_links("README.fr.md")
+        english, french = _documentation_links("README.en.md"), _documentation_links("README.md")
         self.assertGreater(len(english), 15)
         self.assertEqual(french, english)
 
@@ -454,7 +456,7 @@ class FrenchPagesTest(unittest.TestCase):
         for report in ("resume-check-2026-11-24.md", "resume-check-2026-11-25.md"):
             self.assertIn(f"`examples/export-expiry/{report}`", rule)
             self.assertTrue((ROOT / "examples" / "export-expiry" / report).is_file())
-        top = _read("README.fr.md").split("\n## ", 1)[0]
+        top = _read("README.md").split("\n## ", 1)[0]
         self.assertIn("`web/`", top)
         self.assertIn("en français", top)
 

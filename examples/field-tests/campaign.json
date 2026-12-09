@@ -153,7 +153,7 @@
       "project": "an empty folder at first: run the setup before any code exists, then add a small Flask app (requirements.txt, app.py, test_app.py)",
       "answers": "she answers in French, picks the defaults she does not understand, host claude-code, tools Notion and GitHub.",
       "task": "« ajouter une page de contact avec un formulaire qui envoie un e-mail au client »",
-      "focus": "A beginner's path in French: README.fr.md against the real commands, French briefs routed to the right brains, messages she cannot understand. Make the mistakes a newcomer makes: a command in the wrong folder, a typo in a task ID, an answers file with a missing comma, running init twice, deleting .openguildkit/tasks by accident, approving before the review."
+      "focus": "A beginner's path in French: README.md against the real commands, French briefs routed to the right brains, messages she cannot understand. Make the mistakes a newcomer makes: a command in the wrong folder, a typo in a task ID, an answers file with a missing comma, running init twice, deleting .openguildkit/tasks by accident, approving before the review."
     },
     {
       "id": "monorepo",
