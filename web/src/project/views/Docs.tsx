@@ -320,7 +320,8 @@ function Shares() {
               label: 'Adresse du portail Documentalist',
               type: 'url',
               required: true,
-              hint: 'En https, ou en http pour un portail sur ce poste (localhost, 127.0.0.1, ::1). Le partage ouvre tout l’espace du portail, pas seulement cette page.',
+              placeholder: 'https://docs.example.org/p/mon-espace',
+              hint: 'L’adresse de l’espace partagé, terminée par /p/ et son nom. En https, ou en http pour un portail sur ce poste (localhost, 127.0.0.1, ::1). Le partage ouvre tout l’espace, pas seulement cette page.',
             },
             { name: 'by', label: 'Responsable du partage', required: true },
           ]}

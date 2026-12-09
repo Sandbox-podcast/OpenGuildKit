@@ -4,6 +4,12 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- The web interface asks who requested a new task when the profile separates requester and approver, and sends it as `--requested-by`; it could not open a task in such a project (#612)
+- The web interface lets a person correct the brief of a draft or consulting task when consulting the boards, as `task consult --brief-file` allows, not only after a change request (#613)
+- A profile saved from Blueprint asks for initials and a reason, which its history of changes keeps instead of "web interface" (#614)
+- The share form of the web interface no longer says a recipient is missing right after a share is recorded (#615)
+- The share form says the portal address ends with `/p/` and the space, and the page says in French why an address without a space is refused (#616)
+- Every field of the web interface sent as `--by` says it takes initials or a team handle, committed to Git (#617)
 - Write only the decision record to standard output when task export targets /dev/stdout (#585)
 - Announce only the approvals newly voided by a profile change (#586)
 - Generate a CLI reference index and a separate page for each command (#591)

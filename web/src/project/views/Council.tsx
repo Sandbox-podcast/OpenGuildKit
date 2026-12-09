@@ -36,6 +36,7 @@ import {
 } from '../labels';
 import {
   ActionForm,
+  BY_HINT,
   CommandLine,
   ErrorNotice,
   FilePick,
@@ -353,6 +354,9 @@ function QuestionHelp({ q }: { q: Question }) {
   );
 }
 
+/** The states in which `task consult --brief-file` revises the brief (tasks_review.record_consultation). */
+const REVISABLE = new Set(['draft', 'consulting', 'changes-requested']);
+
 export function Routing({ task, answers }: { task: TaskRecord; answers: Answers }) {
   const brains = useBrainTitles();
   const profile = useProfile();
@@ -362,8 +366,10 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
   const [reason, setReason] = useState('');
   const [delegates, setDelegates] = useState<Record<string, string>>({});
   const [market, setMarket] = useState('');
-  // After a request for changes, the person can revise the brief; the previous one stays in the task's history.
+  // The CLI revises the brief at any consultation (draft, consulting, after a change request, #613); the previous one stays
+  // in the task's history.
   const [revised, setRevised] = useState('');
+  const revisable = REVISABLE.has(task.status);
   const adjustments = (why: string, names: Record<string, string>) => [
     ...add.flatMap((b) => ['--add', b]),
     ...remove.flatMap((b) => ['--remove', b]),
@@ -408,7 +414,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
   const required = profile.data?.required_boards ?? [];
   const needsReason = (add.length > 0 || remove.length > 0) && !reason.trim();
 
-  const brief = task.status === 'changes-requested' && revised.trim() && revised.trim() !== task.brief.trim() ? revised.trim() : null;
+  const brief = revisable && revised.trim() && revised.trim() !== task.brief.trim() ? revised.trim() : null;
   const consult = () =>
     act(
       [
@@ -542,7 +548,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
             hint="Ce cerveau n’est pas activé dans le profil : l’agent préparera la revue pour cette personne."
           />
         ))}
-      {task.status === 'changes-requested' && (
+      {revisable && (
         <TextArea
           label="Brief révisé (facultatif)"
           hint="Laisse vide pour garder le brief actuel. L’ancien brief reste dans l’historique de la tâche."
@@ -1248,7 +1254,7 @@ export function Decide({ task }: { task: TaskRecord }) {
         </Notice>
       )}
       <div className="grid-2">
-        <TextField label="Personne qui décide" value={by} onChange={(e) => setBy(e.target.value)} />
+        <TextField label="Personne qui décide" hint={BY_HINT} value={by} onChange={(e) => setBy(e.target.value)} />
         <TextField
           label="Motif"
           value={reason}

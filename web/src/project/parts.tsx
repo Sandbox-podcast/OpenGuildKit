@@ -437,13 +437,17 @@ export function ActionForm({
   const errorOf = (f: (typeof fields)[number]) => (values[f.name]?.trim() && f.check ? f.check(values[f.name]!.trim()) : null);
   const refused = fields.filter((f) => errorOf(f));
   const set = (name: string, value: string) => setValues((v) => ({ ...v, [name]: value }));
+  // A field sent as --by explains what it takes, unless it says something more precise (#617).
+  const hintOf = (f: (typeof fields)[number]) => f.hint ?? (f.name === 'by' ? BY_HINT : undefined);
   return (
     <form
       className="stack action-form"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
-        if (!missing.length && !refused.length && !problem) void onSubmit(values);
+        // Once sent, the attempt is over: a problem the submission itself empties (the recipients of a share, #615)
+        // shows again only at the next attempt.
+        if (!missing.length && !refused.length && !problem) void Promise.resolve(onSubmit(values)).then(() => setTried(false));
       }}
     >
       {fields.map((f) =>
@@ -464,13 +468,13 @@ export function ActionForm({
                 </option>
               ))}
             </select>
-            {f.hint && <p className="hint">{f.hint}</p>}
+            {hintOf(f) && <p className="hint">{hintOf(f)}</p>}
           </div>
         ) : f.multiline ? (
           <TextArea
             key={f.name}
             label={f.label}
-            hint={f.hint}
+            hint={hintOf(f)}
             error={errorOf(f)}
             value={values[f.name] ?? ''}
             required={f.required}
@@ -481,7 +485,7 @@ export function ActionForm({
           <TextField
             key={f.name}
             label={f.label}
-            hint={f.hint}
+            hint={hintOf(f)}
             error={errorOf(f)}
             type={f.type ?? 'text'}
             value={values[f.name] ?? ''}
@@ -521,6 +525,9 @@ export function useKept<T>(value: T | undefined): T | undefined {
   if (value !== undefined && value !== kept) setKept(value);
   return value !== undefined ? value : kept;
 }
+
+/** Under every field whose value the CLI records as `--by`: initials or a team handle, committed with the record (#617). */
+export const BY_HINT = 'Initiales ou nom d’équipe, pas un nom complet : la CLI les enregistre dans Git.';
 
 /** Keeps a field's value between visits (the name of the decision owner), shared by every form of the page (prefs.ts). */
 export function useRemembered(key: string, initial = '') {

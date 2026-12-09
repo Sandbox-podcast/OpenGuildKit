@@ -80,6 +80,14 @@ describe('refusals of a result', () => {
     expect(errorText(new ApiError('Something else.', 200, { lang: 'en' }))).toEqual({ text: 'Something else.', lang: 'en' });
   });
 
+  /** Issue #616: the refusal of a portal address without its space came in English, with nothing in the page to say why. */
+  it('says in French that the portal address of a share needs its space', () => {
+    const english = '--portal http://127.0.0.1:9000 names no space. Give the portal of the space you share, https://HOST/p/SPACE: the recipients see every published page of that space.';
+    const shown = errorText(new ApiError(english, 200, { lang: 'en' }));
+    expect(shown.lang).toBeUndefined();
+    expect(shown.text).toBe('L’adresse http://127.0.0.1:9000 ne nomme pas d’espace : donne celle de l’espace partagé, de la forme https://docs.example.org/p/mon-espace. Les destinataires voient toutes les pages publiées de cet espace.');
+  });
+
   it('lists the answers task result held back, in French when it knows them', () => {
     const stderr = 'Not recorded: evidence:gdpr/a/b: records/nope.md does not exist in the project.\nNot recorded: rule:x/y odd. The earlier answer stays recorded.\nOther line';
     expect(notRecorded(stderr)).toEqual([

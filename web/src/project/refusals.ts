@@ -50,10 +50,15 @@ export function refusalText(reason: string | null | undefined, english: string):
 }
 
 /**
- * French texts of the CLI's refusals of a result (task result), each with what to do in the page. The CLI's
- * English stays as the detail. results._check_entry and results._text write them.
+ * French texts of the CLI's refusals of a result (task result) and of a share (docs share add), each with what to do in
+ * the page. The CLI's English stays as the detail. results._check_entry, results._text and publishing write them.
  */
 const CLI_FR: [RegExp, (m: RegExpExecArray) => string][] = [
+  [
+    /^--portal (\S+) names no space\./,
+    (m) =>
+      `L’adresse ${m[1]} ne nomme pas d’espace : donne celle de l’espace partagé, de la forme https://docs.example.org/p/mon-espace. Les destinataires voient toutes les pages publiées de cet espace.`,
+  ],
   [
     /(\S+) owner must contain text\. A passed evidence needs evidence and owner/,
     (m) => `${m[1]} : indique dans « Fournie par » la personne qui a fourni ou confirmé le document, puis enregistre à nouveau.`,
