@@ -20,6 +20,8 @@ export const REFUSAL_FR: Record<string, string> = {
   'alert-status-at-terminal':
     'Écarter une alerte critique, ou revenir sur une alerte critique confirmée, se fait par une personne, dans son terminal, avec ses initiales et la raison.',
   'withdraw-at-terminal': 'Retirer une approbation se fait par une personne, dans son terminal.',
+  'setup-weakens-at-terminal':
+    'Ce plan d’installation affaiblit une protection : la personne l’applique elle-même, dans son terminal, avec la commande ci-dessous. Rien n’a été écrit.',
   'person-at-terminal': 'Cette décision demande une personne devant son terminal : l’interface ne l’enregistre pas.',
   'weakens-protection':
     'Ce changement affaiblit une protection du profil : c’est la décision d’une personne, dans son terminal. Rien n’a été écrit.',

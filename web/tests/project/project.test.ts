@@ -140,7 +140,7 @@ describe('refusals of the local server', () => {
   const CODES = [
     'approve-at-terminal', 'cannot-run-at-terminal', 'clear-at-terminal', 'complete-at-terminal', 'live-plan-at-terminal', 'waiver-at-terminal',
     'external-action-at-terminal', 'alert-accept-at-terminal', 'alert-severity-at-terminal', 'alert-status-at-terminal', 'withdraw-at-terminal',
-    'person-at-terminal', 'weakens-protection', 'invalid-profile', 'send-setup-answers', 'send-task-answers', 'stale-token', 'open-printed-link',
+    'person-at-terminal', 'setup-weakens-at-terminal', 'weakens-protection', 'invalid-profile', 'send-setup-answers', 'send-task-answers', 'stale-token', 'open-printed-link',
     'outside-project', 'secret-file', 'not-readable', 'too-large', 'not-in-page', 'not-initialized', 'project-busy', 'foreign-page',
     'bad-request', 'not-found', 'server-error',
   ];

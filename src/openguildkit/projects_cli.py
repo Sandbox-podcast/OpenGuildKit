@@ -32,6 +32,7 @@ from .decisions import exported_records
 from .errors import InternalError, OgkError
 from .guard import guard_mode
 from .lock import project_catalog, read_lock
+from .onboarding_record import deployed_profile
 from .project import STATE_DIR, load_profile
 from .project_setup import GUARD_MODES
 from .records import Profile, Task
@@ -175,9 +176,9 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool) -> dict:
         row.update(_inventory(root, profile, load_tools(own) if own.is_dir() else _bundled_tools()),
                    lock=lock.get("generated_by"), catalog_commit=(lock.get("organization") or {}).get("commit"),
                    last_decision=_last_decision(read, state))
-        version = state / "onboarding-profile.json"
-        if version.is_file() and version.resolve() == version:
-            row["onboarding_profile"] = read_json(version)
+        row["profile_sha256"], deployed = deployed_profile(state)
+        if deployed is not None:
+            row["onboarding_profile"] = deployed
     if policy is not None:
         row["drift"] = _gaps(policy, row, profile)
     return row
@@ -317,7 +318,22 @@ def _surfaces_line(row: dict) -> str:
     parts += [f"lock {row['lock']}"] if row["lock"] else []
     parts += [f"organization catalog {row['catalog_commit'][:12]}"] if row["catalog_commit"] else []
     parts += [f"last decision {row['last_decision']}"] if row["last_decision"] else []
+    parts += _deployed_parts(row)
     return "    " + "; ".join(parts)
+
+
+def _deployed_parts(row: dict) -> list[str]:
+    """The profile in force, the team profile it came from and the time to the first check after onboarding (#622)."""
+    deployed = row.get("onboarding_profile")
+    parts = [f"profile {row['profile_sha256'][:12]}"] if row.get("profile_sha256") else []
+    if deployed:
+        if not deployed["current"]:
+            parts.append("onboarding record names another profile")
+        if deployed.get("source"):
+            parts.append(f"team profile {deployed['source'].get('name')}")
+        if deployed.get("first_check"):
+            parts.append(f"first check after {deployed['first_check']['seconds']} s on {deployed['first_check']['host']}")
+    return parts
 
 
 def _summary(row: dict) -> str:

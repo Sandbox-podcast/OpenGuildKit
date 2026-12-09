@@ -1055,6 +1055,7 @@ class WebInterfaceTests(unittest.TestCase):
             for code, argv in (("alert-status-at-terminal", ["alerts", "set", "npm:x:1", "--status", "dismissed",
                                                              "--by", "C", "--reason", "R"]),
                                ("weakens-protection", ["profile", "set", "guard", "off", "--by", "C", "--reason", "R"]),
+                               ("setup-weakens-at-terminal", ["onboarding", "--apply", "plan"]),
                                ("person-at-terminal", ["host", "apply"])):
                 with self.subTest(code=code):
                     self.assertEqual(self.run_in_page(*argv)[1]["reason"], code)

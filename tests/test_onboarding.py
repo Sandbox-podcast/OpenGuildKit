@@ -1,15 +1,29 @@
 """The shared setup draft, its approval, and recoverable deployment failures (#622)."""
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit.catalog import load_catalog
 from openguildkit.cli import command_parser
-from openguildkit.onboarding_draft import DRAFT_FILE, deployment_pending, plan_answers
+from openguildkit.onboarding_draft import (
+    DRAFT_FILE,
+    deployment_pending,
+    first_blocked,
+    new_onboarding_draft,
+    onboarding_steps,
+    plan_answers,
+)
 from openguildkit.web_requests import Refused, check_request
 from tests.support import run_cli
+
+JOURNEYS = Path(__file__).resolve().parent / "fixtures" / "onboarding" / "journeys.json"
+HOUSE_RULES = {"id": "house-rules", "title": "House rules", "version": "1.0.0", "description": "The team's own rules.",
+               "sources": [], "rules": [{"id": "name-the-owner", "instruction": "Name the owner of each change.",
+                                         "verification": "Read the brief for the owner."}]}
 
 
 class OnboardingTests(unittest.TestCase):
@@ -37,6 +51,78 @@ class OnboardingTests(unittest.TestCase):
     def prepared(self):
         self.save(answers={"name": "Support portal", "personal_data": "no", "host": "opencode"})
         return self.cli("--preview")["confirm"]
+
+    def interrupted(self, step="initialize"):
+        approval = self.prepared()
+        with patch(f"openguildkit.onboarding_cli.{step}", side_effect=OSError("test interruption")):
+            run_cli(self.root, "onboarding", "--apply", approval, "--json", expect=1)
+        return approval
+
+    def project_pack(self, **changes):
+        target = self.root / ".openguildkit" / "catalog" / "packs" / "house-rules.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({**HOUSE_RULES, **changes}), encoding="utf-8")
+
+    def test_issue_622_resuming_refuses_a_saved_profile_that_no_longer_matches_its_approval(self):
+        """Issue #622: a resumed install wrote the profile saved in the draft without comparing it with its approval."""
+        approval = self.interrupted()
+        draft = json.loads(self.draft.read_text(encoding="utf-8"))
+        draft["deployment"]["profile"]["guard"] = "off"
+        self.draft.write_text(json.dumps(draft), encoding="utf-8")
+        refused = run_cli(self.root, "onboarding", "--apply", approval, "--json", expect=1).stderr
+        self.assertIn("OGK-ONBOARDING-026", refused)
+        self.assertIn("openguildkit onboarding --abandon", refused)
+        self.assertFalse((self.root / ".openguildkit" / "project.json").exists())
+
+    def test_issue_622_resuming_checks_the_catalog_and_its_conflicts_again(self):
+        """Issue #622: a resumed install trusted the conflicts and the rules checked at the first attempt."""
+        self.project_pack()
+        self.save(answers={"name": "Portal", "personal_data": "no", "host": "opencode", "packs": ["house-rules"]})
+        approval = self.cli("--preview")["confirm"]
+        with patch("openguildkit.onboarding_cli.initialize", side_effect=OSError("test interruption")):
+            run_cli(self.root, "onboarding", "--apply", approval, "--json", expect=1)
+        self.project_pack(conflicts_with=["secure-sdlc"])
+        self.rejects("OGK-RULE-001", "--apply", approval)
+        self.project_pack(version="1.0.1", rules=[*HOUSE_RULES["rules"], {**HOUSE_RULES["rules"][0], "id": "second-rule"}])
+        self.rejects("OGK-ONBOARDING-027", "--apply", approval)
+        self.assertFalse((self.root / "AGENTS.md").exists())
+        self.project_pack()
+        self.assertEqual(self.cli("--apply", approval)["draft"]["deployment"]["phase"], "installed")
+
+    def test_issue_622_an_install_stuck_before_any_write_can_be_abandoned_and_not_after(self):
+        """Issue #622: a draft stuck in applying had no way out but deleting the draft file by hand."""
+        self.rejects("OGK-ONBOARDING-029", "--abandon")
+        self.interrupted()
+        abandoned = self.cli("--abandon")
+        self.assertIsNone(abandoned["draft"]["deployment"])
+        self.assertEqual(abandoned["next"]["key"], "review")
+        approval = self.cli("--preview")["confirm"]
+        with patch("openguildkit.onboarding_cli.write_lock", side_effect=OSError("test interruption")):
+            run_cli(self.root, "onboarding", "--apply", approval, "--json", expect=1)
+        refused = run_cli(self.root, "onboarding", "--abandon", "--json", expect=1).stderr
+        self.assertIn("OGK-ONBOARDING-030", refused)
+        self.assertIn(".openguildkit/project.json", refused)
+        self.assertIn(f"openguildkit onboarding --apply {approval}", refused)
+        self.cli("--apply", approval)
+        self.rejects("OGK-ONBOARDING-031", "--abandon")
+
+    def test_issue_622_connecting_refuses_host_settings_changed_since_the_preview(self):
+        """Issue #622: --connect merged host settings that changed after the person approved the preview."""
+        self.save(answers={"name": "Portal", "personal_data": "no", "host": "claude-code"})
+        settings = self.root / ".claude" / "settings.json"
+        settings.parent.mkdir()
+        settings.write_text('{"permissions": {"allow": []}}', encoding="utf-8")
+        self.cli("--apply", self.cli("--preview")["confirm"])
+        changed = '{"permissions": {"allow": ["Bash(rm:*)"]}}'
+        settings.write_text(changed, encoding="utf-8")
+        refused = run_cli(self.root, "onboarding", "--connect", "--json", expect=1).stderr
+        self.assertIn("OGK-ONBOARDING-028", refused)
+        self.assertIn(".claude/settings.json", refused)
+        self.assertEqual(settings.read_text(encoding="utf-8"), changed)
+        accepted = re.search(r"--connect ([0-9a-f]{12})", refused).group(1)
+        self.assertEqual(self.cli("--connect", accepted)["draft"]["deployment"]["phase"], "connected")
+        self.assertIn("Bash(rm:*)", settings.read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("--connect")["draft"]["deployment"]["phase"], "connected")
 
     def test_issue_622_a_draft_survives_without_writing_configuration_and_refuses_a_stale_save(self):
         self.save(answers={"name": "Portal"}, step="q:sector", express=True)
@@ -79,6 +165,46 @@ class OnboardingTests(unittest.TestCase):
         profile.write_text(json.dumps(value), encoding="utf-8")
         self.rejects("OGK-ONBOARDING-015", "--apply", token)
 
+    def test_issue_622_a_plan_that_weakens_a_protection_is_applied_by_the_person_at_a_terminal(self):
+        """Issue #622: an agent could apply a setup with the guard off and public research on the conversation's word."""
+        self.save(answers={"name": "Support portal", "personal_data": "no", "host": "opencode", "guard": "off",
+                           "research": "public-sources"})
+        preview = self.cli("--preview")
+        self.assertTrue(preview["needs_terminal"])
+        self.assertEqual(preview["weakens"], ["guard observe -> off", "research public-sources"])
+        self.assertIn(f"onboarding --apply {preview['confirm']}", preview["terminal_command"])
+        refused = run_cli(self.root, "onboarding", "--apply", preview["confirm"], "--json", expect=1)
+        self.assertIn("OGK-ONBOARDING-025", refused.stderr)
+        self.assertIn(f"onboarding --apply {preview['confirm']}", refused.stderr)
+        self.assertIn("interactive terminal", refused.stderr)
+        self.assertIsNone(self.cli()["draft"]["deployment"])
+        argv = ["onboarding", "--apply", preview["confirm"], "--json"]
+        with self.assertRaises(Refused) as web:
+            check_request(command_parser().parse_args(["--project", str(self.root), *argv]), argv, self.root)
+        self.assertEqual((web.exception.code, web.exception.reason), ("OGK-WEB-058", "setup-weakens-at-terminal"))
+        self.assertIn(f"onboarding --apply {preview['confirm']}", web.exception.command)
+        self.assertIn("OGK-CORE-013", run_cli(self.root, "onboarding", "--apply", preview["confirm"], "--json",
+                                              typed="no", expect=1).stderr)
+        self.assertFalse((self.root / ".openguildkit" / "project.json").exists())
+        installed = json.loads(run_cli(self.root, "onboarding", "--apply", preview["confirm"], "--json",
+                                       typed=preview["confirm"][:8]).stdout)
+        self.assertEqual(installed["draft"]["deployment"]["phase"], "installed")
+
+    def test_issue_622_a_declined_law_needs_the_terminal_and_a_protective_plan_does_not(self):
+        """Issue #622: refusing a proposed law is a weakening the agent cannot apply on the conversation's word."""
+        self.save(answers={"name": "Portal", "personal_data": "yes", "host": "opencode"},
+                  norms={"gdpr-personal-data": {"answer": "no", "by": "LH", "reason": "No EU residents"}})
+        preview = self.cli("--preview")
+        self.assertIn("regulation gdpr-personal-data no longer active", preview["weakens"])
+        self.rejects("OGK-ONBOARDING-025", "--apply", preview["confirm"])
+        self.draft.unlink()
+        approval = self.prepared()
+        protective = self.cli("--preview")
+        self.assertEqual((protective["weakens"], protective["needs_terminal"]), ([], False))
+        argv = ["onboarding", "--apply", approval, "--json"]
+        check_request(command_parser().parse_args(["--project", str(self.root), *argv]), argv, self.root)
+        self.assertEqual(self.cli("--apply", approval)["draft"]["deployment"]["phase"], "installed")
+
     def test_issue_622_reopens_the_web_journey_on_either_side_of_the_profile_write(self):
         approval = self.prepared()
         with patch("openguildkit.onboarding_cli.initialize", side_effect=OSError("test interruption")):
@@ -108,6 +234,44 @@ class OnboardingTests(unittest.TestCase):
         current = self.cli("--preview")
         self.assertIsNone(current["host_issue"])
         self.assertNotEqual(current["confirm"], preview["confirm"])
+
+    def test_issue_622_correcting_an_answer_returns_to_where_the_person_was(self):
+        """Issue #622: correcting an earlier answer moved the cursor to the next question instead of back to the review."""
+        self.save(answers={"name": "Portal", "personal_data": "no", "host": "opencode"}, step="review", express=True)
+        self.assertEqual(self.cli("--answer", "name", "--value", "Renamed", "--revision", "1")["next"]["key"], "review")
+        corrected = self.cli("--answer", "personal_data", "--value", "yes", "--revision", "2")
+        self.assertEqual((corrected["next"]["key"], corrected["blocked"]), ("norm:gdpr-personal-data", "norm:gdpr-personal-data"))
+        self.draft.unlink()
+        self.save(answers={"name": "Portal"}, step="q:personal_data", express=True)
+        self.assertEqual(self.cli("--answer", "name", "--value", "Renamed", "--revision", "1")["next"]["key"],
+                         "q:personal_data")
+
+    def test_issue_622_an_answer_outside_the_choices_is_refused_when_it_is_recorded(self):
+        """Issue #622: --answer took any value for a choice, and the error only came at the preview."""
+        for field, value in (("host", "cursorx"), ("guard", "strict"), ("personal_data", "maybe"),
+                             ("boards", '["security", "nobody"]'), ("roles", "backend"), ("name", '["Portal"]'),
+                             ("checks", '[{"command": "npm test"}]')):
+            with self.subTest(field=field):
+                self.rejects("OGK-ONBOARDING-032", "--answer", field, "--value", value, "--revision", "0")
+        self.assertFalse(self.draft.exists())
+        self.cli("--answer", "host", "--value", "opencode", "--revision", "0")
+        self.assertEqual(self.cli("--answer", "personal_data", "--value", "unsure", "--revision", "1")["draft"]
+                         ["answers"]["personal_data"], "unsure")
+
+    def test_issue_622_the_page_and_the_cli_walk_the_same_steps_and_stop_at_the_same_answers(self):
+        """Issue #622: nothing showed that the page and an agent ask the same steps and block on the same answers."""
+        journeys = json.loads(JOURNEYS.read_text(encoding="utf-8"))
+        catalog = load_catalog()
+        for case in journeys["cases"]:
+            with self.subTest(case=case["name"]):
+                questions = [{**question, "default": case["detected_components"]}
+                             if question["id"] == "components" and "detected_components" in case else question
+                             for question in journeys["questions"]]
+                draft = {**new_onboarding_draft(), "answers": case["answers"], "norms": case["norms"],
+                         "express": case["express"]}
+                plan = {"matched": [{"id": norm} for norm in case["proposed"]]}
+                self.assertEqual([step["key"] for step in onboarding_steps(draft, questions, plan, catalog)], case["steps"])
+                self.assertEqual(first_blocked(draft, questions, plan, catalog), case["blocked"])
 
     def test_issue_622_browser_pattern_edits_keep_the_agent_choices_and_their_component_scope(self):
         scoped = {"id": "react-web", "components": ["dashboard"]}
