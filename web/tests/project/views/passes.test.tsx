@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { Passes, Revoke } from '@/project/views/Council';
+import { Passes, Revoke } from '@/project/views/CouncilPasses';
 import type { TaskRecord } from '@/project/types';
 import { button, cleanup, click, fakeApi, mount, wait } from './harness';
 
