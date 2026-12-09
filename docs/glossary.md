@@ -10,7 +10,7 @@ Les mots qu'OpenGuildKit emploie dans ses commandes, ses questions et ses messag
 Chaque entrée donne le mot tel que la CLI l'écrit, puis sa traduction, puis une phrase dans chaque langue.
 Les entrées suivent l'ordre d'une tâche, de la configuration à la clôture.
 
-[README](../README.md) · [Version française](../README.fr.md) · [Task workflow](workflow.md)
+[README](../README.en.md) · [Version française](../README.md) · [Task workflow](workflow.md)
 
 ## Project setup · Configuration du projet
 

@@ -14,8 +14,8 @@ from pathlib import Path
 from openguildkit.cli import command_parser
 
 REPO = Path(__file__).resolve().parents[1]
-README_EN = REPO / "README.md"
-README_FR = REPO / "README.fr.md"
+README_EN = REPO / "README.en.md"
+README_FR = REPO / "README.md"
 GLOSSARY = REPO / "docs" / "glossary.md"
 
 TERMS = (

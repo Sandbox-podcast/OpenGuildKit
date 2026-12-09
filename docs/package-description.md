@@ -34,7 +34,7 @@ Every change then follows the [task workflow](https://github.com/Sandbox-podcast
 
 ## Documentation
 
-- [README](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/README.md) and [French README](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/README.fr.md)
+- [README](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/README.en.md) and [French README](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/README.md)
 - [Changelog](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/CHANGELOG.md)
 - [Specialist brains](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/brains.md) and [glossary](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/glossary.md)
 - [Security policy](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/SECURITY.md) and [MIT license](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/LICENSE)

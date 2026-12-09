@@ -8,7 +8,7 @@ A team that keeps a record of processing activities can describe the tool's own 
 
 Read in the code of version 0.17.0 and tried on test projects on 22 November 2026 ([what was tried](#what-was-tried)).
 
-[README](../README.md) · [Task workflow](workflow.md) · [Glossary](glossary.md) · [Security policy](../SECURITY.md)
+[README](../README.en.md) · [Task workflow](workflow.md) · [Glossary](glossary.md) · [Security policy](../SECURITY.md)
 
 ## Write initials, not full names
 
