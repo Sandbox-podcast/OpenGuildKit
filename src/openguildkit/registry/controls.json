@@ -29,7 +29,7 @@
         {
           "file": "src/openguildkit/tasks_decide_cli.py",
           "symbol": "run_decide",
-          "line": 93
+          "line": 111
         },
         {
           "file": "src/openguildkit/terminal.py",

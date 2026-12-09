@@ -262,20 +262,25 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### market.py
 
+- `_archived`: OGK-MARKET-037
 - `_competitor`: OGK-MARKET-005
 - `_day`: OGK-MARKET-001, OGK-MARKET-002, OGK-MARKET-003
 - `_list`: OGK-MARKET-004
+- `_observations`: OGK-MARKET-022, OGK-MARKET-023
 - `_one_text_line`: OGK-MARKET-015
 - `_source`: OGK-MARKET-016
 - `_watch`: OGK-MARKET-032
 - `add_competitor`: OGK-MARKET-030
+- `archive_entry`: OGK-MARKET-038, OGK-MARKET-039, OGK-MARKET-040
 - `describe`: OGK-MARKET-029
 - `dossier_path`: OGK-MARKET-014
 - `load_dossier`: OGK-MARKET-008
 - `mark_checked`: OGK-MARKET-034
 - `mark_provided`: OGK-MARKET-009
+- `require_active`: OGK-MARKET-041, OGK-MARKET-042
+- `scope_entry`: OGK-MARKET-043
 - `set_unknown`: OGK-MARKET-031
-- `validate_dossier`: OGK-MARKET-017, OGK-MARKET-018, OGK-MARKET-019, OGK-MARKET-020, OGK-MARKET-021, OGK-MARKET-022, OGK-MARKET-023
+- `validate_dossier`: OGK-MARKET-017, OGK-MARKET-018, OGK-MARKET-019, OGK-MARKET-020, OGK-MARKET-021
 - `validate_watch`: OGK-MARKET-006, OGK-MARKET-007, OGK-MARKET-024, OGK-MARKET-025, OGK-MARKET-026, OGK-MARKET-027, OGK-MARKET-028
 - `watch_source`: OGK-MARKET-033
 
@@ -285,7 +290,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_due`: OGK-MARKET-035
 - `_person_reviews`: OGK-MARKET-012
 - `_require`: OGK-MARKET-010
-- `run`: OGK-MARKET-013, OGK-MARKET-036
+- `run`: OGK-MARKET-013, OGK-MARKET-036, OGK-MARKET-044
 
 ### mcp_mock.py
 
@@ -568,7 +573,7 @@ The register holds the message of each code as the code writes it and the tests 
 ### tasks_cli.py
 
 - `_new`: OGK-TASK-007, OGK-TASK-008
-- `_run`: OGK-TASK-010, OGK-TASK-011, OGK-TASK-012
+- `_run`: OGK-TASK-010, OGK-TASK-011, OGK-TASK-012, OGK-TASK-153
 - `run`: OGK-TASK-009
 
 ### tasks_close_cli.py
@@ -586,6 +591,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### tasks_closing.py
 
+- `abandon_task`: OGK-TASK-150, OGK-TASK-151
 - `complete_task`: OGK-TASK-050, OGK-TASK-051
 - `defer_evidence`: OGK-TASK-126, OGK-TASK-127
 - `record_authorization`: OGK-TASK-055, OGK-TASK-131, OGK-TASK-132
@@ -610,6 +616,7 @@ The register holds the message of each code as the code writes it and the tests 
 ### tasks_decide_cli.py
 
 - `_save_decided`: OGK-TASK-013
+- `run_abandon`: OGK-TASK-152
 - `run_authorize`: OGK-TASK-073
 - `run_decide`: OGK-TASK-063, OGK-TASK-064, OGK-TASK-065, OGK-TASK-066, OGK-TASK-067, OGK-TASK-068, OGK-TASK-069, OGK-TASK-070, OGK-TASK-091
 - `run_decision_payload`: OGK-TASK-072, OGK-TASK-104, OGK-TASK-143

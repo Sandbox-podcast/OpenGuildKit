@@ -553,7 +553,7 @@ class WebApp:
             "project": {"root": str(self.root), "name": self.root.name,
                         "initialized": (self.root / ".openguildkit" / "project.json").is_file()},
             "prefs": read_prefs(self.root),
-            "human_only": ["task decide --approve", "task revoke", "task clear", "task waive",
+            "human_only": ["task decide --approve", "task revoke", "task abandon", "task clear", "task waive",
                            "task authorize --allow", "task verify --cannot-run", "task verify --withdraw",
                            "task complete --by", "alerts accept", "alerts severity",
                            "alerts set or task alerts --set (critical alert dismissed or taken back)",

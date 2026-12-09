@@ -60,6 +60,7 @@ from .tasks_consult_cli import (
     warn_inputs,
 )
 from .tasks_decide_cli import (
+    run_abandon,
     run_alerts,
     run_authorize,
     run_blockers,
@@ -91,6 +92,7 @@ ACTION_HELP = {
     "respond": "Record the boards' answers to each other's objections.",
     "decide": "Record a human decision.",
     "revoke": "Withdraw an approval: the task goes back to changes requested (the person, at a terminal).",
+    "abandon": "End a task that holds no approval: its record stays, out of task list (the person, at a terminal).",
     "handoff": "Print the approved implementation handoff, or the decision record of a decision task.",
     "decision-payload": "Print the exact decision an approver signs in a project that requires signed approvals.",
     "show": "Print a summary of the task; --full or --json for the whole record.",
@@ -128,7 +130,7 @@ def add_parser(commands) -> None:
                      help="With --lane light: the folders or files the task may change, inside the profile's "
                           "light_paths. Write the brief first.")
     listing = actions.add_parser("list", help="List the project's tasks with their status and next open point.")
-    listing.add_argument("--status", choices=list(STATUSES), help="Only tasks in this status.")
+    listing.add_argument("--status", choices=list(STATUSES), help="Only tasks in this status; it lists abandoned ones.")
     listing.add_argument("--owner", help="Only tasks whose current decision this person took: the approval, the "
                                          "change request or the withdrawal of an approval.")
     listing.add_argument("--since", help="Created on or after YYYY-MM-DD.")
@@ -328,9 +330,9 @@ def _decide_options(command) -> None:
                                                              "UTC as YYYY-MM-DDTHH:MM:SSZ.")
 
 
-def _revoke_options(command) -> None:
+def _person_options(command, reason: str = "Why the approval is withdrawn.") -> None:
     add_by(command, required=True)
-    command.add_argument("--reason", required=True, help="Why the approval is withdrawn.")
+    command.add_argument("--reason", required=True, help=reason)
 
 
 def _payload_options(command) -> None:
@@ -366,8 +368,8 @@ ACTION_OPTIONS = {
     "progress": (_json_option("Print the progress as JSON."),),
     "authorize": (_authorize_options,),
     "decide": (_decide_options, _json_option("Print the decision recorded as JSON.")),
-    "revoke": (_revoke_options,),
-    "decision-payload": (_payload_options,),
+    "revoke": (_person_options,), "decision-payload": (_payload_options,),
+    "abandon": (lambda command: _person_options(command, "Why the task is abandoned; it stays in its record."),),
 }
 
 
@@ -445,11 +447,13 @@ HANDLERS = {
     "deliberate": run_deliberate, "respond": run_respond, "challenge": run_challenge, "route": run_route,
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
-    "handoff": run_handoff,
-    "diff-review": run_diff_review,
+    "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")
+# What an abandoned task still answers: the readers, and export, which writes the withdrawal of an earlier approval.
+ABANDONED_READS = ("show", "questions", "route", "brief", "template", "progress", "challenge", "deliberate", "blockers",
+                   "checks", "runs", "handoff", "export", "decision-payload")
 
 
 def run(command: Command) -> int | None:
@@ -465,14 +469,8 @@ def run(command: Command) -> int | None:
 
 def _run(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> int | None:
     action = args.action
-    if action == "new":
-        _new(args, root, state, profile, catalog)
-        return None
-    if action == "list":
-        run_list(args, root, state, profile, catalog)
-        return None
-    if action == "retro":
-        run_retro(args, root, state, profile, catalog)
+    if action in ("new", "list", "retro"):  # They come before a task is read.
+        {"new": _new, "list": run_list, "retro": run_retro}[action](args, root, state, profile, catalog)
         return None
     record = state / DECISIONS_DIR / f"{args.id}.json"
     if not task_path(state, args.id).is_file() and record.is_file():
@@ -487,6 +485,8 @@ def _run(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> i
                                        f"read it with openguildkit task show {args.id} or openguildkit task list "
                                        "--decisions.")
     task = read_task(state, args.id)
+    if task["status"] == "abandoned" and action not in ABANDONED_READS:
+        raise OgkError("OGK-TASK-153", state_refusal(task, f"task {action} changes the task."))
     if action in READ_APPROVAL:
         # One answer for every reader: an error stops the action; a note (a completed task's history) is shown.
         problem = approval_problem(task, profile, catalog, root)

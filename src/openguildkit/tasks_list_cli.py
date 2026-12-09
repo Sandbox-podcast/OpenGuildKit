@@ -166,8 +166,10 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
             _print_decision_rows(rows)
         return
     read: dict = {}
+    # An abandoned task leaves the list, as a closed record of what was not done: --status abandoned lists it (#618).
+    skip = (*(DONE_STATUSES if args.ready else ()), *(() if args.status else ("abandoned",)))
     rows = list_tasks(state, args.status, args.owner, args.since, args.until, profile=profile, catalog=catalog,
-                      root=root, read=read, skip=DONE_STATUSES if args.ready else (), indexed=True)
+                      root=root, read=read, skip=skip, indexed=True)
     if args.ready:
         rows = [row for row in rows if row["status"] not in (*DONE_STATUSES, "unreadable") and not row.get("waiting_for")]
     # A task listed from the line the index keeps is not in read: that line holds only while the exported record of

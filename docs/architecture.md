@@ -158,10 +158,10 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |
 | `tasks_cli.py` | The `task` command: its parser, `task new`, and the table that runs each action, with a refusal that names the command to run next. |
 | `tasks_close_cli.py` | The task actions after the approval: checks, verify, result, complete, runs, export, handoff, diff-review, and the declarations that a check cannot run. |
-| `tasks_closing.py` | Deciding and closing a task: the decision and its withdrawal, authorizations of external actions, the result, evidence handed to a follow-up task, and the points left open. |
+| `tasks_closing.py` | Deciding and closing a task: the decision and its withdrawal, the abandonment of a task, authorizations of external actions, the result, evidence handed to a follow-up task, and the points left open. |
 | `tasks_command.py` | The one argument of every task action that acts on a task: the command line, the project, its profile and catalog, and the task record. |
 | `tasks_consult_cli.py` | The task actions from the questions to the boards' review: questions, route, consult, brief, template, pass, submit, progress, review, deliberate, respond, challenge. |
-| `tasks_decide_cli.py` | The task actions a person decides at a terminal: decide, revoke, decision-payload, authorize, blockers, clear, waive, alerts. |
+| `tasks_decide_cli.py` | The task actions a person decides at a terminal: decide, revoke, abandon, decision-payload, authorize, blockers, clear, waive, alerts. |
 | `tasks_list_cli.py` | The task actions that read the tasks: list, show and retro, with a teammate's exported records and what the team does not share. |
 | `tasks_record.py` | The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a brief, and the time stamp records carry. |
 | `tasks_review.py` | The consultation and the boards' review of a task: the rounds kept on a new consultation, the sequential passes, and the text a person reads before deciding. |
