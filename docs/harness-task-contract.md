@@ -1,0 +1,42 @@
+# Task contracts for the harness
+
+For maintainers designing the next task workflow. This proposal depends on the team onboarding model and the phased harness roadmap. It defines what each surface reads, where the guard makes its decision and what the first end-to-end fixtures must prove.
+
+## Task intent and obligations
+
+[Issue #623](https://github.com/Sandbox-podcast/OpenGuildKit/issues/623) proposes a versioned task contract with a goal, rationale, stable acceptance criterion IDs, proposed action scope and references to onboarding decisions. Keep task intent, resolved policy and execution evidence as separate records. A task author can propose the first record. The harness resolves the second from the trusted profile and catalog. The third accumulates as work proceeds.
+
+Resolve each obligation to its ID, trigger, reason, prerequisites and satisfying evidence. Use the same projection in CLI JSON, the web interface and the agent skill. An unknown fact only blocks a step that needs it. For example, an unanswered client-data question can block approval of a customer export while leaving read-only inspection available. A routine change under an existing policy can go directly to its applicable checks. Both paths go through the same completion check.
+
+Use the current task reader and profile fingerprint as migration boundaries. Read existing tasks with the existing lifecycle and preserve old decision payloads byte for byte. Preview obligations for a new contract before adoption. When a profile or intent change alters the approved scope or required controls, show which decision needs renewal. Preserve compatible evidence whose inputs still match.
+
+## One audit per feature
+
+[Issue #624](https://github.com/Sandbox-podcast/OpenGuildKit/issues/624) uses review angles within a single audit. The policy supplies required angles and human approvals. The agent can add relevant skills in the same session and must record what it used. An audit records each finding, its angle, evidence IDs and unresolved objections. One evidence ID can support findings from multiple angles. An absent required angle remains visible and blocks completion under an enforcing policy.
+
+Project setup should preview the mapping from historical boards to angles and report every role-based approval that must still be obtained. Existing review records remain readable in their original form. The CLI and web read the same audit projection. Verify it on an agent host without delegation using an authentication change with security and QA angles, and a simple change with one angle.
+
+## Approved scope for sensitive work
+
+[Issue #625](https://github.com/Sandbox-podcast/OpenGuildKit/issues/625) extends the short-lane scope check to sensitive tasks with an opt-in policy. Resolve component names to project-relative paths and list explicitly approved generated outputs before approval. Canonicalize the scope and bind it and the policy fingerprint to a new version of [the decision payload](../src/openguildkit/decisions.py). Display the resolved scope at the person's approval entry point. An old payload remains verifiable under its own version. If the current policy requires explicit scope, ask for a new scoped approval before applying that policy to the task.
+
+Use one path classifier for [the local guard](../src/openguildkit/guard.py) and [CI](../src/openguildkit/guard_ci.py). CI evaluates against trusted policy and the scope sealed at approval. Treat a rename as a removal and an addition, and evaluate both paths. Additions and generated files follow the same resolution rules. A host without a local edit hook relies on CI for enforcement. Test a monorepo component, an approved generated file, a rename out of scope, and an older signed approval.
+
+## Verification and resumption
+
+[Issue #626](https://github.com/Sandbox-podcast/OpenGuildKit/issues/626) links criteria to `task verify` and `task result`. A proof entry identifies the criterion, check, delivered revision, relevant profile and check fingerprints, and the result. For a required human check, identify the proof and decision needed. Keep failed, inaccessible and waiting-for-human states distinct. An excerpt from a failure should identify the relevant criterion and control. Keep raw logs separate from the shared record.
+
+Reuse a proof only while its required inputs match. A new revision or a changed check invalidates the dependent proof. A bounded retry budget for automatic checks comes from policy. Human approvals remain explicit. Use the customer export at `examples/request-status` to verify allowed and denied access with synthetic data, and verify that completion refuses a missing or stale required proof.
+
+## Budget visibility
+
+[Issue #627](https://github.com/Sandbox-podcast/OpenGuildKit/issues/627) extends `task progress` with elapsed time and optional host observations. Keep the start time with the task and attach a source to each observation. Expose a deadline only when supplied by the host or pilot, and calculate remaining time from it. Expose token usage and the limit only when supported by the host. An unavailable value is distinct from zero or unlimited.
+
+Keep budget exhaustion distinct from human wait, early stop and tool failure. Save the verified result and what remains at a configured stop. Use the same observation contract on resume. Test a short task, a long task with a supplied deadline and an approval wait, plus a host that reports neither deadline nor tokens.
+
+## Delivery order
+
+1. Agree the onboarding projection and the boundary between task intent and trust policy.
+2. Add backward-compatible contract and migration fixtures, then the routine and sensitive CLI journeys.
+3. Integrate the audit and signed scope into those journeys, and feed the same projections to the web and skill.
+4. Bind final proof to the delivered revision and replay the reference task. Add budget reporting when host observations are available.
