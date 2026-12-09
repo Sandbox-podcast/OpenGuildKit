@@ -189,7 +189,7 @@ def _steps(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> 
 _ORDER = [f"q:{key}" for ids in CHAPTERS.values() for key in ids]
 
 
-def _rank(key: str | None) -> float | None:
+def _step_rank(key: str | None) -> float | None:
     """Where a step key stands in the full questionnaire, whether or not the draft still shows it: express, a
     question that no longer applies and a regulation no longer proposed keep their place."""
     if key == "review":
@@ -207,10 +207,10 @@ def next_onboarding_step(draft: dict, questions: list[dict], plan: dict, catalog
         if step["key"] == cursor:
             return steps[min(index + (after is not None), len(steps) - 1)]
     # The saved step is no longer shown: resume at the first step shown at or after its place, never back at the start.
-    rank = _rank(cursor)
+    rank = _step_rank(cursor)
     if rank is None:
         return steps[0]
-    return next((step for step in steps if (_rank(step["key"]) or 0.0) >= rank), steps[-1])
+    return next((step for step in steps if (_step_rank(step["key"]) or 0.0) >= rank), steps[-1])
 
 
 def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catalog: Catalog) -> dict:
