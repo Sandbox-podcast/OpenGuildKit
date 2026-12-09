@@ -366,24 +366,30 @@ const reasonsText = (reasons?: string[]) => (reasons ?? []).map(reasonText).join
 
 /** The patterns: those `recommend` preselects, checked, and the other methods of the chosen roles, as suggestions. */
 export function PatternsField({
+  q,
   recommendation,
   norms,
+  selected,
   edits,
   onEdits,
 }: {
+  q: SetupQuestion;
   recommendation: Recommendation | undefined;
   norms: CatalogNorm[];
+  selected: string[];
   edits: PatternEdits;
   onEdits: (edits: PatternEdits) => void;
 }) {
   if (!recommendation) return <p className="muted">Calcul des modèles proposés…</p>;
   const isNorm = (id: string) => norms.some((n) => n.id === id);
   const matched = recommendation.matched.filter((m) => !isNorm(m.id));
-  const suggested = recommendation.suggested.filter((m) => !isNorm(m.id));
-  const kept = keptPatterns(
-    matched.map((m) => m.id),
-    edits,
-  );
+  const suggestions = recommendation.suggested.filter((m) => !isNorm(m.id));
+  const listed = new Set([...matched, ...suggestions].map((pattern) => pattern.id));
+  const inherited = (q.choices ?? [])
+    .filter(({ id }) => selected.includes(id) && !listed.has(id) && !isNorm(id))
+    .map(({ id, label }) => ({ id, title: label }));
+  const suggested = [...suggestions, ...inherited];
+  const kept = keptPatterns(selected, edits);
   const option = (p: Recommended): CardOption => ({
     id: p.id,
     title: p.title,
@@ -396,27 +402,21 @@ export function PatternsField({
       </>
     ),
   });
-  const set = (list: Recommended[], preselected: boolean) => (ids: string[]) => {
+  const set = (list: Recommended[]) => (ids: string[]) => {
     let next = edits;
-    for (const p of list) next = togglePattern(next, p.id, preselected, ids.includes(p.id));
+    for (const p of list) next = togglePattern(next, p.id, selected.includes(p.id), ids.includes(p.id));
     onEdits(next);
   };
   return (
     <div className="stack">
       <h3 className="onb-group">Présélectionnés pour ton projet ({matched.length})</h3>
       {matched.length ? (
-        <ToggleCards
-          legend="Présélectionnés"
-          name="patterns-matched"
-          options={matched.map(option)}
-          value={kept}
-          onChange={set(matched, true)}
-        />
+        <ToggleCards legend="Présélectionnés" name="patterns-matched" options={matched.map(option)} value={kept} onChange={set(matched)} />
       ) : (
         <p className="small muted">Aucun modèle présélectionné : ajoute ceux que l’équipe pratique.</p>
       )}
       {suggested.length > 0 && (
-        <details className="onb-more" open={edits.added.length > 0}>
+        <details className="onb-more" open={edits.added.length > 0 || inherited.length > 0}>
           <summary>
             Autres méthodes de tes métiers ({suggested.length}) <span className="tiny muted">à ajouter si l’équipe les pratique</span>
           </summary>
@@ -425,7 +425,7 @@ export function PatternsField({
             name="patterns-suggested"
             options={suggested.map(option)}
             value={kept}
-            onChange={set(suggested, false)}
+            onChange={set(suggested)}
           />
         </details>
       )}

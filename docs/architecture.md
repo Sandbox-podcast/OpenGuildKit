@@ -106,6 +106,8 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `market_cli.py` | The `market` command: create, fill, check and watch market dossiers. |
 | `mcp_mock.py` | Stand-in MCP servers over stdio for demos and tests: synthetic answers, no network, no credentials. |
 | `mcp_protocol.py` | Shared stdio transport, handshake and tool dispatch for local MCP servers. |
+| `onboarding_cli.py` | Runs the shared project onboarding from an agent or the local web interface. |
+| `onboarding_draft.py` | Keeps one setup draft per project and resolves the next question for a browser or an agent. |
 | `org_catalog.py` | Reads an organization catalog at the commit the catalog lock pins, from a local Git copy and without network; fingerprints the files read and lists the project records that replace one of its records. Off unless a person pins one. |
 | `org_catalog_cli.py` | The `org-catalog` commands: show, set (what a commit brings, then the pin a person makes at a terminal), accept a local replacement, off. |
 | `org_policy.py` | Reads the organization policy (`policy.json` of the organization catalog) at the pinned commit, or at the commit `guard --ci --org-policy` is given, and lists where a profile is under its minimum or frozen. |

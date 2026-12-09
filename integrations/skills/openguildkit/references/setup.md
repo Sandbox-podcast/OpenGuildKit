@@ -1,37 +1,24 @@
-# Setup
+# Onboard a project
 
-Read this file when the project has no `.openguildkit/project.json`, and when the user asks to change the profile after setup.
+Use the same project folder for each turn. The browser and the agent share the draft kept in `.openguildkit/work/`. You can close the conversation and continue in a new one, or switch between the agent and the guided page. The draft stays outside Git.
 
-## Guide the person
+## Ask and record
 
-Setup is the person's first contact with OpenGuildKit: lead it as a guided onboarding, chapter by chapter, not as a form.
+1. Run `openguildkit onboarding --json`. Read `draft.revision`, `next` and `existing`. If a draft is already started, show where it stopped and continue there. If `draft.deployment` is set, resume at the step it names. Use `python -m openguildkit` if the command is off the PATH.
+2. On a new draft, let the person choose the complete or the express path. Set express with `openguildkit onboarding --answer express --value true --revision REV --json`. The same questions apply in an agent and in the web page. The express path keeps documented defaults for optional choices. Offer `openguildkit init --web` when the person wants to switch surfaces.
+3. For each `next.question`, ask in the person's language. Explain its help, the detected value and what accepting the default means. Ask before recording a consequential answer. To record a response, run `openguildkit onboarding --answer FIELD --value VALUE --revision REV --json` using the revision from the last response. Use JSON for a list or object, and the choice ID for a select. Use `--questions --json` for the whole questionnaire when the person needs to see other options.
+4. For a `next.norm`, show why it applies. Record yes with `--answer norm:ID --value yes`. To decline it, pass `{"answer":"no","by":"INITIALS","reason":"WHY"}` as the value, using the person's decision. Use the same answer command to correct an earlier field. If the revision changed, read the current draft and reconcile the person's answer with it.
+5. The person can bring a team profile produced by `openguildkit profile export`. Run `openguildkit onboarding --import PATH --revision REV --json` in the destination and show the inherited choices. Review those choices and settle any new questions for this repository.
 
-- Open with three short lines: setup chooses the rules the agents follow, the boards that review each change and the guard that holds the agent; it goes chapter by chapter; nothing is written before they confirm the plan.
-- Offer the guided page as an alternative: `openguildkit init --web` asks the same questions in their browser, one per screen, and connects the agent afterwards. If they choose it, give them the command and stop.
-- Offer two paths. The complete path asks every question below. The short path asks only what has no safe default (the name, the sector, personal data, each proposed norm, the agent host) and leaves every other question out of the answers file, so that its documented default applies; say so.
-- Open each chapter with its title and one sentence on what it decides. Ask one question at a time, in the user's language, with why it is asked (the question's one-line `help`, rephrased) and what the default keeps. Close each chapter with its answers in two or three lines and the rule count of `openguildkit recommend --answers FILE --json` (`rule_count`).
-- Never answer a question for the user: when they do not answer, leave the question out of the answers file so that its documented default applies, and tell them which default that is. When they say they do not know, record `"unsure"`: `init` applies what the question's `unsure` field says and prints it. Use your multiple-choice tool when it can show the choices as printed, or use a numbered list in the conversation.
+## Review and connect
 
-Ask the questions of `openguildkit init --questions` in the order it prints them. Save the answers in a temporary JSON file outside the repository as you go.
+When the person reaches the review, run `openguildkit onboarding --preview --json`. Show the choices, rules, conflicts, files and host coverage the plan reports. Resolve conflicts with the person and record their choices in `resolutions`. Run the preview again after an edit. Ask the person to approve this plan before passing its `confirm` value to `openguildkit onboarding --apply PLAN --json`. The approval is for these configuration files, separate from deciding a work task.
 
-## Chapters
+Run `openguildkit onboarding --connect --json` to install the skill and the applicable host settings. Read the controls and any missing settings back to the person. Run `openguildkit onboarding --verify --json` and show the project check result. If it fails, explain the reported cause and continue from that step after correcting it. The draft records the progress even if the session ends.
 
-1. **The project.** Ask `name`, `sector` (say which laws the sector proposes: each norm of the questionnaire names its sectors in its `when`), then the stack: in a new repository ask `stack`; in an existing one, the `components` question carries the components that `openguildkit detect` found: show each one with its path and stack and ask the user to confirm or correct the technologies and versions.
-2. **The team.** Ask `roles`: each role brings its core method as a pattern, and its other methods are suggested in chapter 4.
-3. **Data and the law.** Ask `personal_data`, and when it is yes, `people_decisions`. Run `openguildkit recommend --answers FILE --json`. For each item of the `norms` question whose `when` the project meets (its sector, personal data, decisions about people, or a technology of its stack), ask the item's prompt on its own, with the reason in `matched` and the item's `help` and `sources`, and record `"yes"`, or for a no the name of the person who decides and why: `{"norms": {"ID": {"answer": "no", "by": "NAME", "reason": "WHY"}}}`. A norm left unanswered stops `init`. A no is recorded in `declined`, with who, when and why, and not proposed again. `--by` takes initials or a team handle: it is committed with the profile.
-4. **The rules.** Show the other preselected patterns in `matched` with their `reasons` and `rules` (the rules of the pattern's own packs) and ask the user to keep or remove each one, then which patterns in `suggested` the team also uses: those are the other methods of the chosen roles, each with a one-line reason. For details, run `openguildkit patterns --id ID`. Leave `patterns` out to keep the preselection; otherwise record the full list. An empty list selects none (the norms answered yes still apply). Then ask `packs`: the packs listed are added to the recommended baseline, language and pattern packs. Only when the user wants to replace those, set `"replace_default_packs": true`.
-5. **The board.** Ask `boards`: an empty list lets every board advise, including boards added later.
-6. **The tools.** Ask `tools`: the tools the company works with, in the team's own words. Show the tools the question lists under `detected` (signs in the repository) as the default; names the registry does not know are kept.
-7. **The agent.** Ask `host` (`claude-code`, `codex`, `gemini-cli` or `other`), then `guard`: read the three choices to the user as printed, each says what the agent can and cannot do when it edits a file without an approved task. The default is `observe`. When the user picks `enforce`, tell them that without signed approvals an agent that writes files could forge an approval. Then ask `research`.
-8. **The team's habits.** Ask `conventions`, one house rule per line, then `checks`: show each command under `proposed` in the `checks` question with its evidence and record only those the user keeps. Say that `task verify` runs each one and a task cannot be done while one fails, so a check that needs the network or a service stays in CI.
-9. **The seal.** Run `openguildkit preview --answers FILE`. Show the user their answers chapter by chapter, then the patterns with their reason and rule count, what each regulation asks of a task, the total and any warning, the packs with their origin and scope, and any conflict; the user confirms this list before `init`. Above 80 rules, offer to go back to chapter 4. For each conflict, ask which packs to keep and why, and record it in `resolutions`. Then run `openguildkit init --answers FILE`, and show the user its output: the guard line, any components it left aside, and the next steps.
+## Reference check from the installed skill
 
-## Launch
-
-1. Run the next steps `init` printed, if any: `openguildkit host apply` then `openguildkit host check`, and read each control to the user with its status (enforced, partial, missing, by instruction, by a person). When the board control is missing because openguildkit is not on the PATH, tell the user to install it with pipx or uv, as the control says, and run `openguildkit host check` again. Run `openguildkit tools plan ...` and show its plan; apply it only once the user agrees.
-2. Run `openguildkit check` and show what it finds.
-3. Show that `.openguildkit/project.json`, `.openguildkit/catalog.lock.json`, `AGENTS.md` and the host files `host apply` wrote should be committed, alongside the selected patterns and the applied packs in `AGENTS.md`.
-4. Explain the four steps of a task in one line each: scope (you and the user), consult the boards (you), decide (the user, at their terminal), deliver (you, then the user closes). Ask what they want to change first, and start the Task mode with their words as the brief.
+When the person asks to verify the installed skill, use this reference and run `openguildkit onboarding --probe --json` in the current repository. If the skill was installed during the current session, the host may need a new session to discover it. The reference check records the installed skill and the project check result. Show the final phase, host and profile fingerprint. Offer to take the person's first request once the probe passes.
 
 ## Change the profile after setup
 

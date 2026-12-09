@@ -1,7 +1,6 @@
 /**
  * The guided setup of a project without a profile (#559): a welcome, then the questions of `init --questions` one per
- * screen, chapter by chapter, with why each is asked, a panel of what the answers bring, and the seal that runs
- * `init --answers`. The draft stays in this browser until the seal, so a reload resumes where the person was.
+ * screen, chapter by chapter, with why each is asked, and a preview. The CLI keeps the draft for the web and agents.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Brand } from '@/shared/Brand';
@@ -10,7 +9,7 @@ import { Icon } from '@/shared/pixel/icons';
 import { toast } from '@/shared/ui/toast';
 import { currentSession, run, terminalCommand, type ApiError } from '../api';
 import { NORM_FR } from '../labels';
-import { CommandLine, En, Q, useDebounced, useKept, useRemembered } from '../parts';
+import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered } from '../parts';
 import { useCli, useQuery } from '../query';
 import type { NormDraft } from '../setup';
 import { stepCopy, stepTitle } from './copy';
@@ -41,13 +40,16 @@ import {
   firstBlocked,
   keptPatterns,
   loadDraft,
+  patternIds,
   saveDraft,
   type Answers,
   type CatalogNorm,
+  type Draft,
   type PatternEdits,
   type SetupQuestion,
   type Step,
 } from './journey';
+import { useDraftWriter, type SetupState } from './draft';
 import { ChapterIntro, LivePanel, NormStep, roomImage } from './panels';
 import { Review } from './Review';
 import './onboarding.css';
@@ -60,17 +62,59 @@ const settledNorms = (norms: Record<string, NormDraft>) =>
 const SHAPING = new Set(['sector', 'stack', 'components', 'roles', 'personal_data', 'people_decisions']);
 
 export function Onboarding() {
-  const questions = useCli<SetupQuestion[]>(['init', '--questions']);
+  const questions = useCli<SetupState>(['onboarding', '--questions', '--json']);
   return (
     <Q q={questions} label="Lecture du questionnaire d’installation">
-      {(list) => <Journey questions={list} />}
+      {(state) =>
+        state.draft.deployment?.phase === 'applying' ? (
+          <ResumeInstall approval={state.draft.deployment.approval} />
+        ) : (
+          state.questions && <Journey key={state.draft.revision} state={state} questions={state.questions} />
+        )
+      }
     </Q>
   );
 }
 
-function Journey({ questions }: { questions: SetupQuestion[] }) {
+async function applySetup(approval: string) {
+  await run(['onboarding', '--apply', approval, '--json']);
+  saveDraft(currentSession()?.project.root ?? '', null);
+  toast({ tone: 'success', title: 'La guilde est installée', text: 'Branchons maintenant ton agent.' });
+  window.location.hash = '#/accueil';
+  window.location.reload();
+}
+
+function ResumeInstall({ approval }: { approval: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const resume = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await applySetup(approval);
+    } catch (problem) {
+      setError(problem as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="onb onb-welcome">
+      <main className="onb-welcome-card stack" id="main">
+        <h1 className="onb-welcome-title">Reprendre l’installation</h1>
+        <p>Ton plan a déjà été approuvé. Reprends son installation avant de brancher ton agent.</p>
+        <ErrorNotice error={error} title="L’installation reste interrompue" />
+        <Button variant="primary" busy={busy} onClick={() => void resume()}>
+          Reprendre l’installation
+        </Button>
+      </main>
+    </div>
+  );
+}
+
+function Journey({ state, questions }: { state: SetupState; questions: SetupQuestion[] }) {
   const root = currentSession()?.project.root ?? '';
-  const [saved, setSaved] = useState(() => loadDraft(root));
+  const [saved, setSaved] = useState<Draft | null>(() => (state.draft.revision ? state.draft : loadDraft(root)));
   const [own, setOwn] = useState<Answers>(saved?.answers ?? {});
   const [norms, setNorms] = useState<Record<string, NormDraft>>(saved?.norms ?? {});
   const [edits, setEdits] = useState<PatternEdits>(saved?.edits ?? NO_EDITS);
@@ -79,6 +123,10 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [persisting, setPersisting] = useState(false);
+  const saveAttempt = useRef(0);
+  const { persist, revision } = useDraftWriter(state.draft);
   const [decider] = useRemembered('decider');
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -108,13 +156,18 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
     () => (recommendation?.matched ?? []).filter((m) => !isNorm(m.id)).map((m) => m.id),
     [recommendation, isNorm],
   );
+  const patternBase = patternIds(own.patterns, preselected);
 
   const steps = useMemo(() => buildSteps(questions, proposed, answers, express), [questions, proposed, answers, express]);
   const found = stepKey === null ? -1 : steps.findIndex((s) => s.key === stepKey);
   const index = stepKey === null ? -1 : found >= 0 ? found : Math.min(lastIndex.current, steps.length - 1);
   if (index >= 0) lastIndex.current = index;
   const step = index >= 0 ? steps[index] : undefined;
-  const file = JSON.stringify(answersFile(own, norms, edits, preselected));
+  const draft = useMemo(
+    () => ({ answers: own, norms, edits, express, step: stepKey ?? saved?.step ?? null }),
+    [own, norms, edits, express, stepKey, saved],
+  );
+  const file = JSON.stringify(draft);
   // The live count is the plan's own: preview with the norms still without an answer counted as accepted, the
   // protective answer, so that each decision, each pattern removed and each answer moves it at once.
   const counted = useMemo(
@@ -139,9 +192,27 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
   const ruleCount = useKept(live.data ?? recommendation?.rule_count ?? undefined);
   const unanswered = proposed.filter((id) => !settledNorms(norms)[id]).length;
 
+  const save = useCallback(
+    async (value: Draft) => {
+      const attempt = ++saveAttempt.current;
+      setPersisting(true);
+      try {
+        await persist(value);
+        if (attempt === saveAttempt.current) setDraftError(null);
+      } catch (error) {
+        if (attempt === saveAttempt.current) setDraftError(error instanceof Error ? error.message : String(error));
+        throw error;
+      } finally {
+        if (attempt === saveAttempt.current) setPersisting(false);
+      }
+    },
+    [persist],
+  );
+  const prepare = useCallback(() => save(draft), [draft, save]);
   useEffect(() => {
-    saveDraft(root, { answers: own, norms, edits, express, step: stepKey });
-  }, [root, own, norms, edits, express, stepKey]);
+    const timer = window.setTimeout(() => void save(draft).catch(() => undefined), 150);
+    return () => window.clearTimeout(timer);
+  }, [draft, save]);
 
   // A new step takes the focus to its title, so a screen reader announces it and Tab starts from it.
   useEffect(() => {
@@ -167,9 +238,10 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const go = (key: string | null) => {
+  const go = (key: string | null, update: Partial<Draft> = {}) => {
     setProblem(null);
     setStepKey(key);
+    void save({ ...draft, step: key, ...update }).catch(() => undefined);
   };
   const set = (id: string, value: unknown) => {
     setOwn((a) => {
@@ -190,19 +262,16 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
   };
   const back = () => go(index > 0 ? steps[index - 1]!.key : null);
   const dontKnow = (q: SetupQuestion) => {
-    set(q.id, q.id === 'personal_data' ? 'unsure' : q.default === null ? undefined : q.default);
+    const value = q.id === 'personal_data' ? 'unsure' : q.default === null ? undefined : q.default;
+    set(q.id, value);
     const following = steps[index + 1];
-    if (following) go(following.key);
+    if (following) go(following.key, { answers: { ...own, [q.id]: value } });
   };
-  const install = async () => {
+  const install = async (confirmation: string) => {
     setBusy(true);
     setError(null);
     try {
-      await run(['init', '--answers', '@upload:profile.json'], { 'profile.json': file });
-      saveDraft(root, null);
-      toast({ tone: 'success', title: 'La guilde est installée', text: 'Branchons maintenant ton agent.' });
-      window.location.hash = '#/accueil';
-      window.location.reload();
+      await applySetup(confirmation);
     } catch (err) {
       setError(err as ApiError);
     } finally {
@@ -210,13 +279,25 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
     }
   };
 
+  const importProfile = async (profile: File) => {
+    try {
+      await save(draft);
+      const name = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(profile.name) ? profile.name : 'team-profile.json';
+      const args = ['onboarding', '--import', `@upload:${name}`, '--revision', String(revision.current), '--json'];
+      const { json } = await run<SetupState>(args, { [name]: await profile.text() });
+      if (json) window.location.reload();
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   if (!step)
     return (
       <Welcome
-        resume={saved?.step ? steps.find((s) => s.key === saved.step) : undefined}
+        resume={saved?.step ? (steps.find((s) => s.key === saved.step) ?? steps.find((s) => s.key === state.next?.key)) : undefined}
         onStart={(short) => {
           setExpress(short);
-          go(buildSteps(questions, proposed, answers, short)[0]!.key);
+          go(buildSteps(questions, proposed, answers, short)[0]!.key, { express: short });
         }}
         onResume={(key) => go(key)}
         onRestart={() => {
@@ -224,7 +305,14 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
           setOwn({});
           setNorms({});
           setEdits(NO_EDITS);
+          setExpress(false);
+          saveDraft(root, null);
+          void save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, step: null }).catch(() => undefined);
         }}
+        existing={state.existing ?? []}
+        source={state.draft.source?.name}
+        failure={draftError}
+        onImport={(profile) => void importProfile(profile)}
       />
     );
 
@@ -304,6 +392,7 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
                 onChange={(v) => set(q.id, v)}
                 recommendation={recommendation}
                 catalogNorms={catalogNorms}
+                patternBase={patternBase}
                 edits={edits}
                 onEdits={setEdits}
               />
@@ -314,16 +403,17 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
                 answers={answers}
                 norms={norms}
                 file={file}
+                prepare={prepare}
                 blocked={blocked >= 0 ? steps[blocked]! : null}
                 summaries={{
                   patterns: !recommendation
                     ? 'la présélection'
-                    : `${keptPatterns(preselected, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
+                    : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
                   components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
                 }}
                 onGo={go}
                 onAnswer={set}
-                onInstall={() => void install()}
+                onInstall={(confirmation) => void install(confirmation)}
                 busy={busy}
                 error={error}
               />
@@ -333,6 +423,21 @@ function Journey({ questions }: { questions: SetupQuestion[] }) {
                 <Icon name="warn" size={14} /> {problem}
               </p>
             )}
+            {draftError && (
+              <p className="onb-problem" role="alert">
+                Impossible d’enregistrer le brouillon. {draftError}{' '}
+                <button type="button" className="linklike" onClick={() => window.location.reload()}>
+                  Relire le brouillon du projet
+                </button>
+              </p>
+            )}
+            <p className="onb-keys tiny muted" role="status">
+              {persisting
+                ? 'Enregistrement du brouillon…'
+                : draftError
+                  ? 'Brouillon à synchroniser.'
+                  : 'Brouillon enregistré dans le projet.'}
+            </p>
             {step.kind !== 'review' && (
               <div className="onb-nav">
                 <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
@@ -384,6 +489,7 @@ function Field({
   onChange,
   recommendation,
   catalogNorms,
+  patternBase,
   edits,
   onEdits,
 }: {
@@ -392,6 +498,7 @@ function Field({
   onChange: (value: unknown) => void;
   recommendation: Recommendation | undefined;
   catalogNorms: CatalogNorm[];
+  patternBase: string[];
   edits: PatternEdits;
   onEdits: (edits: PatternEdits) => void;
 }) {
@@ -420,7 +527,9 @@ function Field({
     case 'checks':
       return <ChecksField {...props} />;
     case 'patterns':
-      return <PatternsField recommendation={recommendation} norms={catalogNorms} edits={edits} onEdits={onEdits} />;
+      return (
+        <PatternsField q={q} recommendation={recommendation} norms={catalogNorms} selected={patternBase} edits={edits} onEdits={onEdits} />
+      );
     case 'packs':
       return <PacksField {...props} included={recommendation?.recommended_packs ?? []} />;
     case 'boards':
@@ -536,11 +645,19 @@ function Welcome({
   onStart,
   onResume,
   onRestart,
+  existing,
+  source,
+  failure,
+  onImport,
 }: {
   resume: Step | undefined;
   onStart: (express: boolean) => void;
   onResume: (key: string) => void;
   onRestart: () => void;
+  existing: string[];
+  source?: string;
+  failure: string | null;
+  onImport: (file: File) => void;
 }) {
   const name = currentSession()?.project.name;
   return (
@@ -550,8 +667,8 @@ function Welcome({
         <Brand size="hero" />
         <h1 className="onb-welcome-title">Bienvenue dans la guilde</h1>
         <p className="onb-welcome-lead">
-          Tu vas installer le harnais de <strong>{name}</strong> : les règles que suivent tes agents, les cerveaux qui relisent chaque
-          changement avant toi, et le garde-fou qui les fait respecter.
+          Tu vas installer le harnais de <strong>{name}</strong>. Choisis les règles, les outils et les vérifications dont ton équipe a
+          besoin.
         </p>
         <ol className="onb-welcome-steps">
           <li>
@@ -564,8 +681,8 @@ function Welcome({
           <li>
             <Icon name="scroll" size={18} />
             <span>
-              <strong>Tu relis le plan</strong> : chaque règle, chaque loi et d’où elle vient. Rien n’est écrit dans ton dépôt avant le
-              sceau.
+              <strong>Tu relis le plan.</strong> Tu vois d’où viennent les règles et quels fichiers de configuration seront modifiés après
+              ton accord.
             </span>
           </li>
           <li>
@@ -575,6 +692,21 @@ function Welcome({
             </span>
           </li>
         </ol>
+        {existing.length > 0 && (
+          <p className="small">
+            Réglages et consignes détectés dans ce dépôt : <code>{existing.join(', ')}</code>.
+          </p>
+        )}
+        {source && (
+          <p className="small">
+            Le brouillon reprend le profil d’équipe <strong>{source}</strong>.
+          </p>
+        )}
+        {failure && (
+          <p className="onb-problem" role="alert">
+            {failure}
+          </p>
+        )}
         {resume && (
           <div className="onb-resume">
             <Icon name="history" size={16} />
@@ -600,6 +732,21 @@ function Welcome({
             <span>Le nom, le secteur, les données, les lois proposées et l’agent. Le reste garde les réponses par défaut.</span>
           </button>
         </div>
+        <details className="onb-more">
+          <summary>Importer un profil d’équipe</summary>
+          <label htmlFor="onb-team-profile">
+            Fichier de réponses produit par <code>openguildkit profile export</code>
+          </label>
+          <input
+            id="onb-team-profile"
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => {
+              const profile = event.target.files?.[0];
+              if (profile) onImport(profile);
+            }}
+          />
+        </details>
         <details className="onb-more onb-terminal">
           <summary>Tu préfères le terminal ou ton agent ?</summary>
           <p className="small">Les mêmes questions, dans ton terminal :</p>

@@ -78,6 +78,7 @@ HOST_CHOICES = (
     ("claude-code", "Claude Code"),
     ("codex", "Codex"),
     ("gemini-cli", "Gemini CLI"),
+    ("opencode", "OpenCode"),
     ("other", "Another agent, or none: the rules stay in AGENTS.md and no host setting is written"),
 )
 

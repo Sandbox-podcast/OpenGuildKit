@@ -231,19 +231,19 @@ The register holds the message of each code as the code writes it and the tests 
 ### hosts.py
 
 - `_apply_claude`: OGK-HOST-013, OGK-HOST-014
-- `_apply_codex`: OGK-HOST-007, OGK-HOST-008, OGK-HOST-015
 - `_check_hook_groups`: OGK-HOST-004
 - `_codex_config`: OGK-HOST-011
 - `_codex_disable_web_search`: OGK-HOST-005
 - `_codex_lift_web_search`: OGK-HOST-012
 - `_gemini_hooks_config`: OGK-HOST-006
 - `_read_settings`: OGK-HOST-002, OGK-HOST-003
+- `codex_search_update`: OGK-HOST-007, OGK-HOST-008, OGK-HOST-015
 
 ### init_cli.py
 
 - `_confirm_rule_plan`: OGK-INIT-002
-- `_require_answers`: OGK-INIT-003
 - `init`: OGK-INIT-004, OGK-INIT-005
+- `require_setup_answers`: OGK-INIT-003
 
 ### integrations.py
 
@@ -299,6 +299,24 @@ The register holds the message of each code as the code writes it and the tests 
 - `apply_scenario`: OGK-MCP-004, OGK-MCP-005, OGK-MCP-029
 - `check_synthetic`: OGK-MCP-003
 - `validate_mock`: OGK-MCP-002, OGK-MCP-017, OGK-MCP-018, OGK-MCP-019, OGK-MCP-020, OGK-MCP-021, OGK-MCP-022, OGK-MCP-023, OGK-MCP-024, OGK-MCP-025, OGK-MCP-026, OGK-MCP-027, OGK-MCP-028
+
+### onboarding_cli.py
+
+- `_apply_setup_plan`: OGK-ONBOARDING-013, OGK-ONBOARDING-014, OGK-ONBOARDING-015
+- `_edit_setup_answers`: OGK-ONBOARDING-020, OGK-ONBOARDING-022, OGK-ONBOARDING-023
+- `_files`: OGK-ONBOARDING-012
+- `_finish`: OGK-ONBOARDING-017
+- `_import_answers`: OGK-ONBOARDING-019
+- `_probe`: OGK-ONBOARDING-016
+- `_profile_from_draft`: OGK-ONBOARDING-024
+
+### onboarding_draft.py
+
+- `_validate_draft_choices`: OGK-ONBOARDING-006, OGK-ONBOARDING-007, OGK-ONBOARDING-008
+- `answer_draft`: OGK-ONBOARDING-009, OGK-ONBOARDING-010, OGK-ONBOARDING-011
+- `draft_path`: OGK-ONBOARDING-001
+- `edit_draft`: OGK-ONBOARDING-003, OGK-ONBOARDING-004, OGK-ONBOARDING-005
+- `read_draft`: OGK-ONBOARDING-002
 
 ### org_catalog.py
 
@@ -721,7 +739,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_resolve`: OGK-WEB-013, OGK-WEB-014, OGK-WEB-015, OGK-WEB-016
 - `_resolved`: OGK-WEB-010
 - `check_paths`: OGK-WEB-011, OGK-WEB-012
-- `check_request`: OGK-WEB-003, OGK-WEB-004, OGK-WEB-005, OGK-WEB-006, OGK-WEB-007, OGK-WEB-008, OGK-WEB-009
+- `check_request`: OGK-WEB-003, OGK-WEB-004, OGK-WEB-005, OGK-WEB-006, OGK-WEB-007, OGK-WEB-008, OGK-WEB-009, OGK-WEB-057
 - `read`: OGK-WEB-017, OGK-WEB-018, OGK-WEB-019, OGK-WEB-020
 - `write`: OGK-WEB-021, OGK-WEB-022, OGK-WEB-023, OGK-WEB-024, OGK-WEB-025
 

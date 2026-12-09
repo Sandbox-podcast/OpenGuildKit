@@ -9,6 +9,8 @@ import type { Question } from '../types';
 export type Answers = Record<string, unknown>;
 export type SetupQuestion = Question & {
   type: string;
+  chapter?: ChapterId;
+  essential?: boolean;
   when?: Record<string, unknown>;
   detected?: { tool: string; signals: string[] }[];
   proposed?: { command: string; evidence: string }[];
@@ -123,13 +125,14 @@ export function buildSteps(questions: SetupQuestion[], proposedNorms: string[], 
   const byChapter = new Map<ChapterId, Step[]>(CHAPTERS.map((c) => [c.id, []]));
   for (const question of questions) {
     if (!applies(question, answers)) continue;
-    if (express && !ESSENTIAL.has(question.id)) continue;
+    if (express && !(question.essential ?? ESSENTIAL.has(question.id))) continue;
     if (question.id === 'stack' && components) continue;
     if (question.id === 'components' && !components) continue;
-    const list = byChapter.get(chapterOf(question.id))!;
+    const chapter = question.chapter ?? chapterOf(question.id);
+    const list = byChapter.get(chapter)!;
     if (question.type === 'norms') {
       for (const id of proposedNorms) list.push({ key: `norm:${id}`, kind: 'norm', chapter: 'donnees', norm: id, question });
-    } else list.push({ key: `q:${question.id}`, kind: 'question', chapter: chapterOf(question.id), question });
+    } else list.push({ key: `q:${question.id}`, kind: 'question', chapter, question });
   }
   const steps: Step[] = [];
   for (const c of CHAPTERS) {
@@ -172,6 +175,11 @@ export interface PatternEdits {
 }
 export const NO_EDITS: PatternEdits = { added: [], removed: [] };
 
+export function patternIds(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback;
+  return value.map((entry) => (typeof entry === 'string' ? entry : entry?.id)).filter((id): id is string => typeof id === 'string');
+}
+
 /** The patterns kept: the preselection minus those removed, plus those added. */
 export const keptPatterns = (preselected: string[], edits: PatternEdits) => [
   ...preselected.filter((id) => !edits.removed.includes(id)),
@@ -196,7 +204,12 @@ export function answersFile(answers: Answers, norms: Record<string, NormDraft>, 
   if (!applies({ id: 'people_decisions', prompt: '', type: 'select', when: { personal_data: true } }, answers)) delete out.people_decisions;
   const decided = normAnswers(norms);
   if (Object.keys(decided).length) out.norms = decided;
-  if (edits.added.length || edits.removed.length) out.patterns = keptPatterns(preselected, edits);
+  if (edits.added.length || edits.removed.length) {
+    const original = Array.isArray(answers.patterns) ? answers.patterns : [];
+    out.patterns = keptPatterns(patternIds(answers.patterns, preselected), edits).map(
+      (id) => original.find((entry) => entry?.id === id) ?? id,
+    );
+  }
   return out;
 }
 
@@ -232,7 +245,7 @@ export function saveDraft(root: string, draft: Draft | null) {
     if (draft) window.localStorage.setItem(draftKey(root), JSON.stringify(draft));
     else window.localStorage.removeItem(draftKey(root));
   } catch {
-    // A private window or blocked storage: the setup still works, it only starts again after a reload.
+    // Older versions kept drafts here. The project now owns the saved state.
   }
 }
 

@@ -142,6 +142,10 @@ export const HOST_CARDS: Record<string, { title: string; text: string }> = {
   'claude-code': { title: 'Claude Code', text: 'Réglages et hooks dans .claude/settings.json, et la Skill OpenGuildKit.' },
   codex: { title: 'Codex', text: 'Réglages et hooks de Codex, et la Skill OpenGuildKit.' },
   'gemini-cli': { title: 'Gemini CLI', text: 'Réglages et hooks de Gemini CLI, et un GEMINI.md qui importe AGENTS.md.' },
+  opencode: {
+    title: 'OpenCode',
+    text: 'Skill dans .agents/skills et règles dans AGENTS.md. Le garde-fou de fusion se configure dans la CI.',
+  },
   other: { title: 'Un autre agent, ou aucun', text: 'Les règles restent dans AGENTS.md, sans réglage d’hôte.' },
 };
 

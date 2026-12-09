@@ -76,6 +76,7 @@ EXAMPLES = [
     Example("bare", "completion bash"), Example("bare", "completion zsh"),
     # Setting up and keeping a project.
     Example("bare", "init --questions"), Example("bare", "init --answers $example/profile.json"),
+    Example("bare", "onboarding"), Example("bare", "onboarding --json"),
     Example("init", "sync"), Example("init", "check"), Example("init", "check --json"), Example("claude", "check --format sarif", code=1),
     Example("init", "update"), Example("init", "update --json"),
     Example("git", "guard --ci --base HEAD"), Example("git", "guard --ci --base HEAD --format sarif"),
