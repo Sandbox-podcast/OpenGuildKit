@@ -301,6 +301,10 @@ def _summary(task: Task, profile: Profile) -> str:
         passed = sum(item["status"] == "passed" for item in result.get("checks", []))
         lines.append(f"  result: {met} of {len(result.get('criteria', []))} criteria met, "
                      f"{passed} of {len(result.get('checks', []))} checks passed")
+    reports = task.get("environment_problems", [])
+    if reports:
+        latest = reports[-1]
+        lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
     lines += [f"  next: {next_step(task, profile)}", f"  all of it: openguildkit task show {task['id']} --full"]
     return "\n".join(lines)
 

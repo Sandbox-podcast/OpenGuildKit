@@ -40,6 +40,7 @@ from .shell import shell_word
 from .storage import canonical_sha256, print_json, read_json
 from .tasks import list_tasks
 from .tasks_blockers import unresolved_blockers
+from .tasks_environment import fleet_incidents
 from .tool_registry import load_tools
 from .wording import plural
 
@@ -196,6 +197,7 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool, team: dict
         version = state / RECORD
         if team is not None:
             row["deployment"] = deployment_report(root, state, profile, catalog, team)
+            row["environment_incidents"] = fleet_incidents(read.values(), root)
         elif version.is_file() and version.resolve() == version:
             row["onboarding_profile"] = read_json(version)
     if policy is not None:
@@ -383,6 +385,11 @@ def _print(result: dict, search: str | None, policy: dict | None) -> None:
             if "deployment" in row:
                 for line in deployment_lines(row["deployment"], row["path"], result["team_profile"]["file"]):
                     print(line)
+                for incident in row["environment_incidents"][:SHOWN_MATCHES]:
+                    print(f"    Task {incident['task']} ({incident['current_status']}), "
+                          f"{incident['phase']}: {incident['kind']}. {incident['diagnostic']}")
+                if len(row["environment_incidents"]) > SHOWN_MATCHES:
+                    print("    Add --json for all environment reports.")
     if outside:
         more = f" and {len(outside) - SHOWN_FOLDERS} more" if len(outside) > SHOWN_FOLDERS else ""
         print(f"Not OpenGuildKit projects ({len(outside)}): {', '.join(outside[:SHOWN_FOLDERS])}{more}. "

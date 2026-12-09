@@ -286,6 +286,7 @@
   {"code": "OGK-DOCS-028", "module": "src/openguildkit/docs_cli.py", "function": "_share_revoke", "message": "docs share revoke needs --id and --by.", "tests": ["tests/test_error_codes_guard.py"]},
   {"code": "OGK-DOCS-029", "module": "src/openguildkit/references.py", "function": "find_references", "message": "Choose either a search query or --id.", "tests": ["tests/test_error_codes_guard.py"]},
   {"code": "OGK-DOCS-030", "module": "src/openguildkit/references.py", "function": "find_references", "message": "Supply at least one word to search the references.", "tests": ["tests/test_error_codes_guard.py"]},
+  {"code": "OGK-ENVIRONMENT-001", "module": "src/openguildkit/tasks_environment.py", "function": "run_report_environment", "message": "Give a short cause for the environment problem.", "tests": ["tests/test_environment_problems.py"]},
   {"code": "OGK-EVIDENCE-001", "module": "src/openguildkit/evidence_cli.py", "function": "run", "message": "--output {shown} already holds files: give a new folder, or an empty one. Nothing was written.", "tests": ["tests/test_evidence.py"]},
   {"code": "OGK-EVIDENCE-002", "module": "src/openguildkit/evidence_cli.py", "function": "_day", "message": "{option} must be a day written YYYY-MM-DD.", "tests": ["tests/test_evidence.py"]},
   {"code": "OGK-EVIDENCE-003", "module": "src/openguildkit/evidence_cli.py", "function": "_verify", "message": "{path.as_posix()} is not there: name the folder that `evidence export` wrote.", "tests": ["tests/test_evidence.py"]},

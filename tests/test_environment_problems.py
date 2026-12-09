@@ -136,6 +136,34 @@ class CommandTests(CapturedCli, unittest.TestCase):
         self.assertEqual(completed["in"], "review")
         self.assertEqual(completed["environment_problems"], [REFUSED])
 
+    def test_task_environment_reports_are_visible_before_closing_and_omit_causes_from_inventory(self):
+        """Issue #629: an agent can name an environment problem even before a task reaches implementation."""
+        token = "gh" + "p_" + ("Zy" * 18)
+        report = ("task", "report-environment", TASK, "--phase", "implementation", "--kind", "access-refused",
+                  "--cause", f"The test service refused the request using {token}")
+        self.run_cli(*report)
+        self.run_cli(*report)
+        task = json.loads(self.run_cli("task", "show", TASK, "--json")[0])
+        self.assertEqual(task["status"], "consulting")
+        self.assertEqual(len(task["environment_problems"]), 1)
+        incident = task["environment_problems"][0]
+        self.assertEqual((incident["phase"], incident["kind"], incident["status"]),
+                         ("implementation", "access-refused", "consulting"))
+        self.assertIn("The test service refused the request", incident["cause"])
+        self.assertNotIn(token, incident["cause"])
+        write_json(self.root / "team.json", {"guard": "observe"})
+        output = self.run_cli("projects", self.root, "--team-profile", self.root / "team.json", "--json")[0]
+        incidents = json.loads(output)["projects"][0]["environment_incidents"]
+        self.assertEqual(len(incidents), 1)
+        self.assertEqual(incidents[0]["current_status"], "consulting")
+        self.assertEqual(incidents[0]["kind"], "access-refused")
+        self.assertIn(f"task show {TASK} --full", incidents[0]["diagnostic"])
+        self.assertNotIn("cause", incidents[0])
+        self.assertNotIn(token, output)
+        _, error = self.run_cli("task", "report-environment", TASK, "--phase", "framing",
+                                "--kind", "unavailable-tool", "--cause", " ", code=1)
+        self.assertIn("OGK-ENVIRONMENT-001", error)
+
     def test_issue_595_the_pass_says_when_to_report_a_problem_with_the_environment(self):
         brief = self.run_cli("task", "pass", TASK, self.boards[0])[0]
         self.assertIn('add "environment_problems": one sentence for each', brief)

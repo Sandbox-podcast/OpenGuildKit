@@ -117,6 +117,15 @@ Show which board passes are done, failed, started or missing.
 - `ID`: Task ID.
 - `--json`: Print the progress as JSON.
 
+### task report-environment
+
+Record an environment problem encountered while working on a task.
+
+- `ID`: Task ID.
+- `--phase PHASE`: Phase when the agent saw the problem. One of: framing, consultation, implementation, verification.
+- `--kind KIND`: What failed in the environment. One of: unavailable-tool, access-refused, check-failed.
+- `--cause CAUSE`: One sentence about the cause, without secrets or a raw log.
+
 ### task review
 
 Record the completed board reviews.
