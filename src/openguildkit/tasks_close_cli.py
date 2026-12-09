@@ -420,7 +420,7 @@ def run_export(command: TaskCommand) -> None:
         print(f"OpenGuildKit: the record now carries the withdrawal of the approval of {args.id}: guard --ci refuses "
               "it, and task list --decisions shows it as withdrawn. Commit it.", file=sys.stderr)
         return
-    path = export_decision(root, state, task, profile, args.output).resolve()
+    path = export_decision(root, state, task, profile, args.output)
     print_written(args, root, path, withdrawn=False)
     untracked = untracked_files(root) if task["decision"].get("base_revision") else []
     if untracked:

@@ -285,9 +285,11 @@ def voided_note(voided: list[str]) -> str:
     return f" It also voids the approval of {', '.join(voided)}." if voided else ""
 
 
-def voided_approvals(state: Path, profile: Profile, catalog: Catalog) -> list[str]:
+def voided_approvals(state: Path, profile: Profile, updated: Profile, catalog: Catalog) -> list[str]:
     """The approved tasks whose approval this profile voids, by the rule that decides whether an approval holds."""
-    return [task["id"] for task in tasks_touched(state, profile, catalog) if task["status"] == "approved"]
+    already_void = {task["id"] for task in tasks_touched(state, profile, catalog)}
+    return [task["id"] for task in tasks_touched(state, updated, catalog)
+            if task["status"] == "approved" and task["id"] not in already_void]
 
 
 def write_change(root: Path, state: Path, args, edit, by: str, reason: str, confirm) -> tuple[Profile, dict, Catalog]:
@@ -303,7 +305,7 @@ def write_change(root: Path, state: Path, args, edit, by: str, reason: str, conf
         updated = validate_profile(edited, catalog)
         org_policy.refuse_lowering(profile, updated, catalog, lock, state)  # Even at a terminal (RFC #452).
         weakened = weakening_changes(profile, updated, catalog)
-        voided = voided_approvals(state, updated, catalog)
+        voided = voided_approvals(state, profile, updated, catalog)
         if weakened:
             confirm(change, weakened, voided)
         elif voided:
