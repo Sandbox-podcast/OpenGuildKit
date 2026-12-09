@@ -29,6 +29,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - The `guild-board` agent describes the entry to return as a result to reach, no longer as six numbered steps that no state of the CLI requires (#599)
 - The host coverage page says where Claude Code, Codex and Gemini CLI set the reasoning effort, for a session and for a subagent, from their pages read on 9 December 2026; OpenGuildKit still sets none (#599)
 - The release steps read again the Skill, the agents, the managed block, the pass brief and the MCP instructions template with the prompt audit grid, and remove each instruction nothing justifies any more (#599)
+- `scripts/agent_cost.py --task` adds the four measures of a task (its cost once closed, the passes redone, the insufficient-evidence verdicts, the person's messages beyond their own acts), and a protocol compares #600 before and after on request-export of the demo portal (#599)
 
 ## 0.18.0
 
