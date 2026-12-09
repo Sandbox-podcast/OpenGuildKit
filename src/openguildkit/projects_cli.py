@@ -69,8 +69,7 @@ def add_parser(commands) -> None:
                           help="JSON file with the minimum each project must show (guard, approvals, "
                                "separate_requester); read only. Gaps are named; it reads the surfaces too.")
     projects.add_argument("--team-profile", type=Path, metavar="ANSWERS",
-                          help="Compare the imported team profile and local settings with a profile export; "
-                               "include the host controls. Text or JSON only.")
+                          help="Compare the imported team profile and local settings with a profile export; include the host controls. Text or JSON only.")
     projects.add_argument("--strict", action="store_true", help="With --policy: exit 1 when a folder falls short.")
     projects.add_argument("--format", choices=("text", "csv"), default="text",
                           help="csv prints one line per folder under a fixed header, for a spreadsheet.")

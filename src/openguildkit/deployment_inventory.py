@@ -90,10 +90,8 @@ def deployment_lines(report: dict, folder: str, expected_file: str) -> list[str]
     control_status = (", ".join(f"{item['id']}={item['status']}" for item in controls)
                       if controls is not None else "unreadable")
     lines = [
-        f"    Team profile {shell_word(expected_file)}: expected {short('expected_team_sha256')}, "
-        f"imported {short('imported_team_sha256')} ({report['team_status']}).",
-        f"    Project profile: deployed {short('deployed_profile_sha256')}, "
-        f"current {short('current_profile_sha256')} ({report['profile_status']}).",
+        f"    Team profile {shell_word(expected_file)}: expected {short('expected_team_sha256')}, imported {short('imported_team_sha256')} ({report['team_status']}).",
+        f"    Project profile: deployed {short('deployed_profile_sha256')}, current {short('current_profile_sha256')} ({report['profile_status']}).",
         "    Host controls: " + control_status,
     ]
     if report["differences"]:
