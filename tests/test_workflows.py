@@ -422,27 +422,35 @@ class PackageJobTest(unittest.TestCase):
         job = self.jobs["package"]
         self.assertEqual(job["needs"], "wheel")
         matrix = job["strategy"]["matrix"]
-        self.assertEqual(set(matrix["os"]), {"ubuntu-latest", "macos-latest", "windows-latest"})
+        # macOS installs it in the one job it gets (#603).
+        self.assertEqual(set(matrix["os"]), {"ubuntu-latest", "windows-latest"})
         self.assertEqual({"3.11", "3.15"}, set(matrix["python"]))
         setup = next(s for s in steps(job) if "setup-python" in str(s.get("uses")))
         self.assertEqual(setup["with"]["python-version"], "${{ matrix.python }}")
         upload = next(step for step in steps(self.jobs["wheel"]) if "upload-artifact" in str(step.get("uses")))
-        download = next(step for step in steps(job) if "download-artifact" in str(step.get("uses")))
-        self.assertEqual(download["with"], {"name": upload["with"]["name"], "path": "dist"})
-        script = run_text(job)
-        self.assertIn("pip install dist/*.whl", script)
-        for built in ("npm ", "python -m build", "twine"):
-            self.assertNotIn(built, script)
-        self.assertFalse([step for step in steps(job) if "setup-node" in str(step.get("uses"))], "no Node to install a wheel")
+        for name in ("package", "macos"):
+            with self.subTest(job=name):
+                job = self.jobs[name]
+                self.assertEqual(job["needs"], "wheel")
+                download = next(step for step in steps(job) if "download-artifact" in str(step.get("uses")))
+                self.assertEqual(download["with"], {"name": upload["with"]["name"], "path": "dist"})
+                script = run_text(job)
+                self.assertIn("pip install dist/*.whl", script)
+                for built in ("npm ", "python -m build", "twine"):
+                    self.assertNotIn(built, script)
+                self.assertFalse([step for step in steps(job) if "setup-node" in str(step.get("uses"))],
+                                 "no Node to install a wheel")
 
 
 class PerformanceJobTest(unittest.TestCase):
     def test_the_benchmarks_time_the_catalog_bundle_the_wheel_ships(self):
         """Issue #533: the performance job timed the 289 catalog record files, which an installed wheel does not read."""
-        job = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["performance"]
-        commands = [step.get("run", "") for step in steps(job)]
-        measured = next(index for index, command in enumerate(commands) if "tests.test_performance" in command)
-        self.assertIn("python scripts/build_catalog_bundle.py", commands[:measured])
+        jobs = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]
+        for name in ("performance", "macos"):
+            with self.subTest(job=name):
+                commands = [step.get("run", "") for step in steps(jobs[name])]
+                measured = next(index for index, command in enumerate(commands) if "tests.test_performance" in command)
+                self.assertTrue(any("python scripts/build_catalog_bundle.py" in command for command in commands[:measured]))
 
 
 # A matrix key whose value is an expression: the list it gives when the event is the one named, [] otherwise.
@@ -470,21 +478,45 @@ class MacosRunnersTest(unittest.TestCase):
 
     def macos(self, name, event="push"):
         job = self.jobs[name]
+        if job["runs-on"] == "macos-latest":
+            return matrix_jobs(job, event) if "matrix" in job.get("strategy", {}) else [{}]
         if "matrix" not in job.get("strategy", {}):
-            return [{}] if job["runs-on"] == "macos-latest" else []
+            return []
         return [c for c in matrix_jobs(job, event) if c.get("os") == "macos-latest"]
 
-    def test_a_push_places_at_most_four_jobs_on_macos(self):
-        self.assertEqual([c["python"] for c in self.macos("test")], ["3.11", "3.15"])
-        self.assertEqual(len(self.macos("package")), 1)
-        self.assertEqual(sum(len(self.macos(name)) for name in self.jobs), 4)
-        for name in ("test", "package"):
-            linux = [c for c in matrix_jobs(self.jobs[name]) if c["os"] == "ubuntu-latest"]
-            self.assertEqual(len(linux), len(self.jobs[name]["strategy"]["matrix"]["python"]), name)
+    def test_issue_603_a_pull_request_places_one_job_on_macos(self):
+        """Issue #603: three macOS jobs per pull request, and 44 of the 100 macOS jobs of 8 December never started."""
+        placed = {name: self.macos(name, "pull_request") for name in self.jobs}
+        self.assertEqual({name: cells for name, cells in placed.items() if cells}, {"macos": [{"python": "3.15"}]})
 
-    def test_a_pull_request_places_three(self):
-        self.assertEqual([c["python"] for c in self.macos("test", "pull_request")], ["3.15"])
-        self.assertEqual(sum(len(self.macos(name, "pull_request")) for name in self.jobs), 3)
+    def test_issue_603_a_push_places_two_one_per_python(self):
+        """Issue #603: a push to main put four jobs on macOS; the floor of requires-python still runs there."""
+        self.assertEqual([c["python"] for c in self.macos("macos")], ["3.11", "3.15"])
+        self.assertEqual(sum(len(self.macos(name)) for name in self.jobs), 2)
+        for name in ("test", "performance", "package"):
+            self.assertNotIn("macos-latest", self.jobs[name]["strategy"]["matrix"]["os"], name)
+
+    def test_issue_603_the_macos_job_runs_what_the_test_performance_and_package_jobs_run(self):
+        """Issue #603: the one macOS job replaces three; nothing they checked on macOS is lost."""
+        mine = run_text(self.jobs["macos"])
+        for name in ("test", "performance", "package"):
+            for step in steps(self.jobs[name]):
+                command = step.get("run", "")
+                if not command or "run_tests.py" in command or "RUNNER_OS" in command:
+                    continue
+                with self.subTest(job=name, step=step.get("name", command[:40])):
+                    self.assertIn(command.strip(), mine)
+        self.assertIn("python scripts/run_tests.py --jobs 3", mine)
+        self.assertIn("pip install dist/*.whl", mine)
+        benchmarks = next(step for step in steps(self.jobs["macos"]) if "tests.test_performance" in step.get("run", ""))
+        self.assertEqual(benchmarks["env"], self.jobs["performance"]["env"])
+
+    def test_issue_603_the_floor_runs_the_tests_only(self):
+        """Issue #603: the benchmarks and the wheel ran with 3.15 on macOS; the 3.11 cell of a push only adds the tests."""
+        for step in steps(self.jobs["macos"]):
+            command = step.get("run", "")
+            if "tests.test_performance" in command or "dist/*.whl" in command or "download-artifact" in str(step.get("uses")):
+                self.assertEqual(step.get("if"), "matrix.python == '3.15'", step.get("name"))
 
     def test_the_matrix_reader_applies_the_excludes(self):
         job = {"strategy": {"matrix": {"os": ["a", "b"], "python": ["1", "2"], "exclude": [{"os": "b", "python": "1"}]}}}
@@ -494,6 +526,28 @@ class MacosRunnersTest(unittest.TestCase):
                                                 "'[{\"os\":\"b\",\"python\":\"1\"}]' || '[]') }}")
         self.assertEqual(len(matrix_jobs(job, "pull_request")), 3)
         self.assertEqual(len(matrix_jobs(job, "push")), 4)
+
+
+class LabelContributionsTest(unittest.TestCase):
+    """Issue #602: since 2 December, GitHub blocks pull_request_target on public repositories by default."""
+
+    def setUp(self):
+        self.workflow = parse(ROOT / ".github" / "workflows" / "label-contributions.yml")
+        self.job = self.workflow["jobs"]["label"]
+
+    def test_issue_602_no_workflow_listens_to_pull_request_target(self):
+        """Issue #602: every run of Label contributions ended in startup_failure from 8 December."""
+        for path in WORKFLOWS:
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("pull_request_target", parse(path).get("on", {}))
+
+    def test_issue_602_the_labels_follow_pull_requests_from_a_branch_of_the_repository(self):
+        """Issue #602: a fork gets a read-only token on pull_request; its pull request is skipped, not failed."""
+        self.assertEqual(self.workflow["on"]["pull_request"]["types"], ["opened", "reopened", "synchronize", "edited"])
+        self.assertEqual(self.workflow["permissions"], {})
+        self.assertEqual(self.job["permissions"], {"contents": "read", "pull-requests": "write"})
+        self.assertEqual(self.job["if"], "github.event.pull_request.head.repo.full_name == github.repository")
+        self.assertFalse([step for step in steps(self.job) if "checkout" in str(step.get("uses"))], "never check out the PR")
 
 
 class ContributionChecksTest(unittest.TestCase):
@@ -523,6 +577,17 @@ class ContributionChecksTest(unittest.TestCase):
             job = re.search(r"needs\.([\w-]+)\.result", value)
             environment[variable] = results.get(job.group(1), "success") if job else "token"
         return subprocess.run([bash, "-e", "-c", self.step["run"]], env=environment, capture_output=True, text=True)
+
+    def test_issue_603_the_gate_waits_for_every_job_and_reads_each_result(self):
+        """Issue #603: a new job left out of the gate would let a pull request merge with that job red."""
+        jobs = set(parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]) - {"contribution-checks"}
+        self.assertEqual(set(self.gate["needs"]), jobs)
+        read = {re.search(r"needs\.([\w-]+)\.result", value).group(1) for value in self.step["env"].values()
+                if "needs." in value}
+        self.assertEqual(read, jobs)
+        for variable in self.step["env"]:
+            if variable.endswith("_RESULT"):
+                self.assertIn(f'"${variable}"', self.step["run"], variable)
 
     def test_the_gate_reads_the_jobs_of_its_run_with_a_read_only_token(self):
         self.assertEqual(self.gate["permissions"], {"actions": "read"})
