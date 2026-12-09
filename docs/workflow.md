@@ -16,6 +16,7 @@ flowchart LR
     H --> V["6. task verify<br/>+ task result"]
     V --> C["task complete<br/>+ task export"]
     H -- "task revoke (the person)" --> Q
+    Q -- "task abandon (the person)" --> A["abandoned:<br/>out of task list, record kept"]
 ```
 
 ## 1. Open a task
@@ -46,7 +47,7 @@ The agent runs one pass per board, records each entry, writes the summary and ha
 
 ## 4. Decide
 
-The person approves or requests changes at their own terminal, after clearing or waiving each blocker; an approval can stop holding, be withdrawn, or be signed.
+The person approves or requests changes at their own terminal, after clearing or waiving each blocker; an approval can stop holding, be withdrawn, or be signed, and a task without an approval can be abandoned.
 [Step 4](workflow/decide.md) gives the commands and the rules.
 
 ## 5. Hand off

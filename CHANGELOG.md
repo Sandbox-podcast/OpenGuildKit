@@ -5,8 +5,12 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Refresh council pass progress in the web interface and show the age of running passes and reported environment problems (#637)
-- Compare team profile fingerprints, local settings and host controls across repositories with `projects --team-profile`. Agents can also record environment incidents on open tasks and find them in the team inventory (#629)
-
+- Compare team profile fingerprints, local settings and host controls across repositories with `projects --team-profile`. Agents can also record environment incidents on open tasks and find them in the team inventory (#638)
+- A task that waits (`--after`) for an abandoned task is said blocked by `task list`, `task list --ready` and `task show`, with the way out, since no command removes an `--after` link (#618)
+- `host apply` denies `task abandon` to the agent as it denies `task revoke`, and the agent instructions name it as the person's act: an existing project sees the rule missing in `host check` and `check` until `host apply`, and `check` asks for `sync` (#618)
+- `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)
+- Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
+- Label pull requests on the `pull_request` event, which GitHub still runs on a public repository, and skip a pull request from a fork instead of failing it (#602)
 - Onboarding shares a resumable project draft, preview, and deployment checks between the web and Codex, Claude Code, OpenCode, or another Agent Skills host. A team profile can be imported and its identifier travels with the deployed profile. (#622)
 - The web interface asks who requested a new task when the profile separates requester and approver, and sends it as `--requested-by`; it could not open a task in such a project (#612)
 - The web interface lets a person correct the brief of a draft or consulting task when consulting the boards, as `task consult --brief-file` allows, not only after a change request (#613)
@@ -38,6 +42,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
 - Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 - Keep two tests steady: the setup journey waits for the reload that follows the install, and the portal verification reads one UTC day across midnight (#605)
+- The `guild-board` agent describes the entry to return as a result to reach, no longer as six numbered steps that no state of the CLI requires (#599)
+- The host coverage page says where Claude Code, Codex and Gemini CLI set the reasoning effort, for a session and for a subagent, from their pages read on 9 December 2026; OpenGuildKit still sets none (#599)
+- The release steps read again the Skill, the agents, the managed block, the pass brief and the MCP instructions template with the prompt audit grid, and remove each instruction nothing justifies any more (#599)
+- `scripts/agent_cost.py --task` adds the four measures of a task (its cost once closed, the passes redone, the insufficient-evidence verdicts, the person's messages beyond their own acts), and a protocol compares #600 before and after on request-export of the demo portal (#599)
+- In Sillage, the skill moves the card a session is attached to with the task's status, one way, through the agent's `move_card` and `add_card_note` tools, and a test fails when a task status has no card column (#620)
 
 ## 0.18.0
 

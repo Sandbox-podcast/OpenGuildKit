@@ -25,7 +25,7 @@ Create a task draft.
 
 List the project's tasks with their status and next open point.
 
-- `--status STATUS`: Only tasks in this status. One of: draft, consulting, reviewed, changes-requested, approved, done, done-with-reservations.
+- `--status STATUS`: Only tasks in this status; it lists abandoned ones.
 - `--owner OWNER`: Only tasks whose current decision this person took: the approval, the change request or the withdrawal of an approval.
 - `--since DATE`: Created on or after YYYY-MM-DD.
 - `--until DATE`: Created on or before YYYY-MM-DD.
@@ -205,6 +205,14 @@ Withdraw an approval: the task goes back to changes requested (the person, at a 
 - `ID`: Task ID.
 - `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
 - `--reason WHY`: Why the approval is withdrawn.
+
+### task abandon
+
+End a task that holds no approval: its record stays, out of task list (the person, at a terminal).
+
+- `ID`: Task ID.
+- `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
+- `--reason WHY`: Why the task is abandoned; it stays in its record.
 
 ### task handoff
 

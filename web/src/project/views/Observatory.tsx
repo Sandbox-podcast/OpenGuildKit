@@ -1,4 +1,7 @@
-/** Observatoire: market dossiers with dated, sourced observations, their gaps, and the competitor watch. */
+/**
+ * Observatoire: market dossiers with dated, sourced observations, their gaps, and the competitor watch. A dossier, a
+ * competitor or an observation entered by mistake is archived (market archive, #618): out of the lists, kept in the file.
+ */
 import { useCallback, useState } from 'react';
 import { navigate } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel } from '@/shared/ui/core';
@@ -9,7 +12,7 @@ import { useMarketDue, useProfile } from '../data';
 import { useAction, useCli, useQuery } from '../query';
 import { RESEARCH, daysSince, fmtDay } from '../labels';
 import { ActionForm, ExternalLink, Q, useRemembered } from '../parts';
-import type { Dossier } from '../types';
+import type { Archived, Dossier } from '../types';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -30,7 +33,8 @@ export function Observatory({ id }: { id?: string }) {
   const [providing, setProviding] = useState<null | { dossier: string; url: string }>(null);
   const [by, setBy] = useRemembered('decider');
   const { act, busy } = useAction();
-  const current = id ?? dossiers.data?.[0];
+  const shown = (dossiers.data ?? []).filter((d) => !due.data?.archived?.includes(d));
+  const current = id ?? shown[0];
   return (
     <div className="page-grid">
       <Notice tone="info">
@@ -40,9 +44,9 @@ export function Observatory({ id }: { id?: string }) {
       </Notice>
       <div className="toolbar">
         <Q q={dossiers}>
-          {(list) => (
+          {() => (
             <nav className="row" aria-label="Dossiers">
-              {list.map((d) => (
+              {shown.map((d) => (
                 <a key={d} className={`btn small ${d === current ? 'primary' : ''}`} href={`#/observatoire/${d}`}>
                   {d}
                 </a>
@@ -165,10 +169,14 @@ function DossierView({ id }: { id: string }) {
   );
   const gaps = useCli<{ dossier: string; gaps: string[] }>(['market', 'check', id, '--json']);
   const [form, setForm] = useState<null | 'competitor' | 'observe' | 'unknown' | 'watch' | 'change'>(null);
+  // What the person archives: the dossier, or one competitor or observation (market archive, #618).
+  const [archiving, setArchiving] = useState<null | { option?: string; id?: string; label: string }>(null);
   const [by, setBy] = useRemembered('decider');
   const { act, busy } = useAction();
   const close = () => setForm(null);
-  const competitors = (dossier.data?.competitors ?? []).map((c) => ({ value: c.id, label: c.name }));
+  const kept = (dossier.data?.competitors ?? []).filter((c) => !c.archived);
+  const competitors = kept.map((c) => ({ value: c.id, label: c.name }));
+  const observations = (dossier.data?.observations ?? []).filter((o) => !o.archived && kept.some((c) => c.id === o.competitor));
   const submit = async (argv: string[]) => {
     if (await act(['market', ...argv], { success: 'Dossier mis à jour' })) close();
   };
@@ -215,7 +223,17 @@ function DossierView({ id }: { id: string }) {
                   {d.watch.paused ? 'Reprendre la veille' : 'Mettre la veille en pause'}
                 </Button>
               )}
+              {!d.archived && (
+                <Button size="small" variant="ghost" icon="archive" onClick={() => setArchiving({ label: `le dossier ${id}` })}>
+                  Archiver le dossier
+                </Button>
+              )}
             </div>
+            {d.archived && (
+              <Notice tone="warn" title={`Dossier archivé par ${d.archived.by}, le ${fmtDay(d.archived.date)} :`}>
+                <span data-own>{d.archived.reason}</span>. Il reste dans le fichier, hors de la veille et des consultations.
+              </Notice>
+            )}
           </Panel>
           {gaps.data && gaps.data.gaps.length > 0 && (
             <Notice tone="warn" title="Lacunes du dossier :">
@@ -227,13 +245,16 @@ function DossierView({ id }: { id: string }) {
             </Notice>
           )}
           <div className="grid-2">
-            <Panel title={`Concurrents et substituts (${d.competitors.length})`}>
+            <Panel title={`Concurrents et substituts (${kept.length})`}>
               <ul className="plain stack tight" data-own>
-                {d.competitors.map((c) => (
+                {kept.map((c) => (
                   <li key={c.id} className="card">
                     <span className="row between">
                       <strong>{c.name}</strong>
-                      <Badge tone={c.kind === 'direct' ? 'info' : 'muted'}>{c.kind === 'direct' ? 'direct' : 'substitut'}</Badge>
+                      <span className="row">
+                        <Badge tone={c.kind === 'direct' ? 'info' : 'muted'}>{c.kind === 'direct' ? 'direct' : 'substitut'}</Badge>
+                        <ArchiveButton label={c.name} onClick={() => setArchiving({ option: '--competitor', id: c.id, label: c.name })} />
+                      </span>
                     </span>
                     {c.segment && <span className="small muted">{c.segment}</span>}
                     <span className="mono tiny">{c.id}</span>
@@ -241,9 +262,9 @@ function DossierView({ id }: { id: string }) {
                 ))}
               </ul>
             </Panel>
-            <Panel title={`Observations (${d.observations.length})`}>
+            <Panel title={`Observations (${observations.length})`}>
               <ul className="plain stack tight">
-                {d.observations.map((o) => {
+                {observations.map((o) => {
                   const age = daysSince(o.source.date);
                   return (
                     <li key={o.id} className="card">
@@ -251,9 +272,12 @@ function DossierView({ id }: { id: string }) {
                         <span className="mono tiny">
                           market:{id}/{o.id}
                         </span>
-                        <Badge tone={age > 180 ? 'warning' : 'muted'} icon="clock">
-                          {age} j
-                        </Badge>
+                        <span className="row">
+                          <Badge tone={age > 180 ? 'warning' : 'muted'} icon="clock">
+                            {age} j
+                          </Badge>
+                          <ArchiveButton label={o.id} onClick={() => setArchiving({ option: '--observation', id: o.id, label: o.id })} />
+                        </span>
                       </span>
                       <span data-own>{o.claim}</span>
                       <span className="tiny muted" data-own>
@@ -320,6 +344,26 @@ function DossierView({ id }: { id: string }) {
               )}
             </Panel>
           </div>
+          <ArchivedEntries dossier={d} />
+          <Dialog open={archiving !== null} onClose={() => setArchiving(null)} title={`Archiver ${archiving?.label ?? ''}`}>
+            {archiving && (
+              <ActionForm
+                busy={busy !== null}
+                submit="Archiver"
+                initial={{ by }}
+                fields={[
+                  { name: 'by', label: 'Qui archive', required: true },
+                  { name: 'reason', label: 'Motif', required: true, hint: 'Gardé dans le fichier, avec tes initiales et la date.' },
+                ]}
+                onSubmit={async (v) => {
+                  setBy(v.by!);
+                  const entry = archiving.option ? [archiving.option, archiving.id!] : [];
+                  if (await act(['market', 'archive', id, ...entry, '--by', v.by!, '--reason', v.reason!], { success: 'Archivé' }))
+                    setArchiving(null);
+                }}
+              />
+            )}
+          </Dialog>
           <Dialog
             open={!!form}
             onClose={close}
@@ -471,5 +515,38 @@ function DossierView({ id }: { id: string }) {
         </div>
       )}
     </Q>
+  );
+}
+
+/** The button that opens the archiving of one competitor or observation. */
+function ArchiveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button size="small" variant="ghost" aria-label={`Archiver ${label}`} title="Archiver" onClick={onClick}>
+      <Icon name="archive" size={12} />
+    </Button>
+  );
+}
+
+/** The competitors and observations archived: out of the lists and the consultations, still in the file (#618). */
+function ArchivedEntries({ dossier }: { dossier: Dossier }) {
+  const entries: [string, Archived][] = [
+    ...dossier.competitors.flatMap((c): [string, Archived][] => (c.archived ? [[c.name, c.archived]] : [])),
+    ...dossier.observations.flatMap((o): [string, Archived][] => (o.archived ? [[o.id, o.archived]] : [])),
+  ];
+  if (!entries.length) return null;
+  return (
+    <details className="small">
+      <summary>Archivés ({entries.length})</summary>
+      <ul className="plain stack tight" data-own>
+        {entries.map(([name, a]) => (
+          <li key={name}>
+            <strong>{name}</strong> — {a.reason}{' '}
+            <span className="tiny muted">
+              ({a.by}, {fmtDay(a.date)})
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

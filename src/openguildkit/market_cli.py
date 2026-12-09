@@ -14,6 +14,8 @@ from .market import (
     MARKET_DIR,
     add_competitor,
     add_observation,
+    archive_entry,
+    archived_words,
     describe,
     dossier_gaps,
     dossier_path,
@@ -24,6 +26,7 @@ from .market import (
     mark_provided,
     new_dossier,
     record_change,
+    require_active,
     save_dossier,
     set_paused,
     set_unknown,
@@ -45,6 +48,7 @@ MODES = {
     "resume": "resume the watch",
     "check": "validate and list the gaps",
     "due": "list the watched sources to review",
+    "archive": "archive the dossier, or one --competitor or --observation, which stays in the file out of the lists",
 }
 _REQUIRED = {
     "competitor": ("competitor", "name", "kind"),
@@ -54,6 +58,7 @@ _REQUIRED = {
     "checked": ("url",),
     "provided": ("url", "by"),
     "change": ("competitor", "what", "source", "date", "verified_by"),
+    "archive": ("by", "reason"),
 }
 
 
@@ -78,6 +83,7 @@ def add_parser(commands) -> None:
     market.add_argument("--what", help="change: what changed.")
     market.add_argument("--verified-by", help="change: the person who verified it.")
     add_by(market)
+    market.add_argument("--reason", help="archive: why it is archived, kept in the file.")
     market.add_argument("--text", help="unknown: what is still unknown.")
     market.add_argument("--remove", action="store_true", help="unknown: remove the text instead of adding it.")
     market.add_argument("--every-days", type=int, help="watch: review interval in days (30 by default).")
@@ -94,6 +100,10 @@ def _require(args) -> None:
 def _changed(args, dossier: dict) -> dict:
     """Apply one recording mode to a dossier."""
     mode = args.mode
+    if mode == "archive":
+        return archive_entry(dossier, args.competitor, args.observation, args.by, args.reason)
+    if mode in ("observe", "watch", "change"):
+        require_active(dossier, args.competitor, args.observation if mode == "observe" else None)
     if mode == "describe":
         return describe(dossier, {name: getattr(args, name) for name in ("title", "market", "audience", "feature")})
     if mode == "competitor":
@@ -127,14 +137,17 @@ def _due(args, state: Path, research: str) -> None:
         raise OgkError("OGK-MARKET-035", "Name one dossier, or pass --all for every dossier of the project.")
     folder = state / MARKET_DIR
     ids = sorted(path.stem for path in folder.glob("*.json")) if args.all and folder.is_dir() else [args.dossier] if args.dossier else []
-    results = []
+    results, archived = [], []
     for dossier_id in ids:
         dossier = load_dossier(state, dossier_id)
+        if args.all and "archived" in dossier:  # Out of the watch, named apart for the page (#618).
+            archived.append(dossier_id)
+            continue
         due = [{**source, "dossier": dossier_id, "issue": due_issue(dossier_id, source, research)}
                for source in due_sources(dossier)]
         results.append({"dossier": dossier_id, "due": due, "paused": dossier.get("watch", {}).get("paused", False)})
     if args.json:
-        print_json(results[0] if not args.all else {"dossiers": results,
+        print_json(results[0] if not args.all else {"dossiers": results, "archived": archived,
                                                          "due": [item for result in results for item in result["due"]]})
         return
     for result in results:
@@ -188,6 +201,9 @@ def run(command: Command) -> None:
             dossier = new_dossier(args.dossier, {name: getattr(args, name) for name in ("title", "market", "audience", "feature")})
         else:
             dossier = load_dossier(state, args.dossier)
+            if "archived" in dossier:
+                raise OgkError("OGK-MARKET-044", f"Market dossier {args.dossier} is {archived_words(dossier['archived'])}: "
+                                                 "it stays in the file and takes no more changes.")
             if args.mode in ("checked", "change"):
                 _person_reviews(args, dossier, profile.get("research", "local-only"))
             dossier = _changed(args, dossier)

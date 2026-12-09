@@ -1,6 +1,7 @@
 /**
  * Conseil, the passes of a consultation: each board's pass, read, started or redone (task pass, task brief --board),
- * the brief of the consultation, the reviews submitted; and the command that withdraws an approval at a terminal.
+ * the brief of the consultation, the reviews submitted; and the commands that withdraw an approval or abandon a task at
+ * a terminal.
  * Split from Council.tsx to keep it under its byte budget (tests/byte_budget.json).
  */
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import { PASS } from '../labels';
 import { CommandLine, FilePick, Q, Section, copyText } from '../parts';
 import { usePrefs } from '../prefs';
 import { errorText } from '../refusals';
+import { useWords } from '../words';
 import type { PassProgress, TaskRecord } from '../types';
 
 /** Withdrawing an approval is the person's act at a terminal (withdraw-at-terminal): the page gives the command (#618). */
@@ -28,6 +30,28 @@ export function Revoke({ task }: { task: TaskRecord }) {
       <CommandLine
         label="Commande pour retirer l’approbation"
         command={terminalCommand(['task', 'revoke', task.id, '--by', 'TES_INITIALES', '--reason', 'Motif du retrait'])}
+      />
+    </details>
+  );
+}
+
+/** The statuses `task abandon` accepts: before any approval, or after a change request. */
+export const ABANDONABLE = ['draft', 'consulting', 'changes-requested'];
+
+/** Abandoning a task is the person's act at a terminal too (abandon-at-terminal): the page gives the command (#618). */
+export function Abandon({ task }: { task: { id: string; status: string } }) {
+  const w = useWords();
+  if (!ABANDONABLE.includes(task.status)) return null;
+  return (
+    <details className="small">
+      <summary>Abandonner la {w.task}</summary>
+      <p className="muted">
+        Une {w.task} ouverte par erreur, ou devenue inutile, sort des listes ; son enregistrement reste, et les Chroniques la gardent. Seule
+        une personne le fait, dans son terminal, avec ses initiales et le motif.
+      </p>
+      <CommandLine
+        label="Commande pour abandonner"
+        command={terminalCommand(['task', 'abandon', task.id, '--by', 'TES_INITIALES', '--reason', 'Motif de l’abandon'])}
       />
     </details>
   );

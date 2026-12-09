@@ -38,6 +38,7 @@ The other fields depend on the event:
 | `guard.flagged` | the pre-edit hook lets an edit through in `observe` and flags it | the same as `guard.refused` |
 | `task.approved` | `task decide --approve` | `task`, `by`, `signer` (a signed approval), `seal` |
 | `task.revoked` | `task revoke` | `task`, `by` |
+| `task.abandoned` | `task abandon` | `task`, `by` |
 | `blocker.cleared` | `task clear` | `task`, `blocker`, `by`, `signer` (a signed clearance) |
 | `blocker.waived` | `task waive` | `task`, `blocker`, `by`, `until` |
 | `task.authorized` | `task authorize` | `task`, `action`, `target`, `decision` (`allow` or `deny`), `by` |
@@ -54,6 +55,7 @@ One example of each event, which `tests/test_audit_log.py` reads and checks agai
 {"v":1,"at":"2026-11-27T09:14:02+00:00","event":"guard.refused","project":"portal","host":"claude-code","mode":"enforce","paths":["app.py"],"prev":"0000000000000000000000000000000000000000000000000000000000000000"}
 {"v":1,"at":"2026-11-27T09:20:41+00:00","event":"task.approved","project":"portal","task":"request-status","by":"CM","signer":"cm","seal":"4f1c0a9e8d7b6a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7","prev":"9c1e5f0a7b3d28e64f1a0c9b8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e"}
 {"v":1,"at":"2026-11-27T10:02:13+00:00","event":"task.revoked","project":"portal","task":"request-status","by":"CM","prev":"2d7a9e1c3b5f40682a1c3e5f7091b3d5f70a2c4e6081a3c5e7f9b1d3f5a70c2e"}
+{"v":1,"at":"2026-11-27T10:05:40+00:00","event":"task.abandoned","project":"portal","task":"export-typo","by":"CM","prev":"6b8d0f2a4c6e8a0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8a"}
 {"v":1,"at":"2026-11-27T09:15:30+00:00","event":"guard.flagged","project":"portal","host":"codex","mode":"observe","paths":["src/api.py"],"prev":"1b3d5f7a9c0e2f4a6b8d0c1e3f5a7b9d0e2c4f6a8b1d3e5f7a9c0b2d4e6f8a1c"}
 {"v":1,"at":"2026-11-27T09:18:04+00:00","event":"blocker.cleared","project":"portal","task":"request-status","blocker":"security:1","by":"CM","prev":"3c5e7a9b1d0f2e4a6c8b0d1f3e5a7c9b0d2f4e6a8c1b3d5f7e9a0c2b4d6f8e1a"}
 {"v":1,"at":"2026-11-27T09:19:11+00:00","event":"blocker.waived","project":"portal","task":"request-status","blocker":"legal:1","by":"AB","until":"2026-12-15","prev":"5e7a9c1b3d0f2e4c6a8b1d0f3e5c7a9b2d4f6e8a0c1b3d5f7e9a2c4b6d8f0e1a"}

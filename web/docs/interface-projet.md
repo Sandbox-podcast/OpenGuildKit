@@ -107,6 +107,7 @@ La commande rendue est celle que la CLI nomme dans son refus quand elle en nomme
 |---|---|
 | `approve-at-terminal` | Valider une quête : une personne au terminal, ou une signature dans un projet à approbation signée. |
 | `withdraw-at-terminal` | Retirer une approbation : la personne au terminal. |
+| `abandon-at-terminal` | Abandonner une quête qui n'a pas d'approbation : la personne au terminal (`task abandon ID --by INITIALES --reason MOTIF`). |
 | `cannot-run-at-terminal` | Déclarer qu'une commande de vérification ne peut pas tourner ici, ou retirer cette déclaration. |
 | `clear-at-terminal` | Lever un blocage sans signature. |
 | `complete-at-terminal` | Clore une quête par-dessus des points sensibles (`task complete ID --by INITIALS`). |

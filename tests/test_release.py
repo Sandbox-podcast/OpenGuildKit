@@ -505,7 +505,7 @@ class CiWorkflowTest(unittest.TestCase):
         self.jobs = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]
 
     def test_every_job_stops_before_the_runner_default_of_six_hours(self):
-        expected = {"test": "30", "package": "20", "wheel": "20", "web-e2e": "20", "changes": "5"}
+        expected = {"test": "30", "macos": "30", "package": "20", "wheel": "20", "web-e2e": "20", "changes": "5"}
         for name, job in self.jobs.items():
             self.assertEqual(job.get("timeout-minutes"), expected.get(name, "15"), name)
 
@@ -526,7 +526,8 @@ class CiWorkflowTest(unittest.TestCase):
 
     def test_contributing_names_every_job_contribution_checks_requires(self):
         named = {"changes": "list of the changed files", "test": "test matrix", "performance": "performance tests",
-                 "wheel": "wheel build", "package": "installation of the wheel", "ci-coordinator": "CI coordinator",
+                 "wheel": "wheel build", "package": "installation of the wheel", "macos": "one job on macOS",
+                 "ci-coordinator": "CI coordinator",
                  "web": "checks and journeys of the web interface",
                  "web-e2e": "checks and journeys of the web interface", "lint": "lint ratchet",
                  "conventions": "conventions for agents"}

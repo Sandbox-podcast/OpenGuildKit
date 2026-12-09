@@ -88,10 +88,12 @@ class PythonMatrixTest(unittest.TestCase):
     """Issue #474: on a pull request, two of the six cells had never found a failure that no other cell found."""
 
     def setUp(self):
-        self.job = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["test"]
+        self.jobs = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]
 
     def cells(self, event: str) -> set[tuple[str, str]]:
-        return {(c["os"], c["python"]) for c in matrix_jobs(self.job, event)}
+        """The test job's cells, and those of the one macOS job, which runs the same tests there (#603)."""
+        tested = {(c["os"], c["python"]) for c in matrix_jobs(self.jobs["test"], event)}
+        return tested | {("macos-latest", c["python"]) for c in matrix_jobs(self.jobs["macos"], event)}
 
     def test_a_pull_request_runs_four_cells_and_a_push_to_main_runs_all_six(self):
         self.assertEqual(self.cells("pull_request"), {("ubuntu-latest", "3.11"), ("ubuntu-latest", "3.15"),
@@ -303,7 +305,10 @@ class CiLogTest(unittest.TestCase):
     def test_issue_451_the_tests_run_one_process_per_file_with_fewer_on_macos(self):
         """Issue #451: the suite ran in one process; each test file now gets its own, four at once, three on macOS."""
         run = self.step("Unit and end-to-end tests")["run"]
-        self.assertEqual(run, "python scripts/run_tests.py --jobs ${{ matrix.os == 'macos-latest' && 3 || 4 }}")
+        self.assertEqual(run, "python scripts/run_tests.py --jobs 4")
+        macos = next(step for step in steps(parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["macos"])
+                     if step.get("name") == "Unit and end-to-end tests")
+        self.assertEqual(macos["run"], "python scripts/run_tests.py --jobs 3")
         self.assertTrue((ROOT / "scripts" / "run_tests.py").is_file())
 
 

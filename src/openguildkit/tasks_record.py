@@ -36,6 +36,8 @@ STATUSES = {
     "done": ("answers", "consultation", "profile_fingerprint", "review", "decision", "result"),
     # Closed with points left open: skipped rules, deferred evidence, open disagreements, waivers.
     "done-with-reservations": ("answers", "consultation", "profile_fingerprint", "review", "decision", "result"),
+    # Ended by a person before any approval (task abandon): the record stays as evidence, out of task list (#618).
+    "abandoned": ("abandoned",),
 }
 
 # The shape of every field the commands read, checked once when a record is loaded. A type is a
@@ -118,6 +120,7 @@ _RECORD = {
     },
     "follows?": {"task": str, "brief": str, "status": str, "decision": _DECISION},
     "after?": [str],
+    "abandoned?": {"by": str, "reason": str, "at": str, "from": frozenset({"draft", "consulting", "changes-requested"})},
     "authorizations?": [{"action": str, "target": str, "decision": str, "by": str, "reason": str}],
     "environment_problems?": [{"phase": frozenset(ENVIRONMENT_PHASES), "kind": frozenset(ENVIRONMENT_KINDS),
                                "status": str, "cause": str, "at": str}],

@@ -2,7 +2,7 @@
 not share.
 
 Entry: run_list, run_show, run_retro, sharing_issues
-Tests: tests/test_next_steps.py, tests/test_retro.py, tests/test_task_index.py
+Tests: tests/test_next_steps.py, tests/test_retro.py, tests/test_task_abandon.py, tests/test_task_index.py
 """
 
 import sys
@@ -34,7 +34,7 @@ from .retro import (
 )
 from .storage import print_json, read_json
 from .task_files import read_task, task_path
-from .tasks import list_tasks
+from .tasks import blocked_line, list_tasks, status_of, waiting_for
 from .tasks_command import TaskCommand
 from .tasks_review import cited_evidence
 from .tasks_status import decision_words, next_step, state_refusal
@@ -166,10 +166,15 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
             _print_decision_rows(rows)
         return
     read: dict = {}
+    # An abandoned task leaves the list, as a closed record of what was not done: --status abandoned lists it (#618).
+    skip = (*(DONE_STATUSES if args.ready else ()), *(() if args.status else ("abandoned",)))
     rows = list_tasks(state, args.status, args.owner, args.since, args.until, profile=profile, catalog=catalog,
-                      root=root, read=read, skip=DONE_STATUSES if args.ready else (), indexed=True)
+                      root=root, read=read, skip=skip, indexed=True)
     if args.ready:
-        rows = [row for row in rows if row["status"] not in (*DONE_STATUSES, "unreadable") and not row.get("waiting_for")]
+        open_rows = [row for row in rows if row["status"] not in (*DONE_STATUSES, "unreadable")]
+        rows = [row for row in open_rows if not row.get("waiting_for")]
+        for row in (row for row in open_rows if row.get("blocked")):  # Never ready: said, with the way out (#618).
+            print(f"OpenGuildKit: {row['id']} is blocked: {row['blocked']}", file=sys.stderr)
     # A task listed from the line the index keeps is not in read: that line holds only while the exported record of
     # its ID is its own, or there is none (tasks_status.kept_line).
     clashes = _id_clashes(root, state, read)
@@ -186,20 +191,27 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
         print("No task matches." + (f" {plural(shared, 'exported decision')} of the repository, teammates' included: "
                                     "openguildkit task list --decisions" if shared else "") + (f" {note}" if note else ""))
     else:
-        for row in rows:
-            owner = f", {row['decided']}" if row.get("decided") else ""
-            if row.get("closed_by"):
-                owner += f", closed by {row['closed_by']}"
-            follows = f" (follows {row['follows']})" if row.get("follows") else ""
-            lane = f" (short lane: {', '.join(row['paths'])})" if row.get("lane") else ""
-            print(f"{row['id']} [{row['status']}{owner}] {row.get('brief', '')}{lane}{follows}")
-            print(f"    next: {row['next']}")
-            if row.get("note"):
-                print(f"    note: {row['note']}")
-            for line in row.get("evidence_changed", []):
-                print(f"    changed evidence: {line}")
-            if row.get("waiting_for"):
-                print(f"    waits for: {', '.join(item['task'] + ' (' + item['status'] + ')' for item in row['waiting_for'])}")
+        _print_task_rows(rows)
+
+
+def _print_task_rows(rows: list[dict]) -> None:
+    """The lines of task list: each task, its next step, and what holds it back."""
+    for row in rows:
+        owner = f", {row['decided']}" if row.get("decided") else ""
+        if row.get("closed_by"):
+            owner += f", closed by {row['closed_by']}"
+        follows = f" (follows {row['follows']})" if row.get("follows") else ""
+        lane = f" (short lane: {', '.join(row['paths'])})" if row.get("lane") else ""
+        print(f"{row['id']} [{row['status']}{owner}] {row.get('brief', '')}{lane}{follows}")
+        print(f"    next: {row['next']}")
+        if row.get("note"):
+            print(f"    note: {row['note']}")
+        for line in row.get("evidence_changed", []):
+            print(f"    changed evidence: {line}")
+        if row.get("waiting_for"):
+            print(f"    waits for: {', '.join(item['task'] + ' (' + item['status'] + ')' for item in row['waiting_for'])}")
+        if row.get("blocked"):
+            print(f"    blocked: {row['blocked']}")
 
 
 def _retro_record(root: Path, state: Path, task_id: str) -> dict:
@@ -288,7 +300,7 @@ def run_retro(args, root: Path, state: Path, profile: Profile, catalog: Catalog)
         print("\n".join(render_task(retro)))
 
 
-def _summary(task: Task, profile: Profile) -> str:
+def _summary(task: Task, profile: Profile, state: Path) -> str:
     """What task show prints by default: a screen, whatever the size of the record."""
     decided = decision_words(task)
     lines = [f"{task['id']} [{task['status']}{', ' + decided if decided else ''}] {task['brief'].splitlines()[0][:100]}",
@@ -305,13 +317,16 @@ def _summary(task: Task, profile: Profile) -> str:
     if reports:
         latest = reports[-1]
         lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
-    lines += [f"  next: {next_step(task, profile)}", f"  all of it: openguildkit task show {task['id']} --full"]
+    waiting = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
+    blocked = blocked_line(task["id"], waiting)
+    lines += [*([f"  blocked: {blocked}"] if blocked else []), f"  next: {next_step(task, profile)}",
+              f"  all of it: openguildkit task show {task['id']} --full"]
     return "\n".join(lines)
 
 
 def run_show(command: TaskCommand) -> None:
     """A summary by default; the task record as JSON with --full or --json; only the open points its closing left."""
-    args, profile, task = command.args, command.profile, command.task
+    args, profile, task, state = command.args, command.profile, command.task, command.state
     if args.summary and args.json:
         raise OgkError("OGK-TASK-146", "--summary and --json exclude each other: one is a screen, the other the whole record.")
     if args.closing:
@@ -319,4 +334,4 @@ def run_show(command: TaskCommand) -> None:
     elif args.full or args.json:
         print_json(task)
     else:
-        print(_summary(task, profile))
+        print(_summary(task, profile, state))

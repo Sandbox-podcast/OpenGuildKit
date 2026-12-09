@@ -105,8 +105,9 @@ class MalformedDossierTests(unittest.TestCase):
         return dossier
 
     def test_wrongly_typed_fields_get_a_one_line_error(self):
-        # OGK-MARKET-002, OGK-MARKET-004, OGK-MARKET-005, OGK-MARKET-007
+        # OGK-MARKET-002, OGK-MARKET-004, OGK-MARKET-005, OGK-MARKET-007, OGK-MARKET-037
         cases = {
+            "archived needs by, reason and date": lambda d: d["competitors"][0].update(archived={"by": "Camille"}),
             "observations must be a JSON list": lambda d: d.update(observations=None),
             "unknown competitor \\['vendor-a'\\]": lambda d: d["observations"][0].update(competitor=["vendor-a"]),
             "watch.sources must be a JSON list": lambda d: d["watch"].update(sources=None),
@@ -235,6 +236,66 @@ class MarketCommandTests(CapturedCli, unittest.TestCase):
         self.cli("market", "resume", "portals")
         self.assertFalse(self.dossier()["watch"]["paused"])
         self.assertIn("vendor-a release notes", self.cli("market", "due", "portals"))
+
+    def test_market_archive_keeps_a_competitor_and_an_observation_in_the_file_out_of_the_active_lists(self):
+        """Issue #618: a competitor or an observation entered by mistake stayed for ever; archived, it leaves the
+        gaps and the consultations, and stays in the file with who archived it and why."""
+        # OGK-MARKET-038, OGK-MARKET-039, OGK-MARKET-040, OGK-MARKET-041, OGK-MARKET-042
+        self.cli("market", "new", "portals", "--market", "B2B help desks", "--audience", "Support leads", "--feature", "Status")
+        for competitor, name, kind in (("vendor-a", "Vendor A", "direct"), ("sheet", "A spreadsheet", "substitute"),
+                                       ("vendr-a", "Vendr A", "direct")):
+            self.cli("market", "competitor", "portals", "--competitor", competitor, "--name", name, "--kind", kind)
+        for observation, competitor, claim in (("status-page", "vendor-a", "Shows a status per request."),
+                                               ("sheet-status", "sheet", "A column per request."),
+                                               ("wrong", "vendor-a", "Sells tractors.")):
+            self.cli("market", "observe", "portals", "--competitor", competitor, "--observation", observation,
+                     "--claim", claim, "--source", "Sales call notes", "--date", "2026-11-02")
+        self.assertIn("needs --by, --reason", self.cli("market", "archive", "portals", "--observation", "wrong", code=1))
+        self.cli("market", "archive", "portals", "--observation", "wrong", "--by", "Camille", "--reason", "Another vendor")
+        self.cli("market", "archive", "portals", "--competitor", "vendr-a", "--by", "Camille", "--reason", "Typo")
+        dossier = self.dossier()
+        today = clock.real_today().isoformat()
+        self.assertEqual(dossier["observations"][2]["archived"], {"by": "Camille", "reason": "Another vendor", "date": today})
+        self.assertEqual(dossier["competitors"][2]["archived"], {"by": "Camille", "reason": "Typo", "date": today})
+        gaps = json.loads(self.cli("market", "check", "portals", "--json"))["gaps"]
+        self.assertFalse([gap for gap in gaps if "Vendr A" in gap], gaps)
+        entry = scope_entry(validate_dossier(dossier, "portals"), "public-sources")
+        self.assertEqual([item["id"] for item in entry["competitors"]], ["vendor-a", "sheet"])
+        self.assertEqual([item["id"] for item in entry["observations"]], ["status-page", "sheet-status"])
+        self.assertIn("already archived by Camille", self.cli("market", "archive", "portals", "--competitor", "vendr-a",
+                                                              "--by", "Camille", "--reason", "Typo", code=1))
+        self.assertIn("one entry at a time", self.cli("market", "archive", "portals", "--competitor", "sheet", "--observation",
+                                                      "wrong", "--by", "Camille", "--reason", "Typo", code=1))
+        self.assertIn("no competitor nobody", self.cli("market", "archive", "portals", "--competitor", "nobody",
+                                                       "--by", "Camille", "--reason", "Typo", code=1))
+        self.assertIn("Observation wrong is archived", self.cli(
+            "market", "observe", "portals", "--competitor", "vendor-a", "--observation", "wrong", "--claim", "x",
+            "--source", "notes", "--date", "2026-11-02", code=1))
+        self.assertIn("Competitor vendr-a is archived", self.cli(
+            "market", "observe", "portals", "--competitor", "vendr-a", "--observation", "new", "--claim", "x",
+            "--source", "notes", "--date", "2026-11-02", code=1))
+        self.assertEqual(self.dossier(), dossier)
+
+    def test_an_archived_dossier_leaves_the_watch_and_the_consultations_and_stays_in_the_file(self):
+        """Issue #618: a dossier created by mistake is archived, not deleted: out of market due and task consult."""
+        # OGK-MARKET-043, OGK-MARKET-044
+        for dossier in ("portals", "duplicate"):
+            self.cli("market", "new", dossier, "--market", "B2B help desks", "--audience", "Support leads", "--feature", "Status")
+            self.cli("market", "competitor", dossier, "--competitor", "vendor-a", "--name", "Vendor A", "--kind", "direct")
+            self.cli("market", "watch", dossier, "--competitor", "vendor-a", "--url", "https://example.com/a/releases",
+                     "--kind", "release notes")
+        self.cli("market", "archive", "duplicate", "--by", "Camille", "--reason", "Same as portals")
+        self.assertEqual(self.dossier("duplicate")["archived"]["reason"], "Same as portals")
+        due = json.loads(self.cli("market", "due", "--all", "--json"))
+        self.assertEqual(([item["dossier"] for item in due["dossiers"]], due["archived"]), (["portals"], ["duplicate"]))
+        self.assertEqual({item["dossier"] for item in due["due"]}, {"portals"})
+        self.assertNotIn("duplicate", self.cli("market", "due", "--all"))
+        self.assertIn("archived by Camille", self.cli("market", "observe", "duplicate", "--competitor", "vendor-a",
+                                                      "--observation", "o", "--claim", "x", "--source", "notes",
+                                                      "--date", "2026-11-02", code=1))
+        self.cli("task", "new", "Show the request status.", "--id", "status")
+        error = self.cli("task", "consult", "status", "--answers", EXAMPLE / "answers.json", "--market", "duplicate", code=1)
+        self.assertIn("Market dossier duplicate is already archived by Camille", error)
 
     def test_market_unknown_preserves_the_other_sections_and_line_endings(self):
         self.cli("market", "new", "portals", "--market", "B2B help desks", "--audience", "Support leads",
