@@ -23,6 +23,11 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The Node types follow the major of .nvmrc, which the web jobs and the release install: types of a newer
+      # Node let a change type-check against an API the runtime lacks (#570, #608). Move them with .nvmrc.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # The package has no runtime dependency: this follows the build requirement of pyproject.toml.
   - package-ecosystem: pip
