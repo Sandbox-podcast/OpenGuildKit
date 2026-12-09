@@ -264,7 +264,7 @@ The verification line tells the reviewer, or the agent itself, how to confirm th
 
 **`AGENTS.md` names the rules; a command prints them.** What an agent loads at the start of a session is read again at every turn, so the managed block holds the workflow, the project's decisions and each pack in force with the IDs of its rules, and leaves out the text of the rules, their verification and the sources of their packs.
 A board pass prints the rules of its packs that concern the task, `task brief ID --pack PACK` prints one pack in full once the task is consulted, and `task checks` lists what to report for each rule.
-A test keeps the block of the bundled example under 8 000 bytes and checks that every rule of every pack in force is named ([size budgets](testing.md#size-budgets)).
+A test keeps the block of the bundled example under 8 000 bytes and checks that every rule of every pack in force is named ([size budgets](testing/size-budgets.md)).
 The stamp that ends the block carries its layout number next to the profile fingerprint, so a block laid out by an earlier release is reported out of date (`check` names `openguildkit sync`), not edited by hand.
 
 **Boards are lenses, not oracles.** A board brief lists the discipline's expertises, the questions it asks and source leads.
