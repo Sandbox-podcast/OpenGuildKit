@@ -18,6 +18,8 @@ export const TASK_STATUS: Record<TaskStatus, Label & { rpg: string; step: number
   approved: { ...L('Approuvée', 'success', 'check'), rpg: 'Scellée', step: 3 },
   done: { ...L('Terminée', 'success', 'star'), rpg: 'Accomplie', step: 5 },
   'done-with-reservations': { ...L('Terminée avec réserves', 'warning', 'star'), rpg: 'Accomplie, sous réserves', step: 5 },
+  // Out of TASK_ORDER: task list leaves an abandoned task out, the Chronicles keep it (#618).
+  abandoned: { ...L('Abandonnée', 'muted', 'ban'), rpg: 'Quête abandonnée', step: 0 },
   unreadable: { ...L('Illisible', 'danger', 'warn'), rpg: 'Parchemin illisible', step: 0 },
 };
 export const taskStatus = (s: string) => TASK_STATUS[s as TaskStatus] ?? { ...L(s, 'neutral', 'dot'), rpg: s, step: 0 };

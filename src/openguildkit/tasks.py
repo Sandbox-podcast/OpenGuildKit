@@ -5,11 +5,11 @@ The rest of the task path has its own modules: tasks_record (the shape of a reco
 approval holds), tasks_blockers, tasks_review (consultation, review and passes), tasks_closing (decision, result,
 closing) and tasks_status (the next step and the line of the task list).
 
-Entry: create_task, write_task, list_tasks
+Entry: create_task, write_task, list_tasks, status_of, blocked_line
 Tests: tests/test_approval_lifecycle.py, tests/test_before_delivered_review.py, tests/test_blocker_clearances.py,
 tests/test_blockers.py, tests/test_clock.py, tests/test_closing_points.py, tests/test_deliberation.py,
 tests/test_delivered_review.py, tests/test_evidence_fingerprints.py, tests/test_requester.py, tests/test_retro.py,
-tests/test_short_lane.py
+tests/test_short_lane.py, tests/test_task_abandon.py
 """
 
 import json
@@ -76,6 +76,25 @@ def waiting_for(task: Mapping[str, Any], statuses: dict[str, str]) -> list[dict]
     it back, as unknown."""
     return [{"task": name, "status": statuses.get(name, "unknown")} for name in task.get("after", [])
             if statuses.get(name) not in DONE_STATUSES]
+
+
+def status_of(state: Path, task_id: str) -> str:
+    """The status of a task, or unknown when its record is gone or cannot be read."""
+    try:
+        return read_task(state, task_id)["status"]
+    except ValueError:
+        return "unknown"
+
+
+def blocked_line(task_id: str, waiting: list[dict]) -> str | None:
+    """What a task that waits for an abandoned one is told (#618): nothing will complete that task, and no command
+    removes an --after link, so the way out is to open the task again without it."""
+    gone = [item["task"] for item in waiting if item["status"] == "abandoned"]
+    if not gone:
+        return None
+    return (f"it waits for {', '.join(gone)}, abandoned, which nothing will complete. No command removes an --after "
+            f"link: the person abandons {task_id} at their terminal (openguildkit task abandon {task_id} --by INITIALS "
+            '--reason TEXT), then opens it again without that link (openguildkit task new "BRIEF").')
 
 
 def waits_line(waiting: list[dict]) -> str:
@@ -209,6 +228,8 @@ def list_tasks(state: Path, status: str | None = None, owner: str | None = None,
         waiting = waiting_for(row, statuses)
         if waiting:
             row["waiting_for"] = waiting
+            if blocked := blocked_line(row["id"], waiting):
+                row["blocked"] = blocked
         rows.append(row)
     if learnt:
         task_index.save(state, index)

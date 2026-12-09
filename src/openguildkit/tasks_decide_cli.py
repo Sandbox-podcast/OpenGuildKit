@@ -1,8 +1,8 @@
-"""The task actions a person decides at a terminal: decide, revoke, decision-payload, authorize, blockers, clear, waive,
-alerts.
+"""The task actions a person decides at a terminal: decide, revoke, abandon, decision-payload, authorize, blockers,
+clear, waive, alerts.
 
-Entry: run_decide, run_revoke, run_resolve, run_authorize
-Tests: tests/test_approval_lifecycle.py, tests/test_blockers.py, tests/test_requester.py
+Entry: run_decide, run_revoke, run_abandon, run_resolve, run_authorize
+Tests: tests/test_approval_lifecycle.py, tests/test_blockers.py, tests/test_requester.py, tests/test_task_abandon.py
 """
 
 import sys
@@ -35,7 +35,7 @@ from .task_files import read_task, task_path
 from .tasks import last_approval, write_task
 from .tasks_approval import decided_message, require_approval, require_current_scope
 from .tasks_blockers import expired_on, require_blocker_status, resolve_blocker
-from .tasks_closing import record_authorization, record_decision, revoke_approval
+from .tasks_closing import abandon_task, record_authorization, record_decision, revoke_approval
 from .tasks_command import TaskCommand
 from .tasks_review import decision_text, previous_round_line
 from .terminal import interactive, typed
@@ -76,6 +76,24 @@ def run_revoke(command: TaskCommand) -> None:
         print(f"OpenGuildKit: {record.relative_to(root).as_posix()} still says {args.id} is approved, and guard --ci "
               f"accepts it until it says otherwise: write the withdrawal into it with openguildkit task export "
               f"{args.id}, and commit it.", file=sys.stderr)
+
+
+def run_abandon(command: TaskCommand) -> None:
+    """The person abandons a task that holds no approval at their terminal, as they withdraw one: never an agent. The
+    record stays, out of task list (#618)."""
+    args, root, state, task = command.args, command.root, command.state, command.task
+    result = abandon_task(task, args.by, args.reason)
+    refusal = (f"Abandoning a task is the person's act: they run openguildkit task abandon {args.id} --by INITIALS "
+               "--reason TEXT in their own terminal, as they decide.")
+    if not interactive():
+        raise OgkError("OGK-TASK-152", refusal)
+    typed(args.id, f"Type {args.id} to abandon the task ({task['status']}): its record stays, out of task list: ",
+          refusal=refusal, cancelled="Abandonment cancelled.")
+    _save_decided(state, task, result)
+    audit_log.record(root, "task.abandoned", task=args.id, by=args.by)
+    print(result["status"])
+    print(f"task list no longer shows {args.id}: openguildkit task list --status abandoned does, and its record stays "
+          'as evidence. If the work comes back, open a new task: openguildkit task new "BRIEF".', file=sys.stderr)
 
 
 def _decision_prompt(state: Path, task: Task, profile: Profile, register: dict) -> list[str]:

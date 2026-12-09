@@ -55,6 +55,11 @@ PERSON_ONLY = (
     "python -m openguildkit task revoke t --by A --reason B",
     "python3 -m openguildkit task revoke t --by A --reason B",
     "python3 -m openguildkit --project . task revoke t --by A --reason B",
+    # Abandoning a task is the person's act too (#618).
+    "openguildkit task abandon t --by A --reason B",
+    "python -m openguildkit task abandon t --by A --reason B",
+    "python3 -m openguildkit task abandon t --by A --reason B",
+    "python3 -m openguildkit --project . task abandon t --by A --reason B",
     "python -m openguildkit task waive t security:1 --by A --reason B",
     "openguildkit task authorize t --action publish --target example.test --allow --by A --reason B",
     "python3 -m openguildkit task authorize t --action publish --target example.test --allow --by A --reason B",

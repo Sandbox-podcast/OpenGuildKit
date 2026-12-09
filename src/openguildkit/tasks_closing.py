@@ -1,9 +1,10 @@
-"""Deciding and closing a task: the decision and its withdrawal, authorizations of external actions, the result,
-evidence handed to a follow-up task, and the points left open.
+"""Deciding and closing a task: the decision and its withdrawal, the abandonment of a task, authorizations of
+external actions, the result, evidence handed to a follow-up task, and the points left open.
 
-Entry: record_decision, revoke_approval, record_authorization, record_result, complete_task, points_left_open
+Entry: record_decision, revoke_approval, abandon_task, record_authorization, record_result, complete_task,
+points_left_open
 Tests: tests/test_blocker_clearances.py, tests/test_blockers.py, tests/test_closing_points.py,
-tests/test_deliberation.py
+tests/test_deliberation.py, tests/test_task_abandon.py
 """
 
 import re
@@ -26,7 +27,7 @@ from .results import (
     result_warnings,
     waiting_evidence,
 )
-from .tasks_approval import decided_message
+from .tasks_approval import decided_message, revoke_command
 from .tasks_blockers import expired_waiver_step, expired_waivers, unresolved_blockers, verification_blocker_problems
 from .tasks_record import timestamp
 from .tasks_review import archived_round
@@ -326,6 +327,31 @@ def revoke_approval(task: Task, by: str, reason: str) -> Task:
     for key in (resolution_field("verification"), "result", "waiting_for", "completed_at"):
         as_dict(result).pop(key, None)
     return result
+
+
+# The statuses a person may abandon a task from: before any approval, and after a change request (#618).
+ABANDONABLE = ("draft", "consulting", "changes-requested")
+
+
+def abandon_task(task: Task, by: str, reason: str) -> Task:
+    """End a task that holds no approval: opened by mistake, or no longer wanted. The record stays, with who abandoned
+    it, when, why and from which status; task list leaves it out and no command changes it again. The person does it at
+    their terminal, as they withdraw an approval."""
+    task_id, status = task["id"], task["status"]
+    if status not in ABANDONABLE:
+        refusals = {
+            "reviewed": f"Task {task_id} is reviewed and waits for the person's decision: request changes first "
+                        f"(openguildkit task decide {task_id} --request-changes --by INITIALS --reason TEXT), then "
+                        "abandon it.",
+            "approved": f"Task {task_id} is approved: an approval is not abandoned. The person withdraws it at their "
+                        f"terminal first ({revoke_command(task_id)}), then abandons the task.",
+        }
+        raise OgkError("OGK-TASK-150", decided_message(task) if status == "abandoned" else refusals.get(status, (
+            f"Task {task_id} is closed ({status}): a completed task keeps its record as history and is not abandoned.")))
+    if not by.strip() or not reason.strip():
+        raise OgkError("OGK-TASK-151", "Name the person who abandons the task with --by and say why with --reason.")
+    abandoned = {"by": by.strip(), "reason": reason.strip(), "at": clock.real_timestamp(), "from": status}
+    return {**task, "status": "abandoned", "abandoned": abandoned}
 
 
 ACTIONS = ("public-research", "external-api", "send-message", "publish", "install-dependency", "other")

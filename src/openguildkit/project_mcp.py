@@ -214,6 +214,8 @@ def _without_free_text(task: Task) -> Task:
     cleaned = task.copy()
     if task["status"] == "changes-requested" and "decision" in task:
         cleaned["decision"] = {**task["decision"], "reason": pointer}
+    if task["status"] == "abandoned":
+        cleaned["abandoned"] = {**task["abandoned"], "reason": pointer}
     if isinstance(task.get("result"), dict):
         checks = [{key: value for key, value in item.items() if key != "message"}
                   for item in task["result"].get("checks", [])]
@@ -238,7 +240,8 @@ def _open_point(row: dict, task: Task | None, profile: Profile) -> str:
 def _task_list(state: Path) -> dict:
     profile, catalog = _project(state)
     read: dict = {}
-    rows = list_tasks(state, profile=profile, catalog=catalog, root=state.parent, read=read)
+    # As task list --json: an abandoned task is out of the active list (#618).
+    rows = list_tasks(state, profile=profile, catalog=catalog, root=state.parent, read=read, skip=("abandoned",))
     return {"tasks": [{"id": row["id"], "status": row["status"],
                        "next": redact_credentials(_open_point(row, read.get(row["id"]), profile))} for row in rows]}
 

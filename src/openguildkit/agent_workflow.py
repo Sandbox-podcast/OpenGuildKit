@@ -43,7 +43,10 @@ refused in the task's status names the command that runs next.
    change request, update the answers and consult again. When the work is
    abandoned or a condition of the approval cannot be met, the person
    withdraws the approval in their terminal with
-   `openguildkit task revoke ID --by INITIALS --reason WHY`; never run it.
+   `openguildkit task revoke ID --by INITIALS --reason WHY`; a task without
+   an approval that is no longer wanted, they abandon there with
+   `openguildkit task abandon ID --by INITIALS --reason WHY`. Never run
+   either.
 4. Deliver and close. Implement only once `openguildkit task handoff ID`
    returns an approved handoff, within its scope and checks. Then run
    `openguildkit task verify ID`, fill the file of

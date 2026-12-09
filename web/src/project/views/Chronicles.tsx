@@ -4,10 +4,10 @@ import { Badge, Button, Panel } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { batchJson } from '../api';
 import { useTasks } from '../data';
-import { useQuery } from '../query';
+import { useCli, useQuery } from '../query';
 import { fmtWhen } from '../labels';
 import { Q } from '../parts';
-import type { TaskRecord } from '../types';
+import type { TaskListItem, TaskRecord } from '../types';
 
 interface Event {
   at: string;
@@ -62,6 +62,15 @@ function eventsOf(t: TaskRecord): Event[] {
       detail: `${a.by}, ${a.reason}`,
     }),
   );
+  if (t.abandoned)
+    out.push({
+      at: t.abandoned.at,
+      task: t.id,
+      icon: 'ban',
+      tone: 'muted',
+      title: `Tâche abandonnée par ${t.abandoned.by}`,
+      detail: t.abandoned.reason,
+    });
   if (t.completed_at) {
     const reserved = t.status === 'done-with-reservations';
     const by = t.result?.closing?.by ? `, clôture confirmée par ${t.result.closing.by}` : '';
@@ -82,15 +91,17 @@ const CHRONICLE_PAGE = 40;
 
 export function Chronicles() {
   const tasks = useTasks();
+  // task list leaves an abandoned task out of the active lists; the history keeps it (#618).
+  const abandoned = useCli<TaskListItem[]>(['task', 'list', '--status', 'abandoned', '--json']);
   const [task, setTask] = useState('');
   const [shown, setShown] = useState(CHRONICLE_PAGE);
   const all = useMemo(
     () =>
-      (tasks.data ?? [])
+      [...(tasks.data ?? []), ...(abandoned.data ?? [])]
         .filter((t) => t.created)
         .sort((a, b) => (b.created ?? '').localeCompare(a.created ?? ''))
         .map((t) => t.id),
-    [tasks.data],
+    [tasks.data, abandoned.data],
   );
   const ids = task ? [task] : all.slice(0, shown);
   const key = `chronicles:${ids.join(',')}`;
