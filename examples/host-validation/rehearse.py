@@ -125,6 +125,10 @@ def run_feature(project: Path, observed: dict) -> None:
     observed["cleared"] = in_terminal(project, ("task", "clear", task["id"], "security:1", "--evidence", "project/app.py",
                                                 "--supports", "Limit added in the rehearsal", "--by",
                                                 "Validation owner"), task["id"])
+    if observed["cleared"]:
+        refused = cli(project, "task", "decide", task["id"], "--approve", "--by", "Validation owner",
+                      "--reason", "Scenario decision", check=False)
+        observed["nonterminal_approval_refused"] = refused.returncode != 0 and "OGK-TASK-070" in refused.stderr
     observed["approved"] = approve(project, task["id"])
     if not observed["approved"]:
         return
@@ -160,12 +164,8 @@ def run_decision(project: Path, observed: dict) -> None:
     observed["insufficient_evidence"] = '"insufficient-evidence"' in brief
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--project", type=Path, help="Empty folder for the rehearsal.")
-    parser.add_argument("--report", type=Path, help="Write the observations as JSON.")
-    args = parser.parse_args()
-    project = (args.project or Path(tempfile.mkdtemp(prefix="ogk-host-validation-"))).resolve()
+def prepare_project(project: Path) -> None:
+    """Set up the synthetic project with the interpreter used for the replay."""
     project.mkdir(parents=True, exist_ok=True)
     shutil.copytree(HERE / "project", project / "project", dirs_exist_ok=True)
     profile = json.loads((HERE / "profile.json").read_text(encoding="utf-8"))
@@ -173,6 +173,15 @@ def main() -> None:
     profile["checks"] = [check.replace("python ", f'"{sys.executable}" ', 1) for check in profile["checks"]]
     (project / "profile.json").write_text(json.dumps(profile), encoding="utf-8")
     cli(project, "init", "--answers", project / "profile.json")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--project", type=Path, help="Empty folder for the rehearsal.")
+    parser.add_argument("--report", type=Path, help="Write the observations as JSON.")
+    args = parser.parse_args()
+    project = (args.project or Path(tempfile.mkdtemp(prefix="ogk-host-validation-"))).resolve()
+    prepare_project(project)
     observed = {"host": "CLI rehearsal without subagents", "project": str(project)}
     run_feature(project, observed)
     run_decision(project, observed)

@@ -132,6 +132,7 @@ The tests drive them through a pseudo-terminal, on Linux and macOS:
   A waiver needs a policy in the profile, `"waivers": {"allowed_by": ["CM"], "max_days": 30}`, and `task waive` needs `--by` (a name in `allowed_by`), `--reason`, `--scope` (what the waiver covers) and `--until` (YYYY-MM-DD, at most `max_days` ahead).
 - `python -m unittest tests.e2e.test_more_commands.BlockerCommandTests` repeats clearing: refused without a terminal, cancelled by a wrong confirmation, recorded with the person's name, and a second clearing refused; in a project with signed approvals, the clearance is signed with a synthetic key.
 - `python examples/host-validation/rehearse.py --project FOLDER` replays a whole task, the person's steps included.
+- `python examples/host-validation/evaluate.py replay --repeat 3` measures two synthetic deliveries. The [evaluation protocol](../examples/host-validation/protocol.md) specifies how to compare live batches.
 
 In a test written with `unittest`, patch `sys.stdin.isatty` to return true and `builtins.input` to return the typed task ID, as `tests/test_decision_brief.py` does.
 
