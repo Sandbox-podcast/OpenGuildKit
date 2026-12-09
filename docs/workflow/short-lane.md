@@ -19,7 +19,7 @@ openguildkit profile set light-paths 'docs/**' 'tests/**' --by CM --reason "A ty
 
 Turning the lane on, or adding a path, lowers the rigor of that part of the project, so the command follows the rule of every setting that weakens a protection: it needs a person at an interactive terminal, who types the paths to confirm, and an agent without one is refused with the same message and nothing is written.
 The profile keeps who, when and why in `changes`.
-Fewer paths, or `openguildkit profile set light-paths none`, makes the project stricter and needs no terminal, as removing a pack that is not a protection does.
+Fewer paths, or `openguildkit profile set light-paths none --by INITIALS --reason WHY`, makes the project stricter and needs no terminal, as removing a pack that is not a protection does.
 The web page cannot turn the lane on either: it is refused with the command to type.
 The setting is not part of what an approval rests on, so turning the lane on or off voids no approval: the edit hook, `task complete` and `guard --ci` read it when they act.
 The profile file is protected like every other setting (the edit hook refuses an edit of it in `enforce` and flags it in `observe`), and `guard --ci` reads `light_paths` from the base revision, never from the pull request.
@@ -27,7 +27,7 @@ As for every setting, `init --answers` accepts `light_paths` at setup, when ther
 
 A path is a folder or file glob inside the project: `*` and `?` stay inside a folder, `**` is a whole segment that crosses folders (`docs/**`, `tests/**/*.py`, `README.md`).
 A trailing `/` names a folder.
-`**` alone, `..`, a leading `/` and other wildcards are refused, and a list holds at most 50 paths.
+A path that starts with `**` is refused, as are `..`, a leading `/` and other wildcards, and a list holds at most 50 paths.
 
 ## Open a short-lane task
 
@@ -63,7 +63,7 @@ The task records `lane` and `paths`; `task list` shows them (`(short lane: docs/
 - **The edit hook** (`guard --hook pre-edit`) holds a short-lane task to its paths.
   An approved short-lane task covers an edit to a file its paths and the profile's `light_paths` both name.
   An edit outside is refused in `enforce` and flagged, not blocked, in `observe`, unless an approved task of the full path covers it (which covers everything, as it does today).
-  Inside its paths, a short-lane task counts as an approved task, with no message of its own.
+  Inside its paths, a short-lane task counts as an approved task: the hook's usual note names the lane's paths when no task of the full path is approved.
 - **`task verify` and `task complete`** list and refuse a short-lane task when a file Git tracks has changed outside its paths since the approval (committed or not, and the new files Git does not track yet), or when the profile no longer allows its paths.
 - **`guard --ci`** refuses a short-lane record whose `files` leave its paths or the `light_paths` of the base revision (`decision-lane-outside`), the same way it reads the guard mode: a pull request cannot widen the lane it is judged by, or turn the lane on for itself.
 

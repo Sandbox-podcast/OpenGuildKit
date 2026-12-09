@@ -117,6 +117,7 @@ openguildkit task alerts ID --link pypi:jinja2:ghsa-h5c8-rqwp-cp95
 openguildkit task alerts ID
 ```
 
+`openguildkit alerts link ALERT --task ID` links an alert to a task from the register side, and `alerts list --task ID` lists a task's alerts.
 `task alerts ID --import` takes no scope and imports like `alerts import` without `--scope`; for a report with a scope, run `openguildkit alerts import FILE --scope NAME --task ID`.
 `task consult` carries the task's open and confirmed alerts to the boards; dismissed and resolved alerts stay out.
 The consultation is a snapshot: when `task alerts ID --import` brings an open or confirmed alert that the task's last consultation does not hold, it says to consult the task again with `task consult ID --reuse-answers` so the boards see it.

@@ -13,6 +13,7 @@ Install a given release on every workstation, with its hash checked, and pin the
 Check `openguildkit --version`.
 The hooks of a host call `openguildkit` by name, so the command must be on the PATH of the process that starts the agent (`pipx` or `uv tool install` put it there).
 [Troubleshooting](troubleshooting.md) names the refusal when it is not.
+To deploy the hooks on every workstation by MDM, see [managed settings](managed-settings.md); to send refusals and approvals to a SIEM, the [audit log](audit-log.md).
 
 ## 2. Set up the first repository
 
@@ -24,7 +25,7 @@ openguildkit check
 
 `init` asks the questions of the setup and writes the profile, `AGENTS.md` and the catalog lock.
 `host apply` writes the settings and hooks of the agent host the profile names.
-`check` must pass before the team commits `AGENTS.md`, `.openguildkit/project.json` and `.openguildkit/catalog.lock.json`.
+`check` must pass before the team commits `AGENTS.md`, `CLAUDE.md` (and `GEMINI.md` for Gemini CLI), `.openguildkit/project.json`, `.openguildkit/catalog.lock.json`, `.openguildkit/.gitignore` and the host settings `host apply` wrote (`.claude/`, `.codex/` or `.gemini/`): without them `check` fails in every other clone and in CI.
 [The profile, field by field](profile-reference.md); [what the host enforces](../integrations/README.md#what-the-host-enforces); [what each host and surface covers](host-coverage.md).
 
 ## 3. Give the same profile to N repositories
@@ -89,6 +90,7 @@ Which versions receive fixes, and what a team may rely on across versions: [supp
 | What happened | What to do |
 |---|---|
 | An approval must stop holding | The person who approved runs `openguildkit task revoke ID --by INITIALS --reason WHY`, then `openguildkit task export ID` and commits the record: `guard --ci` then refuses it ([task workflow](workflow.md)) |
+| Every agent edit must stop now | `openguildkit profile set freeze on --by INITIALS --reason WHY`: the edit hook refuses every edit, unless the guard is `off`, and `guard --ci` every change but the one that lifts it; a person lifts it at a terminal with `freeze off` ([incident response](workflow/incident-response.md)) |
 | An agent wrote outside an approved scope | `guard --ci` refuses the pull request when no valid record covers the file. Review the change against the approved brief and open a new task for what is outside it |
 | A key may be compromised | Remove the principal and the key as in step 5 and commit; a new signature of that principal is refused |
 | A credential or a name reached a record | [Personal data](personal-data.md) says where each field is kept and how to replace a name |

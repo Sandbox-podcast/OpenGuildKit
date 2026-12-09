@@ -89,7 +89,7 @@ For a task that exists here only as an exported record, `task show ID` prints th
 | Code | Meaning |
 |---|---|
 | 0 | Success, also when the reader of the output stops early, as `head` does in a pipe: the command ends without a message |
-| 1 | Validation or state error (message on stderr, prefixed `OpenGuildKit:`). A command refused in the task's status, such as `task pass` on a draft or `task decide` during the consultation, says what it refuses, the status, and the command that runs next in it |
+| 1 | Validation or state error (message on stderr, prefixed `OpenGuildKit [CODE]:`, as in `OpenGuildKit [OGK-TASK-004]: Task already exists: x`). A command refused in the task's status, such as `task pass` on a draft or `task decide` during the consultation, says what it refuses, the status, and the command that runs next in it |
 | 2 | Command-line usage error. Three commands give 2 for another reason: `guard --hook` (an edit is refused), `tools apply` (some tools are connected, others not) and `ci-check` (the evaluation could not run) |
 | 130 | Cancelled with Ctrl+C |
 

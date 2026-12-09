@@ -5,13 +5,16 @@ matches it or only part of it with the gap, the address of the source read and t
 stays empty and says "to verify". The page docs/compliance.md is generated.
 """
 
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from openguildkit import clock, controls
 from openguildkit.cli import command_parser
@@ -220,6 +223,19 @@ class PageTests(unittest.TestCase):
             self.assertEqual(changed["page"], PAGE.read_text(encoding="utf-8"))
             self.assertEqual(json.loads(changed["json"]), controls.load())
 
+
+    def test_issue_582_help_and_an_unknown_word_rewrite_nothing(self):
+        """Issue #582: --help rewrote controls.json and docs/compliance.md: the script ran whatever its arguments were."""
+        spec = importlib.util.spec_from_file_location("build_compliance", SCRIPT)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        for words, code in ((["--help"], 0), (["--check"], 2)):
+            with self.subTest(words=words), patch.object(script, "build") as build, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as stop:
+                script.main(words)
+            self.assertEqual(stop.exception.code, code)
+            build.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

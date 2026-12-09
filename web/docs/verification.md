@@ -9,7 +9,8 @@ Depuis `web/`, avec Node 24 et Chrome installé.
 ```powershell
 npm ci
 npm run check
-npm run preview -- --port 5208 --strictPort
+npm run build:demo
+npm run preview:demo -- --port 5208 --strictPort
 ```
 
 Dans un second terminal, depuis `web/`.
@@ -23,7 +24,7 @@ npm run e2e
 | --- | --- | --- |
 | `npm run check` | TypeScript, tests Vitest (domaine de la démo, mode réel, scripts) et build Vite | Tous réussis, build réussie. Chaque lieu est un fichier chargé à la demande ; aucun bloc ne dépasse 500 kB (le plus gros, le domaine de la démo, fait 316 kB). |
 | `npm run e2e` | Scénarios Chrome, dont les étapes d'Atelier Nova et le basculement RPG / Pro | Tous réussis. La série de captures est ignorée sauf avec `CAPTURES=1`. |
-| `npm run e2e:project` | Un parcours du mode réel par action de l'interface, et deux balayages de toutes les routes (bureau RPG, mobile Pro, avec axe-core), sur des projets d'exemple neufs servis par `openguildkit ui` | Tous réussis. Demande `npm run build` avant. |
+| `npm run e2e:project` | Un parcours du mode réel par action de l'interface, et quatre balayages de toutes les routes (RPG et Pro, sur bureau et à 375 px, avec axe-core), sur des projets d'exemple neufs servis par `openguildkit ui` | Tous réussis. Demande `npm run build` avant. |
 | `python -m unittest tests.test_webui` (racine) | Serveur local : hôte, origine, jeton, décisions réservées au terminal, chemins, envois, requêtes mal formées, concurrence, cache du catalogue, réponses allégées et compressées, profil, fichiers servis | Tous réussis |
 | `npm run measure:project -- URL` | Temps d'affichage, requêtes et volumes de chaque lieu du mode réel | Voir [Performances](interface-projet.md#performances) |
 
@@ -61,8 +62,8 @@ La relecture des deux styles a fait corriger les chiffres en police pixel. Un 5 
 Intel Core i7-13700KF, Windows 11, Chrome 157 headless, viewport 1440 × 900, `vite preview` de la dernière build. Cinq passages, chacun dans un nouveau navigateur, sans limitation du débit ni du CPU. La build d'origine n'est plus disponible : cette passe ne compare pas avant et après.
 
 ```powershell
-npm run build
-npm run preview -- --port 5209 --strictPort
+npm run build:demo
+npm run preview:demo -- --port 5209 --strictPort
 node scripts/measure.mjs http://localhost:5209 5
 ```
 

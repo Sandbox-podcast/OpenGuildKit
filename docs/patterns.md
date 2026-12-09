@@ -44,7 +44,7 @@ A pattern is preselected for one of these reasons:
   `france-cookies-and-trackers` and `france-e-invoicing` are regulations without a `match`: no sector preselects them, and they are suggested to their roles.
 - `personal data`: the project answered yes to the personal data question, which preselects `gdpr-personal-data`.
 - `role security (core method)`: a work method that the catalog marks as core for a selected role (`core_for`).
-  A method is core for a role when its rules apply to any work of that discipline, whatever the product, its interface or its domain; the catalog marks one or two per role at most, such as `backend-services` for back-end development or `threat-modeling` for security, and none for QA, data or legal.
+  A method is core for a role when its rules apply to any work of that discipline, whatever the product, its interface or its domain; the catalog marks one per role, such as `backend-services` for back-end development or `threat-modeling` for security, and none for legal.
   The role's other methods are suggested, not preselected, each with a one-line reason (`role sales: Approve discounts...`) and the number of rules it would add.
   Two methods whose packs conflict stay under the patterns to consider until the team picks one.
   Scrum and Kanban do not conflict: a team can keep both.
@@ -95,12 +95,12 @@ The web page cannot decline a rule, and `profile export` does not carry one: the
 `openguildkit profile export > answers.json` reads the profile without changing it and prints the setup answers that give another repository the same patterns, packs, boards and settings, for `openguildkit init --answers answers.json` there.
 Names, the history, the signers file and the settings that lower a protection stay behind ([reuse the profile in another repository](workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 
-`add` and `remove` take `pack`, `role`, `tool`, `check`, `convention`, `board`, `required-board` or `required-rule` (`PACK` or `PACK/RULE`); `set` takes `host`, `guard`, `research`, `sector`, `personal-data`, `people-decisions`, `ask-every-rule` (`yes` or `no`), `approval` (`local`, or `signed` with `--signers PATH` and one `--approver NAME` per person), `waivers` (`none`, or `allowed` with one `--allowed-by NAME` per person and `--max-days DAYS`) and `light-paths` (one or more folder or file globs for the [short lane](workflow/short-lane.md), or `none`).
-What weakens a protection is the person's decision and needs an interactive terminal and the typed ID or value: declining a regulation, removing a regulation, security or AI pack (`secure-sdlc`, `gdpr`, `threat-modeling`, `llm-evaluations`...), removing the `security` or `legal` board (including by listing other boards only), setting `personal-data` to `no`, lowering the guard, setting `research` to `public-sources`, moving to a host whose settings enforce less (`claude-code`, then `codex`, then `other`), turning signed approvals off or on, adding an approver or moving the allowed signers file, allowing waivers or widening them (another person, more days), turning the short lane on or adding a path to it, removing a required rule, a required board or a check command, and setting `ask-every-rule` to `no`.
+`add` and `remove` take `pack`, `role`, `tool`, `check`, `convention`, `board`, `required-board` or `required-rule` (`PACK` or `PACK/RULE`); `set` takes `host`, `guard`, `research`, `sector`, `personal-data`, `people-decisions`, `ask-every-rule` (`yes` or `no`), `approval` (`local`, or `signed` with `--signers PATH` and one `--approver NAME` per person), `waivers` (`none`, or `allowed` with one `--allowed-by NAME` per person and `--max-days DAYS`), `light-paths` (one or more folder or file globs for the [short lane](workflow/short-lane.md), or `none`), `separate-requester` (`on` or `off`), `freeze` (`on` or `off`), `max-approval-age` (1 to 366 days, or `none`), `approver-roles` (a board, then the people of its role or `none`) and `restricted-paths` (globs closed to the agents, or `none`); see the [profile reference](profile-reference.md).
+What weakens a protection is the person's decision and needs an interactive terminal and the typed ID or value: declining a regulation, removing a regulation, security or AI pack (`secure-sdlc`, `gdpr`, `threat-modeling`, `llm-evaluations`...), removing the `security` or `legal` board (including by listing other boards only), setting `personal-data` to `no`, lowering the guard, setting `research` to `public-sources`, moving to a host whose settings enforce less (`claude-code`, then `codex`, then `gemini-cli`, then `other`), turning signed approvals off or on, adding an approver or moving the allowed signers file, allowing waivers or widening them (another person, more days), turning the short lane on or adding a path to it, removing a required rule, a required board or a check command, setting `ask-every-rule` to `no`, turning the separation of the requester and the approver on or off, lifting a freeze, raising or removing the age limit of an approval, removing a board's role or adding people to it, and lifting a restricted path.
 Turning signed approvals on counts too: whoever can write the signers file then approves without a terminal.
 The web page saves an edited profile through the same path: it refuses the same changes with the command to type, refuses a profile whose history (`changes`) differs from the saved one, and records its own entry, with the name and reason the page sends or `web interface`.
 Only a change of the rules, the checks or the boards voids an approval: packs, the sector, the stack, components and patterns, check commands, boards, roles and required reviews, the personal-data and people-decision answers, and `ask-every-rule`.
-A new tool or convention, the guard, the host, the research policy, the approval mode, the waiver policy or the paths of the short lane leave approvals standing ([when an approval no longer holds](workflow/decide.md#when-an-approval-no-longer-holds)).
+A new tool or convention, the guard, the host, the research policy, the approval mode, the waiver policy, the paths of the short lane, the separation of the requester and the approver, a freeze, the approver roles of the boards or the restricted paths leave approvals standing ([when an approval no longer holds](workflow/decide.md#when-an-approval-no-longer-holds)).
 For each approval a change voids, `check` and `task list` name the change.
 When a change makes a norm concern the project (personal data now yes, a new sector), the command names it: adopt or decline it.
 
@@ -246,7 +246,7 @@ Within a group, one alias is enough.
 Add `"min_versions": {"next.js": "13.4"}` to `match` when the rules only hold from a given version; the key must be one of the aliases.
 Omit `match` for a method the team chooses, such as a sales qualification framework: it is suggested to its roles, and preselected for the roles listed in `core_for`.
 
-A pattern can match on its sector alone, or on personal data, without a stack.
+A pattern can match on its sector alone, on personal data or on decisions about people, without a stack.
 Mark it `"kind": "regulation"` so that its roles only see it as a suggestion:
 
 ```json
@@ -262,7 +262,7 @@ Mark it `"kind": "regulation"` so that its roles only see it as a suggestion:
 }
 ```
 
-`match` takes `stack`, `sectors` and `"personal_data": true`, and needs at least one of them.
+`match` takes `stack`, `sectors`, `"personal_data": true` and `"people_decisions": true`, and needs at least one of them.
 With a stack, `sectors` limits the pattern to those sectors; without one, it preselects the pattern there.
 The sector can come from the project's own catalog (see [Sectors](catalog-format.md#sectors)).
 Use `exclusive_group` only for patterns that would impose competing choices in the same scope.

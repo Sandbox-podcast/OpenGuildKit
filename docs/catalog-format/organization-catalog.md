@@ -41,7 +41,7 @@ openguildkit org-catalog show                                                   
   A lock that names the catalog and finds neither the variable nor the flag says which one to set.
 - **In CI.** `guard --ci` reads the base revision in a temporary folder but looks for a relative copy from the real project root, so a pin made at `../org-catalog` works when the runner has the copy there.
   For a named pin, check out the catalog repository in the workflow and pass its folder (`integrations/github/openguildkit-guard.yml` shows the step).
-  A path given to `set` is stored relative to the project root, never absolute: use a name for a runner.
+  A path given to `set` is stored relative to the project root when it can be (a copy on another Windows drive keeps its absolute path): use a name for a runner.
 - **A new commit in N repositories.** [`integrations/github/openguildkit-org-catalog-update.yml`](../../integrations/github/openguildkit-org-catalog-update.yml), copied to each repository, checks out the catalog every Monday and, when its default branch moved past the pinned commit, opens a pull request whose description is the output of `org-catalog set` without `--by` and the command to pin.
   The job pins nothing and writes no file (its branch holds one empty commit): a person checks out the branch, pins at their terminal, commits the lock and pushes, or closes the pull request.
 - **Off.** `openguildkit org-catalog off --by INITIALS --reason WHY`, at a terminal, removes the pin once the profile no longer uses its records, and records who stopped it, why and at which commit in the history.

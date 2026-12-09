@@ -10,7 +10,7 @@ The table is read by `tests/test_exit_codes.py`, which runs one case for each ro
 | Code | Meaning |
 |---|---|
 | 0 | Success, also when the reader of the output stops early, as `head` does in a pipe |
-| 1 | The command refused or found a problem: a validation or state error (message on stderr, prefixed `OpenGuildKit:`), or a check that failed |
+| 1 | The command refused or found a problem: a validation or state error (message on stderr, prefixed `OpenGuildKit [OGK-AREA-NNN]:` when the error has a [code](errors.md), `OpenGuildKit:` otherwise; under `--json` the same error is also a JSON object on stdout, with `error.code`), or a check that failed |
 | 2 | A usage error of the command line (an unknown option, a missing argument), printed by the parser |
 | 130 | Cancelled with Ctrl+C |
 
@@ -22,7 +22,7 @@ The only commands that give a code of their own to a command that could not run 
 
 | Command | Code | Meaning |
 |---|---|---|
-| `guard --hook` | 2 | Refused: an agent's edit tool is about to change a file and no approved task covers it, in `enforce`. The hosts read 2 as "block"; 1 would not stop the edit. In `observe` the hook exits with 0 and flags the edit. |
+| `guard --hook` | 2 | Refused: in `enforce`, an agent's edit tool is about to change a file that no approved task covers, a file the guard protects or a restricted path; in any mode but `off`, the project is frozen; or, in a folder with no profile, the workstation policy says `refuse`. The hosts read 2 as "block"; 1 would not stop the edit. In `observe` the hook exits with 0 and flags the edit, a freeze aside. |
 | `guard --ci` | 1 | Problem: a changed file is covered by no valid decision record, or a record fails its checks, in a project whose guard enforces. |
 | `guard --ci` | 1 | Not evaluated: Git has no such base revision, the folder is not a Git repository, or the profile cannot be read. Nothing tells it from a problem but the message (and, with `--format sarif`, the absence of a file: [SARIF output](sarif.md)). |
 | `check` | 1 | Problem: the instructions, the host settings, the catalog lock or an approval do not match the profile. |

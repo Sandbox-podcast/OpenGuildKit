@@ -42,6 +42,13 @@ class DemoScriptTests(unittest.TestCase):
         self.assertEqual((self.profile()["host"], self.profile()["guard"]), ("codex", "enforce"))
         self.assertRegex(printed, r"\n  codex +your agent, in this folder")
 
+    def test_issue_583_the_tour_keeps_a_space_between_a_long_command_and_what_it_does(self):
+        """Issue #583: without the environment, the tour printed "python -m openguildkit task listwhat each task waits for"."""
+        printed = self.build("--host", "claude-code")
+        self.assertRegex(printed, r"python -m openguildkit task list +what each task waits for")
+        self.assertRegex(printed, r"python -m openguildkit ui +the same project in your browser")
+        self.assertRegex(printed, r"\n  claude +your agent, in this folder")
+
     def test_a_folder_that_is_not_empty_is_refused_and_left_alone(self):
         self.demo.mkdir()
         (self.demo / "mine.txt").write_text("keep", encoding="utf-8")

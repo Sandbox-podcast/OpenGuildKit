@@ -22,7 +22,7 @@ One function writes the lines of the decision brief, so the prompt, `task challe
 
 `task review` and `task submit` print the same warnings on copied advice as they record it.
 The approval records the base Git revision and a seal over what was approved; a project that requires signed approvals verifies the approver's SSH signature instead of the typed ID ([details](../architecture.md#design-decisions)).
-Approval fails when stdin is not a terminal, when the typed ID does not match, when the task changed during the decision, when the profile or catalog changed since the consultation, or when `AGENTS.md` is out of date.
+Approval fails when stdin is not a terminal, when the typed ID does not match, when the task changed during the decision, when the rules, the checks or the boards of the profile changed since the consultation, or when `AGENTS.md` is out of date.
 
 A blocker names the finding, its `owner` and `clears_when`, the condition that would clear it.
 Use a condition you can verify before implementation.
@@ -44,7 +44,7 @@ Clearing records who cleared, the evidence and what it establishes.
 Use an existing project file or folder, or an HTTPS link.
 A second attempt to resolve the same blocker is refused and the first resolution stays in place.
 The decision brief and the approval prompt show each blocker of phase `verification` as a condition of the approval, and the handoff lists the open ones first.
-A waiver requires a project waiver policy (`openguildkit profile set waivers allowed --allowed-by NAME --max-days DAYS`, typed by a person), the named person at a terminal, a reason, a scope and an end date within the limit.
+A waiver requires a project waiver policy (`openguildkit profile set waivers allowed --allowed-by NAME --max-days 14 --by INITIALS --reason WHY`, typed by a person), the named person at a terminal, a reason, a scope and an end date within the limit.
 The handoff lists each waiver with its scope and end date.
 A waiver holds through its end date, a UTC day, by the real clock (`SOURCE_DATE_EPOCH` does not change it); the next UTC day its blocker is open again: `task blockers` shows `[waiver expired on DATE]`, a reviewed task cannot be approved until the blocker is cleared or waived again, and for an approved task `task list` names what the person can do.
 A condition of approval is cleared with its evidence, waived anew (the new waiver keeps the expired one under `replaces`) or the approval withdrawn; a blocker the approval rested on is under the approval's seal, so the person withdraws the approval and the task is consulted again.
@@ -116,7 +116,7 @@ The guard puts no time limit on an approval: withdrawing it is how an abandoned 
 
 A local approval is sealed with a SHA-256 of data that all sits in the task file.
 The seal detects an accidental edit; it does not prove who approved, because anyone who can write the file can recompute it.
-With `"guard": "enforce"`, `init`, `host check` and `check` say so in one line until a person requires signed approvals at their terminal, with `openguildkit profile set approval signed --signers .openguildkit/allowed_signers --approver CM --by INITIALS --reason WHY`.
+`init` says so in one line whenever the guard is `observe` or `enforce`, and with `"guard": "enforce"`, `host check` and `check` say it too, until a person requires signed approvals at their terminal, with `openguildkit profile set approval signed --signers .openguildkit/allowed_signers --approver CM --by INITIALS --reason WHY`.
 The profile then holds:
 
 ```json
