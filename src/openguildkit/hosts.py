@@ -54,14 +54,15 @@ def unhooked_source(tool_id: str) -> dict:
     tool = UNHOOKED_TOOLS[tool_id]
     return {"pages": list(tool["pages"]), "read": tool["read"]}
 LAUNCHERS = (("openguildkit",), ("python", "-m", "openguildkit"), ("python3", "-m", "openguildkit"), ("py", "-m", "openguildkit"))
-# Approving a task and withdrawing an approval (task revoke) are the person's acts at a terminal.
-APPROVAL_COMMANDS = tuple((*launcher, "task", action) for action in ("decide", "revoke") for launcher in LAUNCHERS[:3])
+# Approving a task, withdrawing an approval (task revoke) and abandoning a task (#618) are the person's acts at a terminal.
+APPROVAL_COMMANDS = tuple((*launcher, "task", action) for action in ("decide", "revoke", "abandon")
+                          for launcher in LAUNCHERS[:3])
 TERMINAL_EMULATORS = ("script", "expect", "unbuffer", "tmux", "screen")
 CLAUDE_RESEARCH_RULES = ("WebSearch", "WebFetch")
 # Wildcards match every launcher (a venv path, python -m) and --project before the subcommand.
 CLAUDE_APPROVAL_PATTERNS = (
     "*openguildkit* task decide*", "*openguildkit* task waive*", "*openguildkit* task authorize *--allow*",
-    "*openguildkit* task revoke*",
+    "*openguildkit* task revoke*", "*openguildkit* task abandon*",
     "*import pty*", "*pty.spawn*", "*pty.fork*", "*openpty*", "*pexpect*", "*ptyprocess*",
 )
 CLAUDE_APPROVAL_RULES = (
@@ -222,7 +223,7 @@ def _codex_rules() -> str:
     rules = [CODEX_RULES_HEADER]
     for launcher in LAUNCHERS:
         for project in ((), ("--project", [".", "./"])):
-            actions = ["decide", "waive", "authorize", "revoke"]
+            actions = ["decide", "waive", "authorize", "revoke", "abandon"]
             pattern = ", ".join(json.dumps(part) for part in (*launcher, *project, "task", actions))
             rules.append(
                 f"prefix_rule(pattern = [{pattern}], decision = \"forbidden\", "

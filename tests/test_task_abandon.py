@@ -9,12 +9,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from openguildkit import audit_log, project_mcp
+from openguildkit.agent_workflow import AGENT_WORKFLOW
 from openguildkit.cli import command_parser
+from openguildkit.hosts import CLAUDE_APPROVAL_RULES, _codex_rules
 from openguildkit.storage import read_json, write_json
 from openguildkit.web_requests import Refused, check_request
 from tests.support import CapturedCli
+from tests.test_hosts import claude_denies, codex_forbids
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
+REPO = Path(__file__).resolve().parents[1]
+EXAMPLE = REPO / "examples" / "request-status"
 
 
 class AbandonCase(CapturedCli, unittest.TestCase):
@@ -170,6 +174,21 @@ class PageTests(unittest.TestCase):
         self.assertEqual(refused.exception.reason, "abandon-at-terminal")
         self.assertIn("Abandoning a task needs the person at a terminal", str(refused.exception))
         self.assertIn("task abandon typo --by Camille", refused.exception.command)
+
+
+class AgentRuleTests(unittest.TestCase):
+    def test_abandoning_is_denied_to_the_agent_and_named_as_the_persons_act(self):
+        """Issue #618: like task revoke, task abandon is in the deny rules host apply writes and in the agent's
+        instructions, as the person's act."""
+        for command in ("openguildkit task abandon t --by Camille --reason x",
+                        "python3 -m openguildkit --project . task abandon t --by Camille --reason x"):
+            self.assertTrue(claude_denies(command, CLAUDE_APPROVAL_RULES), command)
+            self.assertTrue(codex_forbids(command, _codex_rules()), command)
+        self.assertTrue(claude_denies("/srv/venv/bin/openguildkit task abandon t --by C --reason x", CLAUDE_APPROVAL_RULES))
+        skills = [REPO / "integrations" / "skills" / "openguildkit" / "SKILL.md",
+                  REPO / "src" / "openguildkit" / "agent_files" / "skills" / "openguildkit" / "SKILL.md"]
+        for text in (AGENT_WORKFLOW, *(path.read_text(encoding="utf-8") for path in skills)):
+            self.assertIn("openguildkit task abandon ID --by INITIALS --reason WHY", " ".join(text.split()))
 
 
 if __name__ == "__main__":

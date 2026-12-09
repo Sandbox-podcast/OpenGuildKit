@@ -65,7 +65,7 @@ In a project with signed approvals, give the user `openguildkit task decision-pa
 
 Never run `task decide --approve` yourself, and never try to feed it input. Run `--request-changes` only when the user explicitly tells you to, with the name and reason they give. After a change request, update the answers and go back to step 1.4.
 
-An approval is withdrawn the same way, by the user at their terminal, when the work is abandoned or a condition of the approval cannot be met: `openguildkit task revoke ID --by INITIALS --reason WHY`. The task goes back to changes requested and the guard stops covering its edits; then consult it again, or open a linked task. Never run it yourself.
+The user withdraws an approval at their terminal when the work is dropped or a condition fails: `openguildkit task revoke ID --by INITIALS --reason WHY` (the guard stops covering it; consult again or open a linked task), and abandons an unapproved task opened by mistake: `openguildkit task abandon ID --by INITIALS --reason WHY`. Never run either.
 
 ### 5. Implement the handoff
 

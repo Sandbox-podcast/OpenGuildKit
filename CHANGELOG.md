@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- `host apply` denies `task abandon` to the agent as it denies `task revoke`, and the agent instructions name it as the person's act: an existing project sees the rule missing in `host check` and `check` until `host apply`, and `check` asks for `sync` (#618)
 - `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)
 - Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
 - Label pull requests on the `pull_request` event, which GitHub still runs on a public repository, and skip a pull request from a fork instead of failing it (#602)
