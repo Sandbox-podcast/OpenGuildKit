@@ -83,7 +83,7 @@ When the user upgrades OpenGuildKit or asks for the latest rules, run `openguild
 
 Each file below is in `references/`, next to this file. Read one only when its condition holds.
 
-- `references/setup.md`: read it when you configure or resume onboarding, verify the installed skill, or change the profile after setup.
+- `references/setup.md`: read it when setting up, resuming, verifying or changing the harness.
 - `references/deliberation.md`: read it when `openguildkit task deliberate ID` lists objections.
 - `references/closing-a-task.md`: read it when you fill in the result template, when a check command fails or cannot run, or when the task is of kind `decision` or closes with reservations.
 - `references/market-dossiers.md`: read it when the user asks for a competitor analysis, a market dossier, or the review of the competitor sources that are due.
