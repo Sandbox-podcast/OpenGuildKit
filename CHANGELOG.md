@@ -4,6 +4,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
+- Label pull requests on the `pull_request` event, which GitHub still runs on a public repository, and skip a pull request from a fork instead of failing it (#602)
 - Write only the decision record to standard output when task export targets /dev/stdout (#585)
 - Announce only the approvals newly voided by a profile change (#586)
 - Generate a CLI reference index and a separate page for each command (#591)
