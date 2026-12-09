@@ -11,7 +11,7 @@ Run commands from the project root, or pass `--project PATH` before the subcomma
 
 ## Which mode
 
-- No `.openguildkit/project.json` in the project or its parents: **Setup**. Read `references/setup.md` and follow it: a guided onboarding, chapter by chapter, or the guided page of `openguildkit init --web`.
+- For a request to configure, resume or verify the harness, or a project with no `.openguildkit/project.json`: **Setup**. Read `references/setup.md` and continue the shared draft with `openguildkit onboarding --json`.
 - Otherwise: **Task**, for any request that changes the project or asks for a recommendation.
 - A read-only question about the project can be answered directly.
 
@@ -83,7 +83,7 @@ When the user upgrades OpenGuildKit or asks for the latest rules, run `openguild
 
 Each file below is in `references/`, next to this file. Read one only when its condition holds.
 
-- `references/setup.md`: read it when the project has no `.openguildkit/project.json`, or when the user asks to change the profile after setup.
+- `references/setup.md`: read it to configure or resume the onboarding, verify the installed skill, or change the profile after setup.
 - `references/deliberation.md`: read it when `openguildkit task deliberate ID` lists objections.
 - `references/closing-a-task.md`: read it when you fill in the result template, when a check command fails or cannot run, or when the task is of kind `decision` or closes with reservations.
 - `references/market-dossiers.md`: read it when the user asks for a competitor analysis, a market dossier, or the review of the competitor sources that are due.

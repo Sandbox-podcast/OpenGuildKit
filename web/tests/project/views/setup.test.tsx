@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Onboarding } from '@/project/onboarding/Onboarding';
+import { invalidate } from '@/project/query';
 import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
 
 afterEach(async () => {
   await cleanup();
   window.localStorage.clear();
+  savedDraft = emptyDraft();
 });
 
 const questions = [
@@ -69,10 +71,28 @@ const plan = {
   rule_warning: '120 rules in force. Decline the patterns that do not concern the project.',
   patterns: [],
   regulations: [{ id: 'gdpr-personal-data', title: 'GDPR personal data processing', asks: '17 rules' }],
+  files: [{ path: 'AGENTS.md', action: 'create' }],
+  hook_available: true,
+  confirm: 'confirmed-preview',
 };
 const installed: Record<string, unknown>[] = [];
+const emptyDraft = () => ({
+  revision: 0,
+  answers: {},
+  norms: {},
+  edits: { added: [], removed: [] },
+  express: false,
+  step: null,
+  deployment: null,
+  source: null,
+});
+let savedDraft = emptyDraft();
 const commands = {
-  'init --questions': questions,
+  'onboarding --questions': () => ({ questions, draft: savedDraft, initialized: false }),
+  'onboarding --save': (_argv: string[], uploads: Record<string, string>) => {
+    savedDraft = { ...savedDraft, ...JSON.parse(uploads['draft.json'] ?? '{}'), revision: savedDraft.revision + 1 };
+    return { draft: savedDraft, initialized: false };
+  },
   // Personal data brings the GDPR, as recommend does.
   recommend: (_argv: string[], uploads: Record<string, string>) => {
     const answers = JSON.parse(uploads['answers.json'] ?? '{}');
@@ -85,8 +105,9 @@ const commands = {
     };
   },
   preview: plan,
-  'init --answers': (_argv: string[], uploads: Record<string, string>) => {
-    installed.push(JSON.parse(uploads['profile.json'] ?? '{}'));
+  'onboarding --preview': plan,
+  'onboarding --apply': () => {
+    installed.push({ ...savedDraft.answers, norms: savedDraft.norms });
     return {};
   },
 };
@@ -106,7 +127,7 @@ describe('the guided setup of a project without a profile', () => {
     const { container } = await mount(<Onboarding />);
     await wait();
     expect(title(container)).toBe('Bienvenue dans la guilde');
-    expect(container.textContent).toContain('Rien n’est écrit dans ton dépôt avant le sceau');
+    expect(container.textContent).toContain('quels fichiers de configuration seront modifiés après ton accord');
     expect(button(container, /Parcours complet/)).toBeTruthy();
     expect(button(container, /Parcours express/)).toBeTruthy();
   });
@@ -151,14 +172,14 @@ describe('the guided setup of a project without a profile', () => {
     await next(container);
 
     expect(title(container)).toBe('Relis, puis scelle');
-    expect(api.sent('init --answers')).toEqual([]);
+    expect(api.sent('onboarding --apply')).toEqual([]);
     await wait(50);
     expect(container.textContent).toContain('Core rules');
     expect(container.textContent).toContain('refusée (CM)');
     // A plan with many rules says so in the CLI's words.
     expect(container.textContent).toContain('Beaucoup de règles : 120 rules in force.');
     await click(button(container, 'Installer la guilde'));
-    expect(api.sent('init --answers')).toEqual(['init --answers @upload:profile.json']);
+    expect(api.sent('onboarding --apply')).toEqual(['onboarding --apply confirmed-preview --json']);
     expect(installed[0]).toMatchObject({
       name: 'Portail',
       personal_data: 'yes',
@@ -176,13 +197,31 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(first.container, /Parcours complet/));
     await click(button(first.container, 'C’est parti'));
     await type(field(first.container, 'Nom du projet'), 'Portail repris');
+    await wait(250);
     await first.unmount();
+    window.localStorage.clear();
+    invalidate();
 
     const { container } = await mount(<Onboarding />);
     await wait();
     expect(container.textContent).toContain('Tu avais commencé');
     await click(button(container, 'Reprendre'));
     expect((field(container, 'Nom du projet') as HTMLInputElement).value).toBe('Portail repris');
+  });
+
+  it('resumes the approved apply when the project profile has yet to be written', async () => {
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --questions': {
+        initialized: false,
+        draft: { ...emptyDraft(), deployment: { phase: 'applying', approval: 'approved-before-interruption' } },
+      },
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    expect(title(container)).toBe('Reprendre l’installation');
+    await click(button(container, 'Reprendre l’installation'));
+    expect(api.sent('onboarding --apply')).toEqual(['onboarding --apply approved-before-interruption --json']);
   });
 
   it('says why a question is asked and what "I don’t know" keeps', async () => {

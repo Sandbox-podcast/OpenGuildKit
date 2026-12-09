@@ -6,6 +6,7 @@ The first line after the title of every page names its reader.
 ## Administrator
 
 - [Administration guide](admin-guide.md): install, set up, roll out, upgrade, incident.
+- [Build and deploy a project harness](onboarding.md): set up or resume the same project in an agent or the web.
 - [Install a GitHub release](install.md) and its upgrade procedure.
 - [Take only the parts you need](existing-harness.md): what each part needs and writes, and what it leaves of the harness your agents already have.
 - [Project profile reference](profile-reference.md) and its [JSON Schema](project.schema.json).

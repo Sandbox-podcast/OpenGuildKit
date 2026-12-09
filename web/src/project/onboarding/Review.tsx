@@ -16,6 +16,10 @@ import { CHAPTERS, type Answers, type ChapterId, type SetupQuestion, type Step }
 
 /** `preview --json`: the plan with the patterns and laws it brings. */
 type Plan = RulePlan & {
+  confirm: string;
+  hook_available: boolean;
+  host_issue?: string | null;
+  files: { path: string; action: 'create' | 'merge' | 'replace' | 'keep' | 'unchanged' }[];
   patterns?: { id: string; title: string; reason: string; rules: number }[];
   regulations?: { id: string; title: string; asks: string }[];
 };
@@ -55,6 +59,7 @@ export function Review({
   answers,
   norms,
   file,
+  prepare,
   blocked,
   summaries,
   onGo,
@@ -67,23 +72,23 @@ export function Review({
   answers: Answers;
   norms: Record<string, NormDraft>;
   file: string;
+  prepare: () => Promise<void>;
   blocked: Step | null;
   /** The words of an answer the page keeps apart from the answers: the patterns kept, the components detected. */
   summaries: Record<string, string>;
   onGo: (key: string) => void;
   onAnswer: (id: string, value: unknown) => void;
-  onInstall: () => void;
+  onInstall: (confirmation: string) => void;
   busy: boolean;
   error: ApiError | null;
 }) {
   const plan = useQuery<Plan | null>(
     blocked ? null : `onboarding-plan:${file}`,
-    useCallback(
-      async () => (await run<Plan>(['preview', '--answers', '@upload:profile.json', '--json'], { 'profile.json': file })).json,
-      [file],
-    ),
+    useCallback(async () => {
+      await prepare();
+      return (await run<Plan>(['onboarding', '--preview', '--json'])).json;
+    }, [prepare]),
   );
-  const host = String(answers.host ?? 'other');
   const resolutions = Array.isArray(answers.resolutions) ? (answers.resolutions as Conflict['resolution'][]) : [];
   const conflicted = !!plan.data && openConflicts(plan.data).length > 0;
   return (
@@ -135,35 +140,52 @@ export function Review({
 
       <section aria-labelledby="onb-files" className="onb-seal">
         <h2 id="onb-files" className="onb-section-title">
-          Ce que le sceau écrit
+          Fichiers et contrôles du harnais
         </h2>
+        {plan.data && (
+          <p className="small">
+            {plan.data.hook_available
+              ? 'Le branchement installe les hooks du projet. La vérification indiquera s’ils sont actifs sur ce poste.'
+              : 'Pour cet hôte, le harnais fournit les consignes et la skill. Le contrôle avant fusion demande d’activer la CI du dépôt.'}
+          </p>
+        )}
+        {plan.data?.host_issue && (
+          <Notice tone="warn" title="Un réglage de l’agent demande ton intervention">
+            <En>{plan.data.host_issue}</En>
+            <Button size="small" onClick={plan.reload}>
+              Relire les réglages
+            </Button>
+          </Notice>
+        )}
         <ul className="plain onb-files">
-          <li>
-            <Icon name="draft" size={14} /> <code>.openguildkit/project.json</code> le profil, partagé par Git
-          </li>
-          <li>
-            <Icon name="lock" size={14} /> <code>.openguildkit/catalog.lock.json</code> les versions des règles en vigueur
-          </li>
-          <li>
-            <Icon name="scroll" size={14} /> <code>AGENTS.md</code> le bloc des règles que lit chaque agent ; ton texte autour reste
-          </li>
-          <li>
-            <Icon name="link" size={14} /> <code>CLAUDE.md</code> une ligne qui importe AGENTS.md
-            {host === 'gemini-cli' && (
-              <>
-                , et <code>GEMINI.md</code> pour Gemini CLI
-              </>
-            )}
-          </li>
+          {plan.data?.files.map(({ path, action }) => (
+            <li key={path}>
+              <code>{path}</code>{' '}
+              {
+                {
+                  create: 'à créer',
+                  merge: 'à compléter',
+                  replace: 'à remplacer',
+                  keep: 'version de l’équipe conservée',
+                  unchanged: 'déjà installé',
+                }[action]
+              }
+            </li>
+          ))}
         </ul>
         <ErrorNotice error={error} title="Installation refusée" />
+        {error && (
+          <Button size="small" onClick={plan.reload}>
+            Actualiser le plan
+          </Button>
+        )}
         <div className="row">
           <Button
             variant="primary"
             icon="flag"
             busy={busy}
-            disabled={!!blocked || !plan.data || !!plan.error || conflicted}
-            onClick={onInstall}
+            disabled={!!blocked || !plan.data || !!plan.error || conflicted || !!plan.data.host_issue}
+            onClick={() => plan.data && onInstall(plan.data.confirm)}
           >
             Installer la guilde
           </Button>

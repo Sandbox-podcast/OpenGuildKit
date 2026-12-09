@@ -67,7 +67,7 @@
     "required_boards": {"$ref": "#/$defs/ids"},
     "required_rules": {"$ref": "#/$defs/ids"},
     "research": {"enum": ["local-only", "public-sources"]},
-    "host": {"enum": ["claude-code", "codex", "gemini-cli", "other"]},
+    "host": {"enum": ["claude-code", "codex", "gemini-cli", "opencode", "other"]},
     "guard": {"enum": ["off", "observe", "enforce"]},
     "waivers": {
       "type": "object",

@@ -135,7 +135,7 @@ In a script or from your agent, `openguildkit init --questions` prints the quest
 
 ### In your browser
 
-Run `openguildkit init --web`. A guided page asks the same questions one per screen, grouped by theme (the project, the team, data and the law, the rules, the board, the agent and its guard, the team's habits), says why each one is asked and what the default keeps, and shows the rules your answers bring as you answer. A short path asks only what has no safe default: the name, the sector, personal data, each proposed norm and the agent host. Nothing is written before you confirm the plan of `preview`; the page then runs `init --answers`, connects the agent (`host apply`, `integrations`, `host check`), runs `check`, lists the files to commit and writes your first request to the agent. `openguildkit ui` opens the same page on a project without a profile.
+Run `openguildkit init --web`, or ask Codex, Claude Code or OpenCode to set up OpenGuildKit. Both start with the same project draft and questionnaire. Choose the express path to decide the project's name, sector, data, proposed regulations and agent host. Review the files and protections in the plan before applying it, then connect the host and verify the installed skill. You can resume in a new session or switch between the browser and an agent. Read the current step with `openguildkit onboarding --json`. [Start or resume onboarding](docs/onboarding.md).
 
 ### A second repository like the first
 

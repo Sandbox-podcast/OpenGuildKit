@@ -41,6 +41,23 @@ def _init_parser(commands) -> None:
     mode.add_argument("--web", action="store_true", help="Answer the setup questions in a guided web page.")
 
 
+def _onboarding_parser(commands) -> None:
+    onboarding = commands.add_parser("onboarding", help="Build and resume the same harness setup as the guided page.")
+    onboarding.add_argument("--json", action="store_true", help="Show the draft, next question, plan or deployment result.")
+    onboarding.add_argument("--questions", action="store_true", help="Include the complete questionnaire for a guided interface.")
+    onboarding.add_argument("--revision", type=int, help="The revision printed with the last draft.")
+    onboarding.add_argument("--value", help="The answer as text or JSON.")
+    mode = onboarding.add_mutually_exclusive_group()
+    mode.add_argument("--save", type=Path, help="Save a draft snapshot with its revision.")
+    mode.add_argument("--answer", metavar="FIELD", help="Record a person's answer. Use norm:ID for a regulation.")
+    mode.add_argument("--import", dest="import_profile", type=Path, help="Start from the output of profile export.")
+    mode.add_argument("--preview", action="store_true", help="Review the rules, files and host coverage before applying.")
+    mode.add_argument("--apply", metavar="PLAN", help="Write the setup only after the person confirms this plan.")
+    mode.add_argument("--connect", action="store_true", help="Install the host settings and skill, then report coverage.")
+    mode.add_argument("--verify", action="store_true", help="Run the project and host checks.")
+    mode.add_argument("--probe", action="store_true", help="Complete the reference check from the installed skill.")
+
+
 def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentParser:
     """The CLI's argument parser, built once per process: building it costs more than parsing a command, and the
     web server parses one command after another. The commands of the modules left_out (cli_surface.deferred_modules)
@@ -80,6 +97,7 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     brains.add_argument("--check", action="store_true", help="Fail when a brain has no method or no reference.")
     brains.add_argument("--new", metavar="ID", help="Write the skeleton of a project brain in .openguildkit/catalog.")
     _init_parser(commands)
+    _onboarding_parser(commands)
     commands.add_parser("sync", help="Update the managed instructions from the project profile.")
     guard = commands.add_parser("guard", help="Say whether an approved task covers the work, for hooks and CI.")
     guard_mode = guard.add_mutually_exclusive_group()
@@ -195,6 +213,7 @@ COMMANDS = {
     "features": ("features_cli", "catalog"),
     "alerts": ("alerts_cli", "catalog"),
     "init": ("init_cli", "catalog"),
+    "onboarding": ("onboarding_cli", "catalog"),
     "sync": ("init_cli", "catalog"),
     "deliverable": ("docs_cli", "profile"),
     "docs": ("docs_cli", "profile"),
