@@ -25,6 +25,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - `host scan` warns, in an initialized project, about each MCP server of its settings whose instructions file is missing, incomplete or changed since a person accepted it (`mcp-without-instructions`, in the text, JSON and SARIF output), with the `tools instructions` command to type; a mock that `tools apply` connected needs none (#590)
 - Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
 - Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
+- Keep two tests steady: the setup journey waits for the reload that follows the install, and the portal verification reads one UTC day across midnight (#605)
 
 ## 0.18.0
 
