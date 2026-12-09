@@ -28,7 +28,7 @@ The export checks the pages again: a credential that a brief, an answer or a res
 | `blog/` | Blog | A dated release note per task (`date` in the front matter and in the file name) |
 | `openapi/` | None: the [OpenAPI import](#openapi) reads a URL | The file given with `--openapi`, committed so the Documentalist server can fetch it |
 
-Each page carries `sidebar_position`, which gives the order of the pages in Documentalist.
+Each Reference, Learn and project page carries `sidebar_position`, which gives the order of the pages in Documentalist; a blog page carries its `date` instead.
 `SUMMARY.md` and `README.md` at the root of the export list the pages for readers of the repository: with the three folders of the GitHub import they sit outside every imported folder, so Documentalist neither imports them nor reads them for the order (read in its code, `github.ts` and `import-order.ts`).
 Paths depend only on the task ID and, for the blog, the completion date, so exporting again rewrites the same files: commit them, and the [synchronization](#synchronization) replaces each page found at the same path instead of creating a new one.
 Pages of tasks you no longer select are removed.
@@ -40,7 +40,7 @@ It holds only what the profile and the active packs say: no component path, no c
 With the three folders of the GitHub import it is outside every imported folder and is not imported: keep it for readers of the repository, upload it by hand (a one-time copy, see [upload of a Markdown file](#upload-of-a-markdown-file)), or leave it out of `--sections`.
 
 The export records the files it wrote in `docs-site/.openguildkit-export.json`.
-That manifest is committed with the pages, so anyone can edit it: the next export only removes an entry that names a page it writes (`reference/`, `learn/`, `blog/`, `openapi/`, `SUMMARY.md`, `README.md`) and stays inside the output folder once `..` and symbolic links are resolved.
+That manifest is committed with the pages, so anyone can edit it: the next export only removes an entry that names a page it writes (`reference/`, `learn/`, `blog/`, `openapi/`, `project/overview.md`, `SUMMARY.md`, `README.md`) and stays inside the output folder once `..` and symbolic links are resolved.
 Any other entry, such as `../notes.txt` or an absolute path, is left in place and printed as `kept`.
 A manifest whose `files` is missing or is not a list of paths is refused by name, and nothing is written.
 
@@ -50,7 +50,7 @@ The [example](../examples/documentalist/) shows the export of the fictional requ
 ## Reproducible dates
 
 `SOURCE_DATE_EPOCH`, following the reproducible builds convention, fixes the dates OpenGuildKit writes.
-When it is set, its value in seconds since 1970-01-01 UTC replaces the current time in what a command records: task creation, board passes, decisions and completion, deliverable drafts, alert, tool and profile records, and so the dated blog page of an export.
+When it is set, its value in seconds since 1970-01-01 UTC replaces the current time in what a command records: task creation, board passes, results and completion, deliverable drafts, alert, tool and profile records, and so the dated blog page of an export.
 A replay run with the same value therefore writes the same pages on any day:
 
 ```bash

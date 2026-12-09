@@ -100,7 +100,10 @@ def build_web(env: dict) -> str:
 def tour(demo: Path, host: str, guard: str, web_note: str, install: bool) -> str:
     """The lines printed at the end: where things are, how to enter the demo, what to open next."""
     program = "openguildkit" if install else "python -m openguildkit"
-    activate = (f"{bin_folder(demo) / 'Activate.ps1'}   (PowerShell; in cmd: {bin_folder(demo) / 'activate.bat'})"
+    agent = AGENT_COMMANDS.get(host)
+    # The widest command sets the column, so `python -m openguildkit task list` keeps a space before its note.
+    width = max(28, len(program + " task list") + 2)
+    activate =(f"{bin_folder(demo) / 'Activate.ps1'}   (PowerShell; in cmd: {bin_folder(demo) / 'activate.bat'})"
                 if os.name == "nt" else f"source {bin_folder(demo) / 'activate'}")
     lines = [
         f"The demo is in {demo}",
@@ -113,12 +116,11 @@ def tour(demo: Path, host: str, guard: str, web_note: str, install: bool) -> str
         f"  cd {demo / 'portal'}",
         "",
         "Then:",
-        f"  {program + ' task list':<28}what each task waits for",
-        f"  {program + ' ui':<28}the same project in your browser",
+        f"  {program + ' task list':<{width}}what each task waits for",
+        f"  {program + ' ui':<{width}}the same project in your browser",
     ]
-    agent = AGENT_COMMANDS.get(host)
     if agent:
-        lines.append(f"  {agent:<28}your agent, in this folder: the hooks answer before it edits")
+        lines.append(f"  {agent:<{width}}your agent, in this folder: the hooks answer before it edits")
     lines += ["", f"The tour, with what each command answers: {ROOT / 'docs' / 'try-the-demo.md'}"]
     return "\n".join(lines)
 

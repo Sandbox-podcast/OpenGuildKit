@@ -9,7 +9,7 @@ python examples/tool-mocks/demo.py
 The script:
 
 1. initialises a project whose profile lists the tools;
-2. runs `openguildkit tools recommend`: five tools have a mock, and Gryzzly, which has no MCP server on record, is reported with its API;
+2. runs `openguildkit tools recommend`: five tools have a mock, and Gryzzly is reported with no MCP server on record (`tools plan gryzzly` gives its API);
 3. connects the mocks for Codex (`.codex/config.toml`) and for Claude Code (`.mcp.json`) with `openguildkit tools apply ... --mock`;
 4. talks to each mock over MCP, as a host does: it finds the ticket SUP-142, reads the alert on a synthetic dependency, checks who is away during the sprint and logs an hour and a half on the ticket;
 5. shows the journal of the calls (`mock-calls.jsonl`), which a test can assert on.

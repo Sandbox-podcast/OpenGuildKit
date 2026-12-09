@@ -348,7 +348,7 @@ def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:
         write_lock(state, build_lock(profile, live, bundled, read_lock(state)))
     print(f"Initialized {root}")
     print("Wrote AGENTS.md, the project rules every agent reads, and CLAUDE.md, one line that imports "
-          "AGENTS.md for Claude Code. Delete CLAUDE.md if nobody uses Claude Code: check does not require it.")
+          "AGENTS.md for Claude Code. Commit both: check reports CLAUDE.md missing, even when nobody uses Claude Code.")
     if profile.get("host") == "gemini-cli":
         print("Wrote GEMINI.md, one line that imports AGENTS.md for Gemini CLI, which reads GEMINI.md and not AGENTS.md.")
     proposed = next(question for question in questions if question["id"] == "checks").get("proposed", [])

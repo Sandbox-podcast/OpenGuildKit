@@ -3,7 +3,7 @@
 For: a front-end team that links its Storybook to the company design system.
 
 A team can give its project a Storybook, show the components its company already approved next to its own, let the Design brain cite a story in a precise state, and derive a design system from an application it already has.
-The OpenGuildKit CLI does not run npm and never opens the network.
+The `openguildkit storybook` command does not run npm and never opens the network.
 It writes one configuration file, reads the `index.json` files that Storybook builds, and records the stories the boards can cite.
 The team runs npm and Storybook.
 
@@ -153,7 +153,7 @@ The CLI does not read images, so a state the team or the agent reads from a prev
 
 `propose` writes `.openguildkit/storybook/proposals.json`.
 Each component, variant and token has a `status` (`proposed`, `validated` or `rejected`) and a `name`.
-Components found under `pages`, `screens`, `views` or `routes` are marked `"kind": "screen"`.
+Components found under `pages`, `screens`, `views` or `routes` are marked `"kind": "screen"`, and so are a component named `App` and one whose name ends with `Page`, `Screen` or `View`.
 To group variants, set the props of one variant, such as `{"variant": "secondary", "size": "sm"}`, and reject the others.
 A token's path is its group followed by its CSS variable's name, without the group the name already repeats: `--space-panel` gives `spacing.panel`, `--color-brand` gives `color.brand`, `--brand-ink` gives `color.brand-ink`.
 The prefixes dropped are the group's name and its usual abbreviations (`colour-`, `clr-`, `space-`, `sp-`, `radii-`, `rounded-`, `fs-`, `font-`, `ff-`, `size-`).
@@ -163,7 +163,7 @@ A state named like its component, such as the `button` value of a Button's `type
 Running `propose` again after a new extraction keeps existing statuses, names, props and custom args.
 Items no longer observed get `"observed": false`.
 
-`generate` writes, for validated items only, into `src/design-system/` or `--out`:
+`generate` writes, for validated items only, into `src/design-system/` or `--output`:
 
 - `design.tokens.json`, in the [Design Tokens Format Module 2025.10](https://www.designtokens.org/TR/2025.10/format/): colors in sRGB with their hex value, dimensions in `px` or `rem`, and font families.
 - `COMPONENT.stories.tsx` in Component Story Format 3, one story per validated variant, or a `Default` story.

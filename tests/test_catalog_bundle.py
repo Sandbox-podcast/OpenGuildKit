@@ -3,6 +3,7 @@ wheel is built, and a process reads it instead of the record files while they ke
 
 import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -140,6 +141,17 @@ class CatalogBundleTests(unittest.TestCase):
         ignored = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn(f"/src/openguildkit/registry/{catalog.BUNDLE_FILE}", ignored)
 
+
+class ScriptArgumentsTests(unittest.TestCase):
+    def test_issue_582_help_and_an_unknown_word_write_no_bundle(self):
+        """Issue #582: --help wrote registry/catalog.bundle.json: the script ran whatever its arguments were."""
+        for words, code in ((["--help"], 0), (["--check"], 2)):
+            with self.subTest(words=words), patch.object(builder, "write_bundle") as write, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as stop:
+                builder.main(words)
+            self.assertEqual(stop.exception.code, code)
+            write.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

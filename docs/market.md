@@ -68,7 +68,7 @@ Under the `local-only` research policy no agent opens the page: `market due` lis
 The issue of the scheduled watch names `market provided` too, and the page offers "Relue par une personne" instead of "Relue, rien de neuf".
 That records `provided_by` and sets `last_checked` (today, or `--date`) on the watched source, so `market due` no longer lists it until the interval passes again, and `market check` no longer asks to confirm that the observations and changes citing that page were provided.
 Consultations carry the changes with their age; a board cites one with `market:ID/change-N`.
-The CLI itself never opens the network.
+The market commands never open the network.
 
 ## The `market-analyst` agent
 

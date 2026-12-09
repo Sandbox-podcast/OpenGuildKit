@@ -8,6 +8,7 @@ then regenerates the tables of docs/compliance.md between their two markers. tes
 registry points at a wrong line or the page differs from what the registry generates.
 """
 
+import argparse
 import copy
 import json
 import sys
@@ -36,7 +37,9 @@ def build(root: Path, code: Path, data: dict) -> dict:
     return {"controls": data, "json": json.dumps(data, indent=2, ensure_ascii=False) + "\n", "page": page}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    # No option: the parser answers --help and refuses an unknown word before anything is written.
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
     built = build(ROOT, ROOT, controls.load())
     (ROOT / REGISTRY).write_text(built["json"], encoding="utf-8")
     (ROOT / PAGE).write_text(built["page"], encoding="utf-8")

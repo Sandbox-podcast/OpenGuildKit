@@ -15,7 +15,7 @@ Read in the code of version 0.17.0 and tried on test projects on 22 November 202
 `--by` records whatever you type.
 Give it your initials (`CM`) or the short handle your team already uses for you, not your full name, and use the same identifier everywhere the tool names a person:
 
-- `--by` of `task decide`, `task clear`, `task waive`, `task revoke`, `task complete`, `task verify --cannot-run`, `task authorize`, `profile`, `alerts` and `docs share`, `--by` of `market provided` and `--verified-by` of `market change`, `--owner` of `task list`, and the name in `--delegate BOARD=NAME`;
+- `--by` of `task decide`, `task clear`, `task waive`, `task revoke`, `task complete`, `task verify --cannot-run`, `task authorize`, `profile`, `features`, `alerts` and `docs share`, `--by` of `market provided` and `--verified-by` of `market change`, `--owner` of `task list`, and the name in `--delegate BOARD=NAME`;
 - the `owner` of each rule you set aside, and of each document you confirm, in a result file;
 - `waivers.allowed_by`, since the `--by` of `task waive` must be one of its entries;
 - in a project with signed approvals, the principal of your line in the allowed signers file, `approval.approvers` and `--signer`.
@@ -35,13 +35,13 @@ Use one identifier per person: a shared name such as `security-team` does not sa
 
 The tool deletes none of these on its own.
 A file Git tracks keeps every earlier version in the repository's history, for as long as that history exists.
-A file Git ignores stays on the machine that wrote it until someone deletes it: `.openguildkit/.gitignore`, which `init` and `sync` write, ignores `tasks/` and `shares/`.
+A file Git ignores stays on the machine that wrote it until someone deletes it: `.openguildkit/.gitignore`, which `init` and `sync` write, ignores `tasks/`, `shares/` and `work/`; the audit log writes its own `.gitignore` in `.openguildkit/audit/`.
 
 ### Files the team commits
 
 | Field | File | Written by | Why |
 |---|---|---|---|
-| `changes[].by`, and the approvers or waiver holders that `openguildkit profile set` writes in `changes[].change` | `.openguildkit/project.json` | every `profile` command; a profile saved in `openguildkit ui` (the name typed in the page, or `web interface`) | who changed the rules, when and why |
+| `changes[].by`, and the approvers or waiver holders that `openguildkit profile set` writes in `changes[].change` | `.openguildkit/project.json` | every `profile` command, `features enable` and `features disable`; a profile saved in `openguildkit ui` (the name typed in the page, or `web interface`) | who changed the rules, when and why |
 | `frozen.by` | `.openguildkit/project.json` | `profile set freeze on` | who froze the project, when and why ([incident response](workflow/incident-response.md)) |
 | `declined[].by` | `.openguildkit/project.json` | `profile decline`, the `init` questionnaire, the `norms` of an answers file | who declined a norm, when and why |
 | `approval.roles` | `.openguildkit/project.json` | `profile set approver-roles` | who may clear the blockers of a board and approve what it blocked ([roles by board](workflow/roles-by-board.md)) |
@@ -50,6 +50,7 @@ A file Git ignores stays on the machine that wrote it until someone deletes it: 
 | `waivers.allowed_by` | `.openguildkit/project.json` | `profile set waivers allowed` | who may waive a blocker |
 | the same declines, adoptions, approvers and waiver holders, as sentences | the managed block of `AGENTS.md` | `init`, `sync`, every `profile` command | the agent reads the rules in force |
 | `decision.by`, `decision.payload.by`, `decision.signer`, `rounds[].decision.by` | `.openguildkit/decisions/ID.json` | `task export` | who approved, or requested changes in an earlier round |
+| `withdrawn.by` | `.openguildkit/decisions/ID.json` | `task export`, from `task revoke --by` | who withdrew an approval, when and why |
 | `requested_by`, `decision.payload.requested_by` | `.openguildkit/decisions/ID.json` | `task export`, from `task new --requested-by` | who asked for the work, so that a project that separates the requester from the approver can check they differ ([requester and approver](workflow/requester-and-approver.md)) |
 | `blockers[].owner`, `blockers[].resolution.by`, `blockers[].resolution.signer` | `.openguildkit/decisions/ID.json` | `task export`, from the review and from `task clear` or `task waive` | who must resolve a blocker, and who did |
 | `result.check_exceptions[].owner`, `result.evidence_not_applicable[].owner`, `result.evidence_supplied[].confirmed_by`, `result.packs[].owner` | `.openguildkit/decisions/ID.json` | `task export`, from the result file | who set a rule aside, or provided or confirmed a document |
@@ -66,11 +67,13 @@ From version 3 of the approval payload, the brief and the summary are also in cl
 | Field | File | Written by | Why |
 |---|---|---|---|
 | everything the exported record shows, plus `rounds[].revoked.by`, the `by` and `signer` of `blocker_resolutions` and `verification_blocker_resolutions`, `result.checks[].owner` (a person's declaration that a command cannot run included), `authorizations[].by`, `follows.decision.by`, and the person named with `--delegate`, in `consultation.delegations` and `review.boards[].reviewer` | `.openguildkit/tasks/ID.json` | the `task` commands | the task's history, from which `task export` writes the record |
+| `owner`, `closed_by` and the brief of each closed task | `.openguildkit/tasks/.status-index` | `task list` | a cache of the lines it prints; an entry leaves at the next read of the index once its task record is deleted |
 | `recipients` (email addresses), `by`, `revoked_by` | `.openguildkit/shares/shares.json` | `docs share add`, `docs share revoke` | the only record of who received access to what, and until when ([sharing](documentation.md#share-a-deliverable)) |
-| whatever the agent writes in them: the answers, the boards' entries, the deliberation, the result | `.openguildkit/work/` | the agent, before it passes them to a `task` command | working files; the task record keeps what the commands accept |
+| whatever the agent writes in them: the answers, the boards' entries, the deliberation, the result | `.openguildkit/work/`, except `ui-prefs.json` | the agent, before it passes them to a `task` command | working files; the task record keeps what the commands accept |
 | `recipient` (email address), intended and observed dates, verification time and source | `.openguildkit/shares/portal-observations.json` | `docs share verify` | the last comparison of the register with a portal's invitation settings; each new verification replaces that space's observation |
 | `ogk-ui:decider`, `ogk-ui:signer` | the browser's local storage for the page's address (`http://ogk-….localhost:7311`, a host name drawn at each start) | `openguildkit ui`, when you type who decides or who signs | to fill the field again while the server runs |
-| `by`, `signer`, the task and the paths of each event, and `change`, which names the people a profile command adds as approvers or waiver holders | `.openguildkit/audit/audit.jsonl` | the guard hook, and `task decide`, `task revoke`, `profile` and `host apply`, only when a person turns the audit log on ([audit log](audit-log.md)) | what OpenGuildKit did and who did it, for the organization's log collector; the tool never deletes it, retention is the collector's, and deleting the file ends the chain |
+| `decider`, `signer` | `.openguildkit/work/ui-prefs.json` | `openguildkit ui`, when you type who decides or who signs | so the page fills the field again at the next launch, whatever host name it gets |
+| `by`, `signer`, the task and the paths of each event, and `change`, which names the people a profile command adds as approvers or waiver holders | `.openguildkit/audit/audit.jsonl` | the guard hook, and `task decide`, `task revoke`, `task clear`, `task waive`, `task authorize`, `profile`, `features enable` and `disable`, `org-catalog set` and `off`, `host apply`, and a profile saved in `openguildkit ui`, only when a person turns the audit log on ([audit log](audit-log.md)) | what OpenGuildKit did and who did it, for the organization's log collector; the tool never deletes it, retention is the collector's, and deleting the file ends the chain |
 | each call to a mock and its arguments | the file `--log` names | `tools mock ID --log FILE`, `tools plan` or `tools apply` with `--mock --log FILE` | so a test can check what the agent called; mocks serve synthetic data |
 
 The task record also keeps the brief, the answers, the boards' reviews, the reasons and the evidence.
@@ -81,7 +84,7 @@ The tool does not store what commands print, but a CI log keeps what the command
 ### The evidence dossier
 
 `openguildkit evidence export --output DOSSIER` copies, for a period and for an auditor, fields listed above into a new folder of the project.
-`decisions.jsonl` holds `decided_by` (the `decision.by` of each exported record), `requested_by`, `signature.signer` and the reason; `profile-changes.jsonl` the `changes[].by`; `alerts.jsonl` the alerts with their `by`, `severity_set.by` and `accepted.by`; `signers-history.jsonl` the principals of the allowed signers file, never a key.
+`decisions.jsonl` holds `decided_by` (the `decision.by` of each exported record), `requested_by`, `signature.signer`, `withdrawn.by` and the reason; `profile-changes.jsonl` the `changes[].by`; `alerts.jsonl` the alerts with their `by`, `severity_set.by` and `accepted.by`; `signers-history.jsonl` the principals of the allowed signers file, never a key.
 
 It adds no person the project does not already name.
 Nothing ignores that folder: give it to the auditor, commit it only if the team means to, and delete it when the audit is closed.
@@ -139,7 +142,7 @@ What happens then depends on the field.
 
 #### Names outside the approval
 
-The answers' `owner`, `confirmed_by`, `closing.by`, `deferred[].by`, the `owner` of a blocker and the `by` and `signer` of its resolution, and `declined[].by` are covered by `record_sha256` only, which anyone can recompute.
+The answers' `owner`, `confirmed_by`, `closing.by`, `deferred[].by`, the `owner` of a blocker and the `by` and `signer` of its resolution, `declined[].by` and `withdrawn.by` are covered by `record_sha256` only, which anyone can recompute.
 
 1. When the task record is still on your machine and the name is in its `result` (the owners of the answers, `closing.by`, `deferred[].by`), replace it there and run `openguildkit task export ID` again.
    The record gets the new identifier and a new `record_sha256`; the seal does not change, and `guard --ci` accepts the record as the same approval.
@@ -204,7 +207,7 @@ The next verification recreates it.
 
 ### In the browser
 
-Empty the field in the page, or clear the site data of the `ogk-….localhost` addresses in the browser.
+Empty the field in the page, which also empties the name in `.openguildkit/work/ui-prefs.json`, or delete that file and clear the site data of the `ogk-….localhost` addresses in the browser.
 
 ## What was tried
 

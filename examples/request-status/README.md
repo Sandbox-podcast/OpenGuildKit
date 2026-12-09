@@ -30,9 +30,9 @@ After `init`, `AGENTS.md` contains the workflow and, for each pack of the matche
 
 | Board | Reason |
 |---|---|
-| product | Feature scope and customer outcome |
+| product | Feature scope and outcome; Customer outcome |
 | engineering | Implementation and integration |
-| qa | Acceptance and regression checks with synthetic test data |
+| qa | Acceptance and regression checks; Brief mentions 'tests': "and accounts in tests" |
 | design | Customer experience |
 | marketing | Customer expectations and market evidence |
 | security | Personal data access |

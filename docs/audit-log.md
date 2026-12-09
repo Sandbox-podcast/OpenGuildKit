@@ -19,7 +19,8 @@ Nothing else changes while it is off: a refusal leaves the files of the project 
   A policy file with another key, or that is not JSON, is refused with its name.
 
 The folder is `.openguildkit/audit/`.
-Git ignores it (the folder holds its own `.gitignore`), and the guard refuses an agent's edit of anything in it, even under an approved task: only the commands of OpenGuildKit write there.
+Git ignores it (the folder holds its own `.gitignore`), and the commands of OpenGuildKit write there.
+In `enforce`, the guard refuses an agent's edit of anything in it, even under an approved task; in `observe` it only flags the edit, and with the guard `off` it says nothing.
 A collector rule points at `.openguildkit/audit/*.jsonl` of each clone.
 The command opens no connection.
 

@@ -51,7 +51,7 @@ What the digests prove, and what they do not:
 | Shared through git | Local to each copy (`.openguildkit/.gitignore`) |
 |---|---|
 | `project.json`, `catalog.lock.json`, the project catalog, `AGENTS.md` and `CLAUDE.md` | `tasks/`: task records, board passes, check logs |
-| `decisions/`: the records written by `task export` | `shares/`, the project lock and temporary files |
+| `decisions/`: the records written by `task export` | `shares/`, `work/` (working files such as the answers), the project lock and temporary files |
 
 A task lives in the copy where it was opened.
 What a teammate sees of it is its exported record, so export a task once its work is committed, to open the pull request, and again after `task complete`, then commit the record (the order is: commit the work, `task export`, commit the record):
@@ -85,11 +85,11 @@ The new project takes the second folder's name.
 It reads the profile and writes nothing.
 
 It never carries what belongs to people or to the first repository, and says so on its last lines:
-the project name, the history of changes, people's names, the signers file, component paths (each pattern applies to the whole new project until the person scopes it), check commands (add the second repository's with `openguildkit profile add check`) and the host's tool connections (`tools apply` writes them per repository).
+the project name, the history of changes, people's names, the signers file, component paths (each pattern applies to the whole new project until the person scopes it), check commands (add the second repository's with `openguildkit profile add check "COMMAND" --by INITIALS --reason WHY`) and the host's tool connections (`tools apply` writes them per repository).
 A credential in a convention or a resolution reason is replaced with a placeholder.
 
 A setting that names a person, or that lowers a protection, is left out and typed again by the person at a terminal in the second repository, like any change that weakens a protection.
-The command prints each one with what to type: signed approvals (`openguildkit profile set approval signed --signers PATH --approver NAME`), a waiver policy, the short lane, a guard below `observe` (the new project starts at `observe`; `openguildkit profile set guard off --by INITIALS --reason WHY` lowers it), and public research.
+The command prints each one with what to type: signed approvals (`openguildkit profile set approval signed --signers PATH --approver NAME --by INITIALS --reason WHY`), a waiver policy, the short lane, a guard below `observe` (the new project starts at `observe`; `openguildkit profile set guard off --by INITIALS --reason WHY` lowers it), and public research.
 A norm the first repository declined comes back active, since its decline names who decided: the person declines it again with `openguildkit profile decline ID --by INITIALS --reason WHY`.
 
 ## When two copies use the same task ID

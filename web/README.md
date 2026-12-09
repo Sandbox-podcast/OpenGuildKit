@@ -53,7 +53,7 @@ npm run measure:project -- 'http://ogk-….localhost:7311/?key=…'   # l'adress
 npm run catalogue    # régénère src/demo/fixtures/catalogue.json depuis data/SOCLE_Catalogue_395_References.md
 npm run docs:roles   # régénère docs/roles.md depuis les capacités du domaine
 CAPTURES=1 npm run e2e -- captures   # régénère docs/captures-apres (RPG) et docs/captures-pro
-node scripts/measure.mjs http://localhost:5209 5   # mesures de performance de la démo servie par `npm run preview:demo`
+node scripts/measure.mjs http://localhost:5209 5   # mesures de performance de la démo servie par `npm run preview:demo -- --port 5209 --strictPort`
 ```
 
 Régénère les captures de `docs/captures-apres` (RPG) et `docs/captures-pro` après chaque changement visible de la démonstration (un lieu, un libellé, le style), avec `CAPTURES=1 npm run e2e -- captures`, et commite-les avec ce changement.
@@ -62,7 +62,7 @@ Régénère les captures de `docs/captures-apres` (RPG) et `docs/captures-pro` a
 
 ## Pièges connus
 
-- Les décisions réservées au terminal (valider, retirer une validation, déroger, lever un blocage sans signature, autoriser une action externe, accepter ou écarter une alerte critique) ne passent jamais par l'interface. Ne « simplifie » pas `check_request` dans `src/openguildkit/webui.py`.
+- Les décisions réservées au terminal (valider, retirer une validation, déroger, lever un blocage sans signature, autoriser une action externe, accepter ou écarter une alerte critique) ne passent jamais par l'interface. Ne « simplifie » pas `check_request` dans `src/openguildkit/web_requests.py`.
 - Après `npm run build`, une page ouverte doit être rechargée : les noms des fichiers changent.
 - `npm run e2e:project` refuse de démarrer si son port (`PW_PROJECT_PORT`, tiré du chemin de la copie du dépôt entre 7322 et 11318) ou l’un des trois suivants est occupé, par exemple par le serveur d'une exécution précédente.
 - Le serveur garde le catalogue entre deux commandes (le cache de `catalog.py`, invalidé quand un fichier change) : un nouveau fichier que lit le chargement du catalogue doit entrer dans sa signature.
