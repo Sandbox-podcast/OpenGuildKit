@@ -97,7 +97,7 @@ class ProjectMcpTests(ResultCase):
         """Issue #628: a filtered task context composes the existing safe projections in one read."""
         self.approved(git_project=True)
         self.run_cli("task", "verify", TASK)
-        state = self.root / ".openguildkit"
+        state = self.root.resolve() / ".openguildkit"
         sections = ["status", "next", "blockers", "checks"]
         with patch("openguildkit.project_mcp.read_task", wraps=project_mcp.read_task) as read:
             direct = project_mcp._task_context(state, TASK, sections)
