@@ -6,9 +6,9 @@
 
 OpenGuildKit est un framework open source pour les équipes qui développent avec des agents IA. Tu choisis les règles que tes agents doivent suivre, et tu fais relire chaque changement par les métiers qu'il concerne avant de le valider.
 
-Tu décris un changement à ton agent de code : Claude Code, Codex, Gemini CLI ou un autre. OpenGuildKit choisit les métiers concernés (par exemple la sécurité, le juridique ou la finance), et l'agent rédige l'avis de chacun. Tu lis ces avis et tu décides dans ton terminal. OpenGuildKit ne remet le brief d'implémentation à l'agent qu'après ton accord, et le garde-fou signale ou refuse une modification qu'aucune tâche approuvée ne couvre.
+Tu décris un changement à ton agent de code : Claude Code, Codex, Gemini CLI ou un autre. OpenGuildKit choisit les métiers concernés (par exemple la sécurité, le juridique ou la finance), et l'agent rédige l'avis de chacun. Tu lis ces avis et tu décides dans ton terminal. OpenGuildKit ne remet le brief d'implémentation à l'agent qu'après ton accord.
 
-C'est un outil en ligne de commande écrit en Python, sans dépendance à l'exécution, avec un catalogue de règles et de boards et une interface web locale. Il n'appelle aucun modèle d'IA : ton agent rédige les avis avec ses propres outils, dans les limites de recherche que tu autorises. OpenGuildKit choisit les boards, contrôle et enregistre ce qu'ils rendent, et attend qu'une personne valide avant de remettre à l'agent le brief d'implémentation.
+C'est un outil en ligne de commande écrit en Python, sans dépendance à l'exécution, avec un catalogue de règles et de boards et une interface web locale. Il n'appelle aucun modèle d'IA : ton agent rédige les avis avec ses propres outils, dans les limites de recherche que tu autorises. OpenGuildKit choisit les boards, puis contrôle et enregistre ce qu'ils rendent.
 
 **Langues.** Le questionnaire, les commandes, tout ce qu'affiche la CLI et la documentation de `docs/` sont en anglais. L'interface web (`web/`) et sa documentation sont en français, comme cette page. Tu peux écrire tes demandes en français : le choix des boards lit le français ("formulaire de paiement" appelle le design et la finance), et l'agent te pose ses questions dans ta langue. Le [glossaire](docs/glossary.md) traduit les mots du produit.
 
@@ -109,7 +109,7 @@ Depuis ton propre dépôt :
 openguildkit init --web
 ```
 
-Une page guidée pose les questions de configuration, une par écran. Elle dit pourquoi chaque question est posée et montre les règles que tes réponses apportent. Rien n'est écrit avant que tu confirmes le plan. Sans navigateur, `openguildkit init` pose les mêmes questions dans le terminal. La section [Configurer ton projet](#configurer-ton-projet) détaille les deux.
+Une page guidée pose les questions de configuration, une par écran, et n'écrit rien avant que tu confirmes le plan. Sans navigateur, `openguildkit init` pose les mêmes questions dans le terminal ([Configurer ton projet](#configurer-ton-projet)).
 
 ### 5. Travailler avec ton agent
 
@@ -154,7 +154,7 @@ OpenGuildKit n'est pas sur PyPI. À la main, la même roue s'installe avec pipx 
 
 Chaque action lance une commande de la CLI. Les validations, dérogations et autres décisions qui demandent une personne restent dans ton terminal : la page affiche la commande à taper. La roue d'une release embarque l'interface construite ; dans un clone, construis-la une fois avec `cd web && npm ci --ignore-scripts && npm run build`. [Interface d'un projet](web/docs/interface-projet.md)
 
-**En démo, sans la CLI.** Depuis un clone, `cd web && npm ci --ignore-scripts && npm run dev` lance la même interface sur Atelier Nova, un éditeur de logiciels fictif ; la roue ne l'embarque pas. Tu y retrouves les règles du projet, tu compares les avis, tu valides une décision et tu suis le livrable jusqu'aux contrôles. Comme dans le produit, "Approuver" et "Refuser" affichent la commande qu'une personne tape dans son terminal, puis la démo simule sa saisie. Les rôles et les validations de chaque version de livrable n'existent que dans la démo. Les services externes sont simulés et les modifications restent dans ton navigateur. [Lancer la démo web](web/README.md)
+**En démo, sans la CLI.** Depuis un clone, `cd web && npm ci --ignore-scripts && npm run dev` lance la même interface sur Atelier Nova, un éditeur de logiciels fictif ; la roue ne l'embarque pas. Comme dans le produit, "Approuver" et "Refuser" affichent la commande qu'une personne tape dans son terminal, puis la démo simule sa saisie. Les rôles et les validations de chaque version de livrable n'existent que dans la démo. Les services externes sont simulés et les modifications restent dans ton navigateur. [Lancer la démo web](web/README.md)
 
 ## Le board des brains
 
@@ -167,9 +167,7 @@ Chaque métier d'un éditeur de logiciels a son brain, 27 en tout :
 | Clients et marché | marketing, communication, vente, partenariats, support client, succès client, confiance et sécurité des contenus |
 | Entreprise | finance, achats, juridique et conformité, RH, informatique interne, opérations, direction |
 
-Un brain apporte des spécialistes avec ce que chacun vérifie, les preuves qu'il demande, les objections qu'il soulève, ses critères de décision, et les méthodes, packs de règles et normes de son métier.
-
-Pour chaque changement, OpenGuildKit réunit les boards concernés, chacun avec son brain. Chaque board relit la tâche séparément, puis les boards répondent aux objections des autres. Tu décides avec leurs verdicts, leurs preuves et les désaccords qui restent.
+Chaque brain apporte aussi les méthodes, les packs de règles et les normes de son métier. Les boards concernés relisent chaque changement, et tu décides avec leurs verdicts, leurs preuves et les désaccords qui restent.
 
 `openguildkit brains` les liste, et `openguildkit brains --id legal` montre ce qu'un brain connaît. Une entreprise complète un brain avec un fichier dans `.openguildkit/catalog/boards/`, ou ajoute le sien avec `openguildkit brains --new ID`. [Brains métier](docs/brains.md)
 
@@ -218,9 +216,7 @@ Rien n'est écrit avant que tu confirmes le plan de `preview`. La page lance alo
 
 ### Un second dépôt comme le premier
 
-Lance `openguildkit profile export > answers.json` dans le premier dépôt, puis `openguildkit init --answers answers.json` dans le second. Le second reprend les patterns, les packs, les boards, le garde-fou et les conventions.
-
-Restent dans le premier : les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants et les commandes de vérification. Un réglage qui nomme une personne ou abaisse une protection doit être retapé au terminal, par la personne, dans le second ; l'export imprime chacun de ces réglages ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
+Lance `openguildkit profile export > answers.json` dans le premier dépôt, puis `openguildkit init --answers answers.json` dans le second. Le second reprend les patterns, les packs, les boards, le garde-fou et les conventions, mais pas les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants ni les commandes de vérification. Un réglage qui nomme une personne ou abaisse une protection se retape au terminal, par la personne ; l'export imprime chacun ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 
 ### Ce qu'écrit `init`
 
@@ -252,7 +248,7 @@ Deux limites à connaître. Les écritures par le shell ne passent pas par les h
 
 ## Le parcours d'une tâche
 
-Chaque changement suit le même parcours, de la demande à la clôture. L'agent lance les commandes et joue les boards. Toi, tu réponds aux questions, tu décides et tu confirmes en ton nom ce qui te revient, dans ton propre terminal. Le [détail de chaque étape](docs/workflow.md) est en anglais.
+Chaque changement suit le même parcours, de la demande à la clôture. L'agent lance les commandes et joue les boards ; ce qui te revient, tu le confirmes en ton nom dans ton propre terminal. Le [détail de chaque étape](docs/workflow.md) est en anglais.
 
 | Étape | Ce qui se passe | Qui agit |
 |---|---|---|
@@ -369,13 +365,13 @@ openguildkit brains --id product
 
 - `catalog` liste les packs, les boards et les secteurs que tu peux utiliser dans un projet, avec les packs que chaque secteur présélectionne : aéronautique, automobile, infrastructures critiques, e-commerce, éducation, services financiers, santé, assurance, secteur public, éditeurs de logiciels.
 - `references` parcourt la bibliothèque de références ; l'[index des références](docs/references.md) donne les résumés et les liens vers les sources.
-- `patterns` dit, pour chaque pattern, quand il s'applique et quels packs il apporte ([patterns](docs/patterns.md)). Les packs contiennent les consignes et les contrôles que `AGENTS.md` nomme par identifiant de règle et qu'une tâche imprime en entier.
+- `patterns` dit, pour chaque pattern, quand il s'applique et quels packs il apporte ([patterns](docs/patterns.md)).
 
 `openguildkit recommend` montre les patterns que présélectionnent la stack, le secteur et les métiers de ton projet, et les packs qu'ils apportent. `openguildkit guard --ci` et `openguildkit check` contrôlent une pull request en CI ([le board avant chaque changement](integrations/README.md#the-board-before-every-change)). `openguildkit ci-check` est l'exemple d'une règle centrale : il évalue une seule règle, `export-link-expiry`, lue dans un dépôt de politique ([exemple](examples/export-expiry/README.md)).
 
 ## Au-delà de la tâche
 
-La même CLI suit le travail, alimente les boards et répond à une revue de sécurité. Chaque ligne donne une commande et sa page, qui dit ce dont la commande a besoin et ce qu'elle affiche.
+Chaque ligne donne une commande et la page qui l'explique.
 
 **Suivre le travail**
 
