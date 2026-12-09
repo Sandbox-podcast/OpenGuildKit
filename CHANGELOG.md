@@ -26,6 +26,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Run OpenGuildKit in Sillage: a setup page, the coverage of Claude Code and Codex started by Sillage, and a skill reference (#575)
 - Name the repository folder that holds the tasks when a command or the guard runs in a linked Git worktree (#574)
 - Keep two tests steady: the setup journey waits for the reload that follows the install, and the portal verification reads one UTC day across midnight (#605)
+- The `guild-board` agent describes the entry to return as a result to reach, no longer as six numbered steps that no state of the CLI requires (#599)
 
 ## 0.18.0
 
