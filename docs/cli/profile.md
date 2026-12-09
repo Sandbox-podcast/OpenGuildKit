@@ -60,4 +60,4 @@ Set the host, guard, research policy, sector, approval mode, waiver policy, whet
 
 ### profile export
 
-Print the setup answers that give another repository this profile's patterns, packs, boards and settings, for openguildkit init --answers FILE there.
+Print the setup answers that give another repository this profile's patterns, packs, boards and settings, for openguildkit onboarding --import FILE there.

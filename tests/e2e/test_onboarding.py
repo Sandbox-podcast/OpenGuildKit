@@ -2,13 +2,28 @@
 
 import json
 import os
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests.support import run_cli
 
-HOST_FILES = {"claude-code": ".claude/settings.json", "codex": ".codex/hooks.json", "opencode": None}
+# What each host's files must hold once connected, read from the files themselves: a deny rule or hook command of
+# the host, or the skill folder alone for OpenCode, which has no hook.
+HOST_FILES = {
+    "claude-code": {".claude/settings.json": ("Bash(openguildkit task decide:*)", "openguildkit guard --hook pre-edit"),
+                    ".claude/skills/openguildkit/SKILL.md": ("name: openguildkit",)},
+    "codex": {".codex/hooks.json": ("openguildkit guard --hook pre-edit",),
+              ".codex/rules/openguildkit.rules": ("task", "decide"), ".codex/config.toml": ('web_search = "disabled"',),
+              ".agents/skills/openguildkit/SKILL.md": ("name: openguildkit",)},
+    "gemini-cli": {".gemini/settings.json": ("BeforeTool", "openguildkit guard --hook"),
+                   "GEMINI.md": ("AGENTS.md",), ".agents/skills/openguildkit/SKILL.md": ("name: openguildkit",)},
+    "opencode": {".agents/skills/openguildkit/SKILL.md": ("name: openguildkit",)},
+}
+NOT_WRITTEN = {"opencode": (".claude", ".codex", ".gemini", "GEMINI.md")}
+# The agent hosts' own variables: cleared, so that the reference check names the profile's host, as a script would.
+AGENT_MARKERS = {name: "" for name in ("AI_AGENT", "CLAUDECODE", "GEMINI_CLI", "OPENCODE", "CODEX_SANDBOX", "CODEX_THREAD_ID")}
 
 
 class OnboardingFlowTests(unittest.TestCase):
@@ -22,7 +37,7 @@ class OnboardingFlowTests(unittest.TestCase):
         command.write_text("@python -m openguildkit %*\n" if os.name == "nt" else '#!/bin/sh\nexec python3 -m openguildkit "$@"\n',
                            encoding="utf-8")
         command.chmod(0o755)
-        self.environment = {"PATH": f"{bin_path}{os.pathsep}{os.environ['PATH']}"}
+        self.environment = {"PATH": f"{bin_path}{os.pathsep}{os.environ['PATH']}", **AGENT_MARKERS}
 
     def cli(self, project, *args):
         return json.loads(run_cli(project, "onboarding", *args, "--json", subprocess_mode=True,
@@ -56,18 +71,25 @@ class OnboardingFlowTests(unittest.TestCase):
         self.assertEqual(installed["draft"]["deployment"]["phase"], "installed")
         connected = self.cli(project, "--connect")["draft"]["deployment"]
         self.assertTrue(connected["host_check_passed"], connected["controls"])
-        if HOST_FILES[host]:
-            self.assertTrue((project / HOST_FILES[host]).is_file())
-        else:
-            self.assertFalse((project / ".claude/settings.json").exists())
-            self.assertFalse((project / ".codex/hooks.json").exists())
+        written = {}
+        for path, parts in HOST_FILES[host].items():
+            written[path] = (project / path).read_text(encoding="utf-8")
+            for part in parts:
+                self.assertIn(part, written[path], path)
+        for path in NOT_WRITTEN.get(host, ()):
+            self.assertFalse((project / path).exists(), path)
         self.assertEqual(self.cli(project)["draft"]["deployment"]["phase"], "connected")
         verified = self.cli(project, "--verify")["draft"]["deployment"]
         self.assertTrue(verified["check"]["passes"], verified)
         self.assertGreaterEqual(verified["seconds_to_first_check"], 0)
-        finished = self.cli(project, "--probe")["draft"]["deployment"]
-        self.assertEqual(finished["probe"], {"host": host, "passes": True, "skill": "openguildkit"})
-        return json.loads((project / ".openguildkit/project.json").read_text(encoding="utf-8"))
+        skill = HOST_FILES[host].keys() - {".claude/settings.json"}
+        folder = next(Path(path).parent for path in skill if path.endswith("SKILL.md"))
+        text = (project / folder / "references" / "reference-check.md").read_text(encoding="utf-8")
+        value = re.search(r"onboarding --probe (\S+) --json", text).group(1)
+        finished = self.cli(project, "--probe", value)["draft"]["deployment"]
+        self.assertEqual(finished["probe"], {"host": host, "host_source": "profile", "passes": True, "skill": "openguildkit"})
+        profile = json.loads((project / ".openguildkit/project.json").read_text(encoding="utf-8"))
+        return profile, {path: text for path, text in written.items() if not path.endswith("SKILL.md")}
 
     def test_issue_622_compatible_agent_hosts_and_web_snapshots_produce_the_same_plan_and_profile(self):
         for host in HOST_FILES:
@@ -82,7 +104,8 @@ class OnboardingFlowTests(unittest.TestCase):
                 self.cli(browser, "--save", upload)
                 plan = self.cli(agent, "--preview")
                 self.assertEqual(plan, self.cli(browser, "--preview"))
-                self.assertEqual(self.deploy(agent, plan, host), self.deploy(browser, plan, host))
+                agent_profile, agent_files = self.deploy(agent, plan, host)
+                self.assertEqual((agent_profile, agent_files), self.deploy(browser, plan, host))
 
     def test_issue_622_a_second_repository_keeps_the_identifier_of_the_imported_team_profile(self):
         source = self.root / "source"

@@ -41,11 +41,13 @@ The status of a hook is for the edit tools of the host, nothing else.
 | `gemini-cli` | Non-interactive mode, IDE, GitHub Action | `not established`: the pages say nothing about them | `not established` | [Hooks](https://geminicli.com/docs/hooks/), read 2026-11-25 |
 | `cursor` | Any | `none`: no page shows the file an edit tool changes, so no hook is written | `instruction` | [Hooks](https://cursor.com/docs/agent/hooks), read 2026-11-26 |
 | `copilot` | Any, including the cloud agent | `none`: no page shows the file an edit tool changes, so no hook is written | `instruction` | [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference) and [Copilot CLI hooks reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference), read 2026-11-26 |
+| `opencode` | Terminal, with the skill in `.agents/skills` | `instruction`: OpenGuildKit writes no OpenCode plugin or permission: the AGENTS.md instruction and `guard --ci`; whether an OpenCode plugin could refuse an edit is not established | `instruction`: no setting forbids the approval command, which asks for a typed confirmation at a terminal | None read |
 | Any other agent (`other`) | Any | `instruction`: the AGENTS.md instruction and `guard --ci` | `instruction` | Not applicable |
 
 The statuses of the table come from the documentation of each host; the hooks are also run through the shell with the input each host documents (`tests/test_written_host_controls.py`, `tests/test_gemini_host.py`).
 Live sessions showed the terminal rows of Claude Code (22 to 24 November 2026) and Codex (28 November): [host validation](../examples/host-validation/README.md#the-controls-that-host-apply-writes).
 No live session of Gemini CLI was run.
+OpenCode: the onboarding pull request #632 reports a session of OpenCode 1.19.6 that loaded the skill from `.agents/skills` and read `AGENTS.md`; OpenGuildKit writes no OpenCode hook, plugin or permission, and no OpenCode page was read for this table.
 A row that says `partial` is a claim about the documentation, not about a session.
 
 ### What the Claude Code page says about a cloud session

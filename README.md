@@ -216,7 +216,7 @@ Rien n'est écrit avant que tu confirmes le plan de `preview`. La page lance alo
 
 ### Un second dépôt comme le premier
 
-Lance `openguildkit profile export > answers.json` dans le premier dépôt, puis `openguildkit init --answers answers.json` dans le second. Le second reprend les patterns, les packs, les boards, le garde-fou et les conventions, mais pas les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants ni les commandes de vérification. Un réglage qui nomme une personne ou abaisse une protection se retape au terminal, par la personne ; l'export imprime chacun ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
+Lance `openguildkit profile export > answers.json` dans le premier dépôt, puis `openguildkit onboarding --import answers.json --revision 0` dans le second, qui garde la trace de ce profil. Le second reprend les patterns, les packs, les boards, le garde-fou et les conventions, mais pas les noms des personnes, l'historique des changements, le fichier des signataires, les chemins des composants ni les commandes de vérification. Un réglage qui nomme une personne ou abaisse une protection se retape au terminal, par la personne ; l'export imprime chacun ([reprendre le profil](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 
 ### Ce qu'écrit `init`
 

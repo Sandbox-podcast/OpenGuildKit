@@ -60,7 +60,8 @@ def _onboarding_parser(commands) -> None:
                       help="Install the host settings and skill, then report coverage. CHANGES accepts host settings "
                            "changed since the preview, as the refusal names it.")
     mode.add_argument("--verify", action="store_true", help="Run the project and host checks.")
-    mode.add_argument("--probe", action="store_true", help="Complete the reference check from the installed skill.")
+    mode.add_argument("--probe", nargs="?", const=True, metavar="VALUE",
+                      help="Complete the reference check with the value the installed skill gives.")
 
 
 def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentParser:

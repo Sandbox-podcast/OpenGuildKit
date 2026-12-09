@@ -108,6 +108,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `mcp_protocol.py` | Shared stdio transport, handshake and tool dispatch for local MCP servers. |
 | `onboarding_cli.py` | Runs the shared project onboarding from an agent or the local web interface. |
 | `onboarding_draft.py` | Keeps one setup draft per project and resolves the next question for a browser or an agent. |
+| `onboarding_hosts.py` | What the onboarding says about the host before and after it connects: the rules, tools and settings the repository already holds with the file and key each comes from, the controls a plan sets up and what each relies on, the person's own steps, the value of the installed skill's reference check, and the agent that runs a command (#622). |
 | `onboarding_record.py` | Keeps .openguildkit/onboarding-profile.json: the fingerprint of the profile in force, the team profile it came from and the time from the first draft to the first passing check, which the fleet view reads (#622). |
 | `org_catalog.py` | Reads an organization catalog at the commit the catalog lock pins, from a local Git copy and without network; fingerprints the files read and lists the project records that replace one of its records. Off unless a person pins one. |
 | `org_catalog_cli.py` | The `org-catalog` commands: show, set (what a commit brings, then the pin a person makes at a terminal), accept a local replacement, off. |

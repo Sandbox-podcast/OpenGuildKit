@@ -335,18 +335,85 @@ class OnboardingTests(unittest.TestCase):
         self.assertEqual(self.cli("--verify")["draft"]["deployment"]["phase"], "verified")
         skill = self.root / ".agents" / "skills" / "openguildkit" / "SKILL.md"
         skill.write_text("# Replaced skill", encoding="utf-8")
-        self.rejects("OGK-ONBOARDING-016", "--probe")
+        self.rejects("OGK-ONBOARDING-016", "--probe", self.probe_value())
         argv = ["onboarding", "--probe", "--json"]
         with self.assertRaises(Refused) as refused:
             check_request(command_parser().parse_args(argv), argv, self.root)
         self.assertEqual(refused.exception.code, "OGK-WEB-057")
+
+    def probe_value(self):
+        text = (self.root / ".agents" / "skills" / "openguildkit" / "references" / "reference-check.md").read_text(
+            encoding="utf-8")
+        return re.search(r"onboarding --probe (\S+) --json", text).group(1)
+
+    def test_issue_622_the_reference_check_takes_the_value_only_the_installed_skill_gives_and_names_its_host(self):
+        """Issue #622: the reference check passed without any sign that the host had read the installed skill."""
+        self.cli("--apply", self.prepared())
+        self.cli("--connect")
+        self.cli("--verify")
+        self.rejects("OGK-ONBOARDING-033", "--probe")
+        self.rejects("OGK-ONBOARDING-033", "--probe", "made-up")
+        markers = {name: "" for name in ("AI_AGENT", "CLAUDECODE", "GEMINI_CLI", "OPENCODE", "CODEX_SANDBOX", "CODEX_THREAD_ID")}
+        with patch.dict("os.environ", markers):
+            probe = self.cli("--probe", self.probe_value())["draft"]["deployment"]["probe"]
+        self.assertEqual((probe["host"], probe["host_source"], probe["passes"]), ("opencode", "profile", True))
+        with patch.dict("os.environ", {**markers, "AI_AGENT": "opencode_1-19-6_agent"}):
+            probe = self.cli("--probe", self.probe_value())["draft"]["deployment"]["probe"]
+        self.assertEqual((probe["host"], probe["host_source"], probe["agent_version"]), ("opencode", "environment", "1.19.6"))
+
+    def test_issue_622_the_preview_names_the_planned_controls_and_what_waits_for_a_person(self):
+        """Issue #622: the controls and the person's own steps (Codex trust, openguildkit off the PATH) came after --connect."""
+        self.save(answers={"name": "Portal", "personal_data": "no", "host": "codex"})
+        with patch("shutil.which", return_value=None):
+            preview = self.cli("--preview")
+        controls = {control["id"]: control for control in preview["controls"]}
+        self.assertEqual((controls["board"]["status"], controls["board"]["relies_on"]), ("missing", "host"))
+        self.assertEqual((controls["approval"]["status"], controls["approval"]["relies_on"]), ("enforced", "host"))
+        self.assertEqual(controls["external-actions"]["relies_on"], "person")
+        self.assertEqual([action["id"] for action in preview["human_actions"]], ["path", "codex-trust", "new-session", "ci"])
+        with patch("shutil.which", return_value="/usr/local/bin/openguildkit"):
+            preview = self.cli("--preview")
+        self.assertNotIn("path", [action["id"] for action in preview["human_actions"]])
+        self.assertFalse((self.root / ".codex").exists())
+
+    def test_issue_622_existing_rules_tools_and_settings_name_their_file_and_key(self):
+        """Issue #622: the setup listed the paths it found, not the rules, tools and settings they hold."""
+        (self.root / "AGENTS.md").write_text("# Team\n\n## Build\n\nRun make.\n\n## Review\n\nTwo approvals.\n",
+                                             encoding="utf-8")
+        (self.root / ".claude").mkdir()
+        (self.root / ".claude" / "settings.json").write_text(
+            '{"permissions": {"deny": ["Bash(rm:*)"]}, "hooks": {"PreToolUse": []}}', encoding="utf-8")
+        (self.root / ".codex").mkdir()
+        (self.root / ".codex" / "config.toml").write_text('web_search = "live"\n[sandbox_workspace_write]\nnetwork_access = false\n',
+                                                         encoding="utf-8")
+        (self.root / "package.json").write_text('{"scripts": {"test": "vitest run"}, "dependencies": {"@sentry/node": "8"}}',
+                                                encoding="utf-8")
+        found = {(item["kind"], item["path"]): item["keys"] for item in self.cli()["provenance"]}
+        self.assertEqual(found[("instructions", "AGENTS.md")], ["Build", "Review"])
+        self.assertEqual(found[("settings", ".claude/settings.json")], ["permissions.deny", "hooks.PreToolUse"])
+        self.assertEqual(found[("settings", ".codex/config.toml")], ["web_search", "sandbox_workspace_write.network_access"])
+        self.assertEqual(found[("check", "package.json")], ["scripts.test"])
+        self.assertEqual(found[("tool", "package.json")], ["dependencies.@sentry/node"])
+        self.assertEqual(found[("host", ".claude")], ["claude-code"])
+
+    def test_issue_622_a_failed_check_is_recorded_finding_by_finding(self):
+        """Issue #622: the end of the setup showed the result of check as one message."""
+        self.cli("--apply", self.prepared())
+        self.cli("--connect")
+        (self.root / "AGENTS.md").write_text("# Changed after installation\n", encoding="utf-8")
+        check = self.cli("--verify")["draft"]["deployment"]["check"]
+        self.assertFalse(check["passes"])
+        self.assertTrue(check["findings"])
+        self.assertTrue(all({"code", "level", "message"} <= set(item) for item in check["findings"]))
+        self.assertIn("AGENTS.md", [item["path"] for item in check["findings"]])
+        self.assertEqual(check["message"], check["findings"][0]["message"])
 
     def test_issue_622_the_reference_check_rechecks_the_project_after_a_change(self):
         self.cli("--apply", self.prepared())
         self.cli("--connect")
         self.assertEqual(self.cli("--verify")["draft"]["deployment"]["phase"], "verified")
         (self.root / "AGENTS.md").write_text("# Changed after verification\n", encoding="utf-8")
-        deployment = self.cli("--probe")["draft"]["deployment"]
+        deployment = self.cli("--probe", self.probe_value())["draft"]["deployment"]
         self.assertEqual(deployment["phase"], "connected")
         self.assertFalse(deployment["check"]["passes"])
         self.assertNotIn("probe", deployment)

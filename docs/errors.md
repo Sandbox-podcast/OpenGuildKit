@@ -304,7 +304,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_files`: OGK-ONBOARDING-012
 - `_finish`: OGK-ONBOARDING-017
 - `_import_answers`: OGK-ONBOARDING-019
-- `_probe`: OGK-ONBOARDING-016
+- `_probe`: OGK-ONBOARDING-016, OGK-ONBOARDING-033
 - `_resumed_profile`: OGK-ONBOARDING-015, OGK-ONBOARDING-026, OGK-ONBOARDING-027
 
 ### onboarding_draft.py

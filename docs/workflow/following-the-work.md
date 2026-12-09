@@ -77,8 +77,11 @@ A team that equips a second repository runs, in the first one:
 
 ```bash
 openguildkit profile export > answers.json   # then, in the second repository:
-openguildkit init --answers answers.json
+openguildkit onboarding --import answers.json --revision 0 --json
 ```
+
+The onboarding records the team profile it came from in `.openguildkit/onboarding-profile.json`, which `openguildkit projects --surfaces` shows; the guided page of `openguildkit init --web` imports the same file.
+`openguildkit init --answers answers.json` sets the repository up from the same file without that record.
 
 `profile export` writes, in the format of `init --questions`, the sector, stack, roles, the answers on personal data, the patterns, the packs (with `"replace_default_packs": true`, so the same packs apply), the boards, the required boards and rules, `ask_every_rule`, the tools, the host, the guard, the research policy, the conventions and the pack resolutions.
 The new project takes the second folder's name.

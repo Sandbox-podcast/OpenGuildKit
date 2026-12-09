@@ -20,4 +20,4 @@ Build and resume the same harness setup as the guided page.
 - `--abandon`: Leave an approved setup that has written nothing in the repository yet; the answers stay.
 - `--connect CHANGES`: Install the host settings and skill, then report coverage. CHANGES accepts host settings changed since the preview, as the refusal names it.
 - `--verify`: Run the project and host checks.
-- `--probe`: Complete the reference check from the installed skill.
+- `--probe VALUE`: Complete the reference check with the value the installed skill gives.

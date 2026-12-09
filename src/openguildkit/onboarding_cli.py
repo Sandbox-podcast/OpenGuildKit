@@ -4,13 +4,17 @@ Entry: run.
 Tests: tests/test_onboarding.py, tests/e2e/test_onboarding.py.
 """
 
+import argparse
+import contextlib
+import io
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import cast
 
-from .check_cli import check_status
+from .check_cli import check
 from .clock import real_now
 from .command import Command
 from .errors import OgkError
@@ -25,7 +29,7 @@ from .hosts import (
     host_controls,
 )
 from .integrations import HOST_FILES, VERSION_FILE, install_agent_files, packaged_file
-from .lock import build_lock, installed_catalog, read_lock, write_lock
+from .lock import build_lock, installed_catalog, project_catalog, read_lock, write_lock
 from .onboarding_draft import (
     answer_draft,
     decorate_questions,
@@ -37,7 +41,16 @@ from .onboarding_draft import (
     recommendations,
     save_draft,
 )
+from .onboarding_hosts import (
+    REFERENCE_CHECK,
+    human_actions,
+    planned_controls,
+    provenance,
+    running_agent,
+    write_reference_check,
+)
 from .onboarding_record import RECORD_FILE, record_first_check, write_record
+from .project import load_profile
 from .project_instructions import initialize, sync_instructions
 from .project_rules import require_resolved_conflicts, rule_plan
 from .records import Catalog, Profile
@@ -66,7 +79,7 @@ def _snapshot(command: Command, draft: dict, questions: list[dict]) -> dict:
         plan = recommendations(draft, questions, command.catalog)
         upcoming = next_onboarding_step(draft, questions, plan, command.catalog)
         result.update(next=upcoming, blocked=first_blocked(draft, questions, plan, command.catalog),
-                      existing=_existing(command))
+                      existing=_existing(command), provenance=provenance(command.root, questions))
         question = upcoming.get("question", {}).get("id")
         if question in ("patterns", "packs"):
             result["recommendations"] = {key: plan[key] for key in ("matched", "suggested", "recommended_packs")}
@@ -91,6 +104,8 @@ def _files(command: Command, profile: Profile) -> list[dict]:
     paths.extend(path for path in _HOST_PATHS.get(host, ()) if path not in hooks or profile.get("guard") != "off")
     paths.extend(skill.values())
     paths.extend(path.parents[1 if path.parent.name == "references" else 0] / VERSION_FILE for path in skill.values())
+    reference = skill["skills/openguildkit/SKILL.md"].parent / "references" / REFERENCE_CHECK
+    paths.append(reference)
     sources = {path: name for name, path in skill.items()}
     result = []
     for path in dict.fromkeys(paths):
@@ -105,7 +120,7 @@ def _files(command: Command, profile: Profile) -> list[dict]:
                 contents = previous.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
                 action = "unchanged" if contents == packaged_file(source).encode("utf-8") else "keep"
             else:
-                action = "replace" if path == CODEX_RULES_FILE else "merge"
+                action = "replace" if path in (CODEX_RULES_FILE, reference) else "merge"
         result.append({"path": path.as_posix(), "action": action,
                        "previous": canonical_sha256(previous.hex()) if previous is not None else None})
     return result
@@ -130,10 +145,13 @@ def _preview_setup_plan(command: Command, draft: dict, profile: Profile, questio
             if require_host:
                 raise
             host_issue = str(error)
+    terminal = _setup_apply_command(command, key) if weakens else None
+    controls = planned_controls(command.root, profile)
     return {**plan, "confirm": key, "host": host, "guard": profile.get("guard", "off"),
             "hook_available": host in _HOST_PATHS and profile.get("guard", "off") != "off",
             "host_issue": host_issue, "source": draft["source"], "weakens": weakens, "needs_terminal": bool(weakens),
-            "terminal_command": _setup_apply_command(command, key) if weakens else None,
+            "terminal_command": terminal, "controls": controls,
+            "human_actions": human_actions(profile, controls, host_issue, terminal),
             "files": [{key: value for key, value in item.items() if key != "previous"} for item in files]}
 
 
@@ -154,7 +172,7 @@ def _fingerprint(target: Path) -> str | None:
 
 def _host_files(command: Command, profile: Profile) -> dict[str, str | None]:
     """The host settings --connect merges into, with their fingerprints now."""
-    paths = _HOST_PATHS.get(profile.get("host", "other"), ())
+    paths = [path for path in _HOST_PATHS.get(profile.get("host", "other"), ()) if path.as_posix() not in _APPLY_PATHS]
     return {path.as_posix(): _fingerprint(command.root / path) for path in paths}
 
 
@@ -171,7 +189,7 @@ def _resumed_profile(command: Command, deploy: dict, live: Catalog) -> Profile:
                        "onboarding --preview.")
     _files(command, profile)
     require_resolved_conflicts(profile, live)
-    if canonical_sha256(rule_plan(profile, live)) != deploy["plan_sha256"]:
+    if canonical_sha256(rule_plan(profile, live)) != deploy.get("plan_sha256"):
         raise OgkError("OGK-ONBOARDING-027", "The installed catalog changes the approved rules: OpenGuildKit or the project "
                        f"catalog changed since the approval. Restore it and run openguildkit onboarding --apply "
                        f"{deploy['approval']} again, or run openguildkit onboarding --abandon and review a new plan.")
@@ -224,7 +242,9 @@ def _abandon(command: Command, draft: dict) -> dict:
     if deploy["phase"] != "applying":
         raise OgkError("OGK-ONBOARDING-031", "The harness is already installed: continue with openguildkit onboarding --json, "
                        "or change it with openguildkit profile.")
-    written = [path for path, previous in deploy["files"].items() if _fingerprint(command.root / path) != previous]
+    # A draft approved before the files were recorded: only the profile tells whether apply wrote.
+    recorded = deploy.get("files", {".openguildkit/project.json": None})
+    written = [path for path, previous in recorded.items() if _fingerprint(command.root / path) != previous]
     if written:
         raise OgkError("OGK-ONBOARDING-030", f"The approved setup already wrote {', '.join(written)}. Resume it with "
                        f"openguildkit onboarding --apply {deploy['approval']}, or restore these files (git restore, "
@@ -245,10 +265,12 @@ def _connections(command: Command, draft: dict, accepted: str | None) -> None:
                        f"they are now, run openguildkit onboarding --connect {canonical_sha256(current)[:12]}")
     files = apply_host_settings(root, profile)
     report = install_agent_files(root, host)
+    reference, value = write_reference_check(root, host)
     controls = host_controls(root, profile)
     draft["deployment"].update(phase="connected", host=host, controls=controls,
                                written=[*(f"Wrote {path}" for path in files),
-                                        *(f"{item['file']}: {item['action']}" for item in report)],
+                                        *(f"{item['file']}: {item['action']}" for item in report), f"Wrote {reference}"],
+                               probe_sha256=canonical_sha256(value),
                                host_check_passed=all(control["status"] != "missing" for control in controls),
                                host_files=_host_files(command, profile))
     draft["deployment"].pop("check", None)
@@ -256,14 +278,26 @@ def _connections(command: Command, draft: dict, accepted: str | None) -> None:
     save_draft(command.state, draft)
 
 
-def _verify_setup_installation(command: Command, draft: dict) -> None:
-    command.args.format = "text"
-    previous_json = command.args.json
-    command.args.json = False
+def _check_report(command: Command) -> dict:
+    """check --json, run in this process: whether it passes, the first error and every finding, or the error that
+    stopped it before any finding."""
+    args = argparse.Namespace(**{**vars(command.args), "json": True, "format": "text"})
+    out = io.StringIO()
     try:
-        result = check_status(command.args, command.root, {})
-    finally:
-        command.args.json = previous_json
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            catalog = project_catalog(args, command.state)
+            check(args, command.root, command.state, load_profile(command.state, catalog), catalog, {})
+        report = json.loads(out.getvalue())
+    except (OSError, ValueError, EOFError) as error:
+        lines = [line.removeprefix("OpenGuildKit: ") for line in str(error).splitlines() if line.strip()]
+        report = {"passes": False, "findings": [{"code": getattr(error, "code", None), "level": "error",
+                                                 "message": lines[-1] if lines else type(error).__name__}]}
+    errors = [finding["message"] for finding in report["findings"] if finding["level"] == "error"]
+    return {"passes": report["passes"], "message": errors[0] if errors else None, "findings": report["findings"]}
+
+
+def _verify_setup_installation(command: Command, draft: dict) -> None:
+    result = _check_report(command)
     controls = host_controls(command.root, command.profile)
     host_passes = all(control["status"] != "missing" for control in controls)
     passed = result["passes"] and host_passes
@@ -280,6 +314,13 @@ def _verify_setup_installation(command: Command, draft: dict) -> None:
 
 
 def _probe(command: Command, draft: dict) -> None:
+    """The reference check: the value only the installed skill gives (written at --connect), the skill as this
+    release ships it, then check and host check again. The host is the one that runs the command when it says so."""
+    value = command.args.probe
+    if not isinstance(value, str) or canonical_sha256(value) != draft["deployment"].get("probe_sha256"):
+        raise OgkError("OGK-ONBOARDING-033", "The reference check takes the value the installed OpenGuildKit skill gives "
+                       "to the agent that loads it, and a new one after each --connect. Ask the agent to load the skill "
+                       "and run the reference check it describes.")
     host = command.profile.get("host", "other")
     files = HOST_FILES[host]
     skill = [(source, command.root / target) for source, target in files.items() if source.startswith("skills/")]
@@ -288,7 +329,10 @@ def _probe(command: Command, draft: dict) -> None:
     _verify_setup_installation(command, draft)
     if not draft["deployment"]["check"]["passes"] or not draft["deployment"]["host_check_passed"]:
         return
-    draft["deployment"].update(phase="ready", probe={"host": host, "skill": "openguildkit", "passes": True})
+    running, version = running_agent(os.environ)
+    draft["deployment"].update(phase="ready", probe={
+        "host": running or host, "host_source": "environment" if running else "profile", "skill": "openguildkit",
+        "passes": True, **({"agent_version": version} if version else {})})
     save_draft(command.state, draft)
 
 
@@ -381,6 +425,10 @@ def run(command: Command) -> None:
             print(f"  {item['action']:9} {item['path']}")
         for text in result["weakens"]:
             print(f"  weakens  {text}")
+        for control in result["controls"]:
+            print(f"  {control['relies_on']:7} {control['status']:11} {control['title']}")
+        for action in result["human_actions"]:
+            print(f"  person  {action['text']}")
         if result["host_issue"]:
             print(result["host_issue"])
         elif result["needs_terminal"]:
