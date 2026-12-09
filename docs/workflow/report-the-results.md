@@ -133,7 +133,8 @@ Closing over a data protection, security or AI rule that concerns the task and i
 The open points are shown once, before the person types the ID.
 When only such a point is left, `task verify` and `task result` say the task is ready to close with the person at a terminal rather than plain `Ready`.
 The handoff of a closed task speaks of its checks in the past.
-`task export --output /dev/stdout` prints the record, then one line that names the output: an output reached through a link to a device is written to, while a link to a regular file is refused.
+`task export --output /dev/stdout` (or `/dev/fd/1`) writes only the JSON record to standard output.
+For other output paths, a link to a device is written to, while a link to a regular file is refused.
 `check` warns about evidence a reviewer cannot open (ignored by git, or under `.openguildkit/tasks/`) wherever the result cites it: named evidence, rule and pack answers, criteria and their `verified_by`, and blocker clearings; the logs `task verify` keeps for the check commands are left out.
 When the profile lists no check command, `task complete` says that no project command ran.
 Notes on what was not run or not read go to standard error.

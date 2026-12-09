@@ -112,6 +112,15 @@ class ApprovalCase(unittest.TestCase):
 
 @unittest.skipIf(shutil.which("git") is None, "needs git")
 class RebaseTests(ApprovalCase):
+    def test_export_to_stdout_contains_only_the_record(self):
+        """Issue #585: task export appends a path after a record sent to stdout."""
+        self.init()
+        self.approve("sx")
+        for path in ("/dev/stdout", "/dev/fd/1"):
+            with self.subTest(path=path):
+                output, _ = self.run_cli("task", "export", "sx", "--output", path)
+                self.assertEqual(json.loads(output)["task"], "sx")
+
     def rebased(self):
         """An approval given on a feature branch, then the branch rebased on a new upstream commit."""
         self.git("init", "-q", "-b", "main")

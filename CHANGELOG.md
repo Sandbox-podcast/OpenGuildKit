@@ -4,6 +4,9 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Write only the decision record to standard output when task export targets /dev/stdout (#585)
+- Announce only the approvals newly voided by a profile change (#586)
+- Generate a CLI reference index and a separate page for each command (#591)
 - Say when a subagent per board pays and when one agent reviews the boards in sequence, instead of asking for a subagent per board (#592)
 - Let a board pass read a file a finding depends on beyond its reading list, with the cost of each read and the same stop verdict (#593)
 - Show how long ago each started pass began in `task progress`, and its `started_at` in `--json` (#594)
