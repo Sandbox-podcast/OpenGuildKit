@@ -55,7 +55,7 @@ def unnamed(fields: set[str], page: str) -> list[str]:
 
 
 def example_pages() -> list[Path]:
-    return [REPO / "README.md", REPO / "README.fr.md", *sorted((REPO / "docs").glob("*.md")),
+    return [REPO / "README.md", REPO / "README.en.md", *sorted((REPO / "docs").glob("*.md")),
             *sorted((REPO / "web" / "docs").glob("*.md")), *sorted((REPO / "examples").glob("**/README.md"))]
 
 
@@ -174,7 +174,7 @@ class ExampleTests(unittest.TestCase):
         self.assertNotIn(" ", campaign["person"])
 
     def test_both_readmes_and_the_security_policy_link_to_the_page(self):
-        for relative in ("README.md", "README.fr.md"):
+        for relative in ("README.md", "README.en.md"):
             section = _read(REPO / relative).split("\n## Documentation\n", 1)[1]
             with self.subTest(page=relative):
                 self.assertIn("(docs/personal-data.md)", section)

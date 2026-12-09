@@ -86,9 +86,9 @@ class JourneyTests(unittest.TestCase):
         return {
             "AGENTS.md": agents_steps(self.generated_agents()),
             "SKILL.md": skill_steps(SKILL.read_text(encoding="utf-8")),
-            "README.md": readme_steps((REPO / "README.md").read_text(encoding="utf-8"),
+            "README.en.md": readme_steps((REPO / "README.en.md").read_text(encoding="utf-8"),
                                       "## A task from request to closing"),
-            "README.fr.md": readme_steps((REPO / "README.fr.md").read_text(encoding="utf-8"),
+            "README.md": readme_steps((REPO / "README.md").read_text(encoding="utf-8"),
                                          "## Le parcours d'une tâche"),
         }
 

@@ -14,8 +14,8 @@ from pathlib import Path
 from openguildkit.cli import command_parser
 
 REPO = Path(__file__).resolve().parents[1]
-README_EN = REPO / "README.md"
-README_FR = REPO / "README.fr.md"
+README_EN = REPO / "README.en.md"
+README_FR = REPO / "README.md"
 GLOSSARY = REPO / "docs" / "glossary.md"
 
 TERMS = (
@@ -112,6 +112,15 @@ class JourneyTests(unittest.TestCase):
         group = help_text.split("central policy:", 1)[1]
         self.assertLess(group.index("--policy-repo"), group.index("--policy-commit"))
         self.assertNotIn("options:", group.split("--policy-commit", 1)[0])
+
+    def test_issue_621_github_shows_the_french_readme_first_and_each_page_links_to_the_other(self):
+        """Issue #621: GitHub shows README.md first; it was the English page while the team reads French."""
+        french, english = _text(README_FR), _text(README_EN)
+        self.assertEqual(README_FR.name, "README.md")
+        self.assertFalse((REPO / "README.fr.md").exists())
+        self.assertIn("## Le parcours d'une tâche", french)
+        self.assertIn('<a href="README.en.md">English version</a>', french[:french.index("\n## ")])
+        self.assertIn('<a href="README.md">Version française</a>', english[:english.index("\n## ")])
 
     def test_the_french_page_says_what_is_in_english_and_that_briefs_can_be_french(self):
         text = _text(README_FR)
