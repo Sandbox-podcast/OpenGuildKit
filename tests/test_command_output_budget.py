@@ -154,6 +154,7 @@ EXAMPLES = [
     Example("provided", "market change portals --competitor vendor-a --what 'Added priority labels.' "
                         "--source https://example.com/vendor-a/release-notes --date 2026-11-10 --verified-by CM"),
     Example("watched", "market pause portals"), Example("paused", "market resume portals"),
+    Example("competitor", "market archive portals --competitor vendor-a --by CM --reason Typo"),
     # Alerts.
     Example("init", "alerts import $fixtures/alerts/pip-audit.json"),
     Example("init", "alerts import $fixtures/alerts/pip-audit.json --json"),
@@ -214,6 +215,7 @@ EXAMPLES = [
     Example("approved", "task authorize request-status --action publish --target staging --allow --by CM --reason Launch",
             typed=TASK),
     Example("approved", "task revoke request-status --by CM --reason Withdrawn", typed=TASK),
+    Example("draft", "task abandon request-status --by CM --reason Typo", typed=TASK),
     Example("replayed", "task runs request-status"), Example("replayed", "task runs request-status --json"),
     Example("resulted", "task complete request-status --by CM", typed=TASK),
     Example("done", "task show request-status --closing"),
@@ -370,7 +372,6 @@ class Projects:
         "init": ("bare", "init_project"), "claude": ("bare", "init_claude"), "enforced": ("bare", "init_enforced"),
         "observed": ("bare", "init_observed"), "ci": ("bare", "init_ci"), "suspect": ("claude", "plant_findings"),
         "org": ("init", "pin_org"), "replaced": ("org", "replace_org_record"),
-        "featured": ("init", "enable_feature"), "tooled": ("init", "connect_tool"), "market": ("init", "open_dossier"),
         "featured": ("init", "enable_feature"), "ruled": ("init", "decline_rule"), "tooled": ("init", "connect_tool"), "market": ("init", "open_dossier"),
         "competitor": ("market", "add_competitor"), "watched": ("competitor", "watch_source"),
         "paused": ("watched", "pause_source"), "provided": ("watched", "provide_source"),
