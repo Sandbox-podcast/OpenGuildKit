@@ -249,7 +249,7 @@ def _criterion_status(task: Task, criterion: str) -> tuple[str, str]:
     return ("satisfied", f"met{verified}") if item["status"] == "met" else ("failed", "not met")
 
 
-def _rules_status(task: Task, pack_id: str, asked: list[dict], reported: dict) -> tuple[str, str]:
+def _rules_status(pack_id: str, asked: list[dict], reported: dict) -> tuple[str, str]:
     ids = [check["id"] for check in asked if check.get("pack") == pack_id and check["kind"] != "command"]
     answered = sum(check_id in reported for check_id in ids)
     return ("satisfied" if answered == len(ids) else "pending"), f"{answered} of {len(ids)} answered"
@@ -279,7 +279,7 @@ def _statuses(task: Task, profile: Profile, obligations: list[dict], relevance: 
         elif kind == "check":
             found = _check_status(task, ref)
         elif kind == "rules":
-            found = _rules_status(task, ref, asked, reported)
+            found = _rules_status(ref, asked, reported)
         else:
             found = _criterion_status(task, ref)
         item["status"], item["detail"] = found
