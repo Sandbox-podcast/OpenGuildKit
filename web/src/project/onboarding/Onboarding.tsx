@@ -1,39 +1,26 @@
 /**
- * The guided setup of a project without a profile (#559): a welcome, then the questions of `init --questions` one per
- * screen, chapter by chapter, with why each is asked, and a preview. The CLI keeps the draft for the web and agents.
+ * The guided setup of a project without a profile (#559, #622): a welcome that offers the express path or a
+ * personalised one, then the questions of `init --questions` (on one screen for express, one per screen for the themes a
+ * personalised setup chose), each with why it is asked and what each answer changes, and a preview. The CLI keeps the
+ * draft for the web and agents.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { toast } from '@/shared/ui/toast';
-import { currentSession, run, terminalCommand, type ApiError } from '../api';
+import { currentSession, run, type ApiError } from '../api';
 import { NORM_FR } from '../labels';
 import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered } from '../parts';
 import { useCli, useQuery } from '../query';
 import type { NormDraft } from '../setup';
 import { stepCopy, stepTitle } from './copy';
-import {
-  BoardsField,
-  ChecksField,
-  ComponentsField,
-  FieldProblem,
-  ListField,
-  PacksField,
-  PatternsField,
-  RolesField,
-  SectorField,
-  SelectField,
-  ToggleCards,
-  ToolsField,
-  YesNoField,
-  useProblem,
-  type Recommendation,
-} from './fields';
-import { ProvenanceList } from './harness';
+import { FieldProblem, type Recommendation } from './fields';
+import { ExpressPage } from './express';
 import {
   CHAPTERS,
   NO_EDITS,
+  TOPIC_IDS,
   answersFile,
   blocker,
   buildSteps,
@@ -45,16 +32,21 @@ import {
   loadDraft,
   patternIds,
   saveDraft,
+  savedTopics,
+  topicQuestions,
   type Answers,
-  type CatalogNorm,
+  type ChapterId,
   type Draft,
   type PatternEdits,
   type SetupQuestion,
   type Step,
+  type Topics,
 } from './journey';
-import { useDraftWriter, type Provenance, type SetupState } from './draft';
-import { ChapterIntro, LivePanel, NormStep, roomImage } from './panels';
+import { useDraftWriter, type SetupState } from './draft';
+import { LivePanel, NormStep, roomImage } from './panels';
+import { Field } from './question';
 import { Review } from './Review';
+import { TopicPicker, Welcome } from './welcome';
 import './onboarding.css';
 
 /** The norms with a yes or a complete no: a no still missing who or why counts as not answered. */
@@ -129,6 +121,8 @@ function ResumeInstall({ approval }: { approval: string }) {
   );
 }
 
+const normTitle = (id: string, norms: { id: string; title: string }[]) => NORM_FR[id] ?? norms.find((n) => n.id === id)?.title ?? id;
+
 function Journey({ state, questions }: { state: SetupState; questions: SetupQuestion[] }) {
   const root = currentSession()?.project.root ?? '';
   const [saved, setSaved] = useState<Draft | null>(() => (state.draft.revision ? state.draft : loadDraft(root)));
@@ -136,6 +130,8 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const [norms, setNorms] = useState<Record<string, NormDraft>>(saved?.norms ?? {});
   const [edits, setEdits] = useState<PatternEdits>(saved?.edits ?? NO_EDITS);
   const [express, setExpress] = useState(saved?.express ?? false);
+  const [topics, setTopics] = useState<Topics>(savedTopics(saved?.topics));
+  const [picking, setPicking] = useState(false);
   const [stepKey, setStepKey] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,14 +171,14 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   );
   const patternBase = patternIds(own.patterns, preselected);
 
-  const steps = useMemo(() => buildSteps(questions, proposed, answers, express), [questions, proposed, answers, express]);
+  const steps = useMemo(() => buildSteps(questions, proposed, answers, express, topics), [questions, proposed, answers, express, topics]);
   const found = stepKey === null ? -1 : steps.findIndex((s) => s.key === stepKey);
   const index = stepKey === null ? -1 : found >= 0 ? found : Math.min(lastIndex.current, steps.length - 1);
   if (index >= 0) lastIndex.current = index;
   const step = index >= 0 ? steps[index] : undefined;
   const draft = useMemo(
-    () => ({ answers: own, norms, edits, express, step: stepKey ?? saved?.step ?? null }),
-    [own, norms, edits, express, stepKey, saved],
+    () => ({ answers: own, norms, edits, express, topics, step: stepKey ?? saved?.step ?? null }),
+    [own, norms, edits, express, topics, stepKey, saved],
   );
   const file = JSON.stringify(draft);
   // The live count is the plan's own: preview with the norms still without an answer counted as accepted, the
@@ -262,6 +258,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
 
   const go = (key: string | null, update: Partial<Draft> = {}) => {
     setProblem(null);
+    setPicking(false);
     setStepKey(key);
     void save({ ...draft, step: key, ...update }).catch(() => undefined);
   };
@@ -291,6 +288,24 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     const following = steps[index + 1];
     if (following) go(following.key, { answers: { ...own, [q.id]: value } });
   };
+  const startExpress = () => {
+    setExpress(true);
+    go(buildSteps(questions, proposed, answers, true, topics)[0]!.key, { express: true });
+  };
+  // A new personalised path starts at its first question; a change of themes goes to the first question it adds, or
+  // stays where the person was.
+  const startTopics = (chosen: ChapterId[]) => {
+    const following = buildSteps(questions, proposed, answers, false, chosen);
+    const added = following.find((s) => s.kind === 'question' && !steps.some((x) => x.key === s.key));
+    const target = stepKey === null ? following[0]! : (added ?? following.find((s) => s.key === stepKey) ?? following[0]!);
+    setExpress(false);
+    setTopics(chosen);
+    go(target.key, { express: false, topics: chosen });
+  };
+  const acceptNorms = () => {
+    setNorms((n) => ({ ...n, ...Object.fromEntries(proposed.filter((id) => !n[id]).map((id) => [id, { answer: 'yes' as const }])) }));
+    setProblem(null);
+  };
   const install = async (confirmation: string) => {
     setBusy(true);
     setError(null);
@@ -315,14 +330,24 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     }
   };
 
+  if (picking)
+    return (
+      <TopicPicker
+        questions={questions}
+        initial={topics ?? (!express && draft.step ? TOPIC_IDS : [])}
+        count={(chosen) => buildSteps(questions, proposed, answers, false, chosen).length - 1}
+        onStart={startTopics}
+        onExpress={startExpress}
+        onBack={() => setPicking(false)}
+      />
+    );
+
   if (!step)
     return (
       <Welcome
         resume={saved?.step ? (steps.find((s) => s.key === saved.step) ?? steps.find((s) => s.key === state.next?.key)) : undefined}
-        onStart={(short) => {
-          setExpress(short);
-          go(buildSteps(questions, proposed, answers, short)[0]!.key, { express: short });
-        }}
+        onExpress={startExpress}
+        onPersonalise={() => setPicking(true)}
         onResume={(key) => go(key)}
         onRestart={() => {
           setSaved(null);
@@ -330,8 +355,9 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           setNorms({});
           setEdits(NO_EDITS);
           setExpress(false);
+          setTopics(null);
           saveDraft(root, null);
-          void save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, step: null }).catch(() => undefined);
+          void save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, topics: null, step: null }).catch(() => undefined);
         }}
         existing={state.existing ?? []}
         provenance={state.provenance ?? []}
@@ -356,6 +382,8 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
         components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
       }}
+      kept={TOPIC_IDS.filter((id) => topicQuestions(questions, id).length > 0 && (express || (topics !== null && !topics.includes(id))))}
+      onTopic={(id) => startTopics(TOPIC_IDS.filter((t) => t === id || (!express && (topics ?? TOPIC_IDS).includes(t))))}
       onGo={go}
       onAnswer={set}
       onInstall={(confirmation) => void install(confirmation)}
@@ -364,117 +392,70 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       express={express}
     />
   );
+  const field = (item: Step) => (
+    <Field
+      q={item.question!}
+      value={answers[item.question!.id]}
+      onChange={(v) => set(item.question!.id, v)}
+      recommendation={recommendation}
+      catalogNorms={catalogNorms}
+      patternBase={patternBase}
+      edits={edits}
+      onEdits={setEdits}
+    />
+  );
+  const normStep = (item: Step) => {
+    const id = item.norm!;
+    const rule = recommendation?.matched.find((m) => m.id === id);
+    return (
+      <NormStep
+        id={id}
+        norm={catalogNorms.find((n) => n.id === id)}
+        reasons={rule?.reasons ?? []}
+        rules={rule?.rules}
+        draft={norms[id]}
+        decider={decider}
+        onChange={(d) => {
+          setNorms((n) => ({ ...n, [id]: d }));
+          setProblem(null);
+        }}
+      />
+    );
+  };
 
   if (express) {
     const confirming = step.kind === 'review';
-    const renderField = (item: Step) => {
-      if (item.kind === 'norm') {
-        const id = item.norm!;
-        const rule = recommendation?.matched.find((m) => m.id === id);
-        const norm = catalogNorms.find((n) => n.id === id);
-        return (
-          <section key={item.key} aria-labelledby={`express-${id}`}>
-            <h2 className="onb-section-title" id={`express-${id}`}>
-              {NORM_FR[id] ?? norm?.title ?? id}
-            </h2>
-            <NormStep
-              id={id}
-              norm={norm}
-              reasons={rule?.reasons ?? []}
-              rules={rule?.rules}
-              draft={norms[id]}
-              decider={decider}
-              onChange={(d) => {
-                setNorms((n) => ({ ...n, [id]: d }));
-                setProblem(null);
-              }}
-            />
-          </section>
-        );
-      }
-      const question = item.question!;
-      const copy = stepCopy(question);
-      return (
-        <section key={item.key} aria-labelledby={`express-${question.id}`}>
-          <h2 className="onb-section-title" id={`express-${question.id}`}>
-            {copy.title}
-          </h2>
-          <p className="small muted">{copy.detail}</p>
-          <Field
-            q={question}
-            value={answers[question.id]}
-            onChange={(v) => set(question.id, v)}
-            recommendation={recommendation}
-            catalogNorms={catalogNorms}
-            patternBase={patternBase}
-            edits={edits}
-            onEdits={setEdits}
-          />
-        </section>
-      );
-    };
     return (
-      <div className="onb">
-        <header className="onb-top">
-          <Brand />
-        </header>
-        <main className="onb-stage onb-express-stage" id="main">
-          <form
-            ref={form}
-            className="onb-card stack"
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (confirming || pending || recommend.error) return;
-              if (blocked >= 0) {
-                setProblem(`${stepTitle(steps[blocked]!)} ${blocker(steps[blocked]!, answers, norms)}`);
-                return;
-              }
-              go('review');
-            }}
-          >
-            <p className="onb-counter tiny muted">Étape {confirming ? 2 : 1} sur 3</p>
-            <h1 className="onb-title" tabIndex={-1} ref={heading}>
-              {confirming ? 'Confirmer l’installation' : 'Répondre aux questions'}
-            </h1>
-            {confirming ? (
-              review
-            ) : (
-              <>
-                <p>Vérifie les informations du dépôt et choisis ton agent. Le reste reprend les réglages par défaut.</p>
-                {steps.filter((item) => item.kind !== 'review').map(renderField)}
-                {pending && !recommend.error && <p role="status">Recherche des règles applicables…</p>}
-                <ErrorNotice error={recommend.error} title="Impossible de déterminer les règles applicables" />
-                {recommend.error && <Button onClick={recommend.reload}>Réessayer</Button>}
-              </>
-            )}
-            {problem && (
-              <p className="onb-problem" role="alert">
-                {problem}
-              </p>
-            )}
-            {draftError && (
-              <p className="onb-problem" role="alert">
-                Impossible d’enregistrer le brouillon. {draftError}{' '}
-                <button type="button" className="linklike" onClick={() => window.location.reload()}>
-                  Relire le brouillon du projet
-                </button>
-              </p>
-            )}
-            <div className="onb-nav">
-              <Button variant="ghost" onClick={() => go(confirming ? steps[0]!.key : null)}>
-                Retour
-              </Button>
-              <span className="grow" />
-              {!confirming && (
-                <Button type="submit" variant="primary" disabled={pending || !!recommend.error}>
-                  Voir le plan
-                </Button>
-              )}
-            </div>
-          </form>
-        </main>
-      </div>
+      <ExpressPage
+        steps={steps}
+        review={review}
+        confirming={confirming}
+        question={field}
+        norm={(item) => (
+          <section aria-labelledby={`express-${item.norm}`}>
+            <h3 className="onb-section-title" id={`express-${item.norm}`}>
+              {normTitle(item.norm!, catalogNorms)}
+            </h3>
+            {normStep(item)}
+          </section>
+        )}
+        pendingNorms={proposed.filter((id) => !norms[id]).length}
+        onAcceptNorms={acceptNorms}
+        waiting={pending}
+        recommendError={recommend.error}
+        onRetry={recommend.reload}
+        problem={problem}
+        draftError={draftError}
+        onSubmit={() => {
+          if (confirming || pending || recommend.error) return;
+          if (blocked >= 0) return setProblem(`${stepTitle(steps[blocked]!)} ${blocker(steps[blocked]!, answers, norms)}`);
+          go('review');
+        }}
+        onBack={() => go(confirming ? steps[0]!.key : null)}
+        onPersonalise={() => setPicking(true)}
+        heading={heading}
+        form={form}
+      />
     );
   }
 
@@ -482,21 +463,19 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const chapterNumber = CHAPTERS.findIndex((x) => x.id === c.id) + 1;
   const q = step.question;
   const copy = q && step.kind === 'question' ? stepCopy(q) : null;
-  const normTitle = step.norm ? (NORM_FR[step.norm] ?? catalogNorms.find((n) => n.id === step.norm)?.title ?? step.norm) : '';
-  const title =
-    step.kind === 'intro'
-      ? c.title
-      : step.kind === 'review'
-        ? 'Relis, puis scelle'
-        : step.kind === 'norm'
-          ? normTitle
-          : (copy?.title ?? '');
+  const title = step.kind === 'review' ? 'Relis, puis scelle' : step.kind === 'norm' ? normTitle(step.norm!, catalogNorms) : (copy?.title ?? '');
   const waiting = pending && !!q && SHAPING.has(q.id);
   const last = index === steps.length - 1;
 
   return (
     <div className="onb">
-      <TopBar express={express} onExpress={setExpress} index={index} total={steps.length} />
+      <TopBar
+        topics={topics}
+        onTopics={() => setPicking(true)}
+        onExpress={startExpress}
+        index={index}
+        total={steps.length}
+      />
       <div className="onb-body">
         <Rail steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
         <main className="onb-stage" id="main">
@@ -508,10 +487,11 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           <form ref={form} className="onb-card" onSubmit={next} noValidate>
             <FieldProblem.Provider value={problem ? 'onb-problem' : null}>
               <p className="onb-counter tiny muted">
-                Étape {index + 1} sur {steps.length}
+                {step.kind === 'review' ? 'Dernière étape' : `Question ${index + 1} sur ${steps.length - 1}`}
               </p>
+              {steps.findIndex((s) => s.chapter === step.chapter) === index && <p className="onb-chapter-lead">{c.lead}</p>}
               <h1 ref={heading} tabIndex={-1} className="onb-title" lang={copy?.lang}>
-                {title.replace(/ ([?:!])/g, '\u00a0$1')}
+                {title.replace(/ ([?:!])/g, ' $1')}
               </h1>
               {copy?.detail && <p className="onb-detail">{copy.detail}</p>}
               {copy && (
@@ -525,40 +505,20 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                       <Icon name="spark" size={14} /> <strong>Si tu ne sais pas.</strong> {copy.lang ? <En>{copy.unsure}</En> : copy.unsure}
                     </p>
                   )}
+                  <p>
+                    <Icon name="eye" size={14} /> Le bouton <span className="onb-tip-sample">?</span> d’une réponse dit ce qu’elle change.
+                  </p>
                 </div>
               )}
-              {step.kind === 'intro' && <ChapterIntro id={c.id} steps={steps} />}
               {step.kind === 'norm' && (
                 <>
                   <p className="onb-detail">
                     Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
                   </p>
-                  <NormStep
-                    id={step.norm!}
-                    norm={catalogNorms.find((n) => n.id === step.norm)}
-                    reasons={recommendation?.matched.find((m) => m.id === step.norm)?.reasons ?? []}
-                    rules={recommendation?.matched.find((m) => m.id === step.norm)?.rules}
-                    draft={norms[step.norm!]}
-                    decider={decider}
-                    onChange={(d) => {
-                      setNorms((n) => ({ ...n, [step.norm!]: d }));
-                      setProblem(null);
-                    }}
-                  />
+                  {normStep(step)}
                 </>
               )}
-              {step.kind === 'question' && q && (
-                <Field
-                  q={q}
-                  value={answers[q.id]}
-                  onChange={(v) => set(q.id, v)}
-                  recommendation={recommendation}
-                  catalogNorms={catalogNorms}
-                  patternBase={patternBase}
-                  edits={edits}
-                  onEdits={setEdits}
-                />
-              )}
+              {step.kind === 'question' && q && field(step)}
               {step.kind === 'review' && review}
               {problem && (
                 <p className="onb-problem" role="alert" id="onb-problem">
@@ -580,33 +540,26 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                     ? 'Brouillon à synchroniser.'
                     : 'Brouillon enregistré dans le projet.'}
               </p>
-              {step.kind !== 'review' && (
-                <div className="onb-nav">
-                  <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
-                    Retour
+              <div className="onb-nav">
+                <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
+                  Retour
+                </Button>
+                <span className="grow" />
+                {step.kind !== 'review' && copy?.unsure && q && q.id !== 'name' && q.id !== 'personal_data' && (
+                  <Button variant="ghost" onClick={() => dontKnow(q)}>
+                    Je ne sais pas
                   </Button>
-                  <span className="grow" />
-                  {copy?.unsure && q && q.id !== 'name' && q.id !== 'personal_data' && (
-                    <Button variant="ghost" onClick={() => dontKnow(q)}>
-                      Je ne sais pas
-                    </Button>
-                  )}
+                )}
+                {step.kind !== 'review' && (
                   <Button type="submit" variant="primary" busy={waiting} disabled={waiting || last}>
-                    {step.kind === 'intro' ? 'C’est parti' : 'Continuer'}
+                    Continuer
                   </Button>
-                </div>
-              )}
+                )}
+              </div>
               {step.kind !== 'review' && (
                 <p className="onb-keys tiny muted">
                   <kbd>Entrée</kbd> pour continuer. Tout se change jusqu’au sceau.
                 </p>
-              )}
-              {step.kind === 'review' && (
-                <div className="onb-nav">
-                  <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
-                    Retour
-                  </Button>
-                </div>
               )}
             </FieldProblem.Provider>
           </form>
@@ -625,107 +578,35 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   );
 }
 
-/** The answer widget of a question: by ID for the questions the page knows, by type for the others. */
-function Field({
-  q,
-  value,
-  onChange,
-  recommendation,
-  catalogNorms,
-  patternBase,
-  edits,
-  onEdits,
+function TopBar({
+  topics,
+  onTopics,
+  onExpress,
+  index,
+  total,
 }: {
-  q: SetupQuestion;
-  value: unknown;
-  onChange: (value: unknown) => void;
-  recommendation: Recommendation | undefined;
-  catalogNorms: CatalogNorm[];
-  patternBase: string[];
-  edits: PatternEdits;
-  onEdits: (edits: PatternEdits) => void;
+  topics: Topics;
+  onTopics: () => void;
+  onExpress: () => void;
+  index: number;
+  total: number;
 }) {
-  const props = { q, value, onChange };
-  switch (q.id) {
-    case 'name':
-      return <NameField value={value} onChange={onChange} />;
-    case 'sector':
-      return <SectorField {...props} norms={catalogNorms} />;
-    case 'personal_data':
-    case 'people_decisions':
-      return <YesNoField {...props} />;
-    case 'roles':
-      return <RolesField {...props} />;
-    case 'components':
-      return <ComponentsField {...props} />;
-    case 'stack':
-      return <ListField {...props} suggestions={['Python', 'TypeScript', 'React', 'PostgreSQL', 'Java', 'Go']} />;
-    case 'tools':
-      return <ToolsField {...props} />;
-    case 'checks':
-      return <ChecksField {...props} />;
-    case 'patterns':
-      return (
-        <PatternsField q={q} recommendation={recommendation} norms={catalogNorms} selected={patternBase} edits={edits} onEdits={onEdits} />
-      );
-    case 'packs':
-      return <PacksField {...props} included={recommendation?.recommended_packs ?? []} />;
-    case 'boards':
-      return <BoardsField {...props} />;
-  }
-  if (q.type === 'select') return <SelectField {...props} />;
-  if (q.type === 'multi-select')
-    return (
-      <ToggleCards
-        legend={q.prompt}
-        name={q.id}
-        compact
-        options={(q.choices ?? []).map((c) => ({ id: c.id, title: c.label, lang: 'en' as const }))}
-        value={Array.isArray(value) ? (value as string[]) : []}
-        onChange={onChange}
-      />
-    );
-  if (q.type === 'list') return <ListField {...props} />;
-  return (
-    <div className="field">
-      <label htmlFor={`onb-${q.id}`} lang="en">
-        {q.prompt}
-      </label>
-      <input id={`onb-${q.id}`} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
-}
-
-function NameField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  const problem = useProblem();
-  return (
-    <div className="field onb-name" data-question="name">
-      <label htmlFor="onb-name">Nom du projet</label>
-      <input
-        id="onb-name"
-        data-autofocus
-        value={typeof value === 'string' ? value : ''}
-        onChange={(e) => onChange(e.target.value)}
-        {...problem}
-      />
-    </div>
-  );
-}
-
-function TopBar({ express, onExpress, index, total }: { express: boolean; onExpress: (v: boolean) => void; index: number; total: number }) {
   const percent = total > 1 ? Math.round((index / (total - 1)) * 100) : 0;
   const name = currentSession()?.project.name;
   return (
     <header className="onb-top">
       <Brand />
       <span className="onb-top-project">
-        Installation de <strong>{name}</strong>
+        Installation de <strong>{name}</strong> · parcours personnalisé,{' '}
+        {topics === null ? 'tous les thèmes' : `${topics.length} thème${topics.length > 1 ? 's' : ''}`}
       </span>
       <span className="grow" />
-      <label className="check onb-express">
-        <input type="checkbox" checked={express} onChange={(e) => onExpress(e.target.checked)} />
-        <span>Parcours express</span>
-      </label>
+      <Button size="small" variant="ghost" onClick={onTopics}>
+        Changer les thèmes
+      </Button>
+      <Button size="small" variant="ghost" onClick={onExpress}>
+        Passer en express
+      </Button>
       <div
         className="onb-progress"
         role="progressbar"
@@ -771,18 +652,16 @@ function Rail({
               </button>
               {state === 'current' && own.length > 1 && (
                 <ol className="plain onb-rail-steps">
-                  {own
-                    .filter((s) => s.kind !== 'intro')
-                    .map((s) => {
-                      const done = steps.indexOf(s) < currentIndex && blocker(s, answers, norms) === null;
-                      return (
-                        <li key={s.key} className={s === current ? 'on' : done ? 'done' : ''}>
-                          <button type="button" onClick={() => onGo(s.key)} aria-current={s === current ? 'step' : undefined}>
-                            {stepTitle(s)}
-                          </button>
-                        </li>
-                      );
-                    })}
+                  {own.map((s) => {
+                    const done = steps.indexOf(s) < currentIndex && blocker(s, answers, norms) === null;
+                    return (
+                      <li key={s.key} className={s === current ? 'on' : done ? 'done' : ''}>
+                        <button type="button" onClick={() => onGo(s.key)} aria-current={s === current ? 'step' : undefined}>
+                          {stepTitle(s)}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </li>
@@ -790,133 +669,5 @@ function Rail({
         })}
       </ol>
     </nav>
-  );
-}
-
-/** The welcome: what the setup does, how long it takes, what it writes, and how to start or resume. */
-function Welcome({
-  resume,
-  onStart,
-  onResume,
-  onRestart,
-  existing,
-  provenance,
-  source,
-  failure,
-  onImport,
-}: {
-  resume: Step | undefined;
-  onStart: (express: boolean) => void;
-  onResume: (key: string) => void;
-  onRestart: () => void;
-  existing: string[];
-  provenance: Provenance[];
-  source?: string;
-  failure: string | null;
-  onImport: (file: File) => void;
-}) {
-  const name = currentSession()?.project.name;
-  return (
-    <div className="onb onb-welcome">
-      <div className="onb-welcome-art" style={{ backgroundImage: `url(${roomImage('royaume')})` }} aria-hidden />
-      <main className="onb-welcome-card" id="main">
-        <Brand size="hero" />
-        <h1 className="onb-welcome-title">Bienvenue dans la guilde</h1>
-        <p className="onb-welcome-lead">
-          Tu vas installer le harnais de <strong>{name}</strong>. Choisis les règles, les outils et les vérifications dont ton équipe a
-          besoin.
-        </p>
-        <ol className="onb-welcome-steps">
-          <li>
-            <Icon name="question" size={18} />
-            <span>
-              <strong>Tu réponds</strong> en sept chapitres : ton projet, ton équipe, tes données, tes règles, le conseil, ton agent, tes
-              habitudes. Chaque question dit pourquoi elle est posée.
-            </span>
-          </li>
-          <li>
-            <Icon name="scroll" size={18} />
-            <span>
-              <strong>Tu relis le plan.</strong> Tu vois d’où viennent les règles et quels fichiers de configuration seront modifiés après
-              ton accord.
-            </span>
-          </li>
-          <li>
-            <Icon name="crown" size={18} />
-            <span>
-              <strong>Tu branches ton agent</strong> et tu lances ta première quête, guidé pas à pas.
-            </span>
-          </li>
-        </ol>
-        {provenance.length > 0 ? (
-          <ProvenanceList items={provenance} />
-        ) : (
-          existing.length > 0 && (
-            <p className="small">
-              Réglages et consignes détectés dans ce dépôt : <code>{existing.join(', ')}</code>.
-            </p>
-          )
-        )}
-        {source && (
-          <p className="small">
-            Le brouillon reprend le profil d’équipe <strong>{source}</strong>.
-          </p>
-        )}
-        {failure && (
-          <p className="onb-problem" role="alert">
-            {failure}
-          </p>
-        )}
-        {resume && (
-          <div className="onb-resume">
-            <Icon name="history" size={16} />
-            <span className="grow">
-              Tu avais commencé. Reprendre à :{' '}
-              <strong>{resume.kind === 'norm' ? (NORM_FR[resume.norm!] ?? resume.norm) : chapter(resume.chapter).title}</strong>
-            </span>
-            <Button variant="primary" onClick={() => onResume(resume.key)}>
-              Reprendre
-            </Button>
-            <Button variant="ghost" onClick={onRestart}>
-              Effacer mes réponses
-            </Button>
-          </div>
-        )}
-        <div className="onb-welcome-paths">
-          <button type="button" className="onb-path" onClick={() => onStart(true)}>
-            <strong>Parcours express</strong>
-            <span>Répondre, confirmer l’installation, puis envoyer une première demande.</span>
-          </button>
-          <button type="button" className="onb-path" onClick={() => onStart(false)}>
-            <strong>Parcours complet</strong>
-            <span>Toutes les questions, une par écran, chacune expliquée.</span>
-          </button>
-        </div>
-        <details className="onb-more">
-          <summary>Importer un profil d’équipe</summary>
-          <label htmlFor="onb-team-profile">
-            Fichier de réponses produit par <code>openguildkit profile export</code>
-          </label>
-          <input
-            id="onb-team-profile"
-            type="file"
-            accept=".json,application/json"
-            onChange={(event) => {
-              const profile = event.target.files?.[0];
-              if (profile) onImport(profile);
-            }}
-          />
-        </details>
-        <details className="onb-more onb-terminal">
-          <summary>Tu préfères le terminal ou ton agent ?</summary>
-          <p className="small">Les mêmes questions, dans ton terminal :</p>
-          <CommandLine command={terminalCommand(['init'])} label="Commande d’installation" />
-          <p className="small">
-            Avec la Skill OpenGuildKit (<code>openguildkit integrations --host claude-code</code>), ton agent pose les mêmes questions dans
-            la conversation : demande-lui d’installer OpenGuildKit dans ce projet.
-          </p>
-        </details>
-      </main>
-    </div>
   );
 }

@@ -5,7 +5,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { persistSingleKeyShortcuts, setSingleKeyShortcuts } from '@/shared/shortcuts';
-import { currentSession, savePrefs, type ServerPrefs } from './api';
+import { currentSession, savePrefs, type FirstStepsPref, type ServerPrefs } from './api';
 
 export interface Prefs {
   mode: 'explorer' | 'focus';
@@ -82,6 +82,15 @@ export function rememberName(key: string, value: string, send = true) {
 }
 export const useRememberedName = (key: string, initial = '') => useSyncExternalStore(subscribe, () => rememberedName(key, initial));
 
+/** Where the person left the Royaume's first steps (#622), kept by the project like the other preferences. */
+let firstSteps: FirstStepsPref | null = null;
+export function setFirstSteps(value: FirstStepsPref | null, send = true) {
+  firstSteps = value;
+  notify();
+  if (send && value) keep({ first_steps: value });
+}
+export const useFirstSteps = () => useSyncExternalStore(subscribe, () => firstSteps);
+
 /** Takes the preferences the project kept, from the session, before the first render; what it lacks stays as is. */
 export function adoptServerPrefs(kept: ServerPrefs) {
   const display: Partial<Prefs> = {};
@@ -91,5 +100,6 @@ export function adoptServerPrefs(kept: ServerPrefs) {
   // Before the project receives the changes: taking its own value back does not send it.
   if (kept.shortcuts) setSingleKeyShortcuts(kept.shortcuts === 'on');
   for (const key of NAMES) if (kept[key] !== undefined) rememberName(key, kept[key]!, false);
+  if (kept.first_steps) setFirstSteps(kept.first_steps, false);
   persistSingleKeyShortcuts((on) => keep({ shortcuts: on ? 'on' : 'off' }));
 }

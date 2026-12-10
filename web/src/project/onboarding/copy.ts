@@ -157,6 +157,153 @@ export const RESEARCH_CARDS: Record<string, { title: string; text: string }> = {
   },
 };
 
+/**
+ * What each answer changes, in a bubble next to its card, by question and choice. The recommended answer of a question
+ * is the first of RECOMMENDED; a question without one has no advice the guild can give without knowing the project.
+ */
+export const CHOICE_TIPS: Record<string, Record<string, string>> = {
+  sector: {
+    general:
+      'Aucun secteur réglementé ne correspond. Seules les lois liées aux données personnelles ou à ta pile restent proposées. Le bon choix si tu hésites.',
+    'software-publisher': 'Tu édites un logiciel que des clients installent ou utilisent en ligne (SaaS).',
+    'e-commerce': 'Une boutique ou une place de marché en ligne qui vend à des consommateurs de l’Union européenne.',
+    'financial-services': 'Une banque, un assureur, un acteur du paiement ou de l’investissement, ou leur prestataire informatique.',
+    insurance: 'Un assureur, un réassureur, un intermédiaire, ou un logiciel qui distribue, tarifie ou gère des contrats.',
+    healthcare: 'Un logiciel qui traite des données de santé ou sert des soignants, des patients ou des dispositifs médicaux.',
+    education: 'Un logiciel pour des écoles, des universités, des organismes de formation, des élèves ou leurs parents.',
+    'public-sector': 'Un logiciel construit pour une administration, une collectivité ou une institution publique, ou vendu à l’une d’elles.',
+    'critical-infrastructure': 'Énergie, transport, eau, infrastructures numériques, industrie : les secteurs que liste NIS 2.',
+    aerospace: 'Un organisme agréé de l’aviation civile : conception, production, maintenance, exploitation, navigation aérienne.',
+    automotive: 'Un constructeur, un équipementier, ou un logiciel qui met à jour ou gère des véhicules routiers.',
+  },
+  personal_data: {
+    yes: 'Le logiciel stocke ou lit des informations sur des personnes. Le RGPD t’est proposé ensuite, et tu le confirmes.',
+    no: 'Aucune information sur une personne, pas même une adresse e-mail de connexion. Aucune loi sur les données personnelles n’est proposée.',
+    unsure: 'Compté comme oui, la réponse protectrice : les lois te sont proposées et tu peux refuser chacune.',
+  },
+  people_decisions: {
+    yes: 'Le logiciel note, classe ou trie des personnes. Le règlement européen sur l’IA t’est proposé ensuite.',
+    no: 'Il ne décide rien sur des personnes. Le règlement sur l’IA n’est pas proposé ; tu pourras l’adopter plus tard.',
+  },
+  host: {
+    'claude-code':
+      'La guilde écrit .claude/settings.json et ses hooks, puis installe la Skill OpenGuildKit : Claude Code consulte le conseil avant de coder.',
+    codex: 'La guilde écrit les réglages et les hooks de Codex, puis installe la Skill dans .agents/skills.',
+    'gemini-cli': 'La guilde écrit les réglages de Gemini CLI et un GEMINI.md qui importe AGENTS.md.',
+    opencode: 'La Skill va dans .agents/skills et les règles dans AGENTS.md. OpenCode n’a pas de hook : la CI fait le contrôle.',
+    other: 'Aucun réglage d’hôte n’est écrit : ton agent lit les règles dans AGENTS.md. Tu pourras choisir un hôte plus tard.',
+  },
+  guard: {
+    off: 'Rien ne rappelle le conseil à l’agent. Baisser le garde-fou affaiblit une protection : tu le confirmes dans ton terminal.',
+    observe:
+      'Le bon départ : à chaque demande, l’agent est rappelé à l’ordre, sans jamais être bloqué. Tu passeras en « Appliqué » quand l’équipe sera rodée.',
+    enforce: 'Le plus strict : sans tâche approuvée, les outils d’édition de l’agent sont bloqués. À utiliser avec des approbations signées.',
+  },
+  research: {
+    'local-only': 'L’agent s’appuie sur le dépôt. Pour une tâche précise, tu peux autoriser une recherche publique, et ta décision est enregistrée.',
+    'public-sources':
+      'L’agent peut citer des pages web publiques quand une tâche l’autorise, sans y glisser de détail privé. Ce choix affaiblit une protection : il se confirme dans ton terminal.',
+  },
+};
+
+/** The answer the guild advises for each question that has one, by question ID. */
+export const RECOMMENDED: Record<string, string> = { guard: 'observe', research: 'local-only' };
+
+/** The chapters a personalised setup chooses (TOPIC_IDS): what each sets, and what it keeps when left out. */
+export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: string }> = {
+  projet: {
+    title: 'Technologies et composants',
+    text: 'Corriger la pile et les composants que la guilde a trouvés dans le dépôt.',
+    keeps: 'la détection du dépôt',
+  },
+  equipe: {
+    title: 'Les métiers de l’équipe',
+    text: 'Choisir les métiers dont l’agent suit la méthode : back-end, produit, design, support…',
+    keeps: 'aucun métier, la pile et le secteur choisissent les modèles',
+  },
+  regles: {
+    title: 'Modèles et packs de règles',
+    text: 'Garder ou retirer les modèles présélectionnés, et ajouter des packs de règles.',
+    keeps: 'la présélection recommandée',
+  },
+  conseil: {
+    title: 'Le conseil et la recherche',
+    text: 'Choisir les cerveaux qui conseillent, et autoriser ou non la recherche publique.',
+    keeps: 'tous les cerveaux, les sources du projet seulement',
+  },
+  agent: {
+    title: 'Le garde-fou de l’agent',
+    text: 'Décider si l’agent est seulement prévenu, ou bloqué tant qu’une tâche n’est pas approuvée.',
+    keeps: 'le mode Observation, où l’agent est prévenu sans jamais être bloqué',
+  },
+  habitudes: {
+    title: 'Outils, vérifications et règles maison',
+    text: 'Les outils de l’équipe, les commandes de test à lancer, les conventions à suivre.',
+    keeps: 'les outils trouvés dans le dépôt, aucune vérification ni convention',
+  },
+};
+
+/** Technologies offered as cards when the repository shows no component; their names are those the catalog matches. */
+export const STACK_CHOICES = [
+  'Python',
+  'TypeScript',
+  'React',
+  'Next.js',
+  'Vue',
+  'Angular',
+  'Svelte',
+  'Django',
+  'FastAPI',
+  'Ruby on Rails',
+  'Laravel',
+  'Symfony',
+  'Spring Boot',
+  'ASP.NET Core',
+  'Go',
+  'Rust',
+  'Flutter',
+  'React Native',
+  'PostgreSQL',
+  'Docker',
+  'Kubernetes',
+  'Terraform',
+  'Stripe',
+  'GitHub Actions',
+];
+
+/** The tools teams name most, as the registry titles them, grouped as a team thinks of them. */
+export const TOOL_GROUPS: { title: string; tools: string[] }[] = [
+  { title: 'Code et intégration continue', tools: ['GitHub', 'GitLab', 'Bitbucket', 'Jenkins', 'CircleCI'] },
+  { title: 'Tickets et projets', tools: ['Jira', 'Linear', 'Asana', 'Trello', 'ClickUp'] },
+  { title: 'Documentation', tools: ['Confluence', 'Notion', 'GitBook'] },
+  { title: 'Messagerie', tools: ['Slack', 'Microsoft Teams', 'Discord'] },
+  { title: 'Production et erreurs', tools: ['Sentry', 'Datadog', 'Grafana'] },
+  { title: 'Design et qualité', tools: ['Figma', 'Storybook', 'SonarQube', 'Snyk', 'Semgrep'] },
+];
+
+/** Conventions offered as cards: the French words shown, and the sentence written in AGENTS.md, in its language. */
+export const CONVENTION_CHOICES: { label: string; text: string }[] = [
+  { label: 'Messages de commit au format Conventional Commits', text: 'Use Conventional Commits for commit messages.' },
+  { label: 'Une branche par changement, nommée d’après son ticket', text: 'Work on one branch per change, named after its ticket.' },
+  { label: 'Un test qui reproduit chaque bug avant sa correction', text: 'Add a test that reproduces each bug before fixing it.' },
+  {
+    label: 'Ne jamais modifier un fichier généré à la main',
+    text: 'Never edit a generated file by hand: change its source and generate it again.',
+  },
+  {
+    label: 'La documentation change avec le code',
+    text: 'Update the documentation in the same change as the code it describes.',
+  },
+  { label: 'Une ligne au CHANGELOG pour chaque changement visible', text: 'Add a CHANGELOG line for each change a user can see.' },
+];
+
+/** The reasons offered to decline a proposed law; the person can still write their own. */
+export const DECLINE_REASONS = [
+  'Le projet ne remplit pas les conditions de cette loi.',
+  'Une autre équipe ou un autre dispositif la couvre déjà.',
+  'Prototype sans données réelles pour l’instant.',
+];
+
 /** The roles, grouped as a team sees them; a role the page does not know goes to the last group. */
 export const ROLE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Technique', ids: ['engineering', 'frontend', 'backend', 'devops', 'security', 'qa', 'performance', 'data'] },
@@ -164,6 +311,37 @@ export const ROLE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Clients et marché', ids: ['marketing', 'communication', 'sales', 'partnerships', 'customer-success', 'support'] },
   { title: 'Fonctions de l’entreprise', ids: ['leadership', 'finance', 'procurement', 'legal', 'hr', 'it-and-workplace', 'operations'] },
 ];
+
+/** What each role covers, in its card's bubble: the agent follows its core method on the tasks it concerns. */
+export const ROLE_TIPS: Record<string, string> = {
+  engineering: 'Le code au quotidien : relecture, tests, dette technique.',
+  frontend: 'Les écrans et l’interface : composants, accessibilité, performance côté navigateur.',
+  backend: 'Les services côté serveur : API, bases de données, migrations.',
+  devops: 'Le déploiement et l’hébergement : CI, infrastructure, supervision.',
+  security: 'Les menaces et les secrets : authentification, failles, dépendances.',
+  qa: 'La qualité : plans de test, non-régression, recette.',
+  performance: 'La vitesse et la charge : temps de réponse, coûts, montée en charge.',
+  data: 'Les données et l’IA : pipelines, modèles, qualité des données.',
+  product: 'Le produit : besoins des utilisateurs, priorités, mesure de l’usage.',
+  design: 'L’expérience : parcours, maquettes, système de design.',
+  'project-management': 'L’organisation : planning, risques, suivi des livraisons.',
+  localisation: 'Les langues : traduction, formats de date et de monnaie.',
+  'developer-relations-and-docs': 'La documentation et les développeurs qui utilisent ton produit.',
+  marketing: 'Les campagnes et les pages qui font connaître le produit.',
+  communication: 'Les messages publics et internes, la marque.',
+  sales: 'Les ventes : offres, devis, relation avec les prospects.',
+  partnerships: 'Les partenaires, intégrations et accords commerciaux.',
+  'customer-success': 'Les clients après la vente : adoption, renouvellement.',
+  support: 'Les demandes des clients : tickets, base de connaissances.',
+  'trust-and-safety': 'Les contenus et les abus : modération, signalements.',
+  leadership: 'La direction : stratégie, arbitrages, objectifs.',
+  finance: 'L’argent : budget, facturation, paie, dépenses.',
+  procurement: 'Les achats : fournisseurs, contrats, licences.',
+  legal: 'Le droit : contrats, conformité, propriété intellectuelle.',
+  hr: 'Les personnes : recrutement, contrats de travail, données des salariés.',
+  'it-and-workplace': 'L’informatique interne : postes, comptes, outils des salariés.',
+  operations: 'Le fonctionnement de l’entreprise : processus, fournisseurs, logistique.',
+};
 
 /** A step in a few words, for the chapter rail and a chapter's opening. */
 const STEP_TITLES: Record<string, string> = {

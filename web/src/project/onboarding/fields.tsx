@@ -3,12 +3,25 @@
  * repository shows, the commands it proposes as checks, the patterns `recommend` preselects, the packs and the boards.
  */
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
-import { Badge, Button } from '@/shared/ui/core';
+import { Badge } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
+import { InfoTip, Recommended } from '@/shared/ui/tip';
 import { BRAIN_FR, NORM_FR, SECTOR_FR } from '../labels';
 import { En, ListEditor } from '../parts';
 import { setupChoice } from '../setup';
-import { GUARD_CARDS, HOST_CARDS, RESEARCH_CARDS, ROLE_GROUPS, reasonText } from './copy';
+import {
+  CHOICE_TIPS,
+  CONVENTION_CHOICES,
+  GUARD_CARDS,
+  HOST_CARDS,
+  RECOMMENDED,
+  RESEARCH_CARDS,
+  ROLE_GROUPS,
+  ROLE_TIPS,
+  STACK_CHOICES,
+  TOOL_GROUPS,
+  reasonText,
+} from './copy';
 import {
   keptPatterns,
   sectorNorms,
@@ -60,6 +73,38 @@ export interface CardOption {
   text?: ReactNode;
   aside?: ReactNode;
   lang?: 'en';
+  /** What choosing it changes, in a bubble beside the card. */
+  tip?: ReactNode;
+  /** A mark after the title, such as the recommended answer. */
+  badge?: ReactNode;
+}
+
+/** A card of a choice: the label holds the input and the words, the help bubble stays outside it, as a label must hold
+ * no other control. */
+function Card({ o, on, input, square }: { o: CardOption; on: boolean; input: ReactNode; square?: boolean }) {
+  return (
+    <div className={`onb-option ${on ? 'on' : ''} ${o.tip ? 'tipped' : ''}`} data-choice={o.id}>
+      <label className="onb-option-hit">
+        {input}
+        <span className={`onb-option-mark ${square ? 'square' : ''}`} aria-hidden>
+          {on && <Icon name="check" size={14} />}
+        </span>
+        <span className="onb-option-body">
+          <span className="onb-option-title">
+            <strong lang={o.lang}>{o.title}</strong>
+            {o.badge}
+          </span>
+          {o.text && <span className="onb-option-text">{o.text}</span>}
+          {o.aside && <span className="onb-option-aside">{o.aside}</span>}
+        </span>
+      </label>
+      {o.tip && (
+        <InfoTip label={`Ce que change : ${typeof o.title === 'string' ? o.title : o.id}`} className="onb-option-tip">
+          {o.tip}
+        </InfoTip>
+      )}
+    </div>
+  );
 }
 
 /** One choice among cards, as radios: arrows move between them, the selected card is outlined. */
@@ -86,17 +131,12 @@ export function OptionCards({
     <fieldset className={`onb-cards cols-${columns}`} data-question={name} {...problem}>
       <legend className="sr-only">{legend}</legend>
       {options.map((o) => (
-        <label key={o.id} className={`onb-option ${value === o.id ? 'on' : ''}`} data-choice={o.id}>
-          <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} {...problem} />
-          <span className="onb-option-mark" aria-hidden>
-            {value === o.id && <Icon name="check" size={14} />}
-          </span>
-          <span className="onb-option-body">
-            <strong lang={o.lang}>{o.title}</strong>
-            {o.text && <span className="onb-option-text">{o.text}</span>}
-            {o.aside && <span className="onb-option-aside">{o.aside}</span>}
-          </span>
-        </label>
+        <Card
+          key={o.id}
+          o={o}
+          on={value === o.id}
+          input={<input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} {...problem} />}
+        />
       ))}
     </fieldset>
   );
@@ -122,22 +162,15 @@ export function ToggleCards({
   return (
     <fieldset className={`onb-cards ${compact ? 'compact' : 'cols-2'}`} data-question={name}>
       <legend className="sr-only">{legend}</legend>
-      {options.map((o) => {
-        const on = value.includes(o.id);
-        return (
-          <label key={o.id} className={`onb-option ${on ? 'on' : ''}`} data-choice={o.id}>
-            <input type="checkbox" checked={on} onChange={() => toggle(o.id)} />
-            <span className="onb-option-mark square" aria-hidden>
-              {on && <Icon name="check" size={14} />}
-            </span>
-            <span className="onb-option-body">
-              <strong lang={o.lang}>{o.title}</strong>
-              {o.text && <span className="onb-option-text">{o.text}</span>}
-              {o.aside && <span className="onb-option-aside">{o.aside}</span>}
-            </span>
-          </label>
-        );
-      })}
+      {options.map((o) => (
+        <Card
+          key={o.id}
+          o={o}
+          on={value.includes(o.id)}
+          square
+          input={<input type="checkbox" value={o.id} checked={value.includes(o.id)} onChange={() => toggle(o.id)} />}
+        />
+      ))}
     </fieldset>
   );
 }
@@ -146,15 +179,17 @@ export function ToggleCards({
 
 const choiceText = (q: SetupQuestion, c: { id: string; label: string }) => setupChoice(q.id, c, SECTOR_FR);
 
-/** The sector, each card naming the laws it proposes, read from the catalog's norms. */
+/** The sector, each card naming the laws it proposes, read from the catalog's norms, and who it is for in its bubble. */
 export function SectorField({ q, value, onChange, norms }: FieldProps & { norms: CatalogNorm[] }) {
-  const options = (q.choices ?? []).map((c) => {
+  const options = (q.choices ?? []).map((c): CardOption => {
     const laws = sectorNorms(norms, c.id);
     const text = choiceText(q, c);
     return {
       id: c.id,
       title: text.text,
       lang: text.lang,
+      tip: CHOICE_TIPS.sector?.[c.id],
+      badge: c.id === q.default ? <span className="onb-default">Si aucun ne correspond</span> : undefined,
       text: laws.length
         ? `Propose : ${laws.map((id) => NORM_FR[id] ?? norms.find((n) => n.id === id)?.title ?? id).join(' · ')}`
         : 'Aucune loi propre au secteur.',
@@ -163,13 +198,14 @@ export function SectorField({ q, value, onChange, norms }: FieldProps & { norms:
   return <OptionCards legend="Secteur" name="sector" options={options} value={String(value ?? '')} onChange={onChange} />;
 }
 
-/** Yes, no, or "I don't know" when the CLI accepts it (personal data: the protective yes). */
+/** Yes, no, or "I don't know" when the CLI accepts it (personal data: the protective yes), each with what it changes. */
 export function YesNoField({ q, value, onChange }: FieldProps) {
+  const tips = CHOICE_TIPS[q.id] ?? {};
   const options: CardOption[] = [
-    { id: 'yes', title: 'Oui' },
-    { id: 'no', title: 'Non' },
+    { id: 'yes', title: 'Oui', tip: tips.yes },
+    { id: 'no', title: 'Non', tip: tips.no },
   ];
-  if (q.id === 'personal_data') options.push({ id: 'unsure', title: 'Je ne sais pas', text: 'Compté comme oui.' });
+  if (q.id === 'personal_data') options.push({ id: 'unsure', title: 'Je ne sais pas', text: 'Compté comme oui.', tip: tips.unsure });
   return <OptionCards legend={q.id} name={q.id} options={options} value={value as string | undefined} onChange={onChange} columns={3} />;
 }
 
@@ -178,6 +214,19 @@ const CARDS: Record<string, Record<string, { title: string; text: string; scene?
   guard: GUARD_CARDS,
   research: RESEARCH_CARDS,
 };
+
+/** The host the repository's files point to, which `init --questions` names as `detected`. */
+export const detectedHost = (q: SetupQuestion) => {
+  const detected = (q as { detected?: unknown }).detected;
+  return typeof detected === 'string' ? detected : undefined;
+};
+
+/** The mark after a choice's title: the advised answer, the host the repository shows, or the default. */
+function choiceBadge(q: SetupQuestion, id: string): ReactNode {
+  if (q.id === 'host') return detectedHost(q) === id ? <Recommended>Détecté dans ton dépôt</Recommended> : undefined;
+  if (RECOMMENDED[q.id] === id) return <Recommended />;
+  return q.default === id ? <span className="onb-default">Réponse par défaut</span> : undefined;
+}
 
 /** A choice of the CLI as cards: the page's words when it knows the choice, the CLI's label otherwise. */
 export function SelectField({ q, value, onChange }: FieldProps) {
@@ -190,13 +239,13 @@ export function SelectField({ q, value, onChange }: FieldProps) {
       title: card?.title ?? text.text,
       lang: card ? undefined : text.lang,
       text: card?.text,
-      aside: card?.scene ? (
+      tip: CHOICE_TIPS[q.id]?.[c.id],
+      badge: choiceBadge(q, c.id),
+      aside: card?.scene && (
         <span>
           <Icon name="eye" size={12} /> Ce qui arrive : {card.scene}
         </span>
-      ) : q.default === c.id ? (
-        'Réponse par défaut'
-      ) : undefined,
+      ),
     };
   });
   const columns = q.id === 'guard' ? 1 : 2;
@@ -230,30 +279,85 @@ export function ListField({ q, value, onChange, suggestions = [] }: FieldProps &
   );
 }
 
-/** The tools: those the repository shows come checked, with the file that shows them. */
-export function ToolsField({ q, value, onChange }: FieldProps) {
-  const detected = q.detected ?? [];
+/**
+ * A list answered by cards first: the values the guild offers, grouped, then the person's own entries. An offered
+ * value is kept as written on its card's ID, so the answer holds the checked IDs followed by what the person typed.
+ */
+export function ChoiceList({
+  q,
+  value,
+  onChange,
+  groups,
+  other,
+}: FieldProps & { groups: { title: string; options: CardOption[] }[]; other: { label: string; placeholder: string } }) {
+  const items = Array.isArray(value) ? (value as string[]) : [];
+  const offered = new Set(groups.flatMap((g) => g.options.map((o) => o.id)));
+  const checked = items.filter((item) => offered.has(item));
+  const own = items.filter((item) => !offered.has(item));
   return (
-    <div className="stack">
-      {detected.length > 0 && (
-        <ul className="plain onb-found">
-          {detected.map((d) => (
-            <li key={d.tool}>
-              <Icon name="search" size={12} /> <strong>{d.tool}</strong>{' '}
-              <span className="tiny muted">
-                trouvé dans <span className="mono">{d.signals.join(', ')}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+    <div className="stack" data-question={q.id}>
+      {groups.map(
+        (g) =>
+          g.options.length > 0 && (
+            <div key={g.title}>
+              <h3 className="onb-group">{g.title}</h3>
+              <ToggleCards
+                legend={g.title}
+                name={`${q.id}-${g.title}`}
+                options={g.options}
+                value={checked}
+                compact
+                onChange={(ids) => onChange([...ids, ...own])}
+              />
+            </div>
+          ),
       )}
-      <ListField
-        q={q}
-        value={value}
-        onChange={onChange}
-        suggestions={['Jira', 'Confluence', 'GitHub Actions', 'Slack', 'Linear', 'Notion']}
-      />
+      <ListEditor label={other.label} items={own} onChange={(next) => onChange([...checked, ...next])} placeholder={other.placeholder} />
+      <p className="tiny muted" role="status">
+        {items.length ? `${items.length} choisi(s).` : 'Rien de choisi pour l’instant : c’est une réponse valable.'}
+      </p>
     </div>
+  );
+}
+
+/** The technologies, when the repository shows no component: the common ones as cards, then the person's own. */
+export function StackField(props: FieldProps) {
+  const options = STACK_CHOICES.map((name) => ({ id: name, title: name }));
+  return (
+    <ChoiceList
+      {...props}
+      groups={[{ title: 'Technologies courantes', options }]}
+      other={{ label: 'Une autre technologie, avec sa version si elle compte', placeholder: 'Python 3.12, puis Entrée' }}
+    />
+  );
+}
+
+/** The tools: those the repository shows first and checked, with the file that shows them, then the common ones. */
+export function ToolsField(props: FieldProps) {
+  const detected = props.q.detected ?? [];
+  const found = new Set(detected.map((d) => d.tool));
+  const groups = [
+    {
+      title: 'Trouvés dans ton dépôt',
+      options: detected.map((d) => ({ id: d.tool, title: d.tool, tip: `Trouvé dans ${d.signals.join(', ')}.` })),
+    },
+    ...TOOL_GROUPS.map((g) => ({
+      title: g.title,
+      options: g.tools.filter((tool) => !found.has(tool)).map((tool) => ({ id: tool, title: tool })),
+    })),
+  ];
+  return <ChoiceList {...props} groups={groups} other={{ label: 'Un autre outil', placeholder: 'Le nom que l’équipe emploie, puis Entrée' }} />;
+}
+
+/** The team conventions: common ones as cards, written in AGENTS.md in its language, then the person's own. */
+export function ConventionsField(props: FieldProps) {
+  const options = CONVENTION_CHOICES.map((c) => ({ id: c.text, title: c.label, tip: `Écrit dans AGENTS.md : « ${c.text} »` }));
+  return (
+    <ChoiceList
+      {...props}
+      groups={[{ title: 'Règles fréquentes', options }]}
+      other={{ label: 'Une autre règle maison, en une phrase', placeholder: 'Ne jamais toucher au dossier legacy/' }}
+    />
   );
 }
 
@@ -269,7 +373,7 @@ export function RolesField({ q, value, onChange }: FieldProps) {
         const options = g.ids
           .map((id) => choices.find((c) => c.id === id))
           .filter((c): c is { id: string; label: string } => !!c)
-          .map((c) => ({ id: c.id, title: choiceText(q, c).text, lang: choiceText(q, c).lang }));
+          .map((c) => ({ id: c.id, title: choiceText(q, c).text, lang: choiceText(q, c).lang, tip: ROLE_TIPS[c.id] }));
         if (!options.length) return null;
         return (
           <div key={g.title}>
@@ -293,6 +397,30 @@ export function ComponentsField({ q, value, onChange }: FieldProps) {
   const setStack = (id: string, stack: string[]) => onChange(list.map((c) => (c.id === id ? { ...c, stack } : c)));
   return (
     <div className="stack" data-question="components">
+      <OptionCards
+        legend="Composants"
+        name="components-mode"
+        value={editing ? 'edit' : 'keep'}
+        onChange={(mode) => {
+          setEditing(mode === 'edit');
+          if (mode === 'keep') onChange(undefined);
+        }}
+        options={[
+          {
+            id: 'keep',
+            title: 'Garder la détection',
+            text: 'Les technologies lues dans les manifestes du dépôt.',
+            badge: <Recommended />,
+            tip: 'La guilde lit package.json, pyproject.toml et les autres manifestes. Tu pourras corriger plus tard avec openguildkit profile.',
+          },
+          {
+            id: 'edit',
+            title: 'Corriger une technologie',
+            text: 'Ajouter une version ou une technologie que les manifestes ne montrent pas.',
+            tip: 'Une version précise, comme « React 18.3 », écarte les règles écrites pour une autre version.',
+          },
+        ]}
+      />
       <div className="onb-components">
         {list.map((c) => (
           <article key={c.id} className="onb-component">
@@ -322,25 +450,6 @@ export function ComponentsField({ q, value, onChange }: FieldProps) {
             )}
           </article>
         ))}
-      </div>
-      <div className="row">
-        {editing ? (
-          <Button
-            size="small"
-            variant="ghost"
-            icon="replace"
-            onClick={() => {
-              setEditing(false);
-              onChange(undefined);
-            }}
-          >
-            Revenir à la détection
-          </Button>
-        ) : (
-          <Button size="small" icon="edit" onClick={() => setEditing(true)}>
-            Corriger une technologie
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -425,7 +534,9 @@ export function PatternsField({
   };
   return (
     <div className="stack">
-      <h3 className="onb-group">Présélectionnés pour ton projet ({matched.length})</h3>
+      <h3 className="onb-group">
+        Présélectionnés pour ton projet ({matched.length}) <Recommended>Les garder est recommandé</Recommended>
+      </h3>
       {matched.length ? (
         <ToggleCards legend="Présélectionnés" name="patterns-matched" options={matched.map(option)} value={kept} onChange={set(matched)} />
       ) : (
@@ -449,15 +560,45 @@ export function PatternsField({
   );
 }
 
-/** Packs added to the recommended ones: a search over the catalog, the packs already included shown as such. */
+/** Packs added to the recommended ones: none, the advised answer, or a search over the catalog, the packs already
+ * included shown as such. */
 export function PacksField({ q, value, onChange, included }: FieldProps & { included: string[] }) {
   const selected = Array.isArray(value) ? (value as string[]) : [];
   const [filter, setFilter] = useState('');
+  const [choosing, setChoosing] = useState(selected.length > 0);
   const id = useId();
   const needle = filter.trim().toLowerCase();
   const choices = (q.choices ?? []).filter((c) => !needle || c.id.includes(needle) || c.label.toLowerCase().includes(needle));
+  const mode = (
+    <OptionCards
+      legend="Packs en plus"
+      name="packs-mode"
+      value={choosing ? 'some' : 'none'}
+      onChange={(next) => {
+        setChoosing(next === 'some');
+        if (next === 'none') onChange([]);
+      }}
+      options={[
+        {
+          id: 'none',
+          title: 'Aucun pack en plus',
+          text: `Les ${included.length ? `${included.length} ` : ''}packs recommandés pour ta pile et tes modèles suffisent.`,
+          badge: <Recommended />,
+          tip: 'Chaque pack ajoute des règles à lire par l’agent. La plupart des équipes gardent seulement les packs choisis pour elles.',
+        },
+        {
+          id: 'some',
+          title: 'Ajouter des packs',
+          text: 'Pour des règles que ni ta pile ni tes modèles n’apportent.',
+          tip: 'Un pack ajouté s’applique à chaque tâche qu’il concerne, en plus des packs recommandés.',
+        },
+      ]}
+    />
+  );
+  if (!choosing) return <div data-question="packs">{mode}</div>;
   return (
     <div className="stack" data-question="packs">
+      {mode}
       {included.length > 0 && (
         <details className="onb-more">
           <summary>Déjà inclus ({included.length})</summary>
@@ -518,9 +659,15 @@ export function BoardsField({ q, value, onChange }: FieldProps) {
             id: 'all',
             title: 'Tous les cerveaux',
             text: 'La guilde convoque ceux qu’un changement concerne, y compris ceux ajoutés plus tard.',
-            aside: 'Réponse par défaut',
+            badge: <Recommended />,
+            tip: 'Un changement de CSS ne réunit pas le juridique : seuls les cerveaux concernés sont convoqués, même s’ils sont tous disponibles.',
           },
-          { id: 'some', title: 'Je choisis', text: 'Seuls les cerveaux cochés pourront conseiller.' },
+          {
+            id: 'some',
+            title: 'Je choisis',
+            text: 'Seuls les cerveaux cochés pourront conseiller.',
+            tip: 'Retirer la sécurité ou le juridique affaiblit une protection : l’installation se confirme alors dans ton terminal.',
+          },
         ]}
       />
       {choosing && <ToggleCards legend="Cerveaux choisis" name="boards" compact options={all} value={selected} onChange={onChange} />}

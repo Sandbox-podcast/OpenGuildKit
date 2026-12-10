@@ -1,5 +1,5 @@
 {
-  "about": "Reference drafts for #622: tests/test_onboarding.py and web/tests/project/views/journeys.test.ts both compute the steps (without the page's chapter introductions) and the first blocked step of each case, and must find the values written here.",
+  "about": "Reference drafts for #622: tests/test_onboarding.py and web/tests/project/journeys.test.ts both compute the steps and the first blocked step of each case, and must find the values written here. A case without topics asks every chapter.",
   "questions": [
     {"id": "name", "type": "text", "prompt": "Project name", "default": "portal"},
     {"id": "sector", "type": "select", "prompt": "Sector", "default": "general"},
@@ -58,6 +58,36 @@
       "steps": ["q:name", "q:sector", "q:stack", "q:roles", "q:personal_data", "q:patterns", "q:packs", "q:boards",
                 "q:research", "q:host", "q:guard", "q:tools", "q:conventions", "q:checks", "review"],
       "blocked": "q:personal_data"
+    },
+    {
+      "name": "personalised path with two topics asks the essential questions and theirs",
+      "express": false,
+      "topics": ["regles", "agent"],
+      "answers": {"name": "Portal", "personal_data": "no"},
+      "norms": {},
+      "proposed": [],
+      "steps": ["q:name", "q:sector", "q:personal_data", "q:patterns", "q:packs", "q:host", "q:guard", "review"],
+      "blocked": null
+    },
+    {
+      "name": "personalised path without a topic asks what express asks, one per screen",
+      "express": false,
+      "topics": [],
+      "answers": {"name": "Portal"},
+      "norms": {},
+      "proposed": [],
+      "steps": ["q:name", "q:sector", "q:personal_data", "q:host", "review"],
+      "blocked": "q:personal_data"
+    },
+    {
+      "name": "express ignores the topics a personalised path chose before",
+      "express": true,
+      "topics": ["habitudes"],
+      "answers": {"name": "Portal", "personal_data": "no"},
+      "norms": {},
+      "proposed": [],
+      "steps": ["q:name", "q:sector", "q:personal_data", "q:host", "review"],
+      "blocked": null
     },
     {
       "name": "detected components, unsure about personal data, the law accepted",
