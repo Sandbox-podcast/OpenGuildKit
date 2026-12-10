@@ -24,6 +24,7 @@ STACKS = {
     "angular": ["Angular", "NestJS"],
     "rust-cargo": ["Rust 1.82", "Axum 0.8", "Tokio 1"],
     "go": ["Go 1.23"],
+    "c": ["C", "CMake 3.20"],
     "svelte": ["Svelte 5"],
     "sveltekit": ["Svelte 5", "SvelteKit 2"],
     "react-native": ["React 19", "React Native 0.81"],
@@ -40,7 +41,8 @@ STACKS = {
 PACKS = {
     "django": "django", "rails": "rails", "node-express": "express", "vue": "vue", "angular": "angular",
     "laravel": "laravel", "symfony": "symfony", "ios-swift": "ios-app", "android-kotlin": "android-app",
-    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "go": "go", "svelte": "svelte", "sveltekit": "sveltekit",
+    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "go": "go", "c": "c-cpp-build",
+    "svelte": "svelte", "sveltekit": "sveltekit",
     "react-native": "react-native", "expo": "expo", "flutter": "flutter", "dbt": "dbt",
     "apache-airflow": "apache-airflow", "elixir-mix": "elixir-mix", "phoenix": "phoenix",
     "gitlab-ci-security": "gitlab-ci-security", "docker-images": "container-images", "aws-iam": "aws-iam",
@@ -83,6 +85,8 @@ REPOSITORIES = {
                       '[dependencies]\naxum = "0.8"\ntokio = { version = "1", features = ["full"] }\n',
     },
     "go": {"go.mod": "module example.test/orders\n\ngo 1.23\n\nrequire github.com/google/uuid v1.6.0\n"},
+    "c": {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(tool C)\n",
+          "src/CMakeLists.txt": "add_executable(tool main.c)\n"},
     "svelte": {"package.json": {"devDependencies": {"svelte": "^5.0.0"}}},
     "sveltekit": {"package.json": {"devDependencies": {"svelte": "^5.0.0", "@sveltejs/kit": "^2.20.0"}}},
     "react-native": {"package.json": {"dependencies": {"react": "19.1.0", "react-native": "0.81.4"}}},
@@ -228,6 +232,20 @@ class StackPatternTests(unittest.TestCase):
         packs = set(resolved_profile(profile, self.catalog)["packs"])
         self.assertLessEqual({"go", "go-dependencies", "go-database", "postgresql", "api-design"}, packs)
 
+    def test_the_c_pattern_matches_c_alone_and_brings_no_cpp_guidance(self):
+        """Issue #644: a C project matched no pattern, and C-only code must not receive the C++ guidance."""
+        for stack in (["C"], ["C", "Meson >=1.1.0"], ["c 11", "CMake"]):
+            with self.subTest(stack=stack):
+                self.assertIn("c", self.matched({"stack": stack}))
+        for stack in (["C++"], ["C#", ".NET 9"], ["CMake 3.20"], ["Objective-C"]):
+            with self.subTest(stack=stack):
+                self.assertNotIn("c", self.matched({"stack": stack}))
+        pattern = self.catalog["patterns"]["c"]
+        self.assertEqual(pattern["packs"], ["c-cpp-build"])
+        self.assertNotIn("cpp-core-guidelines", pattern.get("references", []))
+        cited = [source["url"] for pack_id in pattern["packs"] for source in self.catalog["packs"][pack_id]["sources"]]
+        self.assertFalse([url for url in cited + [source["url"] for source in pattern["sources"]] if "isocpp" in url])
+
     def test_the_svelte_and_mobile_cross_platform_patterns_match_only_their_own_stack(self):
         # React web, Vue, a Dart package and a plain Node.js project get none of them.
         for stack in (["React 19", "Next.js 15"], ["Vue 3"], ["Dart 3.5"], ["Node.js 22", "TypeScript"]):
@@ -305,6 +323,7 @@ class StackDetectionTests(unittest.TestCase):
             "symfony": {"PHP >=8.3", "Symfony 7.2.*"},
             "rust-cargo": {"Rust 1.82", "Rust edition 2021", "Axum 0.8", "Tokio 1"},
             "go": {"Go 1.23"},
+            "c": {"C", "CMake 3.20"},
             "ios-swift": {"Swift 6.0", "iOS"},
             "android-kotlin": {"Android", "Kotlin"},
             "kotlin-ktor": {"Kotlin 2.1.0", "Ktor 3.1.0"},

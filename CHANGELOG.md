@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- New stack pattern `c`, preselected when the stack names C, which `detect` reads from CMake or Meson build files that name the language: it adds the `c-cpp-build` pack and cites the CWE view of weaknesses in C, with none of the C++ guidance; a project built from a Makefile alone selects it by hand (#644)
 - New pack `c-cpp-build` 1.0.0 for a C or C++ project: a build a clean machine reproduces from the repository, new warnings refused in CI, no reliance on undefined behaviour, AddressSanitizer and UndefinedBehaviorSanitizer on the tests, third-party code declared at a pinned version, and the language standard recorded; three rules carry a text check (#646)
 - New stack pattern `go`, preselected for a Go module (Go or Golang in the stack, which `go.mod` gives): it adds the `go` and `go-dependencies` packs and names the references `effective-go` and `go-code-review-comments`; `go-postgresql` is unchanged and still adds its own packs to a Go service on PostgreSQL (#641)
 - New pack `go-dependencies` 1.0.0 for a Go module: `go.mod` and `go.sum` committed together, a reason for each `replace` and `exclude`, govulncheck on every change and on a schedule, and the licences shipped dependencies may carry; `commit-go-sum` and `scan-go-vulnerabilities` carry a text check (#643)

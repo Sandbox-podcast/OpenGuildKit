@@ -142,6 +142,7 @@ class StackCheckTests(unittest.TestCase):
         "rust-dependencies": (".github/workflows/ci.yml", "      - run: cargo build --locked", "      - run: cargo build"),
         "go": (".github/workflows/ci.yml", "      - run: go vet ./...\n", "      - run: go build ./...\n"),
         "go-dependencies": (".github/workflows/ci.yml", "      - run: govulncheck ./...\n", "      - run: go build ./...\n"),
+        "c-cpp-build": ("CMakeLists.txt", "set(CMAKE_C_STANDARD 11)\n", "project(tool C)\n"),
         "svelte": ("package.json", '{"devDependencies": {"svelte-check": "^4.0.0"}}', '{"name": "web"}'),
         "sveltekit": ("svelte.config.js", "kit: { csp: { mode: 'auto' } }",
                       "kit: { csrf: { checkOrigin: false } }"),
