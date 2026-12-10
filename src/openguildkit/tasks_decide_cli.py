@@ -28,14 +28,14 @@ from .errors import OgkError
 from .handoff import review_lines
 from .lock import project_catalog, require_instructions
 from .project import load_profile
-from .records import Profile, Task
+from .records import Catalog, Profile, Task
 from .results import evidence_state
 from .storage import print_json, project_lock
 from .task_files import read_task, task_path
 from .tasks import last_approval, write_task
 from .tasks_approval import decided_message, require_approval, require_current_scope
 from .tasks_blockers import expired_on, require_blocker_status, resolve_blocker
-from .tasks_closing import abandon_task, record_authorization, record_decision, revoke_approval
+from .tasks_closing import abandon_task, record_authorization, record_decision, revise_task, revoke_approval
 from .tasks_command import TaskCommand
 from .tasks_review import decision_text, previous_round_line
 from .terminal import interactive, typed
@@ -108,6 +108,32 @@ def _decision_prompt(state: Path, task: Task, profile: Profile, register: dict) 
             *verdict_lines(review, task.get("deliberation"), is_decision_task(task))]
 
 
+def run_revise(command: TaskCommand) -> None:
+    """Keep the former intent and affected decisions in the task's history."""
+    args, state, task = command.args, command.state, command.task
+    result = revise_task(task, {"goal": args.goal, "rationale": args.rationale, "add": args.criteria,
+                               "drop": args.drop_criterion, "scope": args.scope, "invokes": args.invokes},
+                         args.by, args.reason)
+    typed(args.id, f"Type {args.id} to record the revision of its intent: ", cancelled="Revision cancelled.",
+          refusal="Revising an intent requires a person at an interactive terminal.")
+    _save_decided(state, task, result)
+    print(result["status"])
+    print(f"Read the revised intent and next step: openguildkit task obligations {args.id}", file=sys.stderr)
+
+
+def _intent_policy(task: Task, profile: Profile, catalog: Catalog) -> dict | None:
+    if "intent" not in task:
+        return None
+    from .obligations import sealed_policy
+    from .task_intent import unanswered
+
+    missing = unanswered(task, profile)
+    if missing:
+        raise OgkError("OGK-CONTRACT-013", "Approval needs answers in the project profile: " +
+                       ", ".join(f"{ref} (profile set {option} yes|no)" for ref, _, option in missing) + ".")
+    return sealed_policy(task, profile, catalog)
+
+
 def run_decide(command: TaskCommand) -> None:
     args, root, state, profile, catalog, task = (command.args, command.root, command.state, command.profile,
                                                  command.catalog, command.task)
@@ -119,6 +145,7 @@ def run_decide(command: TaskCommand) -> None:
         raise OgkError("OGK-TASK-065", same)
     separate = requester.active(profile)
     policy = approval_policy(profile)
+    contract = _intent_policy(task, profile, catalog) if args.approve and task["status"] == "reviewed" else None
     base = git_revision(root) if args.approve else None
     signature = None
     if args.signed_at and not (args.approve and policy["mode"] == "signed"):
@@ -135,7 +162,7 @@ def run_decide(command: TaskCommand) -> None:
         try:
             # Always at the current time: a key or a certificate that has expired signs no new approval.
             verify_signature(root, policy, decision_payload(task, args.by, args.reason, base, separate=separate,
-                                                            signed_at=signed_at), text, args.signer)
+                                                            signed_at=signed_at, policy=contract), text, args.signer)
         except SignerNotCurrent as error:
             hint = " If the payload you signed has a signed_at line, pass --signed-at VALUE." if not signed_at else ""
             raise SignerNotCurrent("OGK-TASK-091", f"{error}{hint}") from None
@@ -149,7 +176,8 @@ def run_decide(command: TaskCommand) -> None:
         raise OgkError("OGK-TASK-069", "Approval is blocked:\n- " + "\n- ".join(blocking))
     removals = pending_removals(task) if args.approve else []
     result = record_decision(task, args.approve, args.by, args.reason, base, signature, removals,
-                             separate=args.approve and separate, signed_at=signed_at, dated=audit_log.is_on(root))
+                             separate=args.approve and separate, signed_at=signed_at, dated=audit_log.is_on(root),
+                             contract=contract)
     if args.approve:
         if (signature is None or removals) and not interactive():
             raise OgkError("OGK-TASK-070", "Approval requires a person at an interactive terminal.")
@@ -295,7 +323,8 @@ def run_decision_payload(command: TaskCommand) -> None:
     print("\n".join(_decision_prompt(state, task, profile, load_register(state))), file=sys.stderr)
     text = payload_text(decision_payload(task, args.by, args.reason, git_revision(root),
                                          separate=requester.active(profile),
-                                         signed_at=signing_time(args.signed_at, now_ok=True)))
+                                         signed_at=signing_time(args.signed_at, now_ok=True),
+                                         policy=_intent_policy(task, profile, catalog)))
     if args.output:
         # Exact UTF-8 bytes with LF line endings: a shell redirect could change the encoding.
         args.output.write_bytes(text.encode("utf-8"))

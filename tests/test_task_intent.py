@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
 
 from openguildkit.catalog import load_catalog
 from openguildkit.decisions import check_decision_seal, decision_payload, seal
@@ -12,10 +13,12 @@ from openguildkit.errors import OgkError
 from openguildkit.obligations import projection
 from openguildkit.task_intent import MAX_CRITERIA, MAX_SCOPE, MAX_TEXT, intent_of, new_intent, revised_intent
 from openguildkit.tasks_closing import revise_task
-from tests.support import run_cli
+from openguildkit.tasks_decide_cli import _intent_policy
+from tests.support import CapturedCli, run_cli
 
 BEFORE = Path(__file__).parent / "fixtures" / "upgrade" / "before-task-contract.json"
 AT = "2026-12-10T12:00:00+00:00"
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
 
 
 def legacy_task(task_id):
@@ -96,6 +99,11 @@ class ContractTests(unittest.TestCase):
         changed["decision"]["policy"]["obligations"] = []
         self.assert_code("OGK-DECISION-008", check_decision_seal, changed)
 
+    def test_issue_637_unanswered_facts_block_the_approval_policy(self):
+        task = legacy_task("approved-task")
+        task.update(schema_version=2, intent=new_intent(None, [], [], ["q:personal_data"]))
+        self.assert_code("OGK-CONTRACT-013", _intent_policy, task, {}, load_catalog())
+
     def test_new_intent_validates_criteria_scope_and_referenced_facts(self):
         cases = [
             ("OGK-CONTRACT-001", [" "], [], []),
@@ -119,3 +127,61 @@ class ContractTests(unittest.TestCase):
         self.assert_code("OGK-CONTRACT-011", revise_task, {**task, "lane": "light"},
                          {"invokes": ["q:personal_data"]}, "Lou", "Reason")
         self.assert_code("OGK-CONTRACT-012", revise_task, task, {"add": ["Criterion"]}, "", "Reason")
+
+
+class ContractJourneyTests(CapturedCli, unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.run_cli("init", "--answers", EXAMPLE / "profile.json")
+
+    def contract(self):
+        return json.loads(self.run_cli("task", "obligations", "export", "--json")[0])
+
+    def test_issue_637_intent_revisions_require_a_person_and_refresh_the_consultation(self):
+        self.run_cli("task", "new", "Show customer request status", "--id", "export",
+                     "--criterion", "Show only the customer's own requests", "--scope", "src/**",
+                     "--invokes", "q:personal_data")
+        route = ("task", "route", "export", "--answers", EXAMPLE / "answers.json")
+        routing = json.loads(self.run_cli(*route, "--json")[0])["routing"]
+        self.assertIn("Invoked by the task intent", " ".join(routing["security"]))
+        # OGK-CONTRACT-014
+        self.assertIn("intent requires", self.run_cli(*route, "--remove", "security", "--reason", "No", code=1)[1])
+        self.run_cli("task", "consult", "export", "--answers", EXAMPLE / "answers.json")
+        # OGK-CONTRACT-015
+        self.assertIn("task revise", self.run_cli("task", "consult", "export", "--reuse-answers",
+                                                "--brief", "Another goal", code=1)[1])
+        revise = ("task", "revise", "export", "--goal", "Show customer request status and next step",
+                  "--by", "CM", "--reason", "Include the next step")
+        with patch("sys.stdin.isatty", return_value=False):
+            self.assertIn("interactive terminal", self.run_cli(*revise, code=1)[1])
+        self.assertEqual(self.contract()["intent"]["revision"], 1)
+        self.run_cli(*revise, typed="export")
+        self.assertIn("consult again", self.contract()["next"])
+        # OGK-CONTRACT-016
+        self.assertIn("predates", self.run_cli("task", "pass", "export", "security", code=1)[1])
+        self.run_cli("task", "consult", "export", "--reuse-answers")
+        self.assertNotIn("intent revision", self.contract()["next"])
+
+    def test_issue_637_approval_exports_the_exact_intent_and_resolved_obligations(self):
+        self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", "export", "--criterion", "Show the status")
+        self.run_cli("task", "consult", "export", "--answers", EXAMPLE / "answers.json")
+        template = json.loads(self.run_cli("task", "template", "export")[0])
+        review = json.loads((EXAMPLE / "review.json").read_text(encoding="utf-8"))
+        path = self.root / "review.json"
+        path.write_text(json.dumps({**review, "consultation_id": template["consultation_id"]}), encoding="utf-8")
+        self.run_cli("task", "review", "export", "--file", path)
+        payload = json.loads(self.run_cli("task", "decision-payload", "export", "--by", "CM", "--reason", "Scope")[0])
+        self.run_cli("task", "decide", "export", "--approve", "--by", "CM", "--reason", "Scope", typed="export")
+        self.assertIn("criterion:c1", payload["policy"]["obligations"])
+        self.assertEqual(payload["intent"]["criteria"], [{"id": "c1", "text": "Show the status"}])
+        task = json.loads(self.run_cli("task", "show", "export", "--json")[0])
+        self.assertEqual(check_decision_seal(task), payload)
+        self.assertEqual(self.contract()["policy"]["source"], "sealed at approval")
+        form = json.loads(self.run_cli("task", "result", "export", "--template")[0])
+        self.assertEqual([item["criterion"] for item in form["criteria"]], ["c1"])
+        self.run_cli("task", "revise", "export", "--add-criterion", "Show the next step",
+                     "--by", "CM", "--reason", "Scope amended", typed="export")
+        self.assertEqual(self.contract()["status"], "reviewed")
+        self.assertEqual(self.contract()["renew"][0]["obligation"], "approval:person")

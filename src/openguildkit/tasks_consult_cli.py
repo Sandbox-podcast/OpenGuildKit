@@ -29,6 +29,7 @@ from .sensitive import input_warnings, redact_data
 from .shell import shell_word
 from .storage import print_json, project_lock, read_json
 from .task_files import read_task, task_path
+from .task_intent import require_current_consultation
 from .tasks import last_approval, write_task
 from .tasks_closing import record_deliberation
 from .tasks_command import TaskCommand
@@ -378,6 +379,7 @@ def run_review(command: TaskCommand) -> None:
         current_task = read_task(state, args.id)
         if current_task != task:
             raise OgkError("OGK-TASK-140", "The task changed while you were reviewing. Read the consultation and retry.")
+        require_current_consultation(current_task)
         if review is not None:
             with input_file(args.file):
                 result = record_review(current_task, review, root)
@@ -402,6 +404,7 @@ def run_pass(command: TaskCommand) -> None:
     entry = read_json(args.file) if action == "submit" else {}
     with project_lock(state):
         current_task = read_task(state, args.id)
+        require_current_consultation(current_task)
         if action == "pass":
             board_brief_problem(current_task, args.board)
             result = start_pass(current_task, args.board, args.mode or "sequential", args.again)

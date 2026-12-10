@@ -20,6 +20,10 @@ Create a task draft.
 - `--requested-by NAME`: The person who asked for the work; required when the profile separates the requester from the approver, who cannot then be the same person.
 - `--lane {light}`: Open the task in the short lane, which a person turned on in the profile: one board, no questionnaire, limited to --paths.
 - `--paths GLOB ...`: With --lane light: the folders or files the task may change, inside the profile's light_paths. Write the brief first.
+- `--rationale RATIONALE`: Why this outcome matters.
+- `--criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--scope PATH`: Propose a project path or component. Repeat for more.
+- `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
 
 ### task list
 
@@ -246,6 +250,20 @@ Read the task goal, criteria, and applicable obligations.
 
 - `ID`: Task ID.
 - `--json`: Print the task contract as JSON.
+
+### task revise
+
+Revise the task intent at the person's terminal.
+
+- `ID`: Task ID.
+- `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
+- `--reason WHY`: Why the intent is revised.
+- `--rationale RATIONALE`: Why this outcome matters.
+- `--add-criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--scope PATH`: Propose a project path or component. Repeat for more.
+- `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
+- `--goal GOAL`: Replace the task goal.
+- `--drop-criterion ID`: Drop a criterion. Repeat for more.
 
 ### task checks
 

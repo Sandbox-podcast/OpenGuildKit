@@ -4,6 +4,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Open and revise explicit task intents, seal the resolved policy with approval, and show its criteria and obligations from the same projection in the task page and the agent skill (#637)
+
 - `task obligations` shows the goal, acceptance criteria, applicable obligations and decisions that need renewal, including for tasks created before the contract (#637)
 - The setup asks less: an express path, or a personalised one where the person picks the themes to set; answers are multiple choice with a help bubble and a recommended answer, and after setup the Royaume lists the first steps, each checked from the project (#622)
 - The READMEs start with installation from a release on Windows, macOS or Linux, and the express web setup groups the answers, connects and checks the agent after plan approval, and opens the first request with Git sharing available separately (#622)

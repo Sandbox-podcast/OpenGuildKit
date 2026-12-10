@@ -12,6 +12,8 @@ Resolve each obligation to its ID, trigger, reason, prerequisites and satisfying
 
 Read the local task contract with `openguildkit task obligations ID --json`. Its intent lists the goal and criteria. Each obligation reports its trigger, state, prerequisites and expected evidence.
 
+Open an explicit intent with `openguildkit task new "Show the request status" --criterion "Each customer sees only their own requests"`. Repeat `--criterion` to add criteria. The task page offers the same option and reads the obligation projection on demand. A person changes the intent with `openguildkit task revise ID --add-criterion TEXT --by INITIALS --reason WHY` and confirms the task ID at their terminal. A changed goal, proposed scope or invoked decision requires a fresh consultation. A changed criterion renews the approval. The result template uses the stable criterion IDs.
+
 Use the current task reader and profile fingerprint as migration boundaries. Read existing tasks with the existing lifecycle and preserve old decision payloads byte for byte. If issue #618 adds an `abandoned` state, preserve it as a terminal outcome with its history and the person's recorded decision. An abandoned task does not count as a successful completion. Preview obligations for a new contract before adoption. When a profile or intent change alters the approved scope or required controls, show which decision needs renewal. Preserve compatible evidence whose inputs still match.
 
 ## One audit per feature

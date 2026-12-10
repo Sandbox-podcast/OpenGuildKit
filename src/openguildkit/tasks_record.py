@@ -68,6 +68,7 @@ _CONSULTATION = {
     "adjustments?": [{"board": str, "action": str, "reason": str}],
     "delegations?": {"*": str},
     "domains?": {"*": [str]},
+    "intent_revision?": int,
     # Checked when a pass is printed (board_brief_problem), so that listing tasks stays fast.
     "board_briefs?": {"*": dict},
 }
@@ -206,6 +207,8 @@ def task_record_problem(task: Mapping[str, Any]) -> str | None:
         return problem
     if task.get("schema_version") == 1 and "intent" in task:
         return "intent belongs to a task of schema_version 2"
+    if task.get("schema_version") == 2 and "intent" not in task:
+        return "a task of schema_version 2 needs intent"
     if ("lane" in task) != bool(task.get("paths")):
         return "lane and paths go together: a short-lane task names the paths it may change"
     for field in RESOLUTION_FIELDS:

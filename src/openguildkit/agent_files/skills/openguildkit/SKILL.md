@@ -21,6 +21,8 @@ To change the profile after setup (`openguildkit profile`), read `references/set
 
 ### 1. Open and scope
 
+When opening a task with explicit acceptance criteria, add each confirmed criterion with `task new --criterion TEXT`. Use `task obligations ID --json` to read the goal, stable criteria, applicable obligations, renewal and next step. On resumption, read the same view to see what remains. Ask the person to run `task revise` at their terminal when the recorded intent must change.
+
 1. `openguildkit task new "BRIEF" --id SHORT-ID` (or `--file brief.md` for a long brief). Use the user's words for the brief.
 2. `openguildkit task questions ID`. Ask the five choice questions (`kind`, `surface`, `data`, `research`, and `concerns`: money, AI, decisions about people, credentials, none or unsure; several can apply) in the user's language. A new consultation needs `concerns`. Use the question tool when it can show all choices and use a numbered list otherwise. Pre-select what the brief already makes clear and ask the user to confirm it. Keep "unsure" available.
 3. Save these answers and run `openguildkit task questions ID --answers FILE --follow-ups`. Ask the `follow_ups` it lists, each with its `prompt` (outcome, who is affected, options), in the user's language, and show the `open_points`. Put what you assume without the user's confirmation in `assumptions`, one sentence each, never in `context`. `surface` can hold several areas. Ask for acceptance criteria and constraints, and put them in `context`. `context` is required when an answer is `other`.

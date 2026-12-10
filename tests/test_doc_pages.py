@@ -10,6 +10,7 @@ from pathlib import Path
 from openguildkit import host_coverage, hosts
 from openguildkit.decisions import PAYLOAD_VERSIONS
 from openguildkit.project import SCHEMA_VERSION
+from openguildkit.tasks_record import SCHEMA_VERSIONS
 from tests.support import run_cli
 from tests.test_doc_links import anchors
 from tests.test_entry_pages import _commands, _parse_error
@@ -159,12 +160,12 @@ class SupportTests(unittest.TestCase):
         rows = {row[0]: row[2] for row in table(read(DOCS / "support.md"), "What the code reads today")[2:]}
         self.assertEqual(rows["Profile (`.openguildkit/project.json`)"], str(SCHEMA_VERSION))
         self.assertEqual(SCHEMA_VERSION, 1)
-        for module, label in (("lock", "Catalog lock (`.openguildkit/catalog.lock.json`)"), ("task_files", "Task record")):
-            source = read(REPO / "src" / "openguildkit" / f"{module}.py")
-            self.assertRegex(source, r'\.get\("schema_version"\) != 1\b')
-            self.assertEqual(rows[label], "1")
-        self.assertEqual(rows["Exported decision record"].split(" (")[0], "3, 2 and 1")
-        self.assertEqual(PAYLOAD_VERSIONS, (3, 2, 1))
+        source = read(REPO / "src" / "openguildkit" / "lock.py")
+        self.assertRegex(source, r'\.get\("schema_version"\) != 1\b')
+        self.assertEqual(rows["Catalog lock (`.openguildkit/catalog.lock.json`)"], "1")
+        self.assertEqual(tuple(map(int, re.findall(r"\d+", rows["Task record"]))), SCHEMA_VERSIONS)
+        payload_versions = rows["Exported decision record"].split(" (")[0]
+        self.assertEqual(tuple(map(int, re.findall(r"\d+", payload_versions))), PAYLOAD_VERSIONS)
 
     def test_no_duration_is_invented_and_the_security_policy_points_to_the_page(self):
         page = read(DOCS / "support.md")

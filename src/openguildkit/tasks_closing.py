@@ -27,7 +27,7 @@ from .results import (
     result_warnings,
     waiting_evidence,
 )
-from .task_intent import criteria_problems, renewed_by, revised_intent
+from .task_intent import criteria_problems, renewed_by, require_full_lane, revised_intent
 from .tasks_approval import decided_message, revoke_command
 from .tasks_blockers import expired_waiver_step, expired_waivers, unresolved_blockers, verification_blocker_problems
 from .tasks_record import timestamp, validate_brief
@@ -263,7 +263,7 @@ def record_deliberation(task: Task, payload: dict) -> Task:
 def record_decision(
     task: Task, approve: bool, by: str, reason: str, base_revision: dict | None = None, signature: dict | None = None,
     confirmed_removals: list[str] | None = None, separate: bool = False, signed_at: str | None = None,
-    dated: bool = False,
+    dated: bool = False, contract: dict | None = None,
 ) -> Task:
     """Record the person's decision. Approving needs their confirmation of each protected board removed. separate
     says that the profile separated the requester from the approver: the approval and its seal record it. signed_at,
@@ -296,8 +296,10 @@ def record_decision(
     if approve:
         if dated and signature is None and not signed_at:
             signed_at = signing_time_of(at)
-        payload = decision_payload(task, by, reason, base_revision, separate=separate, signed_at=signed_at)
+        payload = decision_payload(task, by, reason, base_revision, separate=separate, signed_at=signed_at, policy=contract)
         decision.update(base_revision=base_revision, seal=seal(payload))
+        if contract is not None:
+            decision["policy"] = contract
         if separate:
             decision["separate_requester"] = True
         if signed_at:
@@ -356,9 +358,7 @@ def revise_task(task: Task, changes: dict, by: str, reason: str) -> Task:
         raise OgkError("OGK-CONTRACT-010", decided_message(task) or f"Task {task['id']} is closed ({task['status']}): "
                        f'its intent stays as it was approved. Open a follow-up task: openguildkit task new "BRIEF" '
                        f"--follows {task['id']}.")
-    if changes.get("invokes") and task.get("lane"):
-        raise OgkError("OGK-CONTRACT-011", f"Task {task['id']} is in the short lane, which convenes one board: a task "
-                                           "that invokes an onboarding decision takes the full path.")
+    require_full_lane(task["id"], changes.get("invokes"), task.get("lane"))
     if not by.strip() or not reason.strip():
         raise OgkError("OGK-CONTRACT-012", "Name the person who revises the intent with --by and say why with --reason.")
     at = clock.real_timestamp()

@@ -107,6 +107,8 @@ def create_task(state: Path, brief: str, task_id: str | None, follows: str | Non
                 lane: dict | None = None, after: list[str] | None = None, requested_by: str | None = None,
                 intent: dict | None = None) -> str:
     """Write a new draft, using schema version 2 when the task has an explicit intent."""
+    from .task_intent import SCHEMA_VERSION
+
     brief = validate_brief(brief)
     if task_id is not None and not task_id.strip():
         raise OgkError("OGK-TASK-003", "The task ID is empty. Omit --id to generate one.")
@@ -115,7 +117,7 @@ def create_task(state: Path, brief: str, task_id: str | None, follows: str | Non
     if path.exists():
         raise OgkError("OGK-TASK-004", f"Task already exists: {task_id}")
     record = cast(Task, {  # lane, when given, adds the short lane and its paths.
-        "schema_version": 2 if intent is not None else 1,
+        "schema_version": SCHEMA_VERSION if intent is not None else 1,
         "id": task_id,
         "brief": brief,
         "created_at": timestamp(),

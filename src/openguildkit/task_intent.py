@@ -21,7 +21,6 @@ SCHEMA_VERSION = 2
 # The onboarding decisions an intent can invoke: the profile field that answers it and the value of profile set.
 INVOCABLE = {"q:personal_data": ("personal_data", "personal-data"),
              "q:people_decisions": ("people_decisions", "people-decisions")}
-CRITERION_ID = re.compile(r"c[1-9][0-9]*")
 MAX_CRITERIA, MAX_SCOPE, MAX_TEXT = 20, 50, 500
 # What the boards read of the intent: a revision of one of these renews their review, not only the approval.
 CONSULTATION_FIELDS = ("goal", "scope", "invokes")
@@ -150,6 +149,18 @@ def renewed_by(changed: list[str]) -> str:
         else "nothing"
 
 
+def require_current_consultation(task: Task) -> None:
+    if consultation_change(task):
+        raise OgkError("OGK-CONTRACT-016", f"The consultation predates the intent revision. "
+                       f"Run openguildkit task consult {task['id']} --reuse-answers first.")
+
+
+def require_full_lane(task_id: str, invokes: list[str] | None, lane: object) -> None:
+    if invokes and lane:
+        raise OgkError("OGK-CONTRACT-011", f"Task {task_id} is in the short lane, which convenes one board: a task "
+                       "that invokes an onboarding decision takes the full path.")
+
+
 def _boards_of(ref: str) -> dict[str, str]:
     """The boards an onboarding decision calls for, with their angle: the routing of personal data, and that of a
     decision about people."""
@@ -172,8 +183,7 @@ def invoked_boards(task: Task, profile: Profile, catalog: Catalog) -> dict[str, 
 
 
 def add_invoked_boards(routing: dict, task: Task, profile: Profile, catalog: Catalog) -> None:
-    """Add the boards of invoke_boards to a routing, after the requester's changes: an intent adds a board, and only
-    a revision of the intent takes it back."""
+    """Add the reviews called for by onboarding decisions invoked by the intent."""
     for board_id, reasons in invoked_boards(task, profile, catalog).items():
         routing.setdefault(board_id, []).extend(reason for reason in reasons if reason not in routing[board_id])
 

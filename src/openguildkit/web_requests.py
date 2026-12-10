@@ -150,7 +150,7 @@ def _needs_person(args) -> bool:
                     or action == "verify" and (args.cannot_run or args.withdraw)
                     or action == "clear" and not args.signature and not args.payload
                     or action == "complete" and args.by
-                    or action in ("waive", WITHDRAW_ACTION, "abandon")
+                    or action in ("waive", WITHDRAW_ACTION, "abandon", "revise")
                     or action == "authorize" and args.allow)
     return bool(command == "tools" and (action == "apply" and not args.mock or action == "instructions" and args.accept)
                 or command == "alerts" and action in ("accept", "severity"))
