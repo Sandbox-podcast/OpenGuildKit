@@ -13,6 +13,9 @@ from .errors import OgkError
 from .records import Task
 
 # The severities and actions of a finding of task diff-review (delivered_review.py).
+ENVIRONMENT_PHASES = ("framing", "consultation", "implementation", "verification")
+ENVIRONMENT_KINDS = ("unavailable-tool", "access-refused", "check-failed")
+
 SEVERITIES = ("blocking", "important", "minor")
 ACTIONS = ("fix", "defer", "decision")
 # Clearances and waivers are stored apart by phase, because the approval's seal covers only those given before it.
@@ -119,6 +122,8 @@ _RECORD = {
     "after?": [str],
     "abandoned?": {"by": str, "reason": str, "at": str, "from": frozenset({"draft", "consulting", "changes-requested"})},
     "authorizations?": [{"action": str, "target": str, "decision": str, "by": str, "reason": str}],
+    "environment_problems?": [{"phase": frozenset(ENVIRONMENT_PHASES), "kind": frozenset(ENVIRONMENT_KINDS),
+                               "status": str, "cause": str, "at": str}],
     "dependency_alerts?": {"alerts?": [dict]},
     "delivered_review?": {"boards": {"*": {
         "base": str, "revision": str, "at": str,
