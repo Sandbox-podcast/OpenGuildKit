@@ -23,6 +23,12 @@ BEFORE = json.loads((REPO / "tests" / "fixtures" / "upgrade" / "before-delivered
 
 
 def legacy_stdout(test, name, output):
+    if name == "task progress approved-task":
+        elapsed, deadline, tokens, progress = output.split("\n", 3)
+        test.assertRegex(elapsed, r"^Elapsed: .+ since the task started at .+ \(task record\)\.$")
+        test.assertEqual(deadline, "Deadline: unknown, no host, pilot or person reported one.")
+        test.assertEqual(tokens, "Tokens: used unknown, limit unknown, budget status unknown.")
+        return progress
     if name != "task handoff approved-task":
         return output
     heading, separator, after = output.partition("## Boards' knowledge while you implement\n\n")

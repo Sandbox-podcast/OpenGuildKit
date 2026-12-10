@@ -166,6 +166,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |
+| `tasks_budget.py` | The time and budget of a task as task progress shows them, from what task observe and task stop record (#627). |
 | `tasks_cli.py` | The `task` command: its parser, `task new`, and the table that runs each action, with a refusal that names the command to run next. |
 | `tasks_close_cli.py` | The task actions after the approval: checks, verify, result, complete, runs, export, handoff, diff-review, and the declarations that a check cannot run. |
 | `tasks_closing.py` | Deciding and closing a task: the decision and its withdrawal, the abandonment of a task, authorizations of external actions, the result, evidence handed to a follow-up task, and the points left open. |

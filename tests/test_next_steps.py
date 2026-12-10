@@ -37,6 +37,8 @@ ARGUMENTS = {
     "obligations": [],
     "domains": ["--path", "src/auth.py"],
     "report-environment": ["--phase", "implementation", "--kind", "check-failed", "--cause", "c"],
+    "observe": ["--source", "host", "--tokens-used", "1"],
+    "stop": ["--cause", "early-stop", "--verified", "v", "--remaining", "r"],
 }
 # The commands that can run on a task in each status.
 # task abandon runs in both, at the person's terminal (#618).
