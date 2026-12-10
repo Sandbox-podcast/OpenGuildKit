@@ -17,7 +17,7 @@ A reference is *applied* when at least one pack names it, and *documentary* othe
 | design | 26 | 6 | 20 | 11 | 8 | 21 | 92 |
 | developer-relations-and-docs | 10 | 6 | 4 | 1 | 0 | 1 | 4 |
 | devops | 69 | 22 | 47 | 10 | 7 | 17 | 100 |
-| engineering | 221 | 44 | 177 | 15 | 39 | 60 | 341 |
+| engineering | 221 | 44 | 177 | 15 | 40 | 62 | 351 |
 | finance | 23 | 14 | 9 | 12 | 1 | 14 | 57 |
 | frontend | 8 | 3 | 5 | 3 | 0 | 5 | 27 |
 | hr | 10 | 7 | 3 | 6 | 0 | 6 | 21 |
@@ -32,9 +32,9 @@ A reference is *applied* when at least one pack names it, and *documentary* othe
 | procurement | 8 | 6 | 2 | 1 | 0 | 1 | 5 |
 | product | 23 | 7 | 16 | 19 | 0 | 19 | 71 |
 | project-management | 17 | 7 | 10 | 10 | 0 | 11 | 25 |
-| qa | 51 | 10 | 41 | 10 | 31 | 49 | 279 |
+| qa | 51 | 10 | 41 | 10 | 32 | 51 | 289 |
 | sales | 13 | 9 | 4 | 11 | 0 | 12 | 33 |
-| security | 106 | 31 | 75 | 24 | 27 | 63 | 392 |
+| security | 106 | 31 | 75 | 24 | 28 | 65 | 402 |
 | support | 10 | 4 | 6 | 5 | 0 | 5 | 21 |
 | trust-and-safety | 5 | 3 | 2 | 1 | 0 | 1 | 5 |
 
@@ -57,6 +57,7 @@ A reference is *applied* when at least one pack names it, and *documentary* othe
 | flutter | flutter | flutter, mobile-accessibility, mobile-store-release | 15 |
 | github-actions-ci | github actions / gh actions | github-actions-security | 5 |
 | gitlab-ci-security | gitlab ci / gitlab ci/cd | gitlab-ci-security | 7 |
+| go | go / golang | go, go-dependencies | 10 |
 | go-postgresql | go / golang + postgresql / postgres | api-design, go-database, postgresql | 9 |
 | ios-swift | ios / ipados / swiftui / uikit | ios-app, mobile-accessibility, mobile-store-release | 15 |
 | java-spring-boot | spring boot | api-design, spring-boot | 6 |

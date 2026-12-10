@@ -114,6 +114,7 @@ A framework stands for its platform: Next.js activates the React rules without R
 The same holds for Django, Rails, Express, Vue (or Nuxt), Angular, Laravel and Symfony.
 An iOS app is recognised by iOS, SwiftUI or UIKit, not by Swift alone, and an Android app by Android, so a server written in Swift or Kotlin gets no app store rules.
 A Rust project is recognised by Rust alone, which a `Cargo.toml` supplies: `rust-cargo` adds the `rust-cargo` and `rust-dependencies` packs, of which two rules concern a service that answers requests.
+A Go project is recognised by Go or Golang, which a `go.mod` supplies: `go` adds the `go` and `go-dependencies` packs, of which one rule concerns a service that answers requests, and a Go service on PostgreSQL also keeps `go-postgresql`.
 SvelteKit selects `sveltekit` and `svelte`, Svelte alone `svelte`.
 A React Native app (React Native or Expo in the stack) selects `react-native`, and Expo adds `expo`; it keeps `react-web`, whose Rules of React hold for every React renderer, while a React web application, which declares no `react-native`, gets no mobile pattern.
 A dbt project selects `dbt` and an Airflow project `apache-airflow`, with nothing for Python alone.

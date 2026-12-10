@@ -140,6 +140,8 @@ class StackCheckTests(unittest.TestCase):
         "pci-dss": (".pre-commit-config.yaml", "- repo: https://github.com/gitleaks/gitleaks", "repos: []"),
         "rust-cargo": ("Cargo.toml", '[package]\nname = "svc"\nrust-version = "1.82"\n', '[package]\nname = "svc"\n'),
         "rust-dependencies": (".github/workflows/ci.yml", "      - run: cargo build --locked", "      - run: cargo build"),
+        "go": (".github/workflows/ci.yml", "      - run: go vet ./...\n", "      - run: go build ./...\n"),
+        "go-dependencies": (".github/workflows/ci.yml", "      - run: govulncheck ./...\n", "      - run: go build ./...\n"),
         "svelte": ("package.json", '{"devDependencies": {"svelte-check": "^4.0.0"}}', '{"name": "web"}'),
         "sveltekit": ("svelte.config.js", "kit: { csp: { mode: 'auto' } }",
                       "kit: { csrf: { checkOrigin: false } }"),

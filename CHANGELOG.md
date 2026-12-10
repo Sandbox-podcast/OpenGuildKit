@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- New stack pattern `go`, preselected for a Go module (Go or Golang in the stack, which `go.mod` gives): it adds the `go` and `go-dependencies` packs and names the references `effective-go` and `go-code-review-comments`; `go-postgresql` is unchanged and still adds its own packs to a Go service on PostgreSQL (#641)
 - New pack `go-dependencies` 1.0.0 for a Go module: `go.mod` and `go.sum` committed together, a reason for each `replace` and `exclude`, govulncheck on every change and on a schedule, and the licences shipped dependencies may carry; `commit-go-sum` and `scan-go-vulnerabilities` carry a text check (#643)
 - New pack `go` 1.0.0 for a Go module: CI on the Go version `go.mod` declares, `go test` and `go vet` that block a merge, a `gofmt`-clean tree, the race detector on concurrent code, and a service's request path that returns errors instead of panicking; five of its six rules carry a text check. The references `effective-go` and `go-code-review-comments` now name it (#642)
 - `openguildkit detect` reads `CMakeLists.txt` and `meson.build`: CMake or Meson with the minimum version declared, and C or C++ only when `project()`, a declared standard or a listed source file names them; a subfolder's build file joins the build above it, and Meson subprojects and CMake build trees are not read (#647)
