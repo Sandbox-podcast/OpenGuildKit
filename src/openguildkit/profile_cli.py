@@ -3,10 +3,11 @@ through `profile_changes.py`.
 
 Each change goes through profile_changes.write_change, the path the web page saves through too. What weakens a
 protection is the person's decision: here it needs an interactive terminal and the typed confirmation (_confirm).
+profile import applies a team profile export the same way and records it as the deployed version (#629).
 Entry: add_parser, run.
 Tests: tests/test_profile_commands.py, tests/test_profile_reference.py, tests/test_audit_log.py,
 tests/test_gemini_host.py, tests/test_org_catalog.py, tests/test_requester.py, tests/test_rule_decline.py,
-tests/test_short_lane.py.
+tests/test_short_lane.py, tests/test_team_inventory.py.
 """
 
 import sys
@@ -15,13 +16,15 @@ from pathlib import Path
 from . import incident, requester
 from .cli_surface import add_by
 from .command import Command
+from .deployment_inventory import IMPORT_CHANGE, aligned_profile, read_team_profile
 from .doc_links import doc_link
 from .lock import project_catalog
+from .onboarding_record import record_source
 from .profile_changes import Weakening, export_answers, report_change, voided_note, write_change
 from .profile_edits import LIST_FIELDS, SET_FIELDS, changed_profile, rule_argument
 from .project import load_profile
 from .shell import shell_word
-from .storage import print_json
+from .storage import print_json, project_lock
 from .terminal import typed
 
 
@@ -61,6 +64,11 @@ def add_parser(commands) -> None:
                         help="waivers allowed: a person who may waive a blocker; repeat for each.")
     setter.add_argument("--max-days", type=int, metavar="DAYS",
                         help="waivers allowed: how long a waiver may last, 1 to 366 days.")
+    imports = actions.add_parser(
+        "import", help="Apply a team profile export to the settings it names here, as setup reads them, and record that "
+                       "version as deployed: projects --team-profile then shows who imported it and when.")
+    imports.add_argument("file", type=Path, metavar="TEAM_FILE", help="The team profile: a profile export, with its "
+                                                                      "inventory_owners.")
     for name, command in actions.choices.items():
         add_by(command, required=True)
         # Only an adopted or declined pattern shows its reason in AGENTS.md and preview (profile_decision_lines).
@@ -86,6 +94,8 @@ def _target(args) -> str:
     if args.profile_action in ("adopt", "decline"):
         rule = rule_argument(args)
         return args.pattern if rule is None else rule.strip().removeprefix("rule:")
+    if args.profile_action == "import":
+        return args.file.name
     return " ".join([args.value, *args.more] if args.profile_action == "set" else args.values)
 
 
@@ -109,11 +119,37 @@ def export(args, state: Path) -> int:
     return 0
 
 
+def import_team(command: Command) -> int:
+    """Take the team file's portable settings (aligned_profile) through the same change as every profile command, a
+    weakening confirmed at a terminal, then name the file in the onboarding record: the proof of the deployment."""
+    args, root, state = command.args, command.root, command.state
+    team = read_team_profile(args.file)
+    changed: list[str] = []
+
+    def edit(profile, catalog):
+        aligned, fields = aligned_profile(root, state, profile, catalog, team)
+        changed.extend(fields)
+        return aligned, f"{IMPORT_CHANGE} {team['file']} {team['sha256'][:12]}"
+
+    target = _target(args)
+    updated, record, catalog = write_change(root, state, args, edit, args.by, args.reason,
+                                            lambda change, weakened, voided: _confirm(change, target, weakened, voided))
+    with project_lock(state):
+        record_source(state, updated, {"name": team["file"], "sha256": team["sha256"]})
+    report_change(state, updated, record, catalog, bool(set(changed) & {"host", "guard", "research"}))
+    print(f"Settings taken from {team['file']}: {', '.join(changed) or 'none, they already matched'}. The onboarding record "
+          f"names this version; openguildkit projects . --team-profile {shell_word(team['path'])} --as INITIALS shows "
+          "the deployment.")
+    return 0
+
+
 def run(command: Command) -> int:
     """Apply one profile command, rewrite the instructions and the catalog lock, and say what follows."""
     args, root, state = command.args, command.root, command.state
     if args.profile_action == "export":
         return export(args, state)
+    if args.profile_action == "import":
+        return import_team(command)
     target = _target(args)
     updated, record, catalog = write_change(
         root, state, args, lambda profile, catalog: changed_profile(profile, args, catalog),

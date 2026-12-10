@@ -151,8 +151,8 @@ class CommandTests(CapturedCli, unittest.TestCase):
                          ("implementation", "access-refused", "consulting"))
         self.assertIn("The test service refused the request", incident["cause"])
         self.assertNotIn(token, incident["cause"])
-        write_json(self.root / "team.json", {"guard": "observe"})
-        output = self.run_cli("projects", self.root, "--team-profile", self.root / "team.json", "--json")[0]
+        write_json(self.root / "team.json", {"guard": "observe", "inventory_owners": ["CM"]})
+        output = self.run_cli("projects", self.root, "--team-profile", self.root / "team.json", "--as", "CM", "--json")[0]
         incidents = json.loads(output)["projects"][0]["environment_incidents"]
         self.assertEqual(len(incidents), 1)
         self.assertEqual(incidents[0]["current_status"], "consulting")

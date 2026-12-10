@@ -230,12 +230,14 @@ def _secret(parts: tuple[str, ...]) -> bool:
                 or tuple(part.casefold() for part in parts[-2:]) in CREDENTIAL_PATH)
 
 
-def check_paths(args, root: Path, uploads: set[Path]) -> None:
+def check_paths(args, root: Path, uploads: set[Path], team: tuple[Path, ...] = ()) -> None:
     """Every file a command reads or writes stays inside the project and is one the page itself would read, except the
-    files the page uploaded."""
+    files the page uploaded and, for projects, the repositories the person named with ui --team."""
     for name, value in vars(args).items():
         values = value if isinstance(value, list) else [value]
         for item in values:
+            if name == "folders" and isinstance(item, Path) and _resolved(root / item) in team:
+                continue
             path_like = isinstance(item, Path) or (name in ("log", "config_dir") and isinstance(item, str))
             reason = _out_of_reach(root, item, uploads) if path_like else None
             if reason == "outside-project":

@@ -215,8 +215,8 @@ class ProjectsTests(unittest.TestCase):
         """Issue #629: distinguish a different import from local changes, without exporting settings values."""
         team_file = self.code / "team.json"
         expected = {"guard": "observe", "host": "other", "conventions": ["team-only content"]}
-        write_json(team_file, expected)
-        team_sha = canonical_sha256(expected)
+        write_json(team_file, {**expected, "inventory_owners": ["CM"]})
+        team_sha = canonical_sha256({**expected, "inventory_owners": ["CM"]})
         previous = canonical_sha256({**expected, "conventions": []})
         fingerprints = {}
         for root, source in ((self.portal, team_sha), (self.billing, previous)):
@@ -232,7 +232,7 @@ class ProjectsTests(unittest.TestCase):
         path = self.portal / ".openguildkit" / "project.json"
         write_json(path, {**read_json(path), "conventions": ["repository-only content"], "host": "claude-code"})
         before = snapshot(self.code)
-        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--json")
+        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--as", "CM", "--json")
         result = json.loads(output)
         portal, billing = (row["deployment"] for row in result["projects"])
         self.assertEqual(result["team_profile"]["sha256"], team_sha)
@@ -250,7 +250,7 @@ class ProjectsTests(unittest.TestCase):
         ])
         self.assertNotIn("team-only content", output)
         self.assertNotIn("repository-only content", output)
-        text, _ = self.projects(self.portal, "--team-profile", team_file)
+        text, _ = self.projects(self.portal, "--team-profile", team_file, "--as", "CM")
         self.assertIn(f"imported {team_sha[:12]} (current)", text)
         self.assertIn(f"{shell_word(self.portal.as_posix())} host check", text)
         self.assertEqual(snapshot(self.code), before)
@@ -258,9 +258,9 @@ class ProjectsTests(unittest.TestCase):
     def test_team_profile_handles_missing_or_broken_receipts(self):
         """Issue #629: a legacy or broken receipt cannot establish deployment provenance."""
         team_file = self.code / "team.json"
-        write_json(team_file, {"guard": "enforce"})
+        write_json(team_file, {"guard": "enforce", "inventory_owners": ["CM"]})
         (self.billing / ".openguildkit" / "onboarding-profile.json").write_text("{broken", encoding="utf-8")
-        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--json")
+        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--as", "CM", "--json")
         portal, billing = (row["deployment"] for row in json.loads(output)["projects"])
         self.assertEqual([portal["onboarding_receipt"], billing["onboarding_receipt"]], ["missing", "unreadable"])
         for deployment in (portal, billing):

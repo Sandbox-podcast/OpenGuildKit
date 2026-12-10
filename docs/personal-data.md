@@ -97,6 +97,10 @@ The decision brief and the handoff name the owners of the paths a task touches, 
 No task record, exported record or other file of the tool keeps them: whether a committed record may is still undecided.
 The file is the team's own, and the same advice holds: a team handle such as `@org/team-api` rather than a person.
 
+The `inventory_owners` of a team profile name who reads and exports the team inventory of `openguildkit projects --team-profile`, and `--as` names the reader, which `--json` prints as `read_by`.
+Neither is written: `profile import` leaves `inventory_owners` in the team file, out of `.openguildkit/project.json`, and `read_by` lives only in the output ([projects](cli/projects.md)).
+Initials or a team handle such as `platform-team` are enough.
+
 ### The CI coordinator
 
 `integrations/ci`, the Node.js coordinator of the export-expiry pilot, reads people it does not write: `adoption.approver` in the pilot profile, `waiverApprovers` in its configuration and the `approver` of each waiver in the registry of the policy repository.

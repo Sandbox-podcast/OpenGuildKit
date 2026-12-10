@@ -174,6 +174,8 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     ui.add_argument("--port", type=int, default=UI_PORT, help=f"Port (default {UI_PORT}; 0 picks a free one).")
     ui.add_argument("--no-browser", action="store_true", help="Print the address without opening a browser.")
     ui.add_argument("--static", type=Path, help="Folder of a built front end (default: the one installed with the package).")
+    ui.add_argument("--team", action="append", type=Path, default=[], metavar="FOLDER",
+                    help="Another repository the team view may read with projects --team-profile; repeat for each.")
     ui.add_argument("--stable-address", action="store_true", help="Keep the host name from one launch to the next, so the browser keeps the page's preferences. It comes from the project's path, which another local program can compute.")
     ci = commands.add_parser("ci-check", help="Evaluate the central export rule on an exact Git commit.")
     ci.add_argument("--target-repo", type=Path, required=True, help="Local Git repository with the target commit.")

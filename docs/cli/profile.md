@@ -58,6 +58,14 @@ Set the host, guard, research policy, sector, approval mode, waiver policy, whet
 - `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
 - `--reason WHY`: Why, in one line; recorded in the profile history (.openguildkit/project.json).
 
+### profile import
+
+Apply a team profile export to the settings it names here, as setup reads them, and record that version as deployed: projects --team-profile then shows who imported it and when.
+
+- `TEAM_FILE`: The team profile: a profile export, with its inventory_owners.
+- `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
+- `--reason WHY`: Why, in one line; recorded in the profile history (.openguildkit/project.json).
+
 ### profile export
 
 Print the setup answers that give another repository this profile's patterns, packs, boards and settings, for openguildkit onboarding --import FILE there.

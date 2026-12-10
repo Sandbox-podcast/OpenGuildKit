@@ -13,6 +13,8 @@ Show several projects at a glance: guard, tasks, open points, alerts and check. 
 - `--json`: Print each project and each match as JSON.
 - `--surfaces`: Add what host scan finds in each folder, a project or not: agent tools, MCP servers, permissive settings, hooks, lock version and last decision.
 - `--policy FILE`: JSON file with the minimum each project must show (guard, approvals, separate_requester); read only. Gaps are named; it reads the surfaces too.
-- `--team-profile ANSWERS`: Compare the imported team profile and local settings with a profile export; include the host controls. Text or JSON only.
+- `--team-profile ANSWERS`: Compare the imported team profile and local settings with a profile export; include the host controls, the deployment proof and what holds the open tasks. Read by the inventory_owners the file names. Text or JSON only.
+- `--as INITIALS`: With --team-profile: who reads the inventory, as the team file names them in inventory_owners. Not recorded.
+- `--simulate`: With --team-profile: show what profile import of that file would change and weaken in each project, without writing.
 - `--strict`: With --policy: exit 1 when a folder falls short.
 - `--format {text,csv}`: csv prints one line per folder under a fixed header, for a spreadsheet.

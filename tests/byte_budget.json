@@ -1,5 +1,5 @@
 {
-  "tests/test_command_output_budget.py": 50000,
+  "tests/test_command_output_budget.py": 46000,
   "tests/test_publishing.py": 57000,
   "tests/test_release.py": 42000,
   "tests/test_results.py": 56000,

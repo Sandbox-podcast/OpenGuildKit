@@ -107,11 +107,21 @@ def _options(body: dict) -> dict:
     return {"keep_text": bool(body.get("raw")), "omit": omit}
 
 
+def _masked(text: str, folder: str) -> str:
+    """The uploads' folder is gone once the command ends: its path reads <upload> in the answer, JSON included (#629)."""
+    forms = {form for path in (Path(folder), Path(folder).resolve()) for form in (str(path), path.as_posix())}
+    # The resolved form can contain the given one (/private/var/folders on macOS holds /var/folders): it goes first.
+    for shown in sorted(forms | {json.dumps(form)[1:-1] for form in forms}, key=len, reverse=True):
+        text = text.replace(shown, "<upload>")
+    return text
+
+
 class CliRunner:
     """Runs CLI commands in this process, one at a time, with a stdin that is never a terminal."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, team: tuple[Path, ...] = ()):
         self.root = root
+        self.team = team  # The repositories the person named with ui --team, which projects alone may read.
         self.lock = threading.Lock()
         self.records = task_files.KeptRecords()
 
@@ -143,7 +153,7 @@ class CliRunner:
             argv, written = self._with_uploads(argv, uploads or {}, Path(folder))
             args = self.parse(argv)
             check_request(args, typed, self.root)
-            check_paths(args, self.root, written)
+            check_paths(args, self.root, written, self.team if args.command == "projects" else ())
             out, err = io.StringIO(), io.StringIO()
             saved = sys.stdin
             sys.stdin = io.StringIO("")
@@ -157,7 +167,7 @@ class CliRunner:
                         code = exit_.code if isinstance(exit_.code, int) else 2
             finally:
                 sys.stdin = saved
-        stdout = out.getvalue()
+        stdout = _masked(out.getvalue(), folder)
         data = None
         if stdout.lstrip()[:1] in ("{", "["):
             with contextlib.suppress(ValueError):
@@ -173,11 +183,8 @@ class CliRunner:
                 data = _without_unread(data)
             if not keep_text:
                 stdout = ""
-        stderr = err.getvalue()
-        # The resolved form can contain the given one (/private/var/folders on macOS holds /var/folders): it goes first.
-        for shown in sorted({str(Path(folder).resolve()), folder}, key=len, reverse=True):
-            stderr = stderr.replace(shown, "<upload>")
-        result = {"code": code, "stdout": stdout, "stderr": stderr, "json": data}
+        stderr = _masked(err.getvalue(), folder)
+        result ={"code": code, "stdout": stdout, "stderr": stderr, "json": data}
         # Some decisions need a person at a terminal only in some cases (dismissing a critical alert): the CLI says
         # so, and the page shows the command to type, the one the CLI names when it names one.
         refusal = next((line for line in stderr.splitlines() if TERMINAL_NEEDED.search(line)), None)
@@ -488,13 +495,14 @@ class WebApp:
     """The project behind the page. A browser opens the session with the key of the printed address, kept in a
     cookie of the host name of the run; the session gives the page the token that every API call carries."""
 
-    def __init__(self, root: Path, front: Path | None, port: int, verbose: bool = False, stable_address: bool = False):
+    def __init__(self, root: Path, front: Path | None, port: int, verbose: bool = False, stable_address: bool = False,
+                 team: tuple[Path, ...] = ()):
         self.root = root
         self.stable_address = stable_address
         self.front = front
         self.key = launch_key()
         self.token = secrets.token_urlsafe(32)
-        self.runner = CliRunner(root)
+        self.runner = CliRunner(root, team)
         self.files = ProjectFiles(root)
         self.version = package_version()
         self.verbose = verbose
@@ -558,6 +566,7 @@ class WebApp:
                         "initialized": (state / "project.json").is_file(),
                         **({"onboarding_pending": True} if deployment_pending(state) else {})},
             "prefs": read_prefs(self.root),
+            "team_folders": [str(folder) for folder in self.runner.team],
             "human_only": ["task decide --approve", "task revoke", "task abandon", "task clear", "task waive",
                            "task authorize --allow", "task verify --cannot-run", "task verify --withdraw",
                            "task complete --by", "alerts accept", "alerts severity",
@@ -677,10 +686,19 @@ class LocalServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def team_folders(folders) -> tuple[Path, ...]:
+    """The other repositories of the team view, as the person named them at launch (ui --team): folders that exist."""
+    found = tuple(Path(folder).resolve() for folder in folders)
+    missing = [str(folder) for folder in found if not folder.is_dir()]
+    if missing:
+        raise OgkError("OGK-WEB-059", f"--team names a folder that does not exist: {', '.join(missing)}.")
+    return found
+
+
 def make_server(root: Path, port: int = DEFAULT_PORT, front: Path | None = None, verbose: bool = False,
-                stable_address: bool = False):
+                stable_address: bool = False, team: tuple[Path, ...] = ()):
     """Bind the server on 127.0.0.1. Port 0 picks a free port."""
-    app = WebApp(root, front, port, verbose, stable_address)
+    app = WebApp(root, front, port, verbose, stable_address, team_folders(team))
 
     class BoundHandler(Handler):
         pass
@@ -693,15 +711,15 @@ def make_server(root: Path, port: int = DEFAULT_PORT, front: Path | None = None,
 
 
 def serve(root: Path, port: int = DEFAULT_PORT, static: Path | None = None, open_browser: bool = True,
-          verbose: bool = False, stable_address: bool = False) -> int:
+          verbose: bool = False, stable_address: bool = False, team: tuple[Path, ...] = ()) -> int:
     front = find_front_end(static)
     os.chdir(root)  # relative paths given in the page resolve inside the project, as in a terminal opened there
     try:
-        server, app = make_server(root, port, front, verbose, stable_address)
+        server, app = make_server(root, port, front, verbose, stable_address, team)
     except OSError:
         if port == 0:
             raise
-        server, app = make_server(root, 0, front, verbose, stable_address)
+        server, app = make_server(root, 0, front, verbose, stable_address, team)
         print(f"Port {port} is busy; using {app.port}.", file=sys.stderr)
     url = app.url
     print(f"OpenGuildKit interface for {root}\n{url}\nOpen this address: it carries the key of this run. "
