@@ -25,13 +25,14 @@ from .cli_surface import add_by
 from .command import Command
 from .decisions import DECISIONS_DIR, EARLIER_SIGNERS
 from .errors import OgkError
+from .intent_options import add_options as add_intent_options
+from .intent_options import intent_from, revise_options
 from .lock import require_instructions
 from .project import WORK_DIR
 from .records import Catalog, Profile
 from .retro import DEFAULT_MINIMUM
 from .sensitive import redact_credentials
 from .storage import print_json, project_lock
-from .intent_options import add_options as add_intent_options, intent_from, revise_options
 from .task_files import read_task, task_path
 from .tasks import create_task, waiting_for, waits_line
 from .tasks_close_cli import (
@@ -68,8 +69,8 @@ from .tasks_decide_cli import (
     run_clear,
     run_decide,
     run_decision_payload,
-    run_revoke,
     run_revise,
+    run_revoke,
     run_waive,
 )
 from .tasks_environment import report_options, run_report_environment
@@ -381,7 +382,6 @@ ACTION_OPTIONS = {
     "revoke": (_person_options,), "decision-payload": (_payload_options,),
     "abandon": (lambda command: _person_options(command, "Why the task is abandoned; it stays in its record."),),
 }
-
 
 def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> None:
     """Create a task draft and print its ID; the next step goes to the agent on standard error."""
