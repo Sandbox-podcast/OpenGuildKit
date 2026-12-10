@@ -1045,7 +1045,13 @@ class BeforeTheShortLaneTests(unittest.TestCase):
                 result = run_cli(self.root, *shlex.split(name), expect=None,
                                  stdin=stdin.replace('"$PROJECT', json.dumps(str(self.root))[:-1]) if stdin else stdin)
                 self.assertEqual(result.returncode, expected["code"])
-                self.assertEqual(result.stdout.replace(str(self.root), "$PROJECT"), expected["stdout"])
+                actual = result.stdout.replace(str(self.root), "$PROJECT")
+                if name == "task progress approved-task":
+                    elapsed, deadline, tokens, actual = actual.split("\n", 3)
+                    self.assertRegex(elapsed, r"^Elapsed: .+ since the task started at .+ \(task record\)\.$")
+                    self.assertEqual(deadline, "Deadline: unknown, no host, pilot or person reported one.")
+                    self.assertEqual(tokens, "Tokens: used unknown, limit unknown, budget status unknown.")
+                self.assertEqual(actual, expected["stdout"])
                 self.assertEqual(result.stderr.replace(str(self.root), "$PROJECT"), expected["stderr"])
 
     def test_an_exported_record_of_the_old_code_is_written_again_byte_for_byte(self):
