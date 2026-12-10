@@ -160,12 +160,12 @@ def baseline_lines(measure, checks):
     lines = [
         "### Against the baseline",
         "",
-        f"The baseline is the {rules} rules of the bundled packs at commit {commit}, listed in "
-        "`scripts/coverage-baseline.json`: each measure keeps that denominator, so two measures compare (#626, #637).",
-        f"Of those {rules} rules, {measure['then']} carried a machine check at {commit} ({share(measure['then'], rules)}) "
-        f"and {measure['now']} carry one now ({share(measure['now'], rules)}).",
-        f"Over the whole catalog, {machine} of {total} rules carry one ({share(machine, total)}): "
-        f"the {measure['added']} rules added since {commit} count there, not in the baseline.",
+        (f"The baseline is the {rules} rules of the bundled packs at commit {commit}, listed in "
+         "`scripts/coverage-baseline.json`: each measure keeps that denominator, so two measures compare (#626, #637)."),
+        (f"Of those {rules} rules, {measure['then']} carried a machine check at {commit} ({share(measure['then'], rules)}) "
+         f"and {measure['now']} carry one now ({share(measure['now'], rules)})."),
+        (f"Over the whole catalog, {machine} of {total} rules carry one ({share(machine, total)}): "
+         f"the {measure['added']} rules added since {commit} count there, not in the baseline."),
         f"{len(measure['removed'])} rules of the baseline no longer exist and count without a check: {removed}."
         if removed else "Every rule of the baseline still exists.",
         "",
