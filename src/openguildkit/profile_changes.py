@@ -16,6 +16,7 @@ from . import audit_log, incident, org_policy, requester
 from .clock import today
 from .errors import OgkError
 from .lock import apply_lock, build_lock, installed_catalog, read_lock, write_lock
+from .onboarding_record import follow_profile
 from .patterns import pattern_selection
 from .profile_edits import RULE_WORD, changed_profile, lifted_paths
 from .project import declined_ids, declined_rule_ids, load_profile, restricted_paths, validate_profile
@@ -315,6 +316,7 @@ def write_change(root: Path, state: Path, args, edit, by: str, reason: str, conf
         updated = validate_profile({**updated, "changes": [*profile.get("changes", []), record]}, catalog)
         sync_instructions(root, updated, catalog)
         write_json(state / "project.json", updated)
+        follow_profile(state, updated)
         write_lock(state, build_lock(updated, catalog, bundled, lock))
     audit_log.record(root, "profile.changed", by=by, change=updated["changes"][-1]["change"])
     return updated, updated["changes"][-1], catalog

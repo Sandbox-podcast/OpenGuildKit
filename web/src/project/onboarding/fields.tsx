@@ -2,7 +2,7 @@
  * The answer of one question of the guided setup, by kind: cards for a choice, chips for a list, the components the
  * repository shows, the commands it proposes as checks, the patterns `recommend` preselects, the packs and the boards.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { Badge, Button } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { BRAIN_FR, NORM_FR, SECTOR_FR } from '../labels';
@@ -42,6 +42,18 @@ export interface FieldProps {
 
 /* ------------------------------------------------------------------ cards */
 
+/**
+ * The ID of the message that says why the step cannot be left, while there is one: the fields that must change take
+ * aria-invalid and point to it with aria-describedby, so that a screen reader reads the error with the field.
+ */
+export const FieldProblem = createContext<string | null>(null);
+
+/** The attributes that tie a field to the step's error, when it is the field to correct. */
+export function useProblem(invalid = true) {
+  const problem = useContext(FieldProblem);
+  return problem && invalid ? { 'aria-invalid': true as const, 'aria-describedby': problem } : {};
+}
+
 export interface CardOption {
   id: string;
   title: ReactNode;
@@ -58,6 +70,7 @@ export function OptionCards({
   onChange,
   columns = 2,
   name,
+  invalid,
 }: {
   legend: string;
   options: CardOption[];
@@ -65,13 +78,16 @@ export function OptionCards({
   onChange: (id: string) => void;
   columns?: 1 | 2 | 3;
   name: string;
+  /** Whether this choice is the field the step's error is about; by default, any choice of a blocked step. */
+  invalid?: boolean;
 }) {
+  const problem = useProblem(invalid ?? true);
   return (
-    <fieldset className={`onb-cards cols-${columns}`} data-question={name}>
+    <fieldset className={`onb-cards cols-${columns}`} data-question={name} {...problem}>
       <legend className="sr-only">{legend}</legend>
       {options.map((o) => (
         <label key={o.id} className={`onb-option ${value === o.id ? 'on' : ''}`} data-choice={o.id}>
-          <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} />
+          <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} {...problem} />
           <span className="onb-option-mark" aria-hidden>
             {value === o.id && <Icon name="check" size={14} />}
           </span>

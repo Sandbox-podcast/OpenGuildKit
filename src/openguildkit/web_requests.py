@@ -58,6 +58,8 @@ REFUSALS = {
                                 "person at a terminal.",
     "weakens-protection": "A profile change that weakens a protection is the person's decision at an interactive "
                           "terminal.",
+    "setup-weakens-at-terminal": "A setup plan that weakens a protection is applied by the person at an interactive "
+                                 "terminal.",
     "person-at-terminal": "Another decision the CLI leaves to a person at a terminal.",
     "send-setup-answers": "Send the setup answers: the interface cannot answer terminal prompts.",
     "send-task-answers": "Send the task answers: the interface cannot answer terminal prompts.",
@@ -89,7 +91,7 @@ TERMINAL_ACTS = {
     ("alerts", "accept"): "alert-accept-at-terminal", ("alerts", "severity"): "alert-severity-at-terminal",
     ("alerts", "set"): "alert-status-at-terminal", ("task", "alerts"): "alert-status-at-terminal",
     ("task", "consult"): "send-task-answers",
-    ("init", None): "send-setup-answers",
+    ("init", None): "send-setup-answers", ("onboarding", None): "setup-weakens-at-terminal",
 }
 # Commands the interface never runs. Each needs a person at a terminal, or does not belong in a page.
 DENIED_COMMANDS = {
@@ -173,6 +175,17 @@ def check_request(args, argv: list[str], root: Path) -> None:
                       reason="not-in-page")
     if command == "init" and not (args.questions or args.answers):
         raise Refused("OGK-WEB-008", REFUSALS["send-setup-answers"], status=HTTPStatus.BAD_REQUEST, reason="send-setup-answers")
+    if command == "onboarding" and args.apply:
+        from .setup_plan import weakened_by_apply  # Reads the draft and the catalog for this command only.
+
+        try:
+            weakened = weakened_by_apply(args)
+        except (OSError, ValueError):
+            weakened = []  # A draft that gives no plan yet: the command itself says what is missing.
+        if weakened:
+            raise Refused("OGK-WEB-058", f"{REFUSALS['setup-weakens-at-terminal']} It weakens: {'; '.join(weakened)}. "
+                          f"{HUMAN_ONLY_TEXT}", terminal_command(root, ["onboarding", "--apply", args.apply]),
+                          reason="setup-weakens-at-terminal")
     if command == "onboarding" and args.probe:
         raise Refused("OGK-WEB-057", "Run the onboarding reference check from your agent's installed skill.",
                       reason="not-in-page")

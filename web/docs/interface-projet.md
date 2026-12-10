@@ -118,6 +118,7 @@ La commande rendue est celle que la CLI nomme dans son refus quand elle en nomme
 | `alert-severity-at-terminal` | Fixer la sévérité d'une alerte. |
 | `alert-status-at-terminal` | Écarter une alerte critique, ou revenir sur une alerte critique confirmée (`alerts set` ou `task alerts --set`). |
 | `weakens-protection` | Un changement du profil qui affaiblit une protection : la commande `profile` à taper, avec `--by` et `--reason`. |
+| `setup-weakens-at-terminal` | Appliquer un plan d'installation qui affaiblit une protection (garde-fou coupé, loi refusée, recherche publique) : la commande `onboarding --apply` à taper. |
 | `person-at-terminal` | Une autre décision que la CLI réserve à une personne au terminal. |
 | `send-setup-answers` | `init` sans réponses : la page envoie le questionnaire rempli. |
 | `send-task-answers` | `task consult` sans réponses : la page envoie le cadrage rempli. |

@@ -51,6 +51,7 @@ const SETUP_CHOICE: Record<string, Record<string, string>> = {
     'claude-code': 'Claude Code',
     codex: 'Codex',
     'gemini-cli': 'Gemini CLI',
+    opencode: 'OpenCode',
     other: 'Un autre agent, ou aucun : les règles restent dans AGENTS.md, sans réglage d’hôte',
   },
   guard: {

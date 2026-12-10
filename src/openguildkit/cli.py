@@ -53,9 +53,14 @@ def _onboarding_parser(commands) -> None:
     mode.add_argument("--import", dest="import_profile", type=Path, help="Start from the output of profile export.")
     mode.add_argument("--preview", action="store_true", help="Review the rules, files and host coverage before applying.")
     mode.add_argument("--apply", metavar="PLAN", help="Write the setup only after the person confirms this plan.")
-    mode.add_argument("--connect", action="store_true", help="Install the host settings and skill, then report coverage.")
+    mode.add_argument("--abandon", action="store_true",
+                      help="Leave an approved setup that has written nothing in the repository yet; the answers stay.")
+    mode.add_argument("--connect", nargs="?", const=True, metavar="CHANGES",
+                      help="Install the host settings and skill, then report coverage. CHANGES accepts host settings "
+                           "changed since the preview, as the refusal names it.")
     mode.add_argument("--verify", action="store_true", help="Run the project and host checks.")
-    mode.add_argument("--probe", action="store_true", help="Complete the reference check from the installed skill.")
+    mode.add_argument("--probe", nargs="?", const=True, metavar="VALUE",
+                      help="Complete the reference check with the value the installed skill gives.")
 
 
 @cache

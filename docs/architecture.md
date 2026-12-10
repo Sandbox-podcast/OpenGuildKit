@@ -110,6 +110,8 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `mcp_protocol.py` | Shared stdio transport, handshake and tool dispatch for local MCP servers. |
 | `onboarding_cli.py` | Runs the shared project onboarding from an agent or the local web interface. |
 | `onboarding_draft.py` | Keeps one setup draft per project and resolves the next question for a browser or an agent. |
+| `onboarding_hosts.py` | What the onboarding says about the host before and after it connects: the rules, tools and settings the repository already holds with the file and key each comes from, the controls a plan sets up and what each relies on, the person's own steps, the value of the installed skill's reference check, and the agent that runs a command (#622). |
+| `onboarding_record.py` | Keeps .openguildkit/onboarding-profile.json: the fingerprint of the profile in force, the team profile it came from and the time from the first draft to the first passing check, which the fleet view reads (#622). |
 | `org_catalog.py` | Reads an organization catalog at the commit the catalog lock pins, from a local Git copy and without network; fingerprints the files read and lists the project records that replace one of its records. Off unless a person pins one. |
 | `org_catalog_cli.py` | The `org-catalog` commands: show, set (what a commit brings, then the pin a person makes at a terminal), accept a local replacement, off. |
 | `org_policy.py` | Reads the organization policy (`policy.json` of the organization catalog) at the pinned commit, or at the commit `guard --ci --org-policy` is given, and lists where a profile is under its minimum or frozen. |
@@ -143,6 +145,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `rule_plan_text.py` | Prints the rule plan as a person reads it, for `preview` and for the confirmation `init` asks (patterns, regulations, packs and conflicts), and the patterns `recommend` preselects. |
 | `sarif.py` | Writes findings as SARIF 2.1.0 for code scanning: rules with a help link, relative locations, stable fingerprints, the same bytes at every run. |
 | `sensitive.py` | Recognizes credentials and personal data in what people and agents give the CLI. |
+| `setup_plan.py` | The setup questionnaire of a repository, the profile that answers or an onboarding draft give, and what that profile weakens against the protective defaults: init, onboarding and the web server's refusals read it. |
 | `shell.py` | Quotes the commands printed for a person to paste, the same way for POSIX shells and PowerShell. |
 | `short_lane.py` | The short lane for a change a person declares trivial: the paths it covers, what it never covers (rules, dependencies, the profile, agent instructions) and the one board its paths call for. |
 | `stack_versions.py` | Reads declared versions and version ranges for detection, patterns and the Storybook dependency report. |

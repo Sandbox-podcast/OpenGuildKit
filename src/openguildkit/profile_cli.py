@@ -69,7 +69,7 @@ def add_parser(commands) -> None:
                                                              f"(.openguildkit/project.json){shown}.")
     # Reading only: no --by or --reason, since nothing is written.
     actions.add_parser("export", help="Print the setup answers that give another repository this profile's patterns, "
-                                      "packs, boards and settings, for openguildkit init --answers FILE there.")
+                                      "packs, boards and settings, for openguildkit onboarding --import FILE there.")
 
 
 def _confirm(change: str, target: str, weakened: list[tuple[str, list[str]]], voided: list[str]) -> None:
@@ -103,8 +103,9 @@ def export(args, state: Path) -> int:
     print(f"Left aside: {', '.join(LEFT_ASIDE)}.", file=sys.stderr)
     for step in steps:
         print(step, file=sys.stderr)
-    print("Next: in the other repository, openguildkit init --answers answers.json, with this output saved as "
-          "answers.json (openguildkit profile export > answers.json).", file=sys.stderr)
+    print("Next: in the other repository, openguildkit onboarding --import answers.json --revision 0, or the team "
+          "profile import of openguildkit init --web, with this output saved as answers.json (openguildkit profile "
+          "export > answers.json): the setup records the team profile it came from.", file=sys.stderr)
     return 0
 
 

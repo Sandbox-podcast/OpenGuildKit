@@ -17,9 +17,9 @@ from unittest.mock import patch
 
 from openguildkit.catalog import load_catalog
 from openguildkit.hosts import HOOK_HOSTS, HOSTS, host_controls
-from openguildkit.init_cli import _detected_host
 from openguildkit.project_instructions import BEGIN
 from openguildkit.project_setup import init_questions
+from openguildkit.setup_plan import detected_host
 from openguildkit.storage import write_json
 from tests.support import CapturedCli, openguildkit_on_path, run_cli
 
@@ -486,7 +486,7 @@ class GeminiHostListTests(GeminiCase):
         self.assertIn("host must be one of claude-code, codex, gemini-cli, opencode, other", error)
 
     def question(self) -> dict:
-        questions = init_questions(load_catalog(), "Ledger", host=_detected_host(self.root))
+        questions = init_questions(load_catalog(), "Ledger", host=detected_host(self.root))
         return next(question for question in questions if question["id"] == "host")
 
     def test_the_questionnaire_offers_it_and_the_gemini_folder_suggests_it(self):
@@ -495,7 +495,7 @@ class GeminiHostListTests(GeminiCase):
         self.assertEqual(question["default"], "other")
         self.assertNotIn("detected", question)
         (self.root / ".gemini").mkdir()
-        self.assertEqual(_detected_host(self.root), "gemini-cli")
+        self.assertEqual(detected_host(self.root), "gemini-cli")
         question = self.question()
         self.assertEqual((question["default"], question["detected"]), ("other", "gemini-cli"))
         self.assertIn("Gemini CLI files", question["prompt"])
@@ -503,9 +503,9 @@ class GeminiHostListTests(GeminiCase):
     def test_the_gemini_folder_does_not_hide_the_other_hosts(self):
         (self.root / ".gemini").mkdir()
         (self.root / ".codex").mkdir()
-        self.assertEqual(_detected_host(self.root), "codex")
+        self.assertEqual(detected_host(self.root), "codex")
         (self.root / ".claude").mkdir()
-        self.assertEqual(_detected_host(self.root), "claude-code")
+        self.assertEqual(detected_host(self.root), "claude-code")
 
     def test_integrations_install_the_skill_where_gemini_cli_reads_it(self):
         output, _ = self.run_cli("integrations", "--host", "gemini-cli")
