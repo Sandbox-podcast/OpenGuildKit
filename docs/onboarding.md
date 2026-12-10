@@ -45,7 +45,17 @@ OpenCode loads the project skill from `.agents/skills` and instructions from `AG
 
 From the source repository, save `openguildkit profile export` as an answers file. In the new repository, choose **Importer un profil d’équipe** in the guided page or run `openguildkit onboarding --import PATH --revision REV --json`. Review the imported settings and settle any local questions before applying. `.openguildkit/onboarding-profile.json` keeps the fingerprint of the profile in force and the team profile it came from. Every later write of the profile by the CLI (`openguildkit profile`, the page's profile editor) moves the fingerprint and keeps the source. `openguildkit projects --surfaces --json` shows `profile_sha256`, the record with `current` (whether it still names that profile), its `source` and `first_check`; `openguildkit onboarding --json` gives the same under `deployed`, which the launch page shows, and the dashboard shows the record. `openguildkit init --answers` reads the same file without that record.
 
-## Recipe of the four entry points
+### Compare two deployments
+
+Run `openguildkit projects repo-a repo-b --team-profile team-profile.json` with the reference file from `openguildkit profile export`. Add `--json` for a report that omits settings values and host configuration details.
+
+The team fingerprint is the hash of the supplied answers. The imported fingerprint comes from each repository's onboarding receipt. The deployed project fingerprint records the project profile at onboarding, and the current fingerprint comes from `.openguildkit/project.json`. The two can differ after a local profile change. A missing receipt leaves the imported and deployed fingerprints unknown.
+
+The comparison lists differences for the portable fields present in the team file. Review each difference in the project's profile. Host control status comes from the same checks as `host check` on this workstation. Run the diagnostic command in the report for the cause of a missing control.
+
+Agents can record an environment problem with `openguildkit task report-environment TASK --phase implementation --kind access-refused --cause "The repository account cannot read the test service"`. Use `task show TASK --full` for the recorded causes. The team profile inventory lists the tasks, phases and incident types, including for tasks that remain open.
+
+## Verify the four entry points
 
 The automated tests (`tests/e2e/test_onboarding.py`, `web/tests/e2e/project.spec.ts`, [testing](testing.md)) replay the contract with separate CLI processes and the guided page. This recipe is the live check of each entry point, played by a person with the real host. Play it with the OpenGuildKit version under test and write each result in the table.
 

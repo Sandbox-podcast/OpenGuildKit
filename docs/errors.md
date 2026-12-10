@@ -650,6 +650,10 @@ The register holds the message of each code as the code writes it and the tests 
 - `run_resolve`: OGK-TASK-071, OGK-TASK-141, OGK-TASK-142
 - `run_revoke`: OGK-TASK-062
 
+### tasks_environment.py
+
+- `run_report_environment`: OGK-ENVIRONMENT-001
+
 ### tasks_list_cli.py
 
 - `_closing_points`: OGK-TASK-108

@@ -29,6 +29,7 @@ from .check_cli import check_status
 from .cli import command_parser
 from .command import Command
 from .decisions import exported_records
+from .deployment_inventory import deployment_lines, deployment_report
 from .errors import InternalError, OgkError
 from .guard import guard_mode
 from .lock import project_catalog, read_lock
@@ -37,9 +38,10 @@ from .project import STATE_DIR, load_profile
 from .project_setup import GUARD_MODES
 from .records import Profile, Task
 from .shell import shell_word
-from .storage import print_json, read_json
+from .storage import canonical_sha256, print_json, read_json
 from .tasks import list_tasks
 from .tasks_blockers import unresolved_blockers
+from .tasks_environment import fleet_incidents
 from .tool_registry import load_tools
 from .wording import plural
 
@@ -67,9 +69,18 @@ def add_parser(commands) -> None:
     projects.add_argument("--policy", type=Path, metavar="FILE",
                           help="JSON file with the minimum each project must show (guard, approvals, "
                                "separate_requester); read only. Gaps are named; it reads the surfaces too.")
+    projects.add_argument("--team-profile", type=Path, metavar="ANSWERS",
+                          help="Compare the imported team profile and local settings with a profile export; include the host controls. Text or JSON only.")
     projects.add_argument("--strict", action="store_true", help="With --policy: exit 1 when a folder falls short.")
     projects.add_argument("--format", choices=("text", "csv"), default="text",
                           help="csv prints one line per folder under a fixed header, for a spreadsheet.")
+
+
+def _team_profile(path: Path | None) -> dict | None:
+    if path is None:
+        return None
+    answers = read_json(path)
+    return {"file": path.name, "sha256": canonical_sha256(answers), "answers": answers}
 
 
 def run(command: Command) -> int:
@@ -77,28 +88,35 @@ def run(command: Command) -> int:
     policy = read_policy(args.policy) if args.policy is not None else None
     if args.strict and policy is None:
         raise OgkError("OGK-PROJECT-040", "--strict compares each project with a policy: add --policy FILE.")
-    if args.format == "csv" and (args.json or args.search is not None):
-        raise OgkError("OGK-PROJECT-041", "--format csv prints the projects only: use --json for the matches of --search, or for a program.")
-    surfaces = args.surfaces or policy is not None
+    if args.format == "csv" and (args.json or args.search is not None or args.team_profile is not None):
+        raise OgkError("OGK-PROJECT-041", "--format csv prints the projects only: use --json for --team-profile, the matches of --search, or for a program.")
+    team = _team_profile(args.team_profile)
+    surfaces = args.surfaces or policy is not None or team is not None
     folders, others = project_folders(args.folders)
-    rows = [_project(args, folder, policy, surfaces) for folder in folders]
+    rows = [_project(args, folder, policy, surfaces, team) for folder in folders]
     rows += [_other(row, policy, surfaces) for row in others]
-    result = {"projects": rows}
+    result: dict = {"projects": rows}
+    if team is not None:
+        result["team_profile"] = {key: team[key] for key in ("file", "sha256")}
     if args.search is not None:
         if not args.search.strip():
             raise OgkError("OGK-PROJECT-082", "--search needs some text to find.")
         result["matches"] = [match for folder in folders for match in _matches(folder, args.search)]
-    if args.format == "csv":
-        _print_csv(rows)
-    elif args.json:
-        print_json(result)
-    else:
-        _print(result, args.search, policy)
+    _render(args, result, policy)
     short = sum(1 for row in rows if row.get("drift"))
     if args.strict and short:
         print(f"OpenGuildKit: {short} folder{'s' if short > 1 else ''} fall{'' if short > 1 else 's'} short of the policy.",
               file=sys.stderr)
     return int(args.strict and bool(short))
+
+
+def _render(args, result: dict, policy: dict | None) -> None:
+    if args.format == "csv":
+        _print_csv(result["projects"])
+    elif args.json:
+        print_json(result)
+    else:
+        _print(result, args.search, policy)
 
 
 def read_policy(path: Path) -> dict:
@@ -146,7 +164,7 @@ def project_folders(arguments: list[Path]) -> tuple[list[Path], list[dict]]:
     return folders, others
 
 
-def _project(args, folder: Path, policy: dict | None, surfaces: bool) -> dict:
+def _project(args, folder: Path, policy: dict | None, surfaces: bool, team: dict | None = None) -> dict:
     """One project's line: guard mode, approvals, tasks by status, open points, critical alerts and check; with
     surfaces, what is found around them, and with a policy, how far it falls short."""
     row: dict = {"path": folder.as_posix(), "state": "project"}
@@ -179,6 +197,9 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool) -> dict:
         row["profile_sha256"], deployed = deployed_profile(state)
         if deployed is not None:
             row["onboarding_profile"] = deployed
+        if team is not None:
+            row["deployment"] = deployment_report(root, state, profile, catalog, team)
+            row["environment_incidents"] = fleet_incidents(read.values(), root)
     if policy is not None:
         row["drift"] = _gaps(policy, row, profile)
     return row
@@ -376,6 +397,14 @@ def _print(result: dict, search: str | None, policy: dict | None) -> None:
             print(_summary(row) + (f"; {_gap_text(row)}" if row.get("drift") else ""))
             if "tools" in row and row["state"] == "project":
                 print(_surfaces_line(row))
+            if "deployment" in row:
+                for line in deployment_lines(row["deployment"], row["path"], result["team_profile"]["file"]):
+                    print(line)
+                for incident in row["environment_incidents"][:SHOWN_MATCHES]:
+                    print(f"    Task {incident['task']} ({incident['current_status']}), "
+                          f"{incident['phase']}: {incident['kind']}. {incident['diagnostic']}")
+                if len(row["environment_incidents"]) > SHOWN_MATCHES:
+                    print("    Add --json for all environment reports.")
     if outside:
         more = f" and {len(outside) - SHOWN_FOLDERS} more" if len(outside) > SHOWN_FOLDERS else ""
         print(f"Not OpenGuildKit projects ({len(outside)}): {', '.join(outside[:SHOWN_FOLDERS])}{more}. "
