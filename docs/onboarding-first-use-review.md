@@ -1,0 +1,68 @@
+# Setup and first-use review
+
+For: maintainers validating setup and first use on a test repository.
+
+Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #655. The parameter inventory in #662 owns proposed defaults and required decisions. Treat the screen text below as a design to validate against that inventory.
+
+## Installation paths (#663)
+
+| Screen | Proposed French copy and action | Check during replay |
+| --- | --- | --- |
+| Start | « Installer rapidement » and « Choisir mes réglages ». When a draft exists, show « Reprendre mon installation » with its last saved step. | Start clean, interrupt after answering, then resume from a different entry point. Keep the saved answers and revision. |
+| Express | Group project identity and detected environment in one screen. Review the sector and personal-data answer, then choose the agent if it could not be detected. Show each detected value and allow correction. | Count required decisions separately from field edits. If a legal or project-specific answer is still needed, show why before advancing. |
+| Personalised | « Choisir les thèmes à régler ». Each optional theme has « Garder les réglages recommandés ». Show the effective value in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
+| Review | « Vérifier le plan ». For an existing repository, show what was found and what the plan will change. For an imported profile, show what comes from the team. | Review the plan before any project write. If a protection would be weakened, verify that the browser hands the command to the person's terminal. |
+
+The Express screen currently asks for name, sector, personal data and agent, and shows proposed regulations. Test which answers can be prefilled and confirmed in context before changing the questionnaire.
+
+## First useful action (#664)
+
+Use a disposable local repository with a small status command and a failing regression test for a missing status value. Send the first request with the installed agent, follow the ordinary review and decision flow, change the command within the accepted scope and run the test. The result is a passing test and observed status output. Record the task's relevant rule or check and where its result is shown. No external connector or account is required by this fixture.
+
+| Project state | Primary action | Evidence |
+| --- | --- | --- |
+| Ready | « Lancer ma première tâche » | Profile installed and project verification passed. Open the first request from the launch page or the Royaume. |
+| Check failed | « Voir le contrôle à corriger » | Show the recorded finding and its file. After the fix, allow the person to rerun verification from the same step. |
+| Human decision pending | « Voir la décision attendue » | Show the reported action and who must take it. For terminal approval, surface the existing command. |
+
+The Royaume currently ranks sharing before the first task once the agent is connected. Test whether a new user can reach the first request without marking the optional team share as done. Keep links to help and settings available from the launch and landing screens.
+
+## Finding a setting after setup (#665)
+
+| Surface today | What to check with an existing profile |
+| --- | --- |
+| Blueprint | Find an item deferred during setup, identify its effective value and source, then open the change preview. |
+| Intendance | Check the profile and project-level configuration. Confirm the constraint and responsible role when an option is locked. |
+| Arsenal | Find the current feature or tool status and its available action. Check the effect before and after the action. |
+| CLI `profile` | Compare the effective value and change preview with the interface. Check which operations expose the diff, a reset or a prior value. |
+
+Proposed setting row: label, effective value, origin, status and available action. Show active, recommended default, customised, disabled, unconfigured, out of scope or blocked as appropriate. For a locked row, use « Défini par ton organisation » and show the applicable rule. For a pending change, use « Voir les effets » before the existing confirmation. Verify reset and history actions individually before offering them.
+
+## Recommendations during use (#666)
+
+| Trigger | Benefit and destination | Suppress when |
+| --- | --- | --- |
+| A person opens a relevant tool that is unavailable | « Configurer cet outil » opens its existing Arsenal entry and explains what the tool would enable. | The tool is already available, irrelevant to the task, or restricted by the profile. |
+| A team repeatedly corrects the same project convention | « Ajouter une convention » opens the existing profile workflow and explains which future work it will guide. | The convention is already recorded or the project does not allow the change. |
+
+Use « Voir le réglage », « Plus tard » and « Ne plus me le proposer ». Replaying the same applicable context should surface a deferred recommendation again via a deliberate return to it. A dismissed recommendation stays hidden across sessions. Opening a setting leaves its normal preview and authorisation in place.
+
+## Baseline and replay (#667)
+
+Record the Git commit, OS, Python and browser or host version, fixture, and whether the client is a live session or an automated simulation. Start timing when the compatible environment opens setup. Record setup completion when the harness has passed verification, then record first value separately when the first request produces its observable result. Track required answers, technical decisions, interruptions, first-attempt outcomes, recovery and whether settings can be found unaided. Report against two minutes to verified Express and five minutes to first value. Keep only fixture data, elapsed times and aggregate outcomes.
+
+| Scenario | Replay on the same fixture |
+| --- | --- |
+| Fresh repository, no connector | Complete Express and run the first useful action. |
+| Existing repository, expert | Choose Personalised and compare detected rules and host configuration with the plan. |
+| Team profile | Import the exported fixture profile, verify its provenance and compare plans for identical inputs on each host. |
+| Interrupted installation | Stop after a saved answer and resume through another entry point. |
+| Recoverable error | Create a safe mismatch in a fixture host file, diagnose it and retry the reported stage. |
+| Terminal approval | Preview a weakened protection and verify that the real user must confirm it in their terminal. |
+
+Use the [setup guide](onboarding.md) for the manual protocol. The automated baseline is `tests.e2e.test_onboarding` for CLI and host fixtures and `web/tests/e2e/project.spec.ts` for browser flows. Script duration measures the harness used for the test. Record user elapsed time only from an observed session.
+
+
+## Observed baseline
+
+The two CLI end-to-end tests passed on Windows with Python 3.12.7 in 58.870 seconds total. Their scripted fixtures exercise Codex, Claude Code, OpenCode and Gemini CLI configuration, draft resumption between entry points, and team profile reuse. They use host fixtures and do not launch live agents. No user timing, first useful result, or live terminal approval was measured by these tests.
