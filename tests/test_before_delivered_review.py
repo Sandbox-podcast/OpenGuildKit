@@ -50,6 +50,22 @@ class BeforeDeliveredReviewTests(unittest.TestCase):
                 if name.startswith("task blockers") and "--json" not in name:
                     # The one addition (#433): a clearance says the state of its evidence, here that it has none.
                     stdout = re.sub(r"(?m)^(    evidence: .*)$", r"\1; " + NO_FINGERPRINT, stdout)
+                if name == "task handoff approved-task":
+                    # The Poteto workflow changes the instruction, while the saved task and its clearances read as before.
+                    stdout = stdout.replace(
+                        "Implement the approved scope. Apply the recorded rules and conventions, run the relevant "
+                        "project checks and report the results. Bring scope changes and unresolved decisions back to the user.",
+                        "Implement the approved scope in steps you can verify independently. Apply the recorded rules and "
+                        "conventions. For a recurring failure, look for a constraint in the design, types, lint or tests.\n\n"
+                        "Capture any baseline before editing. Exercise the changed behavior through its normal entry point "
+                        "and compare the outcome with the acceptance criteria. For a performance claim, compare before and "
+                        "after on the same workload and report the measurements and conditions. Run the project checks and "
+                        "cite the command, output or artifact for each result. Report failures and gaps.\n\n"
+                        "When working unattended, record consequential decisions and their evidence. Continue with authorized "
+                        "work until the criteria are met or a blocker prevents progress. Bring scope changes and decisions "
+                        "requiring approval back to the user.",
+                        1,
+                    )
                 self.assertEqual(self.run_old(name), (expected["code"], stdout, expected["stderr"]))
 
     def test_an_old_clearance_reads_without_error_and_says_it_has_no_fingerprint(self):
