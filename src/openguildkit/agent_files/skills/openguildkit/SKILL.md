@@ -21,7 +21,7 @@ To change the profile after setup (`openguildkit profile`), read `references/set
 
 ### 1. Open and scope
 
-When opening a task with explicit acceptance criteria, add each confirmed criterion with `task new --criterion TEXT`. Use `task obligations ID --json` to read the goal, stable criteria, applicable obligations, renewal and next step. On resumption, read the same view to see what remains. Ask the person to run `task revise` at their terminal when the recorded intent must change.
+Add confirmed criteria with `task new --criterion TEXT`. On opening or resuming, read `task obligations ID --json` for the goal, criteria, obligations and next step. The person runs `task revise` at their terminal.
 
 1. `openguildkit task new "BRIEF" --id SHORT-ID` (or `--file brief.md` for a long brief). Use the user's words for the brief.
 2. `openguildkit task questions ID`. Ask the five choice questions (`kind`, `surface`, `data`, `research`, and `concerns`: money, AI, decisions about people, credentials, none or unsure; several can apply) in the user's language. A new consultation needs `concerns`. Use the question tool when it can show all choices and use a numbered list otherwise. Pre-select what the brief already makes clear and ask the user to confirm it. Keep "unsure" available.
@@ -31,7 +31,7 @@ When opening a task with explicit acceptance criteria, add each confirmed criter
 
 ### 2. Consult each board separately
 
-Read the whole consultation. It is short: the task, the project scope once (packs named with their number of rules: `AGENTS.md` names each rule by ID and leaves its text out), the research policy, the open points and one line per selected board with why it was selected. `openguildkit task brief ID --pack PACK` prints one pack in full and `--scope` the whole scope with every rule text, when you need them.
+Read the consultation for the project scope, research policy, open points and reasons for each board. `AGENTS.md` lists rule IDs. Use `openguildkit task brief ID --pack PACK` for one pack's rules and `--scope` for all rules.
 
 For each board, run `openguildkit task pass ID BOARD --mode subagent` and give its output alone to a subagent when the boards need different reading and can run in parallel, or `--mode sequential` to review them yourself one after the other, cheaper for a small task or boards that read the same files: a subagent reads again what it needs. It prints everything that board's pass needs: the task, the board's brief and lenses, the rules of its packs that concern the task, a reading list, how to fill the entry and the JSON entry to return. To read a pass again without starting it, run `openguildkit task brief ID --board BOARD`; on a submitted pass, `task pass` only prints it, and `--again` redoes it. When a board needs the rules of a pack the pass only names, run `openguildkit task brief ID --pack PACK`. For a subagent, Claude Code has the `guild-board` agent of this repository's `integrations/claude-code/agents/`; Codex spawns one agent per board.
 
