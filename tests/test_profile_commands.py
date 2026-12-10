@@ -474,7 +474,8 @@ class ProfileExportTests(unittest.TestCase):
         self.assertIn("openguildkit profile decline gdpr-personal-data --by INITIALS --reason WHY", notes)
         self.assertIn("openguildkit profile set approval signed", notes)
         self.assertIn("openguildkit profile set waivers allowed", notes)
-        self.assertIn("openguildkit init --answers answers.json", notes)
+        # Issue #622: init --answers lost the source of the team profile; the onboarding records it.
+        self.assertIn("openguildkit onboarding --import answers.json --revision 0", notes)
 
         self.cli(self.second, "init", "--answers", self.second / "answers.json")
         second = self.profile(self.second)

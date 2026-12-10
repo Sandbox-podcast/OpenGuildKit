@@ -6,7 +6,7 @@ their own project settings. This module writes those settings for the hosts it k
 and tells the requester which rules remain instructions or human checks.
 
 Entry: signers_rule, approval_warning, host_controls, apply_host_settings, board_control, claude_denied
-Tests: tests/test_audit_log.py, tests/test_managed_settings.py
+Tests: tests/test_audit_log.py, tests/test_managed_settings.py, tests/test_onboarding.py
 """
 
 import json

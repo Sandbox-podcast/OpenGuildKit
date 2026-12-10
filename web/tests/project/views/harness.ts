@@ -12,6 +12,9 @@ import { invalidate } from '@/project/query';
 
 /** The result of a command that printed `json`. */
 export const ok = (json: unknown): CliResult => ({ code: 0, stdout: JSON.stringify(json), stderr: '', json });
+/** The answer of a command that fails with this standard error, as the CLI prints a refusal. */
+const FAILED = Symbol('failed');
+export const fails = (stderr: string) => ({ [FAILED]: true, code: 1, stdout: '', stderr, json: null });
 
 export interface FakeApi {
   /** Every command the page sent to /api/run, one string each (`task route closing-survey --reason …`), batches included. */
@@ -39,6 +42,7 @@ export async function fakeApi(commands: Record<string, unknown>, files: Record<s
       .sort((a, b) => b.length - a.length)[0];
     if (start === undefined) throw new Error(`the fake API has no answer for: ${line}`);
     const value = commands[start];
+    if (value && typeof value === 'object' && FAILED in value) return value as unknown as CliResult;
     return ok(typeof value === 'function' ? value(argv, uploads) : value);
   };
   const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });

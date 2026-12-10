@@ -313,6 +313,18 @@ class SkillSetupTests(unittest.TestCase):
         self.assertIn("Ask before recording a consequential answer", setup)
         self.assertIn("Ask the person to approve this plan before passing its `confirm`", setup)
 
+    def test_issue_622_the_skill_and_the_guide_leave_a_weakening_plan_to_the_person_at_their_terminal(self):
+        """Issue #622: nothing told the agent that a plan with the guard off or a declined law is not its to apply."""
+        repo = Path(__file__).resolve().parents[1]
+        for path in (repo / "integrations" / "skills" / "openguildkit" / "references" / "setup.md",
+                     repo / "src" / "openguildkit" / "agent_files" / "skills" / "openguildkit" / "references" / "setup.md",
+                     repo / "docs" / "onboarding.md"):
+            text = " ".join(path.read_text(encoding="utf-8").split())
+            with self.subTest(path=path.name):
+                for words in ("`needs_terminal`", "`terminal_command`", "never run", "onboarding --abandon",
+                              "`human_actions`", "references/reference-check.md", "--connect CHANGES"):
+                    self.assertIn(words, text)
+
 
 if __name__ == "__main__":
     unittest.main()

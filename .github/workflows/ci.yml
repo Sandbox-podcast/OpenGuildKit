@@ -301,8 +301,8 @@ jobs:
 
   # What changed decides which of the three jobs below have anything to check (#474). The step reads the list of files
   # from Git, with no third-party action; when it cannot, every job runs. The patterns are what each job reads:
-  # the checks of web/ also read the registry of the CLI and docs/glossary.md from outside it (tests/test_workflows.py
-  # lists what they read).
+  # the checks of web/ also read the registry of the CLI, docs/glossary.md and the reference drafts of
+  # tests/fixtures/onboarding/ from outside it (tests/test_workflows.py lists what they read).
   changes:
     name: Changed files
     runs-on: ubuntu-latest
@@ -331,7 +331,7 @@ jobs:
           show() { if [ "$all" = true ] || printf '%s\n' "$changed" | grep -Eq "$2"; then echo "$1=true"; else echo "$1=false"; fi; }
           {
             show coordinator '^(integrations/ci/|examples/export-expiry/|\.github/workflows/ci\.yml$)'
-            show web '^(web/|src/openguildkit/registry/|docs/glossary\.md$|\.nvmrc$|\.github/workflows/ci\.yml$)'
+            show web '^(web/|src/openguildkit/registry/|tests/fixtures/onboarding/|docs/glossary\.md$|\.nvmrc$|\.github/workflows/ci\.yml$)'
             show journeys '^(web/|src/|\.python-version$|\.nvmrc$|\.github/workflows/ci\.yml$)'
           } | tee -a "$GITHUB_OUTPUT"
 

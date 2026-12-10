@@ -1,6 +1,6 @@
 """The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`.
 
-Entry: run, setup_questions, require_setup_answers.
+Entry: run.
 Tests: tests/test_setup_questionnaire.py, tests/test_first_run.py, tests/test_proportionate_setup.py.
 """
 
@@ -9,7 +9,6 @@ from pathlib import Path
 
 from .check_cli import pending_catalog_changes, warn_unsigned
 from .command import Command
-from .detect import components_for_profile, detect_stack, detected_project_name
 from .doc_links import doc_link
 from .errors import OgkError
 from .hosts import HOOK_HOSTS
@@ -18,18 +17,18 @@ from .onboarding_draft import deployment_pending
 from .patterns import patterns_to_review
 from .profile_changes import print_touched
 from .project import RULES_NOTE, load_profile, profile_recommendations
-from .project_checks import propose_checks
 from .project_instructions import ALREADY_INITIALIZED, initialize, sync_instructions
 from .project_rules import require_resolved_conflicts, rule_plan
-from .project_setup import GUARD_MODES, init_questions, is_norm, setup_profile, unsure_answers
+from .project_setup import GUARD_MODES, is_norm, setup_profile, unsure_answers
 from .prompts import prompt_questions
 from .records import Catalog, Profile
 from .rule_plan_text import print_rule_plan
+from .setup_plan import require_setup_answers, setup_questions
 from .storage import print_json, project_lock, read_json
 from .tasks import tasks_touched
 from .terminal import interactive
 from .tool_registry import load_tools
-from .tools import detect_tools, match_tools
+from .tools import match_tools
 from .wording import plural
 
 
@@ -215,29 +214,6 @@ def _print_preselection(plan: dict, catalog: Catalog) -> None:
         print(f"Methods and alternatives to consider: {', '.join(counted)}", file=sys.stderr)
 
 
-def _detected_host(root: Path) -> str | None:
-    """The agent host whose files the repository already has, offered as the default answer."""
-    if (root / ".claude").is_dir() or (root / "CLAUDE.md").is_file():
-        return "claude-code"
-    if (root / ".codex").is_dir():
-        return "codex"
-    if (root / ".gemini").is_dir() or (root / "GEMINI.md").is_file():
-        return "gemini-cli"
-    if any((root / name).exists() for name in (".opencode", "opencode.json", "opencode.jsonc")):
-        return "opencode"
-    return None
-
-
-def setup_questions(root: Path, state: Path, catalog: Catalog) -> tuple[list[dict], dict]:
-    """The questionnaire with the defaults this repository shows: components, tools and host."""
-    registry = load_tools(state / "catalog" / "tools")
-    listings: dict[str, set[str]] = {}  # The folders detection walks, so that the proposed checks need no second walk.
-    found = detect_stack(root, listings)
-    questions = init_questions(catalog, detected_project_name(root), components_for_profile(found),
-                               detect_tools(root, registry), _detected_host(root), propose_checks(root, found, listings))
-    return questions, registry
-
-
 def _print_setup_notes(profile: Profile, left_aside: list[dict], registry: dict, proposed: list[dict]) -> None:
     """After init: what the guard lets the agent do, the components left aside and the next steps that apply."""
     mode = profile.get("guard", "off")
@@ -302,18 +278,6 @@ def _confirm_rule_plan(plan: dict) -> None:
     print("> ", end="", file=sys.stderr, flush=True)
     if input().strip().casefold() not in ("", "y", "yes", "o", "oui"):
         raise OgkError("OGK-INIT-002", "Setup cancelled. Nothing was written.")
-
-
-def require_setup_answers(answers: dict, questions: list[dict]) -> None:
-    """The questions an answers file cannot leave out: those without a default, such as personal data, which
-    decides whether the laws on personal data are proposed."""
-    missing = [question for question in questions if question.get("required") and question["id"] not in answers]
-    if missing:
-        lines = "\n".join(f"- {question['id']}: {question['prompt']} Answer "
-                          f"{', '.join(choice['id'] for choice in question.get('choices', []))} or unsure "
-                          f"({question['unsure']})." for question in missing)
-        raise OgkError("OGK-INIT-003", f"The setup answers leave out {plural(len(missing), 'question')} that {'needs' if len(missing) == 1 else 'need'} an answer. Nothing was "
-                         f"written.\n{lines}")
 
 
 def init(args, root: Path, state: Path, catalog: Catalog) -> int | None:

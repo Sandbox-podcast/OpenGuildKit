@@ -139,7 +139,7 @@ Run `openguildkit init --web`, or ask Codex, Claude Code or OpenCode to set up O
 
 ### A second repository like the first
 
-Run `openguildkit profile export > answers.json` in the first and `openguildkit init --answers answers.json` in the second: the same patterns, packs, boards, guard and conventions. People's names, the history of changes, the signers file, component paths and check commands stay behind, and a setting that names a person or lowers a protection is typed again by the person at a terminal there; the export prints each one ([reuse the profile](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
+Run `openguildkit profile export > answers.json` in the first and `openguildkit onboarding --import answers.json --revision 0` in the second, or import the file in the guided page, which records the team profile it came from: the same patterns, packs, boards, guard and conventions. People's names, the history of changes, the signers file, component paths and check commands stay behind, and a setting that names a person or lowers a protection is typed again by the person at a terminal there; the export prints each one ([reuse the profile](docs/workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 
 ### What `init` writes
 

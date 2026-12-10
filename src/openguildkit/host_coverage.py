@@ -91,6 +91,11 @@ def matrix() -> list[dict]:
         rows.append(_row(tool_id, "Any, including the cloud agent" if tool_id == "copilot" else "Any",
                          ("none", "no page shows the file an edit tool changes, so no hook is written"),
                          ("instruction", ""), zip(tool["titles"], tool["pages"], strict=True), tool["read"]))
+    rows.append(_row("opencode", "Terminal, with the skill in `.agents/skills`",
+                     ("instruction", ("OpenGuildKit writes no OpenCode plugin or permission: the AGENTS.md instruction "
+                                      "and `guard --ci`; whether an OpenCode plugin could refuse an edit is not established")),
+                     ("instruction", ("no setting forbids the approval command, which asks for a typed confirmation at "
+                                      "a terminal"))))
     rows.append(_row("other", "Any", ("instruction", "the AGENTS.md instruction and `guard --ci`"), ("instruction", "")))
     return rows
 
