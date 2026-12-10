@@ -30,7 +30,7 @@ from .cli import command_parser
 from .command import Command
 from .decisions import exported_records
 from .deployment_inventory import deployment_lines, deployment_report
-from .errors import InternalError, OgkError
+from .errors import OgkError
 from .guard import guard_mode
 from .lock import project_catalog, read_lock
 from .onboarding_record import deployed_profile
@@ -126,13 +126,11 @@ def read_policy(path: Path) -> dict:
         policy = read_json(path)
     except (OSError, ValueError) as error:
         raise OgkError("OGK-PROJECT-042", f"The policy file cannot be read: {error}") from None
-    if not isinstance(policy, dict):  # read_json already refuses anything but an object (OGK-PROJECT-042).
-        raise InternalError(f"The policy file {path.name} must hold a JSON object.")
     unknown = sorted(str(name) for name in policy if name not in POLICY_FIELDS)
     if unknown:
         raise OgkError("OGK-PROJECT-043", f"The policy file {path.name} names {', '.join(unknown)}: a policy holds "
                          f"{', '.join(POLICY_FIELDS)}.")
-    if "guard" in policy and policy["guard"] not in GUARD_RANK:
+    if "guard" in policy and policy["guard"] not in tuple(GUARD_MODES):
         raise OgkError("OGK-PROJECT-044", f"The guard of the policy must be {', '.join(list(GUARD_RANK)[:-1])} or {list(GUARD_RANK)[-1]}.")
     if "approvals" in policy and policy["approvals"] != "signed":
         raise OgkError("OGK-PROJECT-084", 'The approvals of the policy must be "signed".')
@@ -159,7 +157,8 @@ def project_folders(arguments: list[Path]) -> tuple[list[Path], list[dict]]:
             children = sorted(child for child in argument.iterdir() if child.is_dir() and not child.name.startswith("."))
             found = [child for child in children if is_project(child)]
             folders += found
-            outside = [child for child in children if child not in found] if found else [argument]
+            found_paths = set(found)
+            outside = [child for child in children if child not in found_paths] if found else [argument]
             others += [{"path": child.as_posix(), "state": "not-a-project"} for child in outside]
     return folders, others
 

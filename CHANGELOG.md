@@ -17,6 +17,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
 - Label pull requests on the `pull_request` event, which GitHub still runs on a public repository, and skip a pull request from a fork instead of failing it (#602)
 - onboarding: the web and Codex, Claude Code, OpenCode or another Agent Skills host share one draft and preview; a plan that weakens a protection is applied by the person at a terminal; an install resumes or is abandoned; the reference check takes a value from the installed skill; the profile record and time to first check show in projects --surfaces. (#622)
+- Reuse the CLI parser between calls, including the project checks in `projects --surfaces` (#539)
+- Onboarding shares a resumable project draft, preview, and deployment checks between the web and Codex, Claude Code, OpenCode, or another Agent Skills host. A team profile can be imported and its identifier travels with the deployed profile. (#622)
 - The web interface asks who requested a new task when the profile separates requester and approver, and sends it as `--requested-by`; it could not open a task in such a project (#612)
 - The web interface lets a person correct the brief of a draft or consulting task when consulting the boards, as `task consult --brief-file` allows, not only after a change request (#613)
 - A profile saved from Blueprint asks for initials and a reason, which its history of changes keeps instead of "web interface" (#614)

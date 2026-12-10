@@ -11,11 +11,12 @@ import os
 import re
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
 from openguildkit.cli import command_parser, main
-from openguildkit.cli_surface import COMMAND_ORDER, hoist_global_options
+from openguildkit.cli_surface import COMMAND_ORDER, DEFERRED_COMMANDS, hoist_global_options
 from openguildkit.wording import plural
 from tests.support import run_cli
 from tests.test_cli_coverage import _subcommands
@@ -102,6 +103,19 @@ class HelpPageTests(unittest.TestCase):
         self.assertIn("Project rules and specialist reviews", out.getvalue())
 
 
+class ParserReuseTests(unittest.TestCase):
+    def test_parser_variants_are_reused_without_sharing_command_arguments(self):
+        complete = set(DEFERRED_COMMANDS)
+        for modules in (set(), complete, *(complete - {name} for name in sorted(complete))):
+            with self.subTest(omitted=modules):
+                parser = command_parser(frozenset(modules))
+                for boards in (("product",), ("legal", "design"), ()):
+                    options = [word for board in boards for word in ("--add", board)]
+                    self.assertIs(command_parser(frozenset(modules)), parser)
+                    self.assertEqual(parser.parse_args(["task", "consult", "sample", *options]).add, list(boards))
+                    self.assertEqual(parser.parse_args(["task", "consult", "sample"]).add, [])
+
+
 class ProjectOptionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -116,8 +130,10 @@ class ProjectOptionTests(unittest.TestCase):
             with self.subTest(command=command):
                 before = cli("--project", str(self.root), *command)
                 self.assertEqual(before[0], 0, before)
-                self.assertEqual(cli(*command, "--project", str(self.root)), before)
-                self.assertEqual(cli(*command, f"--project={self.root}"), before)
+                spellings = (["--project", str(self.root)], [f"--project={self.root}"])
+                for position, option in product(range(len(command) + 1), spellings):
+                    with self.subTest(position=position, option=option):
+                        self.assertEqual(cli(*command[:position], *option, *command[position:]), before)
 
     def test_the_other_global_options_may_follow_the_command_too(self):
         code, _, err = cli("ci-check", "--target-repo", str(self.root), "--commit", "0" * 40,

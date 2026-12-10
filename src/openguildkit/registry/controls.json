@@ -532,7 +532,7 @@
         {
           "file": "src/openguildkit/projects_cli.py",
           "symbol": "_inventory",
-          "line": 216
+          "line": 215
         }
       ],
       "in_dossier": [],

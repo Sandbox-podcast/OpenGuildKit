@@ -1,8 +1,10 @@
 """Writing a project file while another process reads it."""
 
+import hashlib
 import os
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -113,13 +115,19 @@ class FileSignatureTests(unittest.TestCase):
         records of the page never matched and every opening batch read and hashed every task file."""
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "task.json"
-            path.write_text("{}", encoding="utf-8")
             real = os.fstat
 
-            def other_times(fd):  # What Windows answered: the same file, other change times.
-                info = real(fd)
-                return os.stat_result(tuple(info[:10]), {"st_atime_ns": info.st_atime_ns, "st_mtime_ns": info.st_mtime_ns,
-                                                         "st_ctime_ns": info.st_ctime_ns + 1_000_000_000})
+            for content, delta in product((b"", b"{}", "à".encode(), bytes(range(256))), (1, 10**9, -(10**9))):
+                with self.subTest(content_size=len(content), delta=delta):
+                    path.write_bytes(content)
+                    info = path.stat()
 
-            with patch("os.fstat", other_times):
-                self.assertEqual(storage.file_signature(path, content=True)[:4], storage.file_signature(path))
+                    def other_times(fd, delta=delta):  # What Windows answered: the same file, other change times.
+                        stat = real(fd)
+                        return os.stat_result(tuple(stat[:10]), {"st_atime_ns": stat.st_atime_ns,
+                                              "st_mtime_ns": stat.st_mtime_ns, "st_ctime_ns": stat.st_ctime_ns + delta})
+
+                    with patch("os.fstat", other_times):
+                        stamp = storage.file_signature(path)
+                        self.assertEqual(storage.file_signature(path, content=True), (*stamp, hashlib.sha256(content).hexdigest()))
+                        self.assertEqual(storage.file_signature(path, info), stamp)
