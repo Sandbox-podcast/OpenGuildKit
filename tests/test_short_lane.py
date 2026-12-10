@@ -1045,7 +1045,15 @@ class BeforeTheShortLaneTests(unittest.TestCase):
                 result = run_cli(self.root, *shlex.split(name), expect=None,
                                  stdin=stdin.replace('"$PROJECT', json.dumps(str(self.root))[:-1]) if stdin else stdin)
                 self.assertEqual(result.returncode, expected["code"])
-                self.assertEqual(result.stdout.replace(str(self.root), "$PROJECT"), expected["stdout"])
+                actual = result.stdout.replace(str(self.root), "$PROJECT")
+                if name == "task handoff approved-task":
+                    guidance, separator, after = actual.partition("## Boards' knowledge while you implement\n\n")
+                    self.assertTrue(separator)
+                    section, separator, advisory = after.partition("\n\n## Advisory review\n")
+                    self.assertTrue(separator)
+                    self.assertIn("openguildkit task domains approved-task --path PATH", section)
+                    actual = guidance + "## Advisory review\n" + advisory
+                self.assertEqual(actual, expected["stdout"])
                 self.assertEqual(result.stderr.replace(str(self.root), "$PROJECT"), expected["stderr"])
 
     def test_an_exported_record_of_the_old_code_is_written_again_byte_for_byte(self):
