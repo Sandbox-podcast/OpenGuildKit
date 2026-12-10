@@ -5,6 +5,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Open and revise tasks with stable acceptance criteria, seal the resolved policy at approval, and see the applicable obligations and decisions to renew in the CLI, task page and agent skill, including for older tasks (#637)
+- Task routing records an agent's reason for suggesting a board or suggesting that two boards review together. During implementation, `task domains` shows the board guidance for the files being changed (#637)
 - Document the baseline scenarios and acceptance checks for setup and first use (#667)
 - The catalog adds 26 machine checks and reports coverage against the original 661 rules as well as today's catalog (#637)
 - The setup asks less: an express path, or a personalised one where the person picks the themes to set; answers are multiple choice with a help bubble and a recommended answer, and after setup the Royaume lists the first steps, each checked from the project (#622)

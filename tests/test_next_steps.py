@@ -35,6 +35,7 @@ ARGUMENTS = {
     "export": [], "authorize": ["--action", "other", "--target", "example.test", "--deny", "--by", "A", "--reason", "r"],
     "retro": [], "diff-review": [], "consult": ["--answers", "answers.json"],
     "obligations": [],
+    "domains": ["--path", "src/auth.py"],
     "report-environment": ["--phase", "implementation", "--kind", "check-failed", "--cause", "c"],
 }
 # The commands that can run on a task in each status.

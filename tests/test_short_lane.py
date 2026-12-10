@@ -22,6 +22,7 @@ from openguildkit.project import validate_profile
 from openguildkit.project_rules import profile_fingerprint
 from openguildkit.storage import write_json
 from tests.support import registry_days_on_the_real_clock, run_cli, subprocess_environment
+from tests.test_before_delivered_review import legacy_stdout
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS_AND_TESTS = ["docs/**", "tests/**"]
@@ -1045,7 +1046,7 @@ class BeforeTheShortLaneTests(unittest.TestCase):
                 result = run_cli(self.root, *shlex.split(name), expect=None,
                                  stdin=stdin.replace('"$PROJECT', json.dumps(str(self.root))[:-1]) if stdin else stdin)
                 self.assertEqual(result.returncode, expected["code"])
-                self.assertEqual(result.stdout.replace(str(self.root), "$PROJECT"), expected["stdout"])
+                self.assertEqual(legacy_stdout(self, name, result.stdout.replace(str(self.root), "$PROJECT")), expected["stdout"])
                 self.assertEqual(result.stderr.replace(str(self.root), "$PROJECT"), expected["stderr"])
 
     def test_an_exported_record_of_the_old_code_is_written_again_byte_for_byte(self):
