@@ -607,6 +607,12 @@ The register holds the message of each code as the code writes it and the tests 
 - `require_blocker_status`: OGK-TASK-103
 - `resolve_blocker`: OGK-TASK-027, OGK-TASK-028, OGK-TASK-029, OGK-TASK-030, OGK-TASK-031, OGK-TASK-032, OGK-TASK-033, OGK-TASK-034, OGK-TASK-035, OGK-TASK-036, OGK-TASK-113, OGK-TASK-114, OGK-TASK-115, OGK-TASK-116, OGK-TASK-117, OGK-TASK-118
 
+### tasks_budget.py
+
+- `_deadline_value`: OGK-BUDGET-002
+- `_observed_values`: OGK-BUDGET-001, OGK-BUDGET-003
+- `run_stop`: OGK-BUDGET-004, OGK-BUDGET-005, OGK-BUDGET-006
+
 ### tasks_cli.py
 
 - `_new`: OGK-TASK-007, OGK-TASK-008

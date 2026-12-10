@@ -15,6 +15,11 @@ from .records import Task
 # The severities and actions of a finding of task diff-review (delivered_review.py).
 ENVIRONMENT_PHASES = ("framing", "consultation", "implementation", "verification")
 ENVIRONMENT_KINDS = ("unavailable-tool", "access-refused", "check-failed")
+# Who reports a task's time and budget (task observe), the budget states a host reports, and why work stops before
+# the task's end (task stop): four causes kept apart, so a wait for the person never reads as a spent budget (#627).
+BUDGET_SOURCES = ("host", "pilot", "person")
+BUDGET_STATUSES = ("within", "low", "exhausted")
+STOP_CAUSES = ("budget-exhausted", "human-wait", "early-stop", "tool-failure")
 
 SEVERITIES = ("blocking", "important", "minor")
 ACTIONS = ("fix", "defer", "decision")
@@ -93,6 +98,8 @@ _REVIEW = {
     "boards": [{"id": str, "recommendation": str, "evidence": [(str, {"source": str, "ref": str})],
                 "open_questions": [str], "challenge?": _CHALLENGE}],
 }
+# Each value of task observe keeps who reported it and when.
+_OBSERVED = {"source": frozenset(BUDGET_SOURCES), "at": str}
 # The intent of a task of schema_version 2 (task_intent.py), and each revision it replaced.
 _INTENT_FIELDS = {"revision": int, "rationale?": str, "criteria": [{"id": str, "text": str}], "scope": [str],
                   "invokes": [str]}
@@ -144,6 +151,10 @@ _RECORD = {
         "base": str, "revision": str, "at": str,
         "findings": [{"file": str, "line": int, "severity": frozenset(SEVERITIES),
                       "action": frozenset(ACTIONS), "finding": str}]}}},
+    "budget?": {"deadline?": {"value": str, **_OBSERVED}, "tokens_used?": {"value": int, **_OBSERVED},
+                "token_limit?": {"value": int, **_OBSERVED}, "status?": {"value": frozenset(BUDGET_STATUSES), **_OBSERVED}},
+    "stops?": [{"cause": frozenset(STOP_CAUSES), "verified": str, "remaining": str, "status": str, "at": str,
+                "revision?": {"commit": str, "dirty": frozenset({True, False})}}],
 }
 _RESOLUTION_FIELDS = {"cleared": ("evidence", "supports"), "waived": ("reason", "scope", "until")}
 

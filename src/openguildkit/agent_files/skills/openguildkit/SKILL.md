@@ -71,7 +71,7 @@ The user withdraws an approval at their terminal when the work is dropped or a c
 
 ### 5. Implement the handoff
 
-Read `references/closing-a-task.md` when the task is of kind `decision`, when you fill in the result template, when a check command fails or cannot run, or when the task closes with reservations.
+Read `references/closing-a-task.md` for decisions, result templates, failed or unavailable checks, and closing with reservations.
 
 When the user says they approved, run `openguildkit task handoff ID`. Implement only the approved scope, follow the rule packs and conventions in the handoff (read the text of a rule it lists with `task brief ID --pack PACK`), run the project checks it lists and report their results. If the handoff fails because the approval no longer holds, show the user its message and the command it names, and ask before consulting again. Bring any scope change back to the user before doing it.
 
@@ -83,10 +83,11 @@ When the user upgrades OpenGuildKit or asks for the latest rules, run `openguild
 
 ## References
 
-Each file below is in `references/`, next to this file. Read one only when its condition holds.
+Read these references only when their condition holds.
 
 - `references/setup.md`: read it when setting up, resuming, verifying or changing the harness.
 - `references/deliberation.md`: read it when `openguildkit task deliberate ID` lists objections.
+- `references/time-and-budget.md`: when a deadline or token budget is reported or work stops early.
 - `references/closing-a-task.md`: read it when you fill in the result template, when a check command fails or cannot run, or when the task is of kind `decision` or closes with reservations.
 - `references/market-dossiers.md`: read it when the user asks for a competitor analysis, a market dossier, or the review of the competitor sources that are due.
 - `references/dependency-alerts.md`: read it when the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts.

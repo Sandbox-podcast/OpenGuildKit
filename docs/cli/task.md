@@ -118,10 +118,11 @@ Record one board's review entry from its pass.
 
 ### task progress
 
-Show which board passes are done, failed, started or missing.
+Show the time and budget used, then which board passes are done, failed, started or missing.
 
 - `ID`: Task ID.
-- `--json`: Print the progress as JSON.
+- `--json`: Print the passes as JSON, or with --budget the time and budget.
+- `--budget`: Print only the time and budget: elapsed, deadline, tokens and stops; with --json, as JSON.
 
 ### task report-environment
 
@@ -131,6 +132,26 @@ Record an environment problem encountered while working on a task.
 - `--phase PHASE`: Phase when the agent saw the problem. One of: framing, consultation, implementation, verification.
 - `--kind KIND`: What failed in the environment. One of: unavailable-tool, access-refused, check-failed.
 - `--cause CAUSE`: One sentence about the cause, without secrets or a raw log.
+
+### task observe
+
+Record a deadline, tokens used, a token limit or a budget status that a host, pilot or person reports.
+
+- `ID`: Task ID.
+- `--source {host,pilot,person}`: Who reports the values: the agent's host, the pilot that runs it, or a person.
+- `--deadline TIME`: When the work must end, with its time zone, as in 2026-12-10T18:00:00Z.
+- `--tokens-used N`: Tokens used, as the host counts them.
+- `--token-limit N`: Tokens allowed, as the host counts them.
+- `--budget-status {within,low,exhausted}`: The state of the budget the host reports.
+
+### task stop
+
+Record why work stops before the task's end, what is verified and what remains.
+
+- `ID`: Task ID.
+- `--cause CAUSE`: budget-exhausted (a reported limit is reached), human-wait (the person must act), early-stop (any other stop before the end) or tool-failure (a tool the work needs fails).
+- `--verified VERIFIED`: What is done and how it was checked: the test, the command or the commit.
+- `--remaining REMAINING`: What is left to do.
 
 ### task review
 
