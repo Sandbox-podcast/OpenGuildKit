@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Agent instructions and board briefs ask for observable acceptance criteria and repeatable measurements, and approved handoffs ask for evidence from the changed behavior (#653)
 - Refresh council pass progress in the web interface and show the age of running passes and reported environment problems (#637)
 - Compare team profile fingerprints, local settings and host controls across repositories with `projects --team-profile`. Agents can also record environment incidents on open tasks and find them in the team inventory (#638)
 - Harness evaluation adds two replayable scenarios, independent delivery checks and controlled comparisons of instructions, tools and effort with a coverage grid (#630)
