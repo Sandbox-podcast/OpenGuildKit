@@ -23,6 +23,9 @@ STACKS = {
     "symfony": ["Symfony", "PHP"],
     "angular": ["Angular", "NestJS"],
     "rust-cargo": ["Rust 1.82", "Axum 0.8", "Tokio 1"],
+    "go": ["Go 1.23"],
+    "c": ["C", "CMake 3.20"],
+    "cpp": ["C++", "Meson >=1.1.0"],
     "svelte": ["Svelte 5"],
     "sveltekit": ["Svelte 5", "SvelteKit 2"],
     "react-native": ["React 19", "React Native 0.81"],
@@ -39,7 +42,8 @@ STACKS = {
 PACKS = {
     "django": "django", "rails": "rails", "node-express": "express", "vue": "vue", "angular": "angular",
     "laravel": "laravel", "symfony": "symfony", "ios-swift": "ios-app", "android-kotlin": "android-app",
-    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "svelte": "svelte", "sveltekit": "sveltekit",
+    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "go": "go", "c": "c-cpp-build",
+    "cpp": "c-cpp-build", "svelte": "svelte", "sveltekit": "sveltekit",
     "react-native": "react-native", "expo": "expo", "flutter": "flutter", "dbt": "dbt",
     "apache-airflow": "apache-airflow", "elixir-mix": "elixir-mix", "phoenix": "phoenix",
     "gitlab-ci-security": "gitlab-ci-security", "docker-images": "container-images", "aws-iam": "aws-iam",
@@ -81,6 +85,10 @@ REPOSITORIES = {
         "Cargo.toml": '[package]\nname = "orders"\nedition = "2021"\nrust-version = "1.82"\n\n'
                       '[dependencies]\naxum = "0.8"\ntokio = { version = "1", features = ["full"] }\n',
     },
+    "go": {"go.mod": "module example.test/orders\n\ngo 1.23\n\nrequire github.com/google/uuid v1.6.0\n"},
+    "c": {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(tool C)\n",
+          "src/CMakeLists.txt": "add_executable(tool main.c)\n"},
+    "cpp": {"meson.build": "project('engine', 'cpp', meson_version: '>=1.1.0', default_options: ['cpp_std=c++20'])\n"},
     "svelte": {"package.json": {"devDependencies": {"svelte": "^5.0.0"}}},
     "sveltekit": {"package.json": {"devDependencies": {"svelte": "^5.0.0", "@sveltejs/kit": "^2.20.0"}}},
     "react-native": {"package.json": {"dependencies": {"react": "19.1.0", "react-native": "0.81.4"}}},
@@ -188,7 +196,8 @@ class StackPatternTests(unittest.TestCase):
             rule["instruction"] for pack_id in GENERIC_PACKS for rule in self.catalog["packs"][pack_id]["rules"]
         }
         new_packs = {*PACKS.values(), *(pack for packs in EXTRA_PACKS.values() for pack in packs),
-                     "mobile-accessibility", "mobile-store-release", "kotlin-service", "rust-dependencies"}
+                     "mobile-accessibility", "mobile-store-release", "kotlin-service", "rust-dependencies",
+                     "go-dependencies"}
         new_packs |= {"svelte", "sveltekit", "react-native", "expo", "flutter", "dbt", "apache-airflow",
                       "elixir-mix", "phoenix"}
         for pack_id in sorted(new_packs):
@@ -209,6 +218,50 @@ class StackPatternTests(unittest.TestCase):
         self.assertNotIn("rust-cargo", self.matched({"stack": ["Rust edition 2021"]}))
         self.assertNotIn("rust-cargo", self.matched({"stack": ["Python", "FastAPI"]}))
         self.assertEqual(self.catalog["patterns"]["rust-cargo"]["packs"], ["rust-cargo", "rust-dependencies"])
+
+    def test_the_go_pattern_reaches_both_module_packs_and_leaves_go_postgresql_as_it_was(self):
+        """Issue #641: a Go module without PostgreSQL matched no pattern, so it got none of the Go rules."""
+        for stack in (["Go"], ["Golang 1.22"], ["go 1.23", "gRPC"]):
+            with self.subTest(stack=stack):
+                self.assertIn("go", self.matched({"stack": stack}))
+        for stack in (["Python", "FastAPI"], ["Google Cloud"], ["MongoDB"]):
+            with self.subTest(stack=stack):
+                self.assertNotIn("go", self.matched({"stack": stack}))
+        self.assertLessEqual({"go", "go-postgresql"}, self.matched({"stack": ["Go 1.23", "PostgreSQL 16"]}))
+        self.assertEqual(self.catalog["patterns"]["go"]["packs"], ["go", "go-dependencies"])
+        self.assertEqual(self.catalog["patterns"]["go-postgresql"]["packs"], ["api-design", "go-database", "postgresql"])
+        profile = validate_profile({"name": "Orders", "stack": ["Go 1.23", "PostgreSQL 16"]}, self.catalog)
+        packs = set(resolved_profile(profile, self.catalog)["packs"])
+        self.assertLessEqual({"go", "go-dependencies", "go-database", "postgresql", "api-design"}, packs)
+
+    def test_the_c_pattern_matches_c_alone_and_brings_no_cpp_guidance(self):
+        """Issue #644: a C project matched no pattern, and C-only code must not receive the C++ guidance."""
+        for stack in (["C"], ["C", "Meson >=1.1.0"], ["c 11", "CMake"]):
+            with self.subTest(stack=stack):
+                self.assertIn("c", self.matched({"stack": stack}))
+        for stack in (["C++"], ["C#", ".NET 9"], ["CMake 3.20"], ["Objective-C"]):
+            with self.subTest(stack=stack):
+                self.assertNotIn("c", self.matched({"stack": stack}))
+        pattern = self.catalog["patterns"]["c"]
+        self.assertEqual(pattern["packs"], ["c-cpp-build"])
+        self.assertNotIn("cpp-core-guidelines", pattern.get("references", []))
+        cited = [source["url"] for pack_id in pattern["packs"] for source in self.catalog["packs"][pack_id]["sources"]]
+        self.assertFalse([url for url in cited + [source["url"] for source in pattern["sources"]] if "isocpp" in url])
+
+    def test_the_cpp_pattern_matches_cpp_and_points_at_the_core_guidelines(self):
+        """Issue #645: a C++ project matched no pattern, and nothing pointed its reviewers at the C++ Core Guidelines."""
+        for stack in (["C++"], ["cpp"], ["C++ 20", "Meson"]):
+            with self.subTest(stack=stack):
+                self.assertIn("cpp", self.matched({"stack": stack}))
+        for stack in (["C"], ["C#", ".NET 9"], ["CMake 3.20"]):
+            with self.subTest(stack=stack):
+                self.assertNotIn("cpp", self.matched({"stack": stack}))
+        self.assertLessEqual({"c", "cpp"}, self.matched({"stack": ["C", "C++", "CMake"]}))
+        pattern = self.catalog["patterns"]["cpp"]
+        self.assertEqual(pattern["packs"], ["c-cpp-build"])
+        self.assertEqual(pattern["references"], ["cpp-core-guidelines"])
+        self.assertIn("https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
+                      [source["url"] for source in pattern["sources"]])
 
     def test_the_svelte_and_mobile_cross_platform_patterns_match_only_their_own_stack(self):
         # React web, Vue, a Dart package and a plain Node.js project get none of them.
@@ -286,6 +339,9 @@ class StackDetectionTests(unittest.TestCase):
             "laravel": {"PHP ^8.3", "Laravel ^13.0"},
             "symfony": {"PHP >=8.3", "Symfony 7.2.*"},
             "rust-cargo": {"Rust 1.82", "Rust edition 2021", "Axum 0.8", "Tokio 1"},
+            "go": {"Go 1.23"},
+            "c": {"C", "CMake 3.20"},
+            "cpp": {"C++", "Meson >=1.1.0"},
             "ios-swift": {"Swift 6.0", "iOS"},
             "android-kotlin": {"Android", "Kotlin"},
             "kotlin-ktor": {"Kotlin 2.1.0", "Ktor 3.1.0"},
@@ -306,6 +362,13 @@ class StackDetectionTests(unittest.TestCase):
         postgres = next(item for item in rails["evidence"] if item["name"] == "PostgreSQL")
         self.assertTrue(postgres["inferred"])
         self.assertEqual(postgres["evidence"], "Gemfile")
+
+    def test_a_c_build_with_cpp_sources_is_recommended_both_patterns(self):
+        files = {"CMakeLists.txt": "project(app LANGUAGES C)\nadd_subdirectory(bindings)\n",
+                 "bindings/CMakeLists.txt": "enable_language(CXX)\nadd_library(bridge bridge.cpp)\n"}
+        answers = {"name": "App", "roles": ["engineering"], "components": components_for_profile(self.detect(files))}
+        plan = profile_recommendations(answers, self.catalog)
+        self.assertLessEqual({"c", "cpp"}, {pattern["id"] for pattern in plan["matched"]})
 
     def test_the_xcode_project_belongs_to_the_folder_that_holds_it(self):
         detected = self.detect({"apps/ios/Shop.xcodeproj/project.pbxproj": "SDKROOT = iphoneos;\n"})

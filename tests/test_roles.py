@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 from openguildkit.clock import real_today
 from openguildkit.storage import write_json
-from tests.support import run_cli
+from tests.support import registry_days_on_the_real_clock, run_cli
 from tests.test_approval_lifecycle import ApprovalCase
 
 REPO = Path(__file__).resolve().parents[1]
@@ -269,6 +269,7 @@ class BeforeTheRolesTests(unittest.TestCase):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode("utf-8"))
+        registry_days_on_the_real_clock(self)
         clock = patch("openguildkit.clock.real_now", return_value=datetime.fromisoformat(BEFORE["now"]))
         clock.start()
         self.addCleanup(clock.stop)
