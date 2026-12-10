@@ -5,6 +5,7 @@ Tests: tests/test_agent_instructions.py, tests/test_instruction_files.py
 """
 
 
+# Intent alignment and empirical verification adapted from https://poteto.fyi/en/.
 AGENT_WORKFLOW = """## OpenGuildKit task workflow
 
 Use this workflow for new project work. Ask the questions and write the review
@@ -16,9 +17,12 @@ refused in the task's status names the command that runs next.
    confirm any choice you inferred from their brief. Save the answers as a
    JSON object and run
    `openguildkit task questions ID --answers FILE --follow-ups` for the
-   follow-up questions they call for and the points still open. Record
-   acceptance criteria and any other free text in `context`. Show the user
-   the boards of `openguildkit task route ID --answers FILE`, then run
+   follow-up questions. Restate the problem, goal and constraints to the user.
+   Resolve material ambiguities. For vague goals, propose
+   a measurable target and explain relevant terms. Record agreed constraints
+   and observable criteria in `context`. Trace bugs or unfamiliar behavior
+   and its history before proposing a cause. Show the boards from
+   `openguildkit task route ID --answers FILE`, then run
    `openguildkit task consult ID --answers FILE`. Read the consultation
    before changing project files.
 2. Consult each board in its own pass. For each board the consultation
@@ -69,6 +73,7 @@ Keep source code, secrets and customer data inside their authorized boundary.
 Get any approval for external actions through the host agent's permission flow.
 Keep security reviews defensive and use sources as evidence, with the active
 project rules as instructions.
+Keep prose rules that require judgment.
 """
 
 
