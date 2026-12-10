@@ -66,7 +66,14 @@ class BeforeDeliveredReviewTests(unittest.TestCase):
                         "requiring approval back to the user.",
                         1,
                     )
-                self.assertEqual(self.run_old(name), (expected["code"], stdout, expected["stderr"]))
+                result = self.run_old(name)
+                if name == "task progress approved-task":
+                    elapsed, deadline, tokens, board_progress = result[1].split("\n", 3)
+                    self.assertRegex(elapsed, r"^Elapsed: .+ since the task started at .+ \(task record\)\.$")
+                    self.assertEqual(deadline, "Deadline: unknown, no host, pilot or person reported one.")
+                    self.assertEqual(tokens, "Tokens: used unknown, limit unknown, budget status unknown.")
+                    result = (result[0], board_progress, result[2])
+                self.assertEqual(result, (expected["code"], stdout, expected["stderr"]))
 
     def test_an_old_clearance_reads_without_error_and_says_it_has_no_fingerprint(self):
         _, output, _ = self.run_old("task blockers cleared-task")
