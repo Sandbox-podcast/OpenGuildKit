@@ -2,10 +2,11 @@
 and the time from the first draft to the first passing check, which the fleet view reads (#622).
 
 Onboarding writes it; every later write of project.json by the CLI (profile commands, the page's profile editor)
-moves the fingerprint and keeps the rest, so the record names what runs, not what was first approved.
+moves the fingerprint and keeps the rest, so the record names what runs, not what was first approved; profile import
+names the team profile it now follows (#629).
 
-Entry: RECORD_FILE, read_record, write_record, follow_profile, record_first_check, deployed_profile.
-Tests: tests/test_onboarding_record.py, tests/test_onboarding.py.
+Entry: RECORD_FILE, read_record, write_record, follow_profile, record_source, record_first_check, deployed_profile.
+Tests: tests/test_onboarding_record.py, tests/test_onboarding.py, tests/test_team_inventory.py.
 """
 
 from pathlib import Path
@@ -36,6 +37,13 @@ def follow_profile(state: Path, profile: Profile) -> None:
     record = read_record(state)
     if record is not None:
         write_json(state / RECORD_FILE, {**record, "profile_sha256": canonical_sha256(profile)})
+
+
+def record_source(state: Path, profile: Profile, source: dict) -> None:
+    """After profile import: the record names the profile in force and the team profile it now follows. A project set
+    up without onboarding gets its first record here."""
+    record = read_record(state) or {"schema_version": 1}
+    write_json(state / RECORD_FILE, {**record, "profile_sha256": canonical_sha256(profile), "source": source})
 
 
 def record_first_check(state: Path, seconds: int, host: str) -> None:

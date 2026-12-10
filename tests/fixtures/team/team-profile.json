@@ -1,0 +1,37 @@
+{
+  "sector": "general",
+  "stack": [
+    "Python",
+    "FastAPI",
+    "PostgreSQL",
+    "TypeScript",
+    "React"
+  ],
+  "personal_data": "no",
+  "patterns": [
+    "postgresql-database",
+    "python-development",
+    "python-fastapi-postgresql",
+    "react-web",
+    "typescript-development"
+  ],
+  "packs": [
+    "agent-workflow",
+    "python",
+    "react",
+    "secure-sdlc",
+    "typescript"
+  ],
+  "replace_default_packs": true,
+  "boards": [],
+  "research": "local-only",
+  "conventions": [
+    "Use Conventional Commits for commit messages.",
+    "Write user-facing text in French and English.",
+    "Name each branch after its task."
+  ],
+  "guard": "enforce",
+  "inventory_owners": [
+    "CM"
+  ]
+}

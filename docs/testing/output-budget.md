@@ -17,7 +17,7 @@ openguildkit catalog --json prints 495296 bytes, over its budget of 10000 bytes.
   The acts of a person are typed at a simulated terminal.
   `mcp` and `tools mock` run as real processes and answer a handshake and a `tools/list` request.
   Each state is reached with the commands of the CLI, not by writing records.
-- **Exceptions.** `EXCEPTIONS` in the test lists what prints more than the budget today: the command as its example writes it, a ceiling and the reason its output is large.
+- **Exceptions.** `EXCEPTIONS` in `tests/output_budget_limits.py` lists what prints more than the budget today: the command as its example writes it, a ceiling and the reason its output is large.
   The ceiling is the size measured, plus 10 %, rounded up to the next 1 000 bytes, so growth fails long before the output doubles.
   Today they are the `--json` forms of `catalog`, `references`, `patterns`, `brains`, `host scan`, `tools list`, `features list`, `storybook extract`, `task checks` and `task show`, and `catalog`, `patterns`, `init --questions`, `tools list`, `brains --id`, `task show --full`, `task brief --scope` and `task challenge`.
   `NOT_RUN` lists the commands no example runs, each with its reason: `ui`, which serves until it is stopped, and `docs share verify`, which asks a password at a terminal and opens a session on a portal.

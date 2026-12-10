@@ -39,7 +39,8 @@ def _ui(command: Command) -> int:
     from . import webui  # Only this command serves pages; every other one starts without the web server.
 
     args = command.args
-    return webui.serve(command.root, args.port, args.static, not args.no_browser, stable_address=args.stable_address)
+    return webui.serve(command.root, args.port, args.static, not args.no_browser, stable_address=args.stable_address,
+                       team=tuple(args.team))
 
 
 def _ci_check(command: Command) -> int:

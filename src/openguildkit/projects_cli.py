@@ -10,7 +10,8 @@ Three options turn the list into an inventory of a fleet, each off by default (i
 every folder, what host scan finds there: the agent tools, the MCP servers and the permissive settings, so a
 folder without a profile where agents already work is named. --policy FILE compares each project with the
 minimum a JSON file describes, read and never written, and --strict ends in 1 when one falls short.
---format csv prints one line per folder under a header that does not change.
+--format csv prints one line per folder under a header that does not change. --team-profile ANSWERS compares each
+project with a team profile for the owners that file names (--as), and --simulate shows what its import would change.
 
 Entry: add_parser, run
 Tests: tests/test_command_output_budget.py, tests/test_performance.py, tests/test_projects.py
@@ -29,7 +30,14 @@ from .check_cli import check_status
 from .cli import command_parser
 from .command import Command
 from .decisions import exported_records
-from .deployment_inventory import deployment_lines, deployment_report
+from .deployment_inventory import (
+    deployment_lines,
+    deployment_report,
+    read_team_profile,
+    require_owner,
+    simulation,
+    simulation_lines,
+)
 from .errors import OgkError
 from .guard import guard_mode
 from .lock import project_catalog, read_lock
@@ -38,7 +46,8 @@ from .project import STATE_DIR, load_profile
 from .project_setup import GUARD_MODES
 from .records import Profile, Task
 from .shell import shell_word
-from .storage import canonical_sha256, print_json, read_json
+from .storage import print_json, read_json
+from .task_waits import task_waits
 from .tasks import list_tasks
 from .tasks_blockers import unresolved_blockers
 from .tasks_environment import fleet_incidents
@@ -70,17 +79,28 @@ def add_parser(commands) -> None:
                           help="JSON file with the minimum each project must show (guard, approvals, "
                                "separate_requester); read only. Gaps are named; it reads the surfaces too.")
     projects.add_argument("--team-profile", type=Path, metavar="ANSWERS",
-                          help="Compare the imported team profile and local settings with a profile export; include the host controls. Text or JSON only.")
+                          help="Compare the imported team profile and local settings with a profile export; include the host controls, "
+                               "the deployment proof and what holds the open tasks. Read by the inventory_owners the file names. Text or JSON only.")
+    projects.add_argument("--as", dest="reader", metavar="INITIALS",
+                          help="With --team-profile: who reads the inventory, as the team file names them in "
+                               "inventory_owners. Not recorded.")
+    projects.add_argument("--simulate", action="store_true",
+                          help="With --team-profile: show what profile import of that file would change and weaken in each "
+                               "project, without writing.")
     projects.add_argument("--strict", action="store_true", help="With --policy: exit 1 when a folder falls short.")
     projects.add_argument("--format", choices=("text", "csv"), default="text",
                           help="csv prints one line per folder under a fixed header, for a spreadsheet.")
 
 
-def _team_profile(path: Path | None) -> dict | None:
-    if path is None:
+def _team_profile(args) -> dict | None:
+    """The team file and the owner who reads its inventory, checked before any folder is read."""
+    if args.team_profile is None:
+        if args.reader is not None or args.simulate:
+            raise OgkError("OGK-PROJECT-090", "--as and --simulate go with --team-profile ANSWERS.")
         return None
-    answers = read_json(path)
-    return {"file": path.name, "sha256": canonical_sha256(answers), "answers": answers}
+    team = read_team_profile(args.team_profile)
+    team["read_by"] = require_owner(team, args.reader)
+    return team
 
 
 def run(command: Command) -> int:
@@ -90,14 +110,14 @@ def run(command: Command) -> int:
         raise OgkError("OGK-PROJECT-040", "--strict compares each project with a policy: add --policy FILE.")
     if args.format == "csv" and (args.json or args.search is not None or args.team_profile is not None):
         raise OgkError("OGK-PROJECT-041", "--format csv prints the projects only: use --json for --team-profile, the matches of --search, or for a program.")
-    team = _team_profile(args.team_profile)
+    team = _team_profile(args)
     surfaces = args.surfaces or policy is not None or team is not None
     folders, others = project_folders(args.folders)
     rows = [_project(args, folder, policy, surfaces, team) for folder in folders]
     rows += [_other(row, policy, surfaces) for row in others]
     result: dict = {"projects": rows}
     if team is not None:
-        result["team_profile"] = {key: team[key] for key in ("file", "sha256")}
+        result["team_profile"] = {key: team[key] for key in ("file", "sha256", "read_by")}
     if args.search is not None:
         if not args.search.strip():
             raise OgkError("OGK-PROJECT-082", "--search needs some text to find.")
@@ -202,6 +222,9 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool, team: dict
         if team is not None:
             row["deployment"] = deployment_report(root, state, profile, catalog, team)
             row["environment_incidents"] = fleet_incidents(read.values(), root)
+            row["waits"] = task_waits(read.values())
+            if args.simulate:
+                row["simulation"] = simulation(root, state, profile, catalog, team, folder.as_posix())
     if policy is not None:
         row["drift"] = _gaps(policy, row, profile)
     return row
@@ -400,7 +423,8 @@ def _print(result: dict, search: str | None, policy: dict | None) -> None:
             if "tools" in row and row["state"] == "project":
                 print(_surfaces_line(row))
             if "deployment" in row:
-                for line in deployment_lines(row["deployment"], row["path"], result["team_profile"]["file"]):
+                for line in [*deployment_lines(row["deployment"], row["path"], result["team_profile"]["file"]),
+                             _waits_line(row["waits"]), *simulation_lines(row.get("simulation"))]:
                     print(line)
                 for incident in row["environment_incidents"][:SHOWN_MATCHES]:
                     print(f"    Task {incident['task']} ({incident['current_status']}), "
@@ -428,6 +452,19 @@ def _print(result: dict, search: str | None, policy: dict | None) -> None:
         short = sum(1 for row in rows if row.get("drift"))
         print(f"Policy: {plural(short, 'folder')} fall{'s' if short == 1 else ''} short." if short
               else "Policy: no folder falls short.")
+
+
+def _waits_line(waits: dict) -> str:
+    """What holds the open tasks, one kind apart from the other: a person, the environment, a failed check, a budget.
+    A budget no host reported reads unknown, not none."""
+    def listed(items: list[dict], detail) -> str:
+        return ", ".join(f"{item['task']} ({detail(item)})" for item in items) or "none"
+
+    parts = [f"waiting for a person: {listed(waits['human'], lambda item: item['for'])}",
+             f"environment: {listed(waits['environment'], lambda item: item['kind'] + ' in ' + item['phase'])}",
+             f"failed checks: {listed(waits['checks'], lambda item: plural(len(item['failed']), 'check'))}",
+             "budget: " + ("unknown" if waits["budget"]["source"] is None else str(waits["budget"]["value"]))]
+    return "    Open tasks, " + "; ".join(parts) + "."
 
 
 def _cell(value) -> str:
