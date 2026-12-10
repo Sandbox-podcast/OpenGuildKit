@@ -1,7 +1,7 @@
 {
   "id": "django",
   "title": "Django applications",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For a Django project: migrations, deployment settings, form fields, raw SQL, CSRF exemptions and query counts.",
   "sources": [
     {
@@ -12,7 +12,7 @@
     {
       "title": "Django deployment checklist",
       "url": "https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Django ModelForm, selecting the fields to use",
@@ -32,7 +32,7 @@
     {
       "title": "Django django-admin and manage.py reference",
       "url": "https://docs.djangoproject.com/en/6.1/ref/django-admin/",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     }
   ],
   "depends_on": [
@@ -42,7 +42,28 @@
     {
       "id": "commit-migrations-with-models",
       "instruction": "Generate the migration for each model change with makemigrations and commit it in the same change as the model.",
-      "verification": "Run `python manage.py makemigrations --check` in CI and confirm it exits with status 0 on the branch."
+      "verification": "Run `python manage.py makemigrations --check` in CI and confirm it exits with status 0 on the branch. The machine check finds `makemigrations --check` in the CI configuration, a Makefile, tox, nox or pre-commit.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "Makefile",
+          "tox.ini",
+          "noxfile.py",
+          ".pre-commit-config.yaml"
+        ],
+        "contains": [
+          "makemigrations --check",
+          "makemigrations --dry-run --check"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "make-data-migrations-reversible",
@@ -52,7 +73,31 @@
     {
       "id": "pass-deployment-checks",
       "instruction": "Keep DEBUG off, read SECRET_KEY from the environment and set ALLOWED_HOSTS in the production settings.",
-      "verification": "Run `python manage.py check --deploy` with the production settings module and record how each remaining warning is handled."
+      "verification": "Run `python manage.py check --deploy` with the production settings module and record how each remaining warning is handled. The machine check finds `check --deploy` in the CI, build or release configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "Makefile",
+          "tox.ini",
+          "noxfile.py",
+          "Dockerfile",
+          "*/Dockerfile",
+          "Procfile",
+          "scripts/*.sh",
+          "bin/*.sh"
+        ],
+        "contains": [
+          "check --deploy"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "list-form-fields-explicitly",

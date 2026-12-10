@@ -1,13 +1,13 @@
 {
   "id": "ios-app",
   "title": "iOS apps",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For an iOS or iPadOS app: privacy manifest, purpose strings, keychain storage, App Transport Security and the SDK required for upload.",
   "sources": [
     {
       "title": "Apple, privacy manifest files",
       "url": "https://developer.apple.com/documentation/bundleresources/privacy-manifest-files",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Apple, requesting access to protected resources",
@@ -34,7 +34,16 @@
     {
       "id": "maintain-privacy-manifest",
       "instruction": "Keep `PrivacyInfo.xcprivacy` in the app target with the collected data types, tracking domains and required reasons APIs the change adds. Check that each third-party SDK ships its own manifest.",
-      "verification": "Generate the privacy report from an archive in Xcode and compare it with the change and the App Store privacy answers."
+      "verification": "Generate the privacy report from an archive in Xcode and compare it with the change and the App Store privacy answers. The machine check finds the app's `PrivacyInfo.xcprivacy` file.",
+      "check": {
+        "kind": "file-exists",
+        "paths": [
+          "PrivacyInfo.xcprivacy",
+          "*/PrivacyInfo.xcprivacy",
+          "ios/*/PrivacyInfo.xcprivacy",
+          "*/Resources/PrivacyInfo.xcprivacy"
+        ]
+      }
     },
     {
       "id": "write-purpose-strings",

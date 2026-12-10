@@ -1,7 +1,7 @@
 {
   "id": "flutter",
   "title": "Flutter apps",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For a Flutter app: a committed pubspec.lock, analysis with the Flutter lints, checked formatting, no secret in the app, the symbol files of obfuscated builds and a current Flutter SDK.",
   "sources": [
     {
@@ -17,7 +17,7 @@
     {
       "title": "Dart docs, dart format",
       "url": "https://dart.dev/tools/dart-format",
-      "checked": "2026-11-26"
+      "checked": "2026-12-10"
     },
     {
       "title": "Flutter docs, obfuscate Dart code",
@@ -63,7 +63,27 @@
     {
       "id": "check-formatting-in-ci",
       "instruction": "Check formatting in CI with `dart format -o none --set-exit-if-changed .`, which changes no file and exits with 1 when one is not formatted.",
-      "verification": "Run `dart format -o none --set-exit-if-changed .` and check that it exits with 0."
+      "verification": "Run `dart format -o none --set-exit-if-changed .` and check that it exits with 0. The machine check finds `--set-exit-if-changed` in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "codemagic.yaml",
+          "bitrise.yml",
+          "melos.yaml",
+          "Makefile"
+        ],
+        "contains": [
+          "--set-exit-if-changed"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "keep-secrets-out-of-the-app",

@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- The catalog adds 26 machine checks and reports coverage against the original 661 rules as well as today's catalog (#637)
 - The setup asks less: an express path, or a personalised one where the person picks the themes to set; answers are multiple choice with a help bubble and a recommended answer, and after setup the Royaume lists the first steps, each checked from the project (#622)
 - The READMEs start with installation from a release on Windows, macOS or Linux, and the express web setup groups the answers, connects and checks the agent after plan approval, and opens the first request with Git sharing available separately (#622)
 - The agent skill names `openguildkit integrations --host claude-code` for installing the `market-analyst` and `dependency-watch` agents: without `--host` the command stops on a usage error (#654)

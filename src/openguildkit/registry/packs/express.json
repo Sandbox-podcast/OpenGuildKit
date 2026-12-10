@@ -1,13 +1,13 @@
 {
   "id": "express",
   "title": "Express on Node.js",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For an HTTP service built with Express: supported versions, error handling, response headers, session cookies and login throttling.",
   "sources": [
     {
       "title": "Express security best practices",
       "url": "https://expressjs.com/en/advanced/best-practice-security.html",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Express error handling",
@@ -37,7 +37,35 @@
     {
       "id": "set-security-headers",
       "instruction": "Set security response headers with Helmet or equivalent middleware, and disable the `X-Powered-By` header.",
-      "verification": "Assert the headers of a representative response in an HTTP test, including the absence of `X-Powered-By`."
+      "verification": "Assert the headers of a representative response in an HTTP test, including the absence of `X-Powered-By`. The machine check finds Helmet in `package.json` or `x-powered-by` in the entry file of the service.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "package.json",
+          "*/package.json",
+          "apps/*/package.json",
+          "services/*/package.json",
+          "packages/*/package.json",
+          "app.js",
+          "app.ts",
+          "server.js",
+          "server.ts",
+          "index.js",
+          "index.ts",
+          "src/app.js",
+          "src/app.ts",
+          "src/server.js",
+          "src/server.ts",
+          "src/index.js",
+          "src/index.ts"
+        ],
+        "contains": [
+          "\"helmet\"",
+          "x-powered-by"
+        ],
+        "expect": "present",
+        "ignore_case": true
+      }
     },
     {
       "id": "harden-session-cookies",
