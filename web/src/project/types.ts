@@ -189,6 +189,8 @@ export interface PassProgress {
   status: 'done' | 'failed' | 'started' | 'missing';
   mode?: string;
   attempts?: number;
+  started_at?: string;
+  environment_problems?: string[];
   error?: string;
   in?: string;
 }
