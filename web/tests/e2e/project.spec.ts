@@ -1019,7 +1019,9 @@ test('express Codex setup restores answers and opens the first request without a
   await startExpress(page, 'Portail Codex');
   await pick(page, 'personal_data', 'no');
   await pick(page, 'host', 'codex');
-  await expect.poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host).toBe('codex');
+  await expect
+    .poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host)
+    .toBe('codex');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre' }).click();
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Portail Codex');
@@ -1051,7 +1053,9 @@ async function openFirstRequest(page: Page, host: string) {
   await expect(page.getByText(`Ouvre une nouvelle session de ${host}`, { exact: false })).toBeVisible();
   await page.getByLabel('Que veux-tu changer en premier ?').fill('Afficher le statut de la demande');
   await expect(page.getByRole('button', { name: 'Copier le message' })).toBeEnabled();
-  await expect(page.locator('.onb-message')).toContainText('attends ma décision avant de modifier le code : Afficher le statut de la demande');
+  await expect(page.locator('.onb-message')).toContainText(
+    'attends ma décision avant de modifier le code : Afficher le statut de la demande',
+  );
   await expect(page.getByText('Partager avec l’équipe (facultatif)')).toBeVisible();
 }
 

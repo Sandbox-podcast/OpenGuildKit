@@ -18,7 +18,7 @@ https://github.com/user-attachments/assets/d4e4e58d-fa36-41c1-8c8e-2a18d33faa72
 
 ### 1. Installer OpenGuildKit
 
-Prérequis de l’installateur : Python 3.11 ou plus récent, et `pipx` ou `uv`. Choisis une version sur [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), par exemple `0.18.0`. L’installateur vérifie l’empreinte du paquet avant de l’installer. Le paquet contient l’interface web.
+Prérequis de l'installateur : Python 3.11 ou plus récent, et `pipx` ou `uv`. Choisis une version sur [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), par exemple `0.18.0`. L'installateur vérifie l'empreinte du paquet avant de l'installer. Le paquet contient l'interface web.
 
 **Windows (PowerShell)**
 
@@ -34,7 +34,7 @@ version=0.18.0
 curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v$version/install.sh" | sh -s -- --version "$version"
 ```
 
-[Installation manuelle et vérification des fichiers](docs/install.md).
+Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, suis le [guide d'installation et de vérification des fichiers](docs/install.md).
 
 ### 2. Configurer ton dépôt
 
@@ -44,13 +44,13 @@ Dans le dépôt où tu travailles avec Codex ou Claude Code, lance :
 openguildkit init --web
 ```
 
-Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s’appliquent, puis sélectionne ton agent. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l’assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
+Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s'appliquent, puis sélectionne ton agent. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l'assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
 
 ### 3. Envoyer ta première demande
 
-Dans l’écran final, écris ce que tu veux changer et copie le message. Ouvre une nouvelle session de **Codex** ou de **Claude Code** dans ce même dépôt et colle-le. Si Codex te le demande, confirme la confiance du dépôt et examine les hooks OpenGuildKit.
+Dans l'écran final, écris ce que tu veux changer et copie le message. Ouvre une nouvelle session de **Codex** ou de **Claude Code** dans ce même dépôt et colle-le. Si Codex te le demande, confirme la confiance du dépôt et examine les hooks OpenGuildKit.
 
-L’agent cadre la tâche et te présente les avis avant de modifier le code. Tu prends la décision dans ton terminal. [Le parcours d’une tâche](#le-parcours-dune-tâche)
+L'agent cadre la tâche et te présente les avis avant de modifier le code. Tu prends la décision dans ton terminal. [Le parcours d'une tâche](#le-parcours-dune-tâche)
 
 Pour explorer le produit sans configurer ton dépôt, suis la [visite de la démo](docs/try-the-demo.md). Pour travailler sur les sources, consulte le [guide de contribution](docs/first-contribution.md).
 
@@ -156,9 +156,9 @@ Dans un script ou depuis ton agent, `openguildkit init --questions` imprime le q
 
 ### Dans ton navigateur
 
-Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Le navigateur et l’agent reprennent le même brouillon. Le parcours complet présente une question à la fois. En mode express, réponds aux questions essentielles sur un écran, confirme le plan, puis prépare ta première demande. OpenGuildKit branche l’agent et vérifie le projet automatiquement après confirmation. Le partage Git est proposé sur le dernier écran.
+Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Le navigateur et l'agent reprennent le même brouillon. Le parcours complet présente une question à la fois. En mode express, réponds aux questions essentielles sur un écran, confirme le plan, puis prépare ta première demande. OpenGuildKit branche l'agent et vérifie le projet automatiquement après confirmation. Le partage Git est proposé sur le dernier écran.
 
-Pour lire l’étape enregistrée, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre le même assistant sur un projet sans profil. [Configurer ou reprendre le projet](docs/onboarding.md)
+Pour lire l'étape enregistrée, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre le même assistant sur un projet sans profil. [Configurer ou reprendre le projet](docs/onboarding.md)
 
 ### Un second dépôt comme le premier
 

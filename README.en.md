@@ -30,7 +30,7 @@ version=0.18.0
 curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v$version/install.sh" | sh -s -- --version "$version"
 ```
 
-[Manual installation and artifact verification](docs/install.md).
+To install the wheel manually with `pipx install` or `uv tool install`, follow the [installation and artifact verification guide](docs/install.md).
 
 ### 2. Set up your repository
 
