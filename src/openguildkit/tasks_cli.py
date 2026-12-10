@@ -69,6 +69,7 @@ from .tasks_decide_cli import (
     run_resolve,
     run_revoke,
 )
+from .tasks_environment import report_options, run_report_environment
 from .tasks_list_cli import run_list, run_retro, run_show, show_exported
 from .tasks_record import STATUSES
 from .tasks_status import state_refusal
@@ -83,6 +84,7 @@ ACTION_HELP = {
     "pass": "Start one board's independent pass and print what it needs.",
     "submit": "Record one board's review entry from its pass.",
     "progress": "Show which board passes are done, failed, started or missing.",
+    "report-environment": "Record an environment problem encountered while working on a task.",
     "review": "Record the completed board reviews.",
     "challenge": "Print the decision brief and each board's challenge.",
     "deliberate": "Print the objections between boards and the response template.",
@@ -363,9 +365,9 @@ ACTION_OPTIONS = {
     "complete": (_complete_options,),
     "verify": (_verify_options, _json_option("Print the recorded result as JSON; the text goes to standard error.")),
     "alerts": (_alerts_options,),
-    "runs": (_json_option("Print the comparison as JSON."),),
-    "respond": (_file_option("Completed deliberation JSON."),),
+    "runs": (_json_option("Print the comparison as JSON."),), "respond": (_file_option("Completed deliberation JSON."),),
     "progress": (_json_option("Print the progress as JSON."),),
+    "report-environment": (report_options,),
     "authorize": (_authorize_options,),
     "decide": (_decide_options, _json_option("Print the decision recorded as JSON.")),
     "revoke": (_person_options,), "decision-payload": (_payload_options,),
@@ -406,9 +408,6 @@ def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> N
           f"then consult the boards with openguildkit task consult {task_id} --answers FILE.", file=sys.stderr)
 
 
-# What runs each action on an existing task. new, list and retro come before the task is read.
-# One function per action, named after it (#530): several actions share the body of run_resolve, run_outcome or
-# run_pass, which reads args.action.
 def run_clear(command: TaskCommand) -> None:
     run_resolve(command)
 
@@ -448,6 +447,7 @@ HANDLERS = {
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
     "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
+    "report-environment": run_report_environment,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")

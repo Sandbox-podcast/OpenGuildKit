@@ -113,6 +113,57 @@ class CommandTests(CapturedCli, unittest.TestCase):
         self.assertIn("Problems with the environment the boards reported (2)", brief)
         self.assertIn(f"Environment, {board}: {REFUSED}", brief)
 
+    def test_progress_shows_environment_problems_before_and_after_the_review(self):
+        """Issue #637: council progress keeps environment problems visible while the other passes are open."""
+        board = self.boards[0]
+        self.run_cli("task", "pass", TASK, board)
+        submitted = {**copy.deepcopy(example_entries()[board]), "environment_problems": [MISSING]}
+        write_json(self.root / "entry.json", submitted)
+        self.run_cli("task", "submit", TASK, "--file", self.root / "entry.json")
+        progress = json.loads(self.run_cli("task", "progress", TASK, "--json")[0])
+        self.assertEqual(next(item for item in progress if item["board"] == board)["environment_problems"], [MISSING])
+        self.assertIn(f"Environment: {MISSING}", self.run_cli("task", "progress", TASK)[0])
+        self.assertNotIn("environment_problems", next(item for item in progress if item["status"] == "missing"))
+
+        template = json.loads(self.run_cli("task", "template", TASK)[0])
+        review = {"consultation_id": template["consultation_id"], **json.loads((EXAMPLE / "review.json").read_text())}
+        review["boards"] = [item for item in review["boards"] if item["id"] in self.boards]
+        next(item for item in review["boards"] if item["id"] == board)["environment_problems"] = [REFUSED]
+        write_json(self.root / "review.json", review)
+        self.run_cli("task", "review", TASK, "--file", self.root / "review.json")
+        progress = json.loads(self.run_cli("task", "progress", TASK, "--json")[0])
+        completed = next(item for item in progress if item["board"] == board)
+        self.assertEqual(completed["in"], "review")
+        self.assertEqual(completed["environment_problems"], [REFUSED])
+
+    def test_task_environment_reports_are_visible_before_closing_and_omit_causes_from_inventory(self):
+        """Issue #629: an agent can name an environment problem even before a task reaches implementation."""
+        token = "gh" + "p_" + ("Zy" * 18)
+        report = ("task", "report-environment", TASK, "--phase", "implementation", "--kind", "access-refused",
+                  "--cause", f"The test service refused the request using {token}")
+        self.run_cli(*report)
+        self.run_cli(*report)
+        task = json.loads(self.run_cli("task", "show", TASK, "--json")[0])
+        self.assertEqual(task["status"], "consulting")
+        self.assertEqual(len(task["environment_problems"]), 1)
+        incident = task["environment_problems"][0]
+        self.assertEqual((incident["phase"], incident["kind"], incident["status"]),
+                         ("implementation", "access-refused", "consulting"))
+        self.assertIn("The test service refused the request", incident["cause"])
+        self.assertNotIn(token, incident["cause"])
+        write_json(self.root / "team.json", {"guard": "observe"})
+        output = self.run_cli("projects", self.root, "--team-profile", self.root / "team.json", "--json")[0]
+        incidents = json.loads(output)["projects"][0]["environment_incidents"]
+        self.assertEqual(len(incidents), 1)
+        self.assertEqual(incidents[0]["current_status"], "consulting")
+        self.assertEqual(incidents[0]["kind"], "access-refused")
+        self.assertIn(f"task show {TASK} --full", incidents[0]["diagnostic"])
+        self.assertNotIn("cause", incidents[0])
+        self.assertNotIn(token, output)
+        _, error = self.run_cli("task", "report-environment", TASK, "--phase", "framing",
+                                "--kind", "unavailable-tool", "--cause", " ", code=1)
+        self.assertIn("OGK-ENVIRONMENT-001", error)
+
     def test_issue_595_the_pass_says_when_to_report_a_problem_with_the_environment(self):
         brief = self.run_cli("task", "pass", TASK, self.boards[0])[0]
         self.assertIn('add "environment_problems": one sentence for each', brief)

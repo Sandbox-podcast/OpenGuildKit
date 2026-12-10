@@ -313,6 +313,10 @@ def _summary(task: Task, profile: Profile, state: Path) -> str:
         passed = sum(item["status"] == "passed" for item in result.get("checks", []))
         lines.append(f"  result: {met} of {len(result.get('criteria', []))} criteria met, "
                      f"{passed} of {len(result.get('checks', []))} checks passed")
+    reports = task.get("environment_problems", [])
+    if reports:
+        latest = reports[-1]
+        lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
     waiting = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     blocked = blocked_line(task["id"], waiting)
     lines += [*([f"  blocked: {blocked}"] if blocked else []), f"  next: {next_step(task, profile)}",
