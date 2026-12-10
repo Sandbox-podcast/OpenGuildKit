@@ -116,6 +116,7 @@ An iOS app is recognised by iOS, SwiftUI or UIKit, not by Swift alone, and an An
 A Rust project is recognised by Rust alone, which a `Cargo.toml` supplies: `rust-cargo` adds the `rust-cargo` and `rust-dependencies` packs, of which two rules concern a service that answers requests.
 A Go project is recognised by Go or Golang, which a `go.mod` supplies: `go` adds the `go` and `go-dependencies` packs, of which one rule concerns a service that answers requests, and a Go service on PostgreSQL also keeps `go-postgresql`.
 A C project is recognised by C, which a `CMakeLists.txt` or a `meson.build` supplies only when it names the language (see [Components and versions](#components-and-versions)): `c` adds the `c-cpp-build` pack and none of the C++ guidance; a project built from a Makefile alone selects it by hand.
+A C++ project is recognised by C++ or cpp in the same way: `cpp` adds the same `c-cpp-build` pack and presents the C++ Core Guidelines (`cpp-core-guidelines`), which no pack turns into rules yet, and a build that names both languages gets both patterns.
 SvelteKit selects `sveltekit` and `svelte`, Svelte alone `svelte`.
 A React Native app (React Native or Expo in the stack) selects `react-native`, and Expo adds `expo`; it keeps `react-web`, whose Rules of React hold for every React renderer, while a React web application, which declares no `react-native`, gets no mobile pattern.
 A dbt project selects `dbt` and an Airflow project `apache-airflow`, with nothing for Python alone.

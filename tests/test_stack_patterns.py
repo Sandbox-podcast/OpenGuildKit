@@ -25,6 +25,7 @@ STACKS = {
     "rust-cargo": ["Rust 1.82", "Axum 0.8", "Tokio 1"],
     "go": ["Go 1.23"],
     "c": ["C", "CMake 3.20"],
+    "cpp": ["C++", "Meson >=1.1.0"],
     "svelte": ["Svelte 5"],
     "sveltekit": ["Svelte 5", "SvelteKit 2"],
     "react-native": ["React 19", "React Native 0.81"],
@@ -42,7 +43,7 @@ PACKS = {
     "django": "django", "rails": "rails", "node-express": "express", "vue": "vue", "angular": "angular",
     "laravel": "laravel", "symfony": "symfony", "ios-swift": "ios-app", "android-kotlin": "android-app",
     "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "go": "go", "c": "c-cpp-build",
-    "svelte": "svelte", "sveltekit": "sveltekit",
+    "cpp": "c-cpp-build", "svelte": "svelte", "sveltekit": "sveltekit",
     "react-native": "react-native", "expo": "expo", "flutter": "flutter", "dbt": "dbt",
     "apache-airflow": "apache-airflow", "elixir-mix": "elixir-mix", "phoenix": "phoenix",
     "gitlab-ci-security": "gitlab-ci-security", "docker-images": "container-images", "aws-iam": "aws-iam",
@@ -87,6 +88,7 @@ REPOSITORIES = {
     "go": {"go.mod": "module example.test/orders\n\ngo 1.23\n\nrequire github.com/google/uuid v1.6.0\n"},
     "c": {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(tool C)\n",
           "src/CMakeLists.txt": "add_executable(tool main.c)\n"},
+    "cpp": {"meson.build": "project('engine', 'cpp', meson_version: '>=1.1.0', default_options: ['cpp_std=c++20'])\n"},
     "svelte": {"package.json": {"devDependencies": {"svelte": "^5.0.0"}}},
     "sveltekit": {"package.json": {"devDependencies": {"svelte": "^5.0.0", "@sveltejs/kit": "^2.20.0"}}},
     "react-native": {"package.json": {"dependencies": {"react": "19.1.0", "react-native": "0.81.4"}}},
@@ -246,6 +248,21 @@ class StackPatternTests(unittest.TestCase):
         cited = [source["url"] for pack_id in pattern["packs"] for source in self.catalog["packs"][pack_id]["sources"]]
         self.assertFalse([url for url in cited + [source["url"] for source in pattern["sources"]] if "isocpp" in url])
 
+    def test_the_cpp_pattern_matches_cpp_and_points_at_the_core_guidelines(self):
+        """Issue #645: a C++ project matched no pattern, and nothing pointed its reviewers at the C++ Core Guidelines."""
+        for stack in (["C++"], ["cpp"], ["C++ 20", "Meson"]):
+            with self.subTest(stack=stack):
+                self.assertIn("cpp", self.matched({"stack": stack}))
+        for stack in (["C"], ["C#", ".NET 9"], ["CMake 3.20"]):
+            with self.subTest(stack=stack):
+                self.assertNotIn("cpp", self.matched({"stack": stack}))
+        self.assertLessEqual({"c", "cpp"}, self.matched({"stack": ["C", "C++", "CMake"]}))
+        pattern = self.catalog["patterns"]["cpp"]
+        self.assertEqual(pattern["packs"], ["c-cpp-build"])
+        self.assertEqual(pattern["references"], ["cpp-core-guidelines"])
+        self.assertIn("https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
+                      [source["url"] for source in pattern["sources"]])
+
     def test_the_svelte_and_mobile_cross_platform_patterns_match_only_their_own_stack(self):
         # React web, Vue, a Dart package and a plain Node.js project get none of them.
         for stack in (["React 19", "Next.js 15"], ["Vue 3"], ["Dart 3.5"], ["Node.js 22", "TypeScript"]):
@@ -324,6 +341,7 @@ class StackDetectionTests(unittest.TestCase):
             "rust-cargo": {"Rust 1.82", "Rust edition 2021", "Axum 0.8", "Tokio 1"},
             "go": {"Go 1.23"},
             "c": {"C", "CMake 3.20"},
+            "cpp": {"C++", "Meson >=1.1.0"},
             "ios-swift": {"Swift 6.0", "iOS"},
             "android-kotlin": {"Android", "Kotlin"},
             "kotlin-ktor": {"Kotlin 2.1.0", "Ktor 3.1.0"},
@@ -344,6 +362,13 @@ class StackDetectionTests(unittest.TestCase):
         postgres = next(item for item in rails["evidence"] if item["name"] == "PostgreSQL")
         self.assertTrue(postgres["inferred"])
         self.assertEqual(postgres["evidence"], "Gemfile")
+
+    def test_a_c_build_with_cpp_sources_is_recommended_both_patterns(self):
+        files = {"CMakeLists.txt": "project(app LANGUAGES C)\nadd_subdirectory(bindings)\n",
+                 "bindings/CMakeLists.txt": "enable_language(CXX)\nadd_library(bridge bridge.cpp)\n"}
+        answers = {"name": "App", "roles": ["engineering"], "components": components_for_profile(self.detect(files))}
+        plan = profile_recommendations(answers, self.catalog)
+        self.assertLessEqual({"c", "cpp"}, {pattern["id"] for pattern in plan["matched"]})
 
     def test_the_xcode_project_belongs_to_the_folder_that_holds_it(self):
         detected = self.detect({"apps/ios/Shop.xcodeproj/project.pbxproj": "SDKROOT = iphoneos;\n"})

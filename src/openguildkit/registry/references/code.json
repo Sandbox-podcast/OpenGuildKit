@@ -521,10 +521,11 @@
       ],
       "summary": "Rassemble des recommandations de conception C++ sur les interfaces, les ressources et la sûreté du code.",
       "applies_when": "Pour le développement C++ ; sélectionner les recommandations adaptées et les contrôles disponibles, sans les confondre avec la norme ISO du langage.",
+      "pattern": "cpp",
       "sources": [
         {
           "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
-          "checked": "2026-11-21",
+          "checked": "2026-12-10",
           "title": "C++ Core Guidelines"
         }
       ]
