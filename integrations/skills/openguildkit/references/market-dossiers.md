@@ -2,7 +2,7 @@
 
 Read this file when the user asks for a competitor analysis, a market dossier, or the review of the competitor sources that are due.
 
-For a competitor analysis, a market dossier, or the review of the competitor sources that are due: in Claude Code, hand the work to the `market-analyst` agent that `openguildkit integrations` installs. On a host without that agent (Codex, other agents), do it yourself, with the agent's limits and steps, below. You maintain one dossier, `.openguildkit/market/ID.json`, for Product and Marketing.
+For a competitor analysis, a market dossier, or the review of the competitor sources that are due: in Claude Code, hand the work to the `market-analyst` agent that `openguildkit integrations --host claude-code` installs. On a host without that agent (Codex, other agents), do it yourself, with the agent's limits and steps, below. You maintain one dossier, `.openguildkit/market/ID.json`, for Product and Marketing.
 
 Limits:
 

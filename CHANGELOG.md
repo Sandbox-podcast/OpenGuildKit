@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- The agent skill names `openguildkit integrations --host claude-code` for installing the `market-analyst` and `dependency-watch` agents: without `--host` the command stops on a usage error (#654)
 - Agent instructions and board briefs ask for observable acceptance criteria and repeatable measurements, and approved handoffs ask for evidence from the changed behavior (#653)
 - The systems languages Go, C and C++ now have their own stack patterns, `go`, `c` and `cpp`, next to `rust-cargo`: the stack table of the [catalog coverage](https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/coverage.md#by-stack) lists them with their packs, and the roadmap names their manifests (#640)
 - New stack pattern `cpp`, preselected when the stack names C++, which `detect` reads from CMake or Meson build files: it adds the `c-cpp-build` pack and presents the C++ Core Guidelines (`cpp-core-guidelines`), still documentary; a build that names C and C++ gets both `c` and `cpp` (#645)
