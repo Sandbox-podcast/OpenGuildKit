@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Task routing records an agent's reason for suggesting a board or suggesting that two boards review together. During implementation, `task domains` shows the board guidance for the files being changed (#637)
 - The READMEs start with installation from a release on Windows, macOS or Linux, and the express web setup groups the answers, connects and checks the agent after plan approval, and opens the first request with Git sharing available separately (#622)
 - The agent skill names `openguildkit integrations --host claude-code` for installing the `market-analyst` and `dependency-watch` agents: without `--host` the command stops on a usage error (#654)
 - Agent instructions and board briefs ask for observable acceptance criteria and repeatable measurements, and approved handoffs ask for evidence from the changed behavior (#653)

@@ -650,6 +650,10 @@ The register holds the message of each code as the code writes it and the tests 
 - `run_resolve`: OGK-TASK-071, OGK-TASK-141, OGK-TASK-142
 - `run_revoke`: OGK-TASK-062
 
+### tasks_domains.py
+
+- `run_domains`: OGK-ROUTE-016
+
 ### tasks_environment.py
 
 - `run_report_environment`: OGK-ENVIRONMENT-001
@@ -675,6 +679,13 @@ The register holds the message of each code as the code writes it and the tests 
 - `record_review`: OGK-TASK-095
 - `start_pass`: OGK-TASK-147, OGK-TASK-148
 - `submit_pass`: OGK-TASK-085
+
+### tasks_suggestions.py
+
+- `_dismissal`: OGK-ROUTE-015
+- `_named_boards`: OGK-ROUTE-011, OGK-ROUTE-012
+- `_new_suggestion`: OGK-ROUTE-013, OGK-ROUTE-014
+- `record_suggestion`: OGK-ROUTE-008, OGK-ROUTE-009, OGK-ROUTE-010
 
 ### terminal.py
 

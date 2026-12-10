@@ -61,6 +61,8 @@ Preview the boards a consultation would select, and why.
 - `--remove BOARD`: Remove a proposed board.
 - `--reason WHY`: Why the boards were added or removed.
 - `--delegate BOARD=NAME`: Name the person who reviews a required board the project has not enabled.
+- `--suggest BOARD[+BOARD]`: Record, with --reason, a board the routing did not select, or two boards that read the same files; it changes no board: only the person adds it with --add.
+- `--dismiss BOARD[+BOARD]`: Dismiss a pending suggestion, with --reason (the person's decision).
 - `--json`: Print the selection as JSON.
 
 ### task consult
@@ -219,6 +221,15 @@ End a task that holds no approval: its record stays, out of task list (the perso
 Print the approved implementation handoff, or the decision record of a decision task.
 
 - `ID`: Task ID.
+
+### task domains
+
+Name the boards whose domain the given or changed files enter, with what their specialists check.
+
+- `ID`: Task ID.
+- `--path PATH ...`: The project files you change or are about to change.
+- `--changed`: The files changed since the approved revision, committed or not.
+- `--json`: Print the boards and their checks as JSON.
 
 ### task decision-payload
 

@@ -66,6 +66,15 @@ class BeforeDeliveredReviewTests(unittest.TestCase):
                         "requiring approval back to the user.",
                         1,
                     )
+                    # Issue #637: the handoff names the command that prints a board's knowledge while implementing.
+                    stdout = stdout.replace(
+                        "## Advisory review\n",
+                        "## Boards' knowledge while you implement\n\nBefore you change a file in a board's domain "
+                        "(security's for authentication), run openguildkit task domains approved-task --path PATH, or "
+                        "--changed after: it prints what that board's specialists check. A board that did not review the "
+                        "task is a question of scope for the person.\n\n## Advisory review\n",
+                        1,
+                    )
                 self.assertEqual(self.run_old(name), (expected["code"], stdout, expected["stderr"]))
 
     def test_an_old_clearance_reads_without_error_and_says_it_has_no_fingerprint(self):

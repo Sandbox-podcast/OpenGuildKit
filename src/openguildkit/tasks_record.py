@@ -122,6 +122,8 @@ _RECORD = {
     "after?": [str],
     "abandoned?": {"by": str, "reason": str, "at": str, "from": frozenset({"draft", "consulting", "changes-requested"})},
     "authorizations?": [{"action": str, "target": str, "decision": str, "by": str, "reason": str}],
+    # The boards the agent suggested at the routing (tasks_suggestions.py), and the person's dismissal of one.
+    "board_suggestions?": [{"boards": [str], "reason": str, "at": str, "dismissed?": {"reason": str, "at": str}}],
     "environment_problems?": [{"phase": frozenset(ENVIRONMENT_PHASES), "kind": frozenset(ENVIRONMENT_KINDS),
                                "status": str, "cause": str, "at": str}],
     "dependency_alerts?": {"alerts?": [dict]},
