@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Onboarding } from '@/project/onboarding/Onboarding';
 import { invalidate } from '@/project/query';
@@ -60,6 +61,27 @@ const questions = [
       { id: 'other', label: 'Other' },
     ],
   },
+  {
+    id: 'guard',
+    prompt: 'Guard',
+    type: 'select',
+    default: 'observe',
+    choices: [
+      { id: 'off', label: 'Off' },
+      { id: 'observe', label: 'Observe' },
+      { id: 'enforce', label: 'Enforce' },
+    ],
+  },
+  {
+    id: 'research',
+    prompt: 'Research',
+    type: 'select',
+    default: 'local-only',
+    choices: [
+      { id: 'local-only', label: 'Local only' },
+      { id: 'public-sources', label: 'Public sources' },
+    ],
+  },
 ];
 const plan = {
   packs: [{ id: 'core', title: 'Core rules', version: '1.2.0', provenance: ['OpenGuildKit'], scope: null, rules: ['a', 'b', 'c'] }],
@@ -91,6 +113,7 @@ const emptyDraft = () => ({
   norms: {},
   edits: { added: [], removed: [] },
   express: false,
+  topics: null as string[] | null,
   step: null as string | null,
   deployment: null,
   source: null,
@@ -130,14 +153,14 @@ const choose = (container: HTMLElement, question: string, choice: string) =>
 const title = (container: HTMLElement) => container.querySelector('h1')?.textContent?.replace(/\u00a0/g, ' ');
 
 describe('the guided setup of a project without a profile', () => {
-  it('welcomes the person and offers the full and the short path', async () => {
+  it('welcomes the person and offers the express path, recommended, and a personalised one', async () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
     expect(title(container)).toBe('Bienvenue dans la guilde');
     expect(container.textContent).toContain('quels fichiers de configuration seront modifiés après ton accord');
-    expect(button(container, /Parcours complet/)).toBeTruthy();
-    expect(button(container, /Parcours express/)).toBeTruthy();
+    expect(button(container, /Parcours express/).textContent).toContain('Recommandé');
+    expect(button(container, /Parcours personnalisé/)).toBeTruthy();
   });
 
   it('walks the short path, asks each proposed law, and installs only once the plan is shown', async () => {
@@ -195,8 +218,8 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const first = await mount(<Onboarding />);
     await wait();
-    await click(button(first.container, /Parcours complet/));
-    await click(button(first.container, 'C’est parti'));
+    await click(button(first.container, /Parcours personnalisé/));
+    await click(button(first.container, 'Commencer'));
     await type(field(first.container, 'Nom du projet'), 'Portail repris');
     await wait(250);
     await first.unmount();
@@ -229,8 +252,8 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours complet/));
-    await click(button(container, 'C’est parti'));
+    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Commencer'));
     const next = () => click(button(container, 'Continuer'));
     await type(field(container, 'Nom du projet'), '   ');
     await next();
@@ -244,7 +267,6 @@ describe('the guided setup of a project without a profile', () => {
     await type(name, 'Portail');
     await next();
     await next();
-    await click(button(container, 'C’est parti'));
     await next();
     const radios = [...container.querySelectorAll<HTMLInputElement>('[data-question="personal_data"] input')];
     expect(radios.every((radio) => radio.getAttribute('aria-describedby') === 'onb-problem')).toBe(true);
@@ -304,12 +326,71 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours complet/));
-    await click(button(container, 'C’est parti'));
+    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Commencer'));
     await click(button(container, 'Continuer'));
     expect(container.textContent).toContain('Pourquoi on te le demande.');
     expect(container.textContent).toContain('Si tu ne sais pas.');
     await click(button(container, 'Je ne sais pas'));
-    expect(title(container)).toBe('Données et lois');
+    expect(title(container)).toBe('Le logiciel traite-t-il des données personnelles ?');
+  });
+
+  it('explains each answer in a bubble a click, a tap or the keyboard opens', async () => {
+    await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const tip = container.querySelector<HTMLButtonElement>('[data-question="personal_data"] [aria-label="Ce que change : Oui"]')!;
+    const bubble = document.getElementById(tip.getAttribute('aria-describedby')!)!;
+    expect(bubble.getAttribute('role')).toBe('tooltip');
+    expect(bubble.hidden).toBe(true);
+    await click(tip);
+    expect(bubble.hidden).toBe(false);
+    expect(bubble.textContent).toContain('Le RGPD t’est proposé ensuite');
+    // The bubble is outside the card's label: opening it chooses nothing.
+    expect(container.querySelector<HTMLInputElement>('input[name="personal_data"][value="yes"]')!.checked).toBe(false);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(bubble.hidden).toBe(true);
+    // Each express question says why it is asked, in the bubble next to its title.
+    expect(container.querySelector('[aria-label="Pourquoi cette question : Comment s’appelle ton projet ?"]')).toBeTruthy();
+  });
+
+  it('asks a personalised setup only the themes it chose, and offers the others from the plan', async () => {
+    vi.useFakeTimers();
+    await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours personnalisé/));
+    expect(title(container)).toBe('Que veux-tu régler toi-même ?');
+    // Only the themes this questionnaire holds, none checked: the essential questions alone.
+    expect([...container.querySelectorAll('[data-question="topics"] input')].map((i) => (i as HTMLInputElement).value)).toEqual([
+      'conseil',
+      'agent',
+    ]);
+    expect(container.textContent).toContain('4 question(s) en tout');
+    await choose(container, 'topics', 'agent');
+    expect(container.textContent).toContain('5 question(s) en tout');
+    await click(button(container, 'Commencer'));
+    expect(container.textContent).toContain('parcours personnalisé, 1 thème');
+    expect(title(container)).toBe('Comment s’appelle ton projet ?');
+    const next = () => click(button(container, 'Continuer'));
+    await next();
+    await next();
+    await choose(container, 'personal_data', 'no');
+    await wait(400);
+    await next();
+    expect(title(container)).toBe('Quel agent de code utilise l’équipe ?');
+    await next();
+    expect(title(container)).toBe('Quel garde-fou pour l’agent ?');
+    expect(container.querySelector('[data-choice="observe"]')?.textContent).toContain('Recommandé');
+    await next();
+    expect(title(container)).toBe('Relis, puis scelle');
+    expect(container.textContent).toContain('Réglages recommandés, gardés sans question');
+    expect(container.textContent).toContain('Gardé : tous les cerveaux, les sources du projet seulement.');
+    await click(button(container, 'Régler'));
+    expect(title(container)).toBe('L’agent peut-il consulter des sources publiques ?');
+    expect(savedDraft.topics).toEqual(['conseil', 'agent']);
   });
 });

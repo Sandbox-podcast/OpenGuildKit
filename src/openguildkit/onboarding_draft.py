@@ -1,7 +1,7 @@
 """Keeps one setup draft per project and resolves the next question for a browser or an agent.
 
-Entry: CHAPTERS, draft_path, read_draft, save_draft, edit_draft, next_onboarding_step, onboarding_steps,
-first_blocked, plan_answers.
+Entry: CHAPTERS, TOPICS, topic_choices, draft_path, read_draft, save_draft, edit_draft, next_onboarding_step,
+onboarding_steps, first_blocked, plan_answers.
 Tests: tests/test_onboarding.py.
 """
 
@@ -27,8 +27,19 @@ CHAPTERS = {
     "habitudes": ("tools", "conventions", "checks"),
 }
 ESSENTIAL = {"name", "sector", "personal_data", "people_decisions", "norms", "host"}
+# The chapters a personalised setup chooses, with what each sets and what it keeps when left out: its questions then
+# take their defaults, as in express. Every path asks the essential questions, so "donnees" is never a choice.
+TOPICS = {
+    "projet": "The stack and components the rules are scoped to. Left out: what the repository shows.",
+    "equipe": "The roles whose methods the agent follows. Left out: none, the stack and sector choose the patterns.",
+    "regles": "The patterns and extra rule packs. Left out: the recommended preselection and packs.",
+    "conseil": "The boards that may advise and public research. Left out: every board, project sources only.",
+    "agent": "The guard on the agent's edits. Left out: observe, the agent is warned and never blocked.",
+    "habitudes": "The team's tools, project checks and conventions. Left out: the tools the repository shows, no "
+                 "check and no convention.",
+}
 DRAFT_FILE = "onboarding.json"
-_FIELDS = ("answers", "norms", "edits", "express", "step")
+_FIELDS = ("answers", "norms", "edits", "express", "step", "topics")
 _SHAPING = ("sector", "stack", "components", "roles", "personal_data", "people_decisions")
 
 
@@ -41,7 +52,7 @@ def draft_path(state: Path) -> Path:
 
 def new_onboarding_draft() -> dict[str, Any]:
     return {"schema_version": 1, "revision": 0, "answers": {}, "norms": {}, "edits": {"added": [], "removed": []},
-            "express": False, "step": None, "source": None, "deployment": None}
+            "express": False, "topics": None, "step": None, "source": None, "deployment": None}
 
 
 def read_draft(state: Path) -> dict[str, Any]:
@@ -51,6 +62,7 @@ def read_draft(state: Path) -> dict[str, Any]:
     value = read_json(path)
     if not isinstance(value, dict) or value.get("schema_version") != 1:
         raise OgkError("OGK-ONBOARDING-002", "This version of OpenGuildKit does not read the saved onboarding draft.")
+    value.setdefault("topics", None)  # A draft saved before the personalised setup asks every chapter.
     return value
 
 
@@ -104,6 +116,10 @@ def edit_draft(current: dict[str, Any], update: dict, revision: object) -> dict[
 
 
 def _validate_draft_choices(draft: dict[str, Any]) -> None:
+    topics = draft.get("topics")
+    if topics is not None and (not isinstance(topics, list) or any(topic not in TOPICS for topic in topics)
+                               or len(set(topics)) != len(topics)):
+        raise OgkError("OGK-ONBOARDING-034", f"Choose topics as null, every chapter, or a JSON list among {', '.join(TOPICS)}.")
     if any(not isinstance(value, dict) or value.get("answer") not in ("yes", "no")
            or any(not isinstance(value.get(key, ""), str) for key in ("by", "reason"))
            for value in draft["norms"].values()):
@@ -114,6 +130,12 @@ def _validate_draft_choices(draft: dict[str, Any]) -> None:
             raise OgkError("OGK-ONBOARDING-007", "Pattern edits list the added and removed IDs.")
     if _contains_credential([draft["answers"], draft["norms"], draft["edits"]]):
         raise OgkError("OGK-ONBOARDING-008", "The answer appears to contain a credential. Remove it before saving the draft.")
+
+
+def topic_choices() -> list[dict]:
+    """The chapters a personalised setup chooses: the optional questions each asks, and what leaving it out keeps."""
+    return [{"id": topic, "questions": [key for key in CHAPTERS[topic] if key not in ESSENTIAL], "help": text}
+            for topic, text in TOPICS.items()]
 
 
 def decorate_questions(questions: list[dict]) -> list[dict]:
@@ -166,16 +188,23 @@ def plan_answers(draft: dict, plan: dict, catalog: Catalog) -> dict:
     return answers
 
 
+def _topic_asked(draft: dict, chapter: str, key: str) -> bool:
+    """Every path asks the essential questions; express no other, a personalised setup those of the chapters it
+    chose, and a draft without topics every chapter."""
+    topics = draft.get("topics")
+    return key in ESSENTIAL or not draft["express"] and (topics is None or chapter in topics)
+
+
 def onboarding_steps(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> list[dict]:
-    """The questions, laws and review the draft asks, in order: the same as the page's buildSteps (journey.ts) without
-    the introduction of each chapter, which tests/fixtures/onboarding/journeys.json holds both to."""
+    """The questions, laws and review the draft asks, in order: the same as the page's buildSteps (journey.ts), which
+    tests/fixtures/onboarding/journeys.json holds both to."""
     by_id = {question["id"]: question for question in questions}
     has_components = bool(by_id["components"].get("default"))
     steps: list[dict] = []
     for chapter, ids in CHAPTERS.items():
         for key in ids:
             question = by_id[key]
-            if draft["express"] and key not in ESSENTIAL:
+            if not _topic_asked(draft, chapter, key):
                 continue
             if (key == "stack" and has_components) or (key == "components" and not has_components):
                 continue
@@ -282,6 +311,8 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
         update["norms"] = {**draft["norms"], norm_id: entry}
     elif key == "express":
         update["express"] = value
+    elif key == "topics":  # Choosing the chapters is the personalised path; null chooses every chapter.
+        update["topics"], update["express"] = value, False
     elif key in {question["id"] for question in questions} - {"norms"} or key == "resolutions":
         if key != "resolutions":
             _require_choice(next(question for question in questions if question["id"] == key), value)
@@ -293,9 +324,9 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
     changed = edit_draft(draft, update, draft["revision"])
     plan = recommendations(changed, questions, catalog)
     answered = key if key.startswith("norm:") else f"q:{key}"
-    if key not in ("resolutions", "express"):
+    if key not in ("resolutions", "express", "topics"):
         changed["step"] = _cursor(draft["step"], answered, changed, questions, plan, catalog)
-    elif key == "express":  # Express can hide the saved step: keep the draft on the step the snapshot resumes at.
+    elif key != "resolutions":  # The path can hide the saved step: keep the draft on the step the snapshot resumes at.
         changed["step"] = next_onboarding_step(changed, questions, plan, catalog)["key"]
     if changed["step"] != draft["step"] and changed["revision"] == draft["revision"]:
         changed["revision"] += 1

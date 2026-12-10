@@ -64,11 +64,13 @@ export interface SetupState {
   provenance?: Provenance[];
   next?: { key: string };
   blocked?: string | null;
+  /** The chapters a personalised setup can choose, before the path is chosen (`onboarding --json`). */
+  topics?: { id: string; questions: string[]; help: string }[];
   /** The profile in force and the onboarding record, which follows every profile change. */
   deployed?: { profile_sha256: string; record: ProfileRecord | null };
 }
 
-const fields = ({ answers, norms, edits, express, step }: Draft): Draft => ({ answers, norms, edits, express, step });
+const fields = ({ answers, norms, edits, express, topics, step }: Draft): Draft => ({ answers, norms, edits, express, topics, step });
 
 export function useDraftWriter(saved: SharedDraft) {
   const revision = useRef(saved.revision);

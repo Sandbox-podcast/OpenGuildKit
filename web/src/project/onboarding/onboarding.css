@@ -7,7 +7,6 @@
 .onb-top .brand { display: block; }
 .onb-top-project { color: var(--text-2); font-size: var(--fs-small); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onb-top-project strong { color: var(--text); }
-.onb-express { font-size: var(--fs-small); color: var(--text-2); }
 .onb-progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: transparent; }
 .onb-progress span { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 12px rgba(110, 247, 196, 0.45); transition: width var(--t-med) steps(6); }
 
@@ -32,6 +31,9 @@
 .onb-title:focus, .onb-title:focus-visible { outline: none; }
 .onb-detail { color: var(--text-2); max-width: 62ch; }
 .onb-section-title { font-size: 1.1rem; margin: 8px 0 10px; }
+.onb-section-number { color: var(--accent); }
+.onb-chapter-lead { margin: 0 0 6px; color: var(--text-2); }
+.onb-tip-sample { display: inline-grid; place-items: center; width: 18px; height: 18px; background: var(--surface-3); color: var(--data); font-weight: 700; font-size: 0.8rem; line-height: 1; }
 .onb-group { font-size: 0.92rem; color: var(--text-2); margin: 6px 0 6px; font-weight: 650; }
 
 /* ------------------------------------------------------------------ option cards */
@@ -40,12 +42,18 @@
 .onb-cards.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .onb-cards.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .onb-cards.compact { display: flex; flex-wrap: wrap; gap: 8px; }
-.onb-option { --edge: var(--border); position: relative; display: flex; align-items: flex-start; gap: 12px; margin: var(--px); padding: 14px 16px; background: var(--surface-2); cursor: pointer;
+/* A card is a box holding the label (input, mark, words) and, outside the label, its help bubble in the top corner. */
+.onb-option { --edge: var(--border); position: relative; display: flex; margin: var(--px); background: var(--surface-2);
   transition: background var(--t-fast), transform var(--t-fast);
   box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--edge), 0 var(--px) 0 0 var(--edge), calc(-1 * var(--px)) 0 0 0 var(--edge), var(--px) 0 0 0 var(--edge); }
 .onb-option input { position: absolute; opacity: 0; pointer-events: none; }
 .onb-option:hover { background: var(--surface-3); }
-.onb-option:active { transform: translateY(1px); }
+.onb-option:has(.onb-option-hit:active) { transform: translateY(1px); }
+.onb-option-hit { flex: 1; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px 16px; cursor: pointer; }
+.onb-option.tipped .onb-option-hit { padding-right: 44px; }
+.onb-option-tip { position: absolute; top: 10px; right: 10px; margin: 0; }
+.onb-option-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.onb-default { padding: 1px 6px; background: var(--surface-3); color: var(--text-2); font: 600 var(--fs-tiny)/1.5 var(--font-body); white-space: nowrap; }
 .onb-option.on { --edge: var(--accent); background: rgba(110, 247, 196, 0.08); }
 .onb-option:has(input:focus-visible) { outline: 2px solid var(--data); outline-offset: 4px; }
 .onb-option-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; background: var(--bg-deep); color: var(--text-3); box-shadow: inset 0 0 0 2px var(--border-strong); }
@@ -55,7 +63,9 @@
 .onb-option-text { font-size: var(--fs-small); color: var(--text-2); }
 .onb-option-aside { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-tiny); color: var(--text-3); }
 .onb-option.on .onb-option-aside { color: var(--text-2); }
-.onb-cards.compact .onb-option { padding: 8px 12px; align-items: center; }
+.onb-cards.compact .onb-option-hit { padding: 8px 12px; align-items: center; }
+.onb-cards.compact .onb-option.tipped .onb-option-hit { padding-right: 38px; }
+.onb-cards.compact .onb-option-tip { top: 50%; right: 8px; translate: 0 -50%; }
 .onb-cards.compact .onb-option-mark { width: 18px; height: 18px; margin: 0; }
 
 /* ------------------------------------------------------------------ fields */
@@ -123,14 +133,6 @@
 .onb-law.pending { color: var(--warning); }
 .onb-live-foot { display: flex; gap: 6px; align-items: center; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
 
-/* ------------------------------------------------------------------ chapter opening */
-.onb-intro { display: flex; flex-direction: column; gap: 10px; }
-.onb-eyebrow { margin: 0; color: var(--accent); }
-.onb-lead { font-size: 1.1rem; max-width: 56ch; }
-.onb-intro-list { list-style: none; margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; background: var(--bg-deep); counter-reset: q; }
-.onb-intro-list li { display: flex; gap: 8px; align-items: center; color: var(--text-2); }
-.onb-intro-list .px-icon { color: var(--data); }
-
 /* ------------------------------------------------------------------ review */
 .onb-recap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .onb-recap-card { padding: 12px 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
@@ -148,6 +150,15 @@
 .onb-files { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: var(--fs-small); color: var(--text-2); }
 .onb-files .px-icon { color: var(--data); }
 .onb-files code { color: var(--text); margin-right: 4px; }
+.onb-kept-topics { margin-top: 10px; }
+.onb-kept-topics ul { margin: 8px 0 0; }
+.onb-kept-topic { align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+
+/* ------------------------------------------------------------------ express */
+.onb-kept dl { margin: 4px 0 8px; }
+.onb-kept-row { display: contents; }
+.onb-laws-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.onb-laws-head p { margin: 0; }
 
 /* ------------------------------------------------------------------ welcome */
 .onb-welcome { position: relative; display: grid; place-items: center; padding: 32px 16px; overflow: hidden; }
@@ -167,15 +178,25 @@
 .onb-path { --edge: var(--border-strong); display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; margin: var(--px); background: var(--surface-3); color: var(--text); border: 0; text-align: left; font: inherit; cursor: pointer;
   transition: background var(--t-fast), transform var(--t-fast);
   box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--edge), 0 var(--px) 0 0 var(--edge), calc(-1 * var(--px)) 0 0 0 var(--edge), var(--px) 0 0 0 var(--edge); }
-.onb-path strong { font-size: 1.05rem; }
+.onb-path strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1.05rem; }
 .onb-path span { font-size: var(--fs-small); color: var(--text-2); }
 .onb-path:first-child { --edge: #5bb69c; background: var(--accent); }
 .onb-path:first-child strong, .onb-path:first-child span { color: var(--accent-ink); }
+.onb-path:first-child .recommended { background: var(--accent-ink); color: var(--accent); font-size: var(--fs-tiny); }
 .onb-path:hover { transform: translateY(-1px); }
 .onb-path:first-child:hover { background: var(--accent-strong); }
 .onb-path:not(:first-child):hover { background: var(--surface-2); }
 .onb-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 12px; background: var(--tint-data); text-align: left; }
 .onb-terminal { margin-top: 18px; text-align: left; }
+.onb-welcome-choose { font-size: 1.1rem; margin: 4px 0 12px; }
+.onb-welcome-later { margin: 12px 0 0; }
+
+/* The themes of a personalised setup: cards read from the left, and the buttons stay at the bottom of the card. */
+.onb-topics { text-align: left; }
+.onb-topics .onb-welcome-title, .onb-topics .onb-counter { text-align: center; }
+.onb-topics .onb-welcome-lead { text-align: center; }
+.onb-topics-all { justify-content: space-between; align-items: center; margin-top: 6px; }
+.onb-topics-nav { position: static; margin: 20px 0 0; padding: 12px 0 0; background: none; }
 
 /* ------------------------------------------------------------------ launch */
 .onb-launch-body { display: grid; grid-template-columns: 240px minmax(0, 820px); gap: 24px; justify-content: center; align-items: start; padding: 24px clamp(16px, 3vw, 32px) 64px; }

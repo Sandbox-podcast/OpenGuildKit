@@ -8,6 +8,7 @@ import {
   keptPatterns,
   sectorNorms,
   togglePattern,
+  topicQuestions,
   NO_EDITS,
   type SetupQuestion,
 } from '@/project/onboarding/journey';
@@ -45,32 +46,48 @@ const QUESTIONS: SetupQuestion[] = [
 const keys = (steps: { key: string }[]) => steps.map((s) => s.key);
 
 describe('the steps of the guided setup', () => {
-  it('opens each chapter, asks one question per screen and ends on the seal', () => {
+  it('asks one question per screen, chapter by chapter, without an opening screen, and ends on the seal', () => {
     const steps = buildSteps(QUESTIONS, [], {}, false);
     expect(keys(steps)).toEqual([
-      'intro:projet',
       'q:name',
       'q:sector',
       'q:stack',
-      'intro:equipe',
       'q:roles',
-      'intro:donnees',
       'q:personal_data',
-      'intro:regles',
       'q:patterns',
       'q:packs',
-      'intro:conseil',
       'q:boards',
       'q:research',
-      'intro:agent',
       'q:host',
       'q:guard',
-      'intro:habitudes',
       'q:tools',
       'q:conventions',
       'q:checks',
       'review',
     ]);
+  });
+
+  it('asks a personalised setup the essential questions and those of the themes it chose, in the chapters’ order', () => {
+    expect(keys(buildSteps(QUESTIONS, [], {}, false, ['agent', 'regles']))).toEqual([
+      'q:name',
+      'q:sector',
+      'q:personal_data',
+      'q:patterns',
+      'q:packs',
+      'q:host',
+      'q:guard',
+      'review',
+    ]);
+    // No theme: the essential questions alone, as express asks them, but one per screen.
+    expect(keys(buildSteps(QUESTIONS, [], {}, false, []))).toEqual(keys(buildSteps(QUESTIONS, [], {}, true)));
+    // Express asks the essential questions whatever themes a personalised setup chose before.
+    expect(keys(buildSteps(QUESTIONS, [], {}, true, ['habitudes']))).toEqual(keys(buildSteps(QUESTIONS, [], {}, true)));
+  });
+
+  it('names the optional questions each theme adds, never an essential one', () => {
+    expect(topicQuestions(QUESTIONS, 'projet').map((q) => q.id)).toEqual(['stack', 'components']);
+    expect(topicQuestions(QUESTIONS, 'agent').map((q) => q.id)).toEqual(['guard']);
+    expect(topicQuestions(QUESTIONS, 'habitudes').map((q) => q.id)).toEqual(['tools', 'conventions', 'checks']);
   });
 
   it('asks about decisions on people only with personal data, and each proposed norm on its own screen', () => {

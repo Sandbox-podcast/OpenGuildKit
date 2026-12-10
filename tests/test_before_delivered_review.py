@@ -22,6 +22,17 @@ NO_FINGERPRINT = "no fingerprint: cleared before OpenGuildKit recorded one"
 BEFORE = json.loads((REPO / "tests" / "fixtures" / "upgrade" / "before-delivered-review.json").read_text(encoding="utf-8"))
 
 
+def legacy_stdout(test, name, output):
+    if name != "task handoff approved-task":
+        return output
+    heading, separator, after = output.partition("## Boards' knowledge while you implement\n\n")
+    test.assertTrue(separator)
+    guidance, separator, advisory = after.partition("\n\n## Advisory review\n")
+    test.assertTrue(separator)
+    test.assertIn("openguildkit task domains approved-task --path PATH", guidance)
+    return heading + "## Advisory review\n" + advisory
+
+
 class BeforeDeliveredReviewTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -66,16 +77,9 @@ class BeforeDeliveredReviewTests(unittest.TestCase):
                         "requiring approval back to the user.",
                         1,
                     )
-                    # Issue #637: the handoff names the command that prints a board's knowledge while implementing.
-                    stdout = stdout.replace(
-                        "## Advisory review\n",
-                        "## Boards' knowledge while you implement\n\nBefore you change a file in a board's domain "
-                        "(security's for authentication), run openguildkit task domains approved-task --path PATH, or "
-                        "--changed after: it prints what that board's specialists check. A board that did not review the "
-                        "task is a question of scope for the person.\n\n## Advisory review\n",
-                        1,
-                    )
-                self.assertEqual(self.run_old(name), (expected["code"], stdout, expected["stderr"]))
+                code, output, error = self.run_old(name)
+                self.assertEqual((code, legacy_stdout(self, name, output), error),
+                                 (expected["code"], stdout, expected["stderr"]))
 
     def test_an_old_clearance_reads_without_error_and_says_it_has_no_fingerprint(self):
         _, output, _ = self.run_old("task blockers cleared-task")

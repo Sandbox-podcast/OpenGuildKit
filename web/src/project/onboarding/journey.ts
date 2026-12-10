@@ -78,12 +78,29 @@ const CHAPTER_OF: Record<string, ChapterId> = {
   conventions: 'habitudes',
 };
 
-/** The questions the short path asks: those without a safe default, and the sector, which decides the laws proposed. */
+/** The questions every path asks: those without a safe default, and the sector, which decides the laws proposed. */
 const ESSENTIAL = new Set(['name', 'sector', 'personal_data', 'people_decisions', 'norms', 'host']);
 
-export type StepKind = 'intro' | 'question' | 'norm' | 'review';
+/**
+ * The chapters a personalised setup chooses (TOPICS of onboarding_draft.py): each adds its optional questions, and a
+ * chapter left out keeps their recommended defaults. `null` chooses every chapter, as a draft saved before them does.
+ */
+export const TOPIC_IDS: ChapterId[] = ['projet', 'equipe', 'regles', 'conseil', 'agent', 'habitudes'];
+export type Topics = ChapterId[] | null;
+
+const essential = (q: SetupQuestion) => q.essential ?? ESSENTIAL.has(q.id);
+
+/** Whether a path asks a question: always an essential one; express no other; a personalised setup its chapters'. */
+const asked = (q: SetupQuestion, chapter: ChapterId, express: boolean, topics: Topics) =>
+  essential(q) || (!express && (topics === null || topics.includes(chapter)));
+
+/** The optional questions of a chapter, which choosing it adds. */
+export const topicQuestions = (questions: SetupQuestion[], topic: ChapterId) =>
+  questions.filter((q) => (q.chapter ?? chapterOf(q.id)) === topic && !essential(q));
+
+export type StepKind = 'question' | 'norm' | 'review';
 export interface Step {
-  /** Stable across renders: `intro:projet`, `q:sector`, `norm:gdpr-personal-data`, `review`. */
+  /** Stable across renders: `q:sector`, `norm:gdpr-personal-data`, `review`. */
   key: string;
   kind: StepKind;
   chapter: ChapterId;
@@ -117,35 +134,29 @@ export interface Component {
 }
 
 /**
- * The steps to show, in order: each chapter opens on its introduction (the full path only), then one step per
- * question that applies, the norms question becoming one step per norm `recommend` proposes, then the review.
+ * The steps to show, in order: one step per question the path asks and that applies, chapter by chapter, the norms
+ * question becoming one step per norm `recommend` proposes, then the review. The same as onboarding_steps of the CLI.
  */
-export function buildSteps(questions: SetupQuestion[], proposedNorms: string[], answers: Answers, express: boolean): Step[] {
+export function buildSteps(
+  questions: SetupQuestion[],
+  proposedNorms: string[],
+  answers: Answers,
+  express: boolean,
+  topics: Topics = null,
+): Step[] {
   const components = detectedComponents(questions).length > 0;
   const byChapter = new Map<ChapterId, Step[]>(CHAPTERS.map((c) => [c.id, []]));
   for (const question of questions) {
-    if (!applies(question, answers)) continue;
-    if (express && !(question.essential ?? ESSENTIAL.has(question.id))) continue;
+    const chapter = question.chapter ?? chapterOf(question.id);
+    if (!applies(question, answers) || !asked(question, chapter, express, topics)) continue;
     if (question.id === 'stack' && components) continue;
     if (question.id === 'components' && !components) continue;
-    const chapter = question.chapter ?? chapterOf(question.id);
     const list = byChapter.get(chapter)!;
     if (question.type === 'norms') {
       for (const id of proposedNorms) list.push({ key: `norm:${id}`, kind: 'norm', chapter: 'donnees', norm: id, question });
     } else list.push({ key: `q:${question.id}`, kind: 'question', chapter, question });
   }
-  const steps: Step[] = [];
-  for (const c of CHAPTERS) {
-    const list = byChapter.get(c.id)!;
-    if (c.id === 'sceau') {
-      steps.push({ key: 'review', kind: 'review', chapter: 'sceau' });
-      continue;
-    }
-    if (!list.length) continue;
-    if (!express) steps.push({ key: `intro:${c.id}`, kind: 'intro', chapter: c.id });
-    steps.push(...list);
-  }
-  return steps;
+  return [...CHAPTERS.flatMap((c) => byChapter.get(c.id)!), { key: 'review', kind: 'review', chapter: 'sceau' }];
 }
 
 /** What still stops a step: a required answer missing, a norm without a yes or a complete no. Null when it can be left. */
@@ -219,8 +230,14 @@ export interface Draft {
   norms: Record<string, NormDraft>;
   edits: PatternEdits;
   express: boolean;
+  /** The chapters of a personalised setup; null asks every chapter. */
+  topics: Topics;
   step: string | null;
 }
+
+/** The topics of a saved draft: a list of known chapters, or null for every chapter. */
+export const savedTopics = (value: unknown): Topics =>
+  Array.isArray(value) ? TOPIC_IDS.filter((id) => (value as unknown[]).includes(id)) : null;
 const draftKey = (root: string) => `ogk:onboarding:${root}`;
 
 export function loadDraft(root: string): Draft | null {
@@ -233,6 +250,7 @@ export function loadDraft(root: string): Draft | null {
       norms: draft.norms ?? {},
       edits: { added: draft.edits?.added ?? [], removed: draft.edits?.removed ?? [] },
       express: !!draft.express,
+      topics: savedTopics(draft.topics),
       step: typeof draft.step === 'string' ? draft.step : null,
     };
   } catch {
