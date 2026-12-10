@@ -115,7 +115,10 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   expect(record.json.follows.task).toBe('request-status');
   expect(record.json.brief).toContain('Keep the layout of the portal.');
   const contract = await cli<{ intent: { criteria: { id: string; text: string }[] } }>(page, [
-    'task', 'obligations', 'request-pdf', '--json',
+    'task',
+    'obligations',
+    'request-pdf',
+    '--json',
   ]);
   expect(contract.json.intent.criteria).toMatchObject([{ id: 'c1', text: 'The customer can download a PDF.' }]);
   await open(page, '/quetes/request-pdf');
