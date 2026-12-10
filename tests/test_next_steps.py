@@ -30,9 +30,11 @@ ARGUMENTS = {
     "respond": ["--file", "entry.json"], "decide": ["--approve", "--by", "A", "--reason", "r"],
     "abandon": ["--by", "A", "--reason", "r"],
     "revoke": ["--by", "A", "--reason", "r"], "handoff": [], "decision-payload": ["--by", "A", "--reason", "r"],
+    "revise": ["--by", "A", "--reason", "r", "--add-criterion", "The export shows the status"],
     "show": [], "checks": [], "verify": [], "result": ["--template"], "complete": [], "runs": [], "alerts": [],
     "export": [], "authorize": ["--action", "other", "--target", "example.test", "--deny", "--by", "A", "--reason", "r"],
     "retro": [], "diff-review": [], "consult": ["--answers", "answers.json"],
+    "obligations": [],
     "report-environment": ["--phase", "implementation", "--kind", "check-failed", "--cause", "c"],
 }
 # The commands that can run on a task in each status.
@@ -92,7 +94,8 @@ class Project(unittest.TestCase):
 
 
 class StateRefusalTests(Project):
-    def test_every_task_action_refused_on_a_draft_or_during_consultation_names_a_command_that_runs(self):
+    @patch("sys.stdin.isatty", return_value=False)
+    def test_every_task_action_refused_on_a_draft_or_during_consultation_names_a_command_that_runs(self, _isatty):
         # OGK-GUARD-018, OGK-TASK-092, OGK-TASK-093, OGK-TASK-094, OGK-TASK-097, OGK-TASK-099, OGK-TASK-100, OGK-TASK-101, OGK-TASK-102, OGK-TASK-103, OGK-TASK-104, OGK-TASK-107
         self.assertEqual(task_actions() - {"new", "list"}, set(ARGUMENTS), "give the new action its arguments here")
         self.cli("task", "new", "Fix the CSV export of request statuses", "--id", "draft")
@@ -103,6 +106,10 @@ class StateRefusalTests(Project):
             for action, extra in ARGUMENTS.items():
                 with self.subTest(status=status, action=action):
                     code, _, error = self.cli("task", action, task_id, *extra, code=None)
+                    if action == "revise":
+                        self.assertEqual(code, 1)
+                        self.assertIn("requires a person at an interactive terminal", error)
+                        continue
                     if code == 0:
                         continue
                     named = set(re.findall(rf"openguildkit task ([a-z-]+) {task_id}\b", error))

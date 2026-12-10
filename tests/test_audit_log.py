@@ -360,10 +360,10 @@ class SealTests(AuditCase):
                 check_decision_seal(moved)
 
     def test_approvals_sealed_with_versions_1_to_3_still_verify_whatever_their_date(self):
-        """The log has no seal version of its own: the versions are the three that existed before it."""
+        """Adding a policy seal does not invalidate any of the legacy payload versions."""
         task = self.sealed_task()
-        self.assertEqual(PAYLOAD_VERSIONS, (3, 2, 1))
-        for version in (3, 2, 1):
+        self.assertEqual(PAYLOAD_VERSIONS[-3:], (3, 2, 1))
+        for version in PAYLOAD_VERSIONS[-3:]:
             payload = decision_payload(task, "Camille", "Agreed", task["decision"].get("base_revision"), version)
             old = {**task, "decision": {**task["decision"], "seal": seal(payload), "at": "2024-01-01T00:00:00+00:00"}}
             del old["decision"]["signed_at"]

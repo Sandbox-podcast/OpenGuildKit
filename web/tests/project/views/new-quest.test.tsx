@@ -50,4 +50,15 @@ describe('new task', () => {
     await click(button(container, OPEN));
     expect(api.sent('task new')).toEqual(['task new --file @upload:brief.md']);
   });
+
+  it('passes each acceptance criterion separately to the task contract (#637)', async () => {
+    const api = await fakeApi(overview, profile());
+    const { container } = await open();
+    await type(field(container, 'Ce que l’équipe doit faire'), 'Export the invoices as PDF.');
+    await type(field(container, 'Critères d’acceptation (facultatif)'), 'A PDF downloads\n\nOnly the owner can download it');
+    await click(button(container, OPEN));
+    expect(api.sent('task new')).toEqual([
+      'task new --file @upload:brief.md --criterion A PDF downloads --criterion Only the owner can download it',
+    ]);
+  });
 });

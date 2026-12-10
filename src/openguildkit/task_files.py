@@ -20,7 +20,7 @@ from .errors import OgkError
 from .project import main_checkout_state
 from .records import Task, as_dict
 from .storage import file_signature, read_json
-from .tasks_record import task_record_problem
+from .tasks_record import SCHEMA_VERSIONS, task_record_problem
 
 ID_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
@@ -124,7 +124,7 @@ def read_task(state: Path, task_id: str) -> Task:
 
 def _validated_task(state: Path, path: Path, task_id: str) -> Task:
     task = cast(Task, read_json(path))  # Checked below: task_record_problem names the first field that departs.
-    if task.get("schema_version") != 1 or task.get("id") != task_id:
+    if task.get("schema_version") not in SCHEMA_VERSIONS or task.get("id") != task_id:
         raise OgkError("OGK-TASK-022", f"Unsupported or mismatched task record: {path}")
     problem = task_record_problem(task)
     if problem:

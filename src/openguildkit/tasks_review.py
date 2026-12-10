@@ -82,6 +82,8 @@ def record_consultation(
     validated = validate_answers(cast(dict, redact_data(answers)))
     result: Task = {**task, "answers": validated, "rounds": rounds}
     if brief is not None:
+        if "intent" in task and validate_brief(brief) != task["brief"]:
+            raise OgkError("OGK-CONTRACT-015", "Change an explicit task goal with task revise at your terminal.")
         result["brief"] = validate_brief(brief)
     missing, not_searched = None, None
     if root is not None and validated["kind"] == "bug":
@@ -95,6 +97,8 @@ def record_consultation(
         ),
         "profile_fingerprint": profile_fingerprint(profile, catalog),
     })
+    if "intent" in result:
+        result["consultation"]["intent_revision"] = result["intent"]["revision"]
     for key in ("review", "decision", "passes", "deliberation", *RESOLUTION_FIELDS, "result", "waiting_for"):
         as_dict(result).pop(key, None)
     # A broken seal means the review itself may have been edited: every board reviews again.
@@ -197,7 +201,7 @@ def decision_text(task: Task, profile: Profile, previous: dict | None = None, re
     critical alerts that an import resolved since its last decision."""
     lines = (requester.brief_line(task, profile) + short_lane.decision_lines(task) + decision_summary(task)) + check_command_lines(task, profile, previous)
     if register is not None:
-        since = task["rounds"][-1]["decision"]["at"] if task["rounds"] else None
+        since = next((entry["decision"]["at"] for entry in reversed(task["rounds"]) if "decision" in entry), None)
         lines += [resolution_line(alert) for alert in resolved_by_import(register, task, since)]
     return lines
 
