@@ -40,6 +40,9 @@ class ChaosFolkResultTests(CapturedCli, unittest.TestCase):
         self.run_cli("task", "review", TASK, "--file", self.root / "review.json")
         with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value=TASK):
             self.run_cli("task", "decide", TASK, "--approve", "--by", "Camille", "--reason", "Agreed")
+        workflow = self.root / ".github" / "workflows" / "qa.yml"
+        workflow.parent.mkdir(parents=True)
+        workflow.write_text("steps:\n  - run: chaosfolk regression run\n", encoding="utf-8")
         self.run_cli("task", "verify", TASK)
         checks = json.loads(self.run_cli("task", "checks", TASK, "--json"))
         # Each pack cites its own evidence: one file cited for the rules of every pack is a warning (issue 289).
