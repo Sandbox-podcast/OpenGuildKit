@@ -194,7 +194,10 @@ def _project(args, folder: Path, policy: dict | None, surfaces: bool, team: dict
         row.update(_inventory(root, profile, load_tools(own) if own.is_dir() else _bundled_tools()),
                    lock=lock.get("generated_by"), catalog_commit=(lock.get("organization") or {}).get("commit"),
                    last_decision=_last_decision(read, state))
-        row["profile_sha256"], deployed = deployed_profile(state)
+        try:
+            row["profile_sha256"], deployed = deployed_profile(state)
+        except OgkError:
+            row["profile_sha256"], deployed = None, None
         if deployed is not None:
             row["onboarding_profile"] = deployed
         if team is not None:
