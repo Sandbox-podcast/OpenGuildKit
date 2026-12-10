@@ -21,8 +21,8 @@ from openguildkit.decisions import check_decision_seal, export_digest
 from openguildkit.project import validate_profile
 from openguildkit.project_rules import profile_fingerprint
 from openguildkit.storage import write_json
-from tests.test_before_delivered_review import legacy_stdout
 from tests.support import registry_days_on_the_real_clock, run_cli, subprocess_environment
+from tests.test_before_delivered_review import legacy_stdout
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS_AND_TESTS = ["docs/**", "tests/**"]
