@@ -172,11 +172,13 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks_command.py` | The one argument of every task action that acts on a task: the command line, the project, its profile and catalog, and the task record. |
 | `tasks_consult_cli.py` | The task actions from the questions to the boards' review: questions, route, consult, brief, template, pass, submit, progress, review, deliberate, respond, challenge. |
 | `tasks_decide_cli.py` | The task actions a person decides at a terminal: decide, revoke, abandon, decision-payload, authorize, blockers, clear, waive, alerts. |
+| `tasks_domains.py` | task domains: the boards whose domain the files of a change enter, with what their specialists check (#637). |
 | `tasks_environment.py` | Record the environment problems an agent encounters outside a board pass. |
 | `tasks_list_cli.py` | The task actions that read the tasks: list, show and retro, with a teammate's exported records and what the team does not share. |
 | `tasks_record.py` | The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a brief, and the time stamp records carry. |
 | `tasks_review.py` | The consultation and the boards' review of a task: the rounds kept on a new consultation, the sequential passes, and the text a person reads before deciding. |
 | `tasks_status.py` | The next step of a task and the command that takes it, what its status refuses, and the line of the task list, kept while nothing it was built from changed. |
+| `tasks_suggestions.py` | The boards the agent suggests at the routing, each with its reason, and the person's answer to each (#637). |
 | `terminal.py` | Tells whether standard input is a terminal a person types in (on Windows a console, not the NUL device), and sets up the output streams and the error line of a command. |
 | `tool_connections.py` | Writes the MCP servers a person accepted into each host's configuration, removes them, and reports which are connected. |
 | `tool_instructions.py` | The instructions file of each MCP server: what the agent may do there, what it never does and what it asks the person first; `tools instructions` lists, shows and writes them, and `tools apply` refuses a live server without them. |

@@ -73,10 +73,12 @@ from .tasks_decide_cli import (
     run_revoke,
     run_waive,
 )
+from .tasks_domains import domains_options, run_domains
 from .tasks_environment import report_options, run_report_environment
 from .tasks_list_cli import run_list, run_obligations, run_retro, run_show, show_exported
 from .tasks_record import STATUSES
 from .tasks_status import state_refusal
+from .tasks_suggestions import board_change_options, suggestion_options
 from .workflow import TaskStateError
 
 ACTION_HELP = {
@@ -100,6 +102,7 @@ ACTION_HELP = {
     "revoke": "Withdraw an approval: the task goes back to changes requested (the person, at a terminal).",
     "abandon": "End a task that holds no approval: its record stays, out of task list (the person, at a terminal).",
     "handoff": "Print the approved implementation handoff, or the decision record of a decision task.",
+    "domains": "Name the boards whose domain the given or changed files enter, with what their specialists check.",
     "decision-payload": "Print the exact decision an approver signs in a project that requires signed approvals.",
     "show": "Print a summary of the task; --full or --json for the whole record.",
     "obligations": "Read the task goal, criteria, and applicable obligations.",
@@ -210,14 +213,6 @@ def _revised_brief_options(command) -> None:
                               "is kept.")
     revised.add_argument("--brief-file", type=Path, metavar="FILE",
                          help="Read the revised brief from a UTF-8 text file instead of --brief.")
-
-
-def _board_change_options(command) -> None:
-    command.add_argument("--add", action="append", default=[], metavar="BOARD", help="Add a board to the consultation.")
-    command.add_argument("--remove", action="append", default=[], metavar="BOARD", help="Remove a proposed board.")
-    command.add_argument("--reason", help="Why the boards were added or removed.")
-    command.add_argument("--delegate", action="append", default=[], metavar="BOARD=NAME",
-                         help="Name the person who reviews a required board the project has not enabled.")
 
 
 def _review_source_options(command) -> None:
@@ -356,8 +351,8 @@ def _payload_options(command) -> None:
 # The options of each action, in the order its help lists them.
 ACTION_OPTIONS = {
     "questions": (_answers_option, _follow_ups_option),
-    "route": (_answers_option, _board_change_options, _json_option("Print the selection as JSON.")),
-    "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, _board_change_options),
+    "route": (_answers_option, board_change_options, suggestion_options, _json_option("Print the selection as JSON.")),
+    "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, board_change_options),
     "show": (_show_options,),
     "obligations": (_json_option("Print the task contract as JSON."),),
     "revise": (revise_options,),
@@ -376,7 +371,7 @@ ACTION_OPTIONS = {
     "alerts": (_alerts_options,),
     "runs": (_json_option("Print the comparison as JSON."),), "respond": (_file_option("Completed deliberation JSON."),),
     "progress": (_json_option("Print the progress as JSON."),),
-    "report-environment": (report_options,),
+    "report-environment": (report_options,), "domains": (domains_options,),
     "authorize": (_authorize_options,),
     "decide": (_decide_options, _json_option("Print the decision recorded as JSON.")),
     "revoke": (_person_options,), "decision-payload": (_payload_options,),
@@ -447,13 +442,14 @@ HANDLERS = {
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
     "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
-    "report-environment": run_report_environment, "obligations": run_obligations, "revise": run_revise,
+    "report-environment": run_report_environment, "domains": run_domains, "obligations": run_obligations,
+    "revise": run_revise,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")
 # What an abandoned task still answers: the readers, and export, which writes the withdrawal of an earlier approval.
 ABANDONED_READS = ("show", "questions", "route", "brief", "template", "progress", "challenge", "deliberate", "blockers",
-                   "checks", "runs", "handoff", "export", "decision-payload", "obligations")
+                   "checks", "runs", "handoff", "export", "decision-payload", "domains", "obligations")
 
 
 def run(command: Command) -> int | None:

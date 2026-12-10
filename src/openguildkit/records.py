@@ -42,6 +42,7 @@ class Task(TypedDict):
     after: NotRequired[list[str]]
     abandoned: NotRequired[Part]
     authorizations: NotRequired[list[Part]]
+    board_suggestions: NotRequired[list[Part]]
     environment_problems: NotRequired[list[Part]]
     dependency_alerts: NotRequired[Part]
     delivered_review: NotRequired[Part]

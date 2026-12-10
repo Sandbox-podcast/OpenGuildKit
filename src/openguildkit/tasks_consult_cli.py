@@ -47,6 +47,7 @@ from .tasks_review import (
     submit_pass,
 )
 from .tasks_status import passes_left
+from .tasks_suggestions import pending_line, record_suggestion, suggestion_lines, suggestions_view
 from .terminal import interactive
 from .tool_connections import connected_tools
 from .tool_registry import load_tools
@@ -138,6 +139,8 @@ def _print_route(state: Path, task: Task, answers: dict, profile: Profile, selec
     others = [board_id for board_id in selected["not_selected"] if board_id not in expected]
     if others:
         print(f"Other boards you can add with --add: {len(others)} (openguildkit brains lists them).")
+    for line in suggestion_lines(task, selected["routing"]):
+        print(line)
     task_id = task["id"]
     answers_file = shell_word(answers_path.as_posix()) if answers_path else "FILE"
     print(f"Change the boards: openguildkit task route {task_id} --answers {answers_file} --add BOARD --remove BOARD "
@@ -260,8 +263,10 @@ def run_route(command: TaskCommand) -> None:
         task_scope_profile(profile, catalog, answers.get("components", [])),
         catalog, {**task, "answers": answers}, answers, _selection(args)
     )
+    if args.suggest or args.dismiss:
+        task = record_suggestion(command, selected["routing"])
     if args.json:
-        print_json(selected)
+        print_json({**selected, "suggestions": suggestions_view(task, selected["routing"])})
     else:
         _print_route(state, task, answers, profile, selected, _selection(args), args.answers)
 
@@ -452,3 +457,6 @@ def run_progress(command: TaskCommand) -> None:
                 print(f"    {item['error']}")
             for problem in item.get("environment_problems", []):
                 print(f"    Environment: {problem}")
+        suggested = pending_line(task)
+        if suggested:
+            print(suggested)

@@ -38,6 +38,7 @@ from .tasks import blocked_line, list_tasks, status_of, waiting_for
 from .tasks_command import TaskCommand
 from .tasks_review import cited_evidence
 from .tasks_status import decision_words, next_step, state_refusal
+from .tasks_suggestions import pending_line
 from .wording import plural
 from .workflow import TaskStateError
 
@@ -317,6 +318,9 @@ def _summary(task: Task, profile: Profile, state: Path) -> str:
     if reports:
         latest = reports[-1]
         lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
+    suggested = pending_line(task)
+    if suggested:
+        lines.append(f"  {suggested}")
     waiting = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     blocked = blocked_line(task["id"], waiting)
     lines += [*([f"  blocked: {blocked}"] if blocked else []), f"  next: {next_step(task, profile)}",

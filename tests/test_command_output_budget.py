@@ -57,7 +57,6 @@ TASK_READS = LISTING + tuple(
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
                                                ("task_blockers", {"task_id": TASK}))))
 
-# Include JSON forms and details that print more than the plain command.
 EXAMPLES = [
     # Reading the catalog, no project needed.
     Example("bare", "catalog"), Example("bare", "catalog --json"),
@@ -202,8 +201,8 @@ EXAMPLES = [
     Example("reviewed", "task decision-payload request-status --by CM --reason Agreed"),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed", typed=TASK),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed --json", typed=TASK),
-    Example("approved", "task handoff request-status"),
     Example("approved", "task obligations request-status"), Example("approved", "task obligations request-status --json"),
+    Example("approved", "task handoff request-status"), Example("approved", "task domains request-status --path auth.py --json"),
     Example("approved", "task show request-status"), Example("approved", "task show request-status --json"),
     Example("approved", "task show request-status --summary"), Example("approved", "task show request-status --full"),
     Example("approved", "task checks request-status"), Example("approved", "task checks request-status --json"),
@@ -286,8 +285,7 @@ EXCEPTIONS = {
                                               "verdict and evidence, and the objections between boards."),
     "task checks request-status --json": (13_000, "Every check of the task with its status and evidence, for a program "
                                                   "to read; `task checks` prints 5 KB."),
-    "task show request-status --json": (167_000, ("The whole task record as JSON, which `task show --full` prints too; "
-                                                  "`task show` prints a screen of it in 1 KB.")),
+    "task show request-status --json": (167_000, "As `task show request-status --full`; `task show` prints 1 KB."),
     "task show request-status --full": (167_000, "The whole task record as JSON, consultation scope included; `task show "
                                                  "--closing` prints the open points in 250 bytes, `task brief` the "
                                                  "consultation in 5 KB."),
