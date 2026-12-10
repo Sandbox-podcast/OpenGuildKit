@@ -35,6 +35,7 @@ from .sensitive import redact_credentials
 from .storage import print_json, project_lock
 from .task_files import read_task, task_path
 from .tasks import create_task, waiting_for, waits_line
+from .tasks_budget import budget_option, observe_options, run_observe, run_stop, stop_options
 from .tasks_close_cli import (
     add_diff_review_parser,
     run_checks,
@@ -89,8 +90,10 @@ ACTION_HELP = {
     "template": "Print the review template as JSON.",
     "pass": "Start one board's independent pass and print what it needs.",
     "submit": "Record one board's review entry from its pass.",
-    "progress": "Show which board passes are done, failed, started or missing.",
+    "progress": "Show the time and budget used, then which board passes are done, failed, started or missing.",
     "report-environment": "Record an environment problem encountered while working on a task.",
+    "observe": "Record a deadline, tokens used, a token limit or a budget status that a host, pilot or person reports.",
+    "stop": "Record why work stops before the task's end, what is verified and what remains.",
     "review": "Record the completed board reviews.",
     "challenge": "Print the decision brief and each board's challenge.",
     "deliberate": "Print the objections between boards and the response template.",
@@ -353,15 +356,11 @@ ACTION_OPTIONS = {
     "questions": (_answers_option, _follow_ups_option),
     "route": (_answers_option, board_change_options, suggestion_options, _json_option("Print the selection as JSON.")),
     "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, board_change_options),
-    "show": (_show_options,),
-    "obligations": (_json_option("Print the task contract as JSON."),),
-    "revise": (revise_options,),
-    "review": (_review_source_options,),
-    "pass": (_pass_options, _mode_option),
-    "brief": (_brief_options,),
+    "show": (_show_options,), "review": (_review_source_options,),
+    "obligations": (_json_option("Print the task contract as JSON."),), "revise": (revise_options,),
+    "pass": (_pass_options, _mode_option), "brief": (_brief_options,),
     "submit": (_mode_option, _file_option("The board's filled-in JSON entry.")),
-    "clear": (_blocker_options, _clear_options),
-    "waive": (_blocker_options, _waive_options),
+    "clear": (_blocker_options, _clear_options), "waive": (_blocker_options, _waive_options),
     "blockers": (_json_option("Print the blockers as JSON."),),
     "export": (_export_options, _json_option("Print the record written as JSON.")),
     "checks": (_json_option("Print the checks as JSON."), _all_rules_option),
@@ -370,8 +369,9 @@ ACTION_OPTIONS = {
     "verify": (_verify_options, _json_option("Print the recorded result as JSON; the text goes to standard error.")),
     "alerts": (_alerts_options,),
     "runs": (_json_option("Print the comparison as JSON."),), "respond": (_file_option("Completed deliberation JSON."),),
-    "progress": (_json_option("Print the progress as JSON."),),
-    "report-environment": (report_options,), "domains": (domains_options,),
+    "progress": (_json_option("Print the passes as JSON, or with --budget the time and budget."), budget_option),
+    "report-environment": (report_options,), "observe": (observe_options,), "stop": (stop_options,),
+    "domains": (domains_options,),
     "authorize": (_authorize_options,),
     "decide": (_decide_options, _json_option("Print the decision recorded as JSON.")),
     "revoke": (_person_options,), "decision-payload": (_payload_options,),
@@ -442,8 +442,8 @@ HANDLERS = {
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
     "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
-    "report-environment": run_report_environment, "domains": run_domains, "obligations": run_obligations,
-    "revise": run_revise,
+    "report-environment": run_report_environment, "observe": run_observe, "stop": run_stop, "domains": run_domains,
+    "obligations": run_obligations, "revise": run_revise,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")
