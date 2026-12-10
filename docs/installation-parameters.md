@@ -19,7 +19,7 @@ A proposal here changes nothing until one of those lots implements it.
 - The installation has 38 parameters in ten layers. Terminal `init` asks 17 questions. Express asks four questions, five when the project holds personal data, plus one step per regulation the answers bring, before its review. Ten protections of the profile are never asked at setup: `profile` commands set them afterwards.
 - `init --answers` writes a profile that lowers protections without the confirmation at a terminal that `onboarding --apply` and the settings page require, and without an entry in the profile's history. A replay wrote the guard off, public research, a single board and the `agent-workflow` pack alone (S1).
 - Express keeps no project check, even when the repository shows its test commands: `task verify` then runs nothing (F1).
-- The host question defaults to `other` even when the repository holds the files of a known host. Express then says the guard observes, while no hook runs it (F2, U4).
+- The host question keeps `other` as its default even when the repository holds a known host's files: the page only marks the detected host. A person who keeps the default gets no hook, while the express summary says the agent is warned (F2, U4).
 - The organization's minimums are read by `check`, `guard --ci` and the `profile` commands, never during setup: a plan can be approved, then fall under them (S2).
 - Defaults, conditions and groupings are written in Python and again in three web files. The [decision](#architecture-decision) makes one Python spec of the parameters their only source, published by `init --questions` and `onboarding --questions --json`.
 
@@ -151,7 +151,7 @@ A theme is a chapter of the personalised path.
 | 10 | `packs` | Asked, 133 choices | The recommended packs | Theme `regles` | Added to the recommended packs, or replacing them | `profile add pack`, `profile remove pack` | Raw editor | Rarely changed |
 | 11 | `boards` | Asked, 27 boards | Every board | Theme `conseil` | Every board when absent | `profile add board`, `profile remove board` | Checkboxes | Narrowed by some teams |
 | 12 | `tools` | Asked; the repository's tools proposed | The proposed tools | Theme `habitudes` | The proposed tools when absent | `profile add tool`, `features enable` | List | Grows in the first weeks |
-| 13 | `host` | Asked; `other` by default | Asked; `other` by default | Asked; `other` by default | `other` when absent | `profile set host` | Select | Every setup; changes with the agent |
+| 13 | `host` | Asked; `other` by default, the detected host named | Asked; `other` by default, the detected host marked | Same as express | `other` when absent | `profile set host` | Select | Every setup; changes with the agent |
 | 14 | `guard` | Asked; `observe` by default | `observe` | Theme `agent` | `observe` when absent | `profile set guard` | Select; lowering gives the terminal command | Raised once by the teams that adopt `enforce` |
 | 15 | `research` | Asked; `local-only` by default | `local-only` | Theme `conseil` | `local-only` when absent | `profile set research` | Select; opening gives the terminal command | Rarely changed |
 | 16 | `conventions` | Asked | None | Theme `habitudes` | Key | `profile add convention`, `profile remove convention` | List | Grows over months |
@@ -239,7 +239,7 @@ The levels, moments and flags are defined [below](#levels-and-moments).
 | 10 | `packs` | The recommended packs and those of the patterns | The same | P3 | M2 | Redundant | As for the patterns |
 | 11 | `boards` | Every board | The same | P3 | M2, M4 | Deferrable | Every board advises until the team narrows them |
 | 12 | `tools` | The proposed tools | The same, shown at the review | P2 | M1 review, M4 | Deducible | The repository shows most of them, and a deliverable asks for the missing one |
-| 13 | `host` | `other` | The detected host, confirmed in one action | P1 | M1 | Deducible | The host decides whether a hook runs (F2) |
+| 13 | `host` | `other`, on purpose: a named host makes `check` require its settings | The detected host, preselected and confirmed in one action; `other` in an answers file | P1 | M1 | Deducible | The host decides whether a hook runs, and the person still names it (F2) |
 | 14 | `guard` | `observe` | `observe`, or the organization's minimum when one applies | P2; P1 under an organization minimum | M2, M4 | Deferrable | `observe` never blocks the first session; `enforce` comes once the team has approved a first task |
 | 15 | `research` | `local-only` | The same | P2 | M2, M4 | Deferrable | The safe side; a task that needs a public source asks for it |
 | 16 | `conventions` | None | None; the candidates of the instruction files shown at the review | P3 | M2, M4 | Deferrable | House rules come with use |
@@ -411,7 +411,7 @@ Priority: high for a gap that breaks a promise of #660 or leaves a protection wi
 | ID | Gap | Evidence | Proposal | Priority | Lot |
 |---|---|---|---|---|---|
 | F1 | Express drops the test commands the repository shows, so `task verify` runs nothing | Replay 1: `npm test` and `npm run lint` proposed, no check planned | Express keeps the proposed commands; `onboarding --verify` runs them and keeps those that pass | High | #663 |
-| F2 | The host defaults to `other` even when the repository holds one host's files, while the docstring of `detected_host` says the detected host is offered as the default | `project_setup._host_question` | Preselect the detected host; the person confirms it | High | #663 |
+| F2 | The host defaults to `other` even when the repository holds one host's files. `_host_question` keeps it on purpose, since a named host makes `check` require its settings, while the docstring of `detected_host` says the detected host is the default. The page marks the detected host and the terminal names it, but a person who keeps the default gets no hook | `project_setup._host_question`, `choiceBadge` in `fields.tsx` | Preselect the detected host on the page and in the terminal, where the person confirms it; an answers file without a host keeps `other` | High | #663 |
 | F7 | Defaults, conditions and groupings are written in Python and again in `copy.ts`, `journey.ts` and `express.tsx` | [Context](#context) | The parameter spec | High | #663 |
 | F3 | An empty repository gets no stack question in express, so no technology rule | Replay 2: 9 rules, no pattern | Ask the stack in express when nothing is detected | Medium | #663 |
 | F4 | No command changes `stack`, `components` or `resolutions` after setup | [Profile reference](profile-reference.md) | Profile commands for them, or `detect` with a previewed write | Medium | #665 |
