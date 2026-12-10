@@ -98,6 +98,7 @@ EXAMPLES = [
     Example("ruled", "profile adopt rule python/declare-package-metadata --by CM --reason Published"),
     Example("init", "profile set separate-requester on --by CM --reason Pilot", typed="on"),
     Example("init", "profile export"),
+    Example("init", "profile import $fixtures/team/team-profile.json --by CM --reason Pilot"),
     Example("init", "features list"), Example("init", "features list --json"),
     Example("init", "features enable jira --by CM --reason Logs"),
     Example("featured", "features disable jira --by CM --reason Moved"),
@@ -238,6 +239,10 @@ EXAMPLES = [
     # Several projects at once: this one, its parent folder with the other runs, and a search across them.
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),
+    # The team inventory, read by an owner the team file names (#629), and a new version simulated.
+    Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM"),
+    Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM --json"),
+    Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM --simulate"),
 ]
 
 # What no example runs, with the reason.

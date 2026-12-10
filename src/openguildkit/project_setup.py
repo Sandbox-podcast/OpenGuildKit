@@ -25,6 +25,10 @@ from .project import (
 from .records import Catalog, Profile
 
 
+# What a team profile file holds for the team, not for a repository: setup and import leave it out of the profile (#629).
+TEAM_ONLY_ANSWERS = ("inventory_owners",)
+
+
 def _select(question_id, prompt, choices, default=None, multiple=False):
     question = {
         "id": question_id,
@@ -393,7 +397,7 @@ def complete_answers(answers: object, questions: list[dict], catalog: Catalog) -
     """
     if not isinstance(answers, dict):
         raise OgkError("OGK-PROJECT-081", "Setup answers must be a JSON object, such as {} or {\"name\": \"Portal\"}.")
-    completed = unsure_answers(answers, questions)[0]
+    completed = unsure_answers({key: value for key, value in answers.items() if key not in TEAM_ONLY_ANSWERS}, questions)[0]
     defaults = {question["id"]: question["default"] for question in questions if "default" in question}
     detected = defaults.pop("components", [])
     for field in ("name", "sector", "boards", "tools", "host", "guard", "research"):

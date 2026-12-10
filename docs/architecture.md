@@ -78,7 +78,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `decisions.py` | Seals an approval to what was approved, verifies signed approvals against the allowed signers in Git, and reads exported records. |
 | `deliverables.py` | Business deliverable templates: inputs, tool actions that need approval, reviewer checks; the architecture decision record filled from a decision task. |
 | `delivered_review.py` | The boards' review of the delivered diff (`task diff-review`): each board's brief with the diff since the approved revision, its findings by file and line, and the open points the closing keeps of them. |
-| `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository. |
+| `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository, simulate a new version of it and find the proof of its deployment; only the owners the team file names read that inventory (#629). |
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |
@@ -160,6 +160,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `surfaces.py` | `host scan`: lists the agent tools, MCP servers and permissive settings a project shows, and reads its instruction files and settings (`surface_text.py`, `surface_servers.py`), offline and read-only. |
 | `task_files.py` | Finds and reads a task record: its file, its check, and the records kept between the requests of the web page. |
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |
+| `task_waits.py` | Sort a repository's open tasks by what holds them, a person, the environment, a check or a budget, with what each run measured and the source of each measure; the team inventory of `projects --team-profile` reads it (#629). |
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |

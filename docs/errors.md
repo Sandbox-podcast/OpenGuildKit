@@ -161,6 +161,11 @@ The register holds the message of each code as the code writes it and the tests 
 - `record_findings`: OGK-RESULT-011
 - `require_reviewable`: OGK-RESULT-009, OGK-RESULT-032, OGK-RESULT-045, OGK-RESULT-046
 
+### deployment_inventory.py
+
+- `read_team_profile`: OGK-PROJECT-086
+- `require_owner`: OGK-PROJECT-087, OGK-PROJECT-088, OGK-PROJECT-089
+
 ### detect.py
 
 - `_json_manifest`: OGK-CORE-002
@@ -441,6 +446,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### projects_cli.py
 
+- `_team_profile`: OGK-PROJECT-090
 - `read_policy`: OGK-PROJECT-042, OGK-PROJECT-043, OGK-PROJECT-044, OGK-PROJECT-084, OGK-PROJECT-085
 - `run`: OGK-PROJECT-040, OGK-PROJECT-041, OGK-PROJECT-082
 
@@ -771,6 +777,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `run`: OGK-WEB-028, OGK-WEB-029
 - `save_prefs`: OGK-WEB-048, OGK-WEB-049, OGK-WEB-050, OGK-WEB-051
 - `save_profile`: OGK-WEB-002, OGK-WEB-052, OGK-WEB-053, OGK-WEB-054, OGK-WEB-055
+- `team_folders`: OGK-WEB-059
 
 ### workflow.py
 

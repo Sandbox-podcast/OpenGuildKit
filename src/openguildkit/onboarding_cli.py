@@ -53,6 +53,7 @@ from .onboarding_record import RECORD_FILE, deployed_profile, record_first_check
 from .project import load_profile
 from .project_instructions import initialize, sync_instructions
 from .project_rules import require_resolved_conflicts, rule_plan
+from .project_setup import TEAM_ONLY_ANSWERS
 from .records import Catalog, Profile
 from .setup_plan import pending_setup_profile, plan_weakens, profile_from_draft, setup_questions
 from .shell import shell_command
@@ -361,7 +362,7 @@ def _finish(command: Command, draft: dict, action: str) -> None:
 
 def _import_answers(command: Command, draft: dict, path: Path) -> dict:
     imported = read_json(path)
-    answers = dict(imported)
+    answers = {key: value for key, value in imported.items() if key not in TEAM_ONLY_ANSWERS}
     norms = answers.pop("norms", {})
     if not isinstance(norms, dict):
         raise OgkError("OGK-ONBOARDING-019", "The imported norms must be an object.")
