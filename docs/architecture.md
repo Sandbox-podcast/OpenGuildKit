@@ -82,6 +82,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |
+| `detect_native.py` | Proposes CMake and Meson builds, and C and C++ only where their build files name them. |
 | `doc_links.py` | The https address of a documentation page for a message that cites it, at the tag of the installed version (`main` for a source checkout). |
 | `docs_cli.py` | The `deliverable` and `docs` commands: drafts from approved tasks, documentation export and its shares. |
 | `errors.py` | The one-line forms of the errors a person reads: a file that cannot be opened, in words, an unknown identifier with the command that lists them, and the stable code of an error (`OpenGuildKit [OGK-TASK-004]: ...`). |

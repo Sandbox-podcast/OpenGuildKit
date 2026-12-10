@@ -1,0 +1,41 @@
+{
+  "id": "cpp",
+  "title": "C++",
+  "description": "Review the reproducible build, compiler warnings, undefined behaviour, sanitizers, third-party code and language standard of a C++ project built with CMake, Meson or a documented equivalent, and read the code the change adds against the C++ Core Guidelines, which no pack turns into rules yet. A project whose build files also name C gets c as well.",
+  "sources": [
+    {
+      "title": "C++ Core Guidelines",
+      "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CWE-659, weaknesses in software written in C++",
+      "url": "https://cwe.mitre.org/data/definitions/659.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake Tutorial",
+      "url": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+      "checked": "2026-12-10"
+    }
+  ],
+  "roles": [
+    "engineering",
+    "qa",
+    "security"
+  ],
+  "packs": [
+    "c-cpp-build"
+  ],
+  "references": [
+    "cpp-core-guidelines"
+  ],
+  "match": {
+    "stack": [
+      [
+        "c++",
+        "cpp"
+      ]
+    ]
+  }
+}

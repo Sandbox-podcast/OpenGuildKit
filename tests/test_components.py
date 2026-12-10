@@ -1,8 +1,11 @@
 import json
+import re
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 
+from openguildkit import detect
 from openguildkit.catalog import CatalogError, load_catalog, validate_entry
 from openguildkit.detect import components_for_profile, detect_stack
 from openguildkit.patterns import patterns_to_review, recommend_patterns, technology_version
@@ -16,6 +19,39 @@ def write(root: Path, relative: str, content) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+
+
+class ComponentIdProperties(unittest.TestCase):
+    def test_every_prefix_matches_first_free_suffix_allocation(self):
+        long = "x" * 44
+        paths = (".", "root", "app/x", "app_x", "app-x-2", f"{long}a", f"{long}b", f"{long}-2")
+        for sequence in product(paths, repeat=4):
+            with self.subTest(sequence=sequence):
+                taken, expected_taken, next_suffix = set(), set(), {}
+                for path in sequence:
+                    base = "root" if path == "." else re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-")
+                    expected = base[:48]
+                    suffix = 2
+                    while expected in expected_taken:
+                        expected = f"{base[:44]}-{suffix}"
+                        suffix += 1
+                    self.assertEqual(detect._component_id(path, taken, next_suffix), expected)
+                    expected_taken.add(expected)
+                    self.assertEqual(taken, expected_taken)
+
+    def test_allocating_collisions_uses_two_membership_checks_per_id_at_most(self):
+        class CountedIds(set):
+            probes = 0
+
+            def __contains__(self, value):
+                self.probes += 1
+                return super().__contains__(value)
+
+        taken, next_suffix = CountedIds(), {}
+        for number in range(500):
+            detect._component_id(f"{'x' * 48}-{number}", taken, next_suffix)
+        self.assertEqual(len(taken), 500)
+        self.assertLessEqual(taken.probes, 1000)
 
 
 class DetectionTests(unittest.TestCase):
