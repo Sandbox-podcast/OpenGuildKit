@@ -229,3 +229,15 @@ dialog.dialog > .dialog-foot { display: flex; justify-content: flex-end; gap: 8p
 .feature-option { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 .feature-option > span { flex: 1; min-width: 0; }
 .feature-option > button { flex-shrink: 0; }
+
+/* ------------------------------------------------------------------ help bubbles (shared/ui/tip.tsx) */
+.tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.tip-button { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; background: var(--surface-3); color: var(--data); cursor: help; }
+.tip-button:hover, .tip.open .tip-button { background: var(--tint-data); color: var(--text); }
+.tip-button:focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
+.tip-bubble { position: absolute; z-index: 30; top: calc(100% + 8px); right: -6px; width: max-content; max-width: min(340px, 80vw); padding: 10px 12px; background: var(--bg-deep); color: var(--text); font: 400 var(--fs-small)/1.45 var(--font-body); letter-spacing: normal; text-align: left; text-transform: none; white-space: normal; box-shadow: 0 0 0 2px var(--border-strong), 0 12px 32px rgba(0, 0, 0, 0.45); }
+.tip-bubble[hidden] { display: none; }
+.tip.start .tip-bubble { right: auto; left: -6px; }
+.recommended { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; background: var(--tint-success); color: var(--success); font: 600 var(--fs-tiny)/1.5 var(--font-body); white-space: nowrap; }
+.mode-focus .tip-button { border-radius: 999px; }
+.mode-focus .tip-bubble, .mode-focus .recommended { border-radius: 8px; }

@@ -6,12 +6,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
- * Budget of the copy, in KB as `du -sk` counts them on 4 KB blocks: 1,148 KB measured on 27 November 2026 once the
- * demo was left out, the logo of the header shrunk and the header scenes re-exported in quality 82 (1,252 KB before),
- * plus 10 %. The build weighed 1,124 KB on 28 November 2026 once the demo's style rules left it (#500), 139 KB (11 %)
- * under the budget. Raise it only with the measure that justifies it.
+ * The build weighed 1,272 KB on 10 December 2026 with personalised setup and first steps (#655), measured on
+ * 4 KB blocks as in `du -sk`. The budget matches that measurement. Raise it only with a new measurement.
  */
-export const BUDGET_KB = 1263;
+export const BUDGET_KB = 1272;
 
 /** What only the demo uses: the product build must not contain them (vite.config.ts leaves them out). */
 export const DEMO_ONLY = ['assets/world', 'assets/characters'];

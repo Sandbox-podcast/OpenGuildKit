@@ -18,6 +18,7 @@ from openguildkit.onboarding_draft import (
     plan_answers,
 )
 from openguildkit.web_requests import Refused, check_request
+from openguildkit.webui import read_prefs
 from tests.support import run_cli
 
 JOURNEYS = Path(__file__).resolve().parent / "fixtures" / "onboarding" / "journeys.json"
@@ -306,10 +307,49 @@ class OnboardingTests(unittest.TestCase):
                              if question["id"] == "components" and "detected_components" in case else question
                              for question in journeys["questions"]]
                 draft = {**new_onboarding_draft(), "answers": case["answers"], "norms": case["norms"],
-                         "express": case["express"]}
+                         "express": case["express"], "topics": case.get("topics")}
                 plan = {"matched": [{"id": norm} for norm in case["proposed"]]}
                 self.assertEqual([step["key"] for step in onboarding_steps(draft, questions, plan, catalog)], case["steps"])
                 self.assertEqual(first_blocked(draft, questions, plan, catalog), case["blocked"])
+
+    def test_issue_622_a_personalised_setup_asks_only_the_essential_questions_and_the_chosen_topics(self):
+        """Issue #622: the complete path asked every optional question; the person can now choose the themes to set."""
+        start = self.cli()
+        self.assertEqual([topic["id"] for topic in start["topics"]],
+                         ["projet", "equipe", "regles", "conseil", "agent", "habitudes"])
+        self.assertEqual(next(topic for topic in start["topics"] if topic["id"] == "agent")["questions"], ["guard"])
+        for value in ('["donnees"]', '"regles"', '["regles", "regles"]'):
+            with self.subTest(value=value):
+                self.rejects("OGK-ONBOARDING-034", "--answer", "topics", "--value", value, "--revision", "0")
+        chosen = self.cli("--answer", "topics", "--value", '["regles", "agent"]', "--revision", "0")
+        self.assertEqual((chosen["draft"]["topics"], chosen["draft"]["express"], chosen["next"]["key"]),
+                         (["regles", "agent"], False, "q:name"))
+        self.assertNotIn("topics", chosen)
+        revision = chosen["draft"]["revision"]
+        for field, value in (("name", "Portal"), ("sector", "general"), ("personal_data", "no")):
+            answered = self.cli("--answer", field, "--value", value, "--revision", str(revision))
+            revision = answered["draft"]["revision"]
+        self.assertEqual(answered["next"]["key"], "q:patterns")
+        express = self.cli("--answer", "express", "--value", "true", "--revision", str(revision))
+        self.assertEqual(express["next"]["key"], "q:host")
+        self.assertEqual(express["draft"]["topics"], ["regles", "agent"])
+
+    def test_issue_622_a_draft_saved_before_the_topics_existed_still_asks_every_chapter(self):
+        """Issue #622: a draft saved by an earlier release has no topics and resumes on the complete path."""
+        self.save(answers={"name": "Portal", "personal_data": "no"}, step="q:roles")
+        saved = json.loads(self.draft.read_text(encoding="utf-8"))
+        del saved["topics"]
+        self.draft.write_text(json.dumps(saved), encoding="utf-8")
+        resumed = self.cli()
+        self.assertEqual((resumed["next"]["key"], resumed["draft"]["topics"]), ("q:roles", None))
+
+    def test_issue_622_the_first_steps_after_setup_outlive_the_launch_of_the_page(self):
+        """Issue #622: the Royaume's first steps came back at each launch, the team share done or the list hidden."""
+        prefs = self.root / ".openguildkit" / "work" / "ui-prefs.json"
+        prefs.parent.mkdir(parents=True, exist_ok=True)
+        for kept, read in (("shared", {"first_steps": "shared"}), ("hidden", {"first_steps": "hidden"}), ("done", {})):
+            prefs.write_text(json.dumps({"first_steps": kept}), encoding="utf-8")
+            self.assertEqual(read_prefs(self.root), read)
 
     def test_issue_622_browser_pattern_edits_keep_the_agent_choices_and_their_component_scope(self):
         scoped = {"id": "react-web", "components": ["dashboard"]}

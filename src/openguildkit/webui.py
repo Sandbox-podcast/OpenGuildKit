@@ -424,8 +424,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # The page's preferences, kept by the project so that they outlive the run's host name (#463): a closed list of keys,
-# each with its allowed values or, for a name, a single line of at most PREF_NAME_LENGTH characters.
-PREF_CHOICES = {"mode": ("explorer", "focus"), "motion": ("system", "reduced"), "shortcuts": ("on", "off")}
+# each with its allowed values or, for a name, a single line of at most PREF_NAME_LENGTH characters. first_steps keeps
+# the Royaume's first steps after setup: the files shared with the team, or the list hidden (#622).
+PREF_CHOICES = {"mode": ("explorer", "focus"), "motion": ("system", "reduced"), "shortcuts": ("on", "off"),
+                "first_steps": ("shared", "hidden")}
 PREF_NAMES = ("decider", "signer")
 PREF_NAME_LENGTH = 80
 PREFS_FILE = Path(".openguildkit", "work", "ui-prefs.json")
