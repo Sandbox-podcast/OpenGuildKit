@@ -324,10 +324,13 @@
       ],
       "summary": "Présente des habitudes d'écriture et de conception idiomatiques pour le langage Go.",
       "applies_when": "Pour comprendre les conventions de Go ; compléter avec sa documentation actuelle et les règles du projet.",
+      "packs": [
+        "go"
+      ],
       "sources": [
         {
           "url": "https://go.dev/doc/effective_go",
-          "checked": "2026-11-21",
+          "checked": "2026-12-10",
           "title": "Effective Go"
         }
       ]
@@ -342,10 +345,13 @@
       ],
       "summary": "Rassemble des conseils récurrents de relecture de code Go sur le nommage, les erreurs et la structure.",
       "applies_when": "Pour les développements Go, en complément d'Effective Go et des outils de formatage.",
+      "packs": [
+        "go"
+      ],
       "sources": [
         {
           "url": "https://go.dev/wiki/CodeReviewComments",
-          "checked": "2026-11-21",
+          "checked": "2026-12-10",
           "title": "Go Wiki: Go Code Review Comments"
         }
       ]

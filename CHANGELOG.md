@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- New pack `go` 1.0.0 for a Go module: CI on the Go version `go.mod` declares, `go test` and `go vet` that block a merge, a `gofmt`-clean tree, the race detector on concurrent code, and a service's request path that returns errors instead of panicking; five of its six rules carry a text check. The references `effective-go` and `go-code-review-comments` now name it (#642)
 - `openguildkit detect` reads `CMakeLists.txt` and `meson.build`: CMake or Meson with the minimum version declared, and C or C++ only when `project()`, a declared standard or a listed source file names them; a subfolder's build file joins the build above it, and Meson subprojects and CMake build trees are not read (#647)
 - Harness evaluation adds two replayable scenarios, independent delivery checks and controlled comparisons of instructions, tools and effort with a coverage grid (#630)
 - `onboarding` resumes a draft whose saved step express or the answers no longer show at the next step shown, not at the first question, and turning express on moves the saved step there too (#622)
