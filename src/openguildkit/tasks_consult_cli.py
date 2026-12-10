@@ -30,6 +30,7 @@ from .shell import shell_word
 from .storage import print_json, project_lock, read_json
 from .task_files import read_task, task_path
 from .tasks import last_approval, write_task
+from .tasks_budget import budget_lines, budget_view
 from .tasks_closing import record_deliberation
 from .tasks_command import TaskCommand
 from .tasks_record import board_brief_problem
@@ -433,14 +434,17 @@ def run_pass(command: TaskCommand) -> None:
 
 
 def run_progress(command: TaskCommand) -> None:
-    """Which board passes are done, failed, started or missing."""
+    """The time and budget the task has used (#627), then which board passes are done, failed, started or missing.
+    --json keeps the list of passes that scripts and the web interface read; --budget prints only the budget."""
     args, task = command.args, command.task
-    _read_consultation(task)
-    progress = pass_progress(task)
+    progress = pass_progress(task) if "consultation" in task else []
     if args.json:
-        print_json(progress)
+        print_json(budget_view(task) if args.budget else progress)
     else:
-        for item in progress:
+        print("\n".join(budget_lines(budget_view(task))))
+        if not args.budget and "consultation" not in task:
+            print("Board passes: none yet, the task has no consultation.")
+        for item in [] if args.budget else progress:
             details = ", ".join(f"{key} {item[key]}" for key in ("mode", "attempts", "in") if key in item)
             ago = started_ago(item["started_at"]) if "started_at" in item else None
             details += f"{', ' if details else ''}started {ago}" if ago else ""

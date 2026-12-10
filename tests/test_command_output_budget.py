@@ -1,9 +1,4 @@
-"""Bound CLI stdout and stderr together as UTF-8 bytes (issue #362).
-
-Each command in tests/test_cli_coverage.py needs an example here or a reason in NOT_RUN.
-Examples use DEFAULT_BUDGET unless EXCEPTIONS records a higher ceiling with its reason.
-Tests for task output, consultation and handoff also live in test_output_size.py and test_task_weight.py.
-"""
+"""Bound CLI stdout and stderr together as UTF-8 bytes (#362). See docs/testing/output-budget.md."""
 
 import argparse
 import json
@@ -57,9 +52,6 @@ TASK_READS = LISTING + tuple(
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
                                                ("task_blockers", {"task_id": TASK}))))
 
-# One example per form measured; its command line names it in a failure and in EXCEPTIONS. A command with --json has a
-# second example with it (the form an agent parses), and a form that prints far more than the plain one, such as a
-# detail by ID or a whole record, has an example of its own.
 EXAMPLES = [
     # Reading the catalog, no project needed.
     Example("bare", "catalog"), Example("bare", "catalog --json"),
@@ -215,6 +207,10 @@ EXAMPLES = [
             typed=TASK),
     Example("approved", "task revoke request-status --by CM --reason Withdrawn", typed=TASK),
     Example("approved", "task report-environment request-status --phase framing --kind check-failed --cause Down"),
+    Example("approved", "task observe request-status --source host --tokens-used 1200 --token-limit 200000"),
+    Example("approved", "task stop request-status --cause human-wait --verified 'Tests pass' --remaining 'The result'"),
+    Example("approved", "task progress request-status --budget"),
+    Example("approved", "task progress request-status --budget --json"),
     Example("draft", "task abandon request-status --by CM --reason Typo", typed=TASK),
     Example("replayed", "task runs request-status"), Example("replayed", "task runs request-status --json"),
     Example("resulted", "task complete request-status --by CM", typed=TASK),

@@ -317,6 +317,10 @@ def _summary(task: Task, profile: Profile, state: Path) -> str:
     if reports:
         latest = reports[-1]
         lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
+    stops = task.get("stops", [])
+    if stops:  # Why work stopped last before the end (task stop, #627): task progress gives the rest.
+        lines.append(f"  stopped ({len(stops)}): {stops[-1]['cause']} at {stops[-1]['status']}, remaining: "
+                     f"{stops[-1]['remaining'][:100]}")
     waiting = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     blocked = blocked_line(task["id"], waiting)
     lines += [*([f"  blocked: {blocked}"] if blocked else []), f"  next: {next_step(task, profile)}",

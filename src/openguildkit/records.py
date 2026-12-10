@@ -46,6 +46,8 @@ class Task(TypedDict):
     dependency_alerts: NotRequired[Part]
     delivered_review: NotRequired[Part]
     deliverables: NotRequired[list[Part]]
+    budget: NotRequired[dict[str, Part]]
+    stops: NotRequired[list[Part]]
     # Set in memory by the commands for the one that called them, never written: the records written leave them out.
     _held: NotRequired[Any]
     _submitted: NotRequired[bool]
