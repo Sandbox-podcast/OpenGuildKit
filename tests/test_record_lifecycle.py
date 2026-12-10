@@ -12,7 +12,7 @@ from pathlib import Path
 
 from openguildkit.decisions import export_digest
 from openguildkit.guard_ci import _base_files, _earlier_records
-from openguildkit.storage import write_json
+from openguildkit.storage import read_json, write_json
 from tests.support import CapturedCli
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
@@ -76,6 +76,19 @@ class RecordLifecycleTests(CapturedCli, unittest.TestCase):
                                           "evidence": "tests/test_access.py"}]})
         self.run_cli("task", "result", TASK, "--file", result)
         return self.run_cli("task", "complete", TASK)
+
+    def test_stdout_exports_match_the_file_record_in_each_output_mode(self):
+        """Issue #585: task export wrote a path after the exported JSON on stdout."""
+        self.init()
+        self.approve()
+        target = self.root / "record.json"
+        self.run_cli("task", "export", TASK, "--output", target)
+        expected = read_json(target)
+        for path in ("/dev/stdout", "/dev/fd/1"):
+            for output_format in ((), ("--json",)):
+                with self.subTest(path=path, output_format=output_format):
+                    output, _ = self.run_cli("task", "export", TASK, "--output", path, *output_format)
+                    self.assertEqual(json.loads(output), expected)
 
     def write(self, relative, text="x\n"):
         path = self.root / relative

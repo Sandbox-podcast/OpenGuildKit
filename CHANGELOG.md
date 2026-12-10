@@ -24,6 +24,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - `task abandon ID --by --reason`, the person's act at a terminal, ends a draft, consulting or sent-back task without deleting its record, which leaves `task list` and stays in the history; `market archive` does the same for a dossier, a competitor or an observation; the web interface offers both (#618)
 - Run the tests, the timed performance tests and the wheel installation of a pull request on macOS in one job, so a run waits for one macOS runner instead of three (#603)
 - Label pull requests on the `pull_request` event, which GitHub still runs on a public repository, and skip a pull request from a fork instead of failing it (#602)
+- Reuse the CLI parser between calls, including the project checks in `projects --surfaces` (#539)
 - Onboarding shares a resumable project draft, preview, and deployment checks between the web and Codex, Claude Code, OpenCode, or another Agent Skills host. A team profile can be imported and its identifier travels with the deployed profile. (#622)
 - The web interface asks who requested a new task when the profile separates requester and approver, and sends it as `--requested-by`; it could not open a task in such a project (#612)
 - The web interface lets a person correct the brief of a draft or consulting task when consulting the boards, as `task consult --brief-file` allows, not only after a change request (#613)

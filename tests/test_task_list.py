@@ -3,10 +3,13 @@ import subprocess
 import tempfile
 import unittest
 from datetime import date, timedelta
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit.errors import OgkError
 from openguildkit.storage import write_json
+from openguildkit.tasks import list_tasks
 from tests.support import CapturedCli, run_cli
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
@@ -46,7 +49,7 @@ class TaskListTests(CapturedCli, unittest.TestCase):
         self.assertEqual(json.loads(self.run_cli("task", "list", "--since", "2999-01-01", "--json")), [])
 
     def test_a_period_that_is_not_a_date_is_refused_for_each_option(self):
-        """Issue 380: any text was accepted, so --until listed everything and --since listed nothing."""
+        """Issue #380: any text was accepted, so --until listed everything and --since listed nothing."""
         self.run_cli("task", "new", "Show the request history.", "--id", "history")
         for option in ("--since", "--until"):
             for value in ("garbage", "2026-13-45", "2026-02-30", "20261125", ""):
@@ -56,6 +59,26 @@ class TaskListTests(CapturedCli, unittest.TestCase):
                     self.assertTrue(result.stderr.startswith(f"OpenGuildKit [OGK-TASK-006]: {option}: "), result.stderr)
                     self.assertIn("YYYY-MM-DD", result.stderr)
                     self.assertNotIn("Traceback", result.stderr)
+
+    def test_period_options_accept_real_calendar_days(self):
+        """Issue #380: task list accepted impossible calendar dates."""
+        state = self.root / ".openguildkit"
+        for year, month, day in product((1, 1900, 2000, 2024, 2026, 9999), (0, 1, 2, 4, 12, 13),
+                                        (0, 1, 28, 29, 30, 31, 32)):
+            text = f"{year:04}-{month:02}-{day:02}"
+            try:
+                date(year, month, day)
+            except ValueError:
+                valid = False
+            else:
+                valid = True
+            for bound in ("since", "until"):
+                with self.subTest(bound=bound, value=text):
+                    if valid:
+                        self.assertEqual(list_tasks(state, **{bound: text}), [])
+                    else:
+                        with self.assertRaisesRegex(OgkError, f"--{bound}: .* not a real date"):
+                            list_tasks(state, **{bound: text})
 
     def test_the_period_bounds_are_inclusive_days(self):
         self.run_cli("task", "new", "Show the request history.", "--id", "history")
