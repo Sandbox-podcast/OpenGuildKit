@@ -21,7 +21,9 @@ To change the profile after setup (`openguildkit profile`), read `references/set
 
 ### 1. Open and scope
 
-1. `openguildkit task new "BRIEF" --id SHORT-ID` (or `--file brief.md` for a long brief). Use the user's words for the brief.
+At `task new`, record confirmed criteria with `--criterion`, proposed paths with `--scope` and invoked decisions with `--invokes`. Read `task obligations ID --json` when opening or resuming. The person runs `task revise` at their terminal.
+
+1. `openguildkit task new "BRIEF" --id SHORT-ID` (or `--file brief.md`). Use the user's words.
 2. `openguildkit task questions ID`. Ask the five choice questions (`kind`, `surface`, `data`, `research`, and `concerns`: money, AI, decisions about people, credentials, none or unsure; several can apply) in the user's language. A new consultation needs `concerns`. Use the question tool when it can show all choices and use a numbered list otherwise. Pre-select what the brief already makes clear and ask the user to confirm it. Keep "unsure" available.
 3. Save these answers and run `openguildkit task questions ID --answers FILE --follow-ups`. Ask the `follow_ups` it lists, each with its `prompt` (outcome, who is affected, options), in the user's language, and show the `open_points`. Put what you assume without the user's confirmation in `assumptions`, one sentence each, never in `context`. `surface` can hold several areas. Ask for acceptance criteria and constraints, and put them in `context`. `context` is required when an answer is `other`.
 4. Write the answers to a JSON file in `.openguildkit/work/`, which Git ignores, and run `openguildkit task route ID --answers FILE`. Show the user the proposed boards, their reasons and any suggested pattern. When the route says that no discipline was recognised, ask the user which boards apply. Only the user removes a board: pass `--remove BOARD` only when they ask, with their `--reason`, and `--add BOARD` the same way. When the data answer selected that board, the user confirms its removal by typing its name when they approve. If a required board is unavailable, ask who will review it and pass `--delegate BOARD=NAME`.
@@ -29,7 +31,7 @@ To change the profile after setup (`openguildkit profile`), read `references/set
 
 ### 2. Consult each board separately
 
-Read the whole consultation. It is short: the task, the project scope once (packs named with their number of rules: `AGENTS.md` names each rule by ID and leaves its text out), the research policy, the open points and one line per selected board with why it was selected. `openguildkit task brief ID --pack PACK` prints one pack in full and `--scope` the whole scope with every rule text, when you need them.
+Read the consultation for the project scope, research policy, open points and reasons for each board. `AGENTS.md` lists rule IDs. Use `openguildkit task brief ID --pack PACK` for one pack's rules and `--scope` for all rules.
 
 For each board, run `openguildkit task pass ID BOARD --mode subagent` and give its output alone to a subagent when the boards need different reading and can run in parallel, or `--mode sequential` to review them yourself one after the other, cheaper for a small task or boards that read the same files: a subagent reads again what it needs. It prints everything that board's pass needs: the task, the board's brief and lenses, the rules of its packs that concern the task, a reading list, how to fill the entry and the JSON entry to return. To read a pass again without starting it, run `openguildkit task brief ID --board BOARD`; on a submitted pass, `task pass` only prints it, and `--again` redoes it. When a board needs the rules of a pack the pass only names, run `openguildkit task brief ID --pack PACK`. For a subagent, Claude Code has the `guild-board` agent of this repository's `integrations/claude-code/agents/`; Codex spawns one agent per board.
 
@@ -69,7 +71,7 @@ The user withdraws an approval at their terminal when the work is dropped or a c
 
 ### 5. Implement the handoff
 
-Read `references/closing-a-task.md` when the task is of kind `decision`, when you fill in the result template, when a check command fails or cannot run, or when the task closes with reservations.
+Read `references/closing-a-task.md` for decisions, result templates, failed or unavailable checks, and closing with reservations.
 
 When the user says they approved, run `openguildkit task handoff ID`. Implement only the approved scope, follow the rule packs and conventions in the handoff (read the text of a rule it lists with `task brief ID --pack PACK`), run the project checks it lists and report their results. If the handoff fails because the approval no longer holds, show the user its message and the command it names, and ask before consulting again. Bring any scope change back to the user before doing it.
 
@@ -81,10 +83,11 @@ When the user upgrades OpenGuildKit or asks for the latest rules, run `openguild
 
 ## References
 
-Each file below is in `references/`, next to this file. Read one only when its condition holds.
+Read these references only when their condition holds.
 
 - `references/setup.md`: read it when setting up, resuming, verifying or changing the harness.
 - `references/deliberation.md`: read it when `openguildkit task deliberate ID` lists objections.
+- `references/time-and-budget.md`: when a deadline or token budget is reported or work stops early.
 - `references/closing-a-task.md`: read it when you fill in the result template, when a check command fails or cannot run, or when the task is of kind `decision` or closes with reservations.
 - `references/market-dossiers.md`: read it when the user asks for a competitor analysis, a market dossier, or the review of the competitor sources that are due.
 - `references/dependency-alerts.md`: read it when the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts.

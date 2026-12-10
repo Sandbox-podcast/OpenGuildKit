@@ -27,7 +27,7 @@ import {
   taskStatus,
   verdict,
 } from '../labels';
-import { ExternalLink, JsonDetails, Q, StepRail, TaskLink, TaskStatusBadge, UnreadableTask } from '../parts';
+import { En, ExternalLink, JsonDetails, Q, StepRail, TaskLink, TaskStatusBadge, UnreadableTask } from '../parts';
 import { usePrefs } from '../prefs';
 import { useWords } from '../words';
 import type { TaskListItem, TaskRecord } from '../types';
@@ -38,6 +38,7 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onClose: () => void; follows?: string }) {
   const tasks = useTasks();
   const [brief, setBrief] = useState('');
+  const [criteria, setCriteria] = useState('');
   const [id, setId] = useState('');
   const [after, setAfter] = useState(follows ?? '');
   const [requester, setRequester] = useState('');
@@ -55,11 +56,17 @@ export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onCl
       ...(id ? ['--id', id] : []),
       ...(after ? ['--follows', after] : []),
       ...(needsRequester ? ['--requested-by', requester.trim()] : []),
+      ...criteria
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .flatMap((line) => ['--criterion', line]),
     ];
     const result = await act(argv, { uploads: { 'brief.md': brief.trim() + '\n' }, success: 'Tâche ouverte' });
     if (result) {
       const created = result.stdout.trim().split(/\s+/).pop() ?? id;
       setBrief('');
+      setCriteria('');
       setId('');
       setRequester('');
       onClose();
@@ -97,6 +104,16 @@ export function NewQuestDialog({ open, onClose, follows }: { open: boolean; onCl
         rows={5}
         required
       />
+      <details>
+        <summary>Préciser le résultat attendu</summary>
+        <TextArea
+          label="Critères d’acceptation (facultatif)"
+          hint="Un résultat vérifiable par ligne."
+          value={criteria}
+          onChange={(event) => setCriteria(event.target.value)}
+          rows={3}
+        />
+      </details>
       <TextField
         label="Identifiant (facultatif)"
         hint="Par exemple request-status. Sans identifiant, la CLI en génère un."
@@ -576,11 +593,69 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                 ))}
               </Panel>
             )}
+            <TaskContract id={id} />
             <JsonDetails data={t} label="Voir l’enregistrement (task show --json, sans le texte de la consultation)" />
             <NewQuestDialog open={followUp} onClose={() => setFollowUp(false)} follows={t.id} />
           </div>
         );
       }}
     </Q>
+  );
+}
+
+interface ContractView {
+  intent: { goal: string; rationale?: string; scope: string[]; criteria: { id: string; text: string; status: string }[] };
+  obligations: { id: string; reason: string; status: string; detail: string }[];
+  renew: { obligation: string }[];
+  next: string | null;
+}
+
+function TaskContract({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const view = useCli<ContractView>(open ? ['task', 'obligations', id, '--json'] : null);
+  return (
+    <Panel title="Objectif, critères et obligations">
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>Consulter le contrat de la tâche</summary>
+        {open && (
+          <Q q={view} label="Lecture du contrat">
+            {({ intent, obligations, renew, next }) => (
+              <div className="stack">
+                <p className="pre-line" data-own>
+                  {intent.goal}
+                </p>
+                {intent.rationale && <p data-own>{intent.rationale}</p>}
+                {!!intent.scope.length && <p>Périmètre proposé : {intent.scope.join(', ')}</p>}
+                {!!intent.criteria.length && (
+                  <ul>
+                    {intent.criteria.map(({ id, text, status }) => (
+                      <li key={id}>
+                        <code>{id}</code> {text} · <En>{status}</En>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {next && (
+                  <p>
+                    Étape suivante · <En>{next}</En>
+                  </p>
+                )}
+                {!!renew.length && <p>À renouveler : {renew.map((item) => item.obligation).join(', ')}</p>}
+                <ul>
+                  {obligations.map(({ id, reason, status, detail }) => (
+                    <li key={id}>
+                      <code>{id}</code> ·{' '}
+                      <En>
+                        {status} — {reason} {detail}
+                      </En>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Q>
+        )}
+      </details>
+    </Panel>
   );
 }

@@ -1,8 +1,8 @@
 """The task actions that read the tasks: list, show and retro, with a teammate's exported records and what the team does
 not share.
 
-Entry: run_list, run_show, run_retro, sharing_issues
-Tests: tests/test_next_steps.py, tests/test_retro.py, tests/test_task_abandon.py, tests/test_task_index.py
+Entry: run_list, run_show, run_obligations, run_retro, sharing_issues
+Tests: tests/test_task_intent.py, tests/test_next_steps.py, tests/test_retro.py, tests/test_task_abandon.py, tests/test_task_index.py
 """
 
 import sys
@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from .approval_check import DONE_STATUSES
+from .approval_check import DONE_STATUSES, approval_problem
 from .clock import today
 from .decisions import DECISIONS_DIR, export_digest, exported_records, ignored_by_git
 from .doc_links import doc_link
@@ -38,6 +38,7 @@ from .tasks import blocked_line, list_tasks, status_of, waiting_for
 from .tasks_command import TaskCommand
 from .tasks_review import cited_evidence
 from .tasks_status import decision_words, next_step, state_refusal
+from .tasks_suggestions import pending_line
 from .wording import plural
 from .workflow import TaskStateError
 
@@ -317,11 +318,36 @@ def _summary(task: Task, profile: Profile, state: Path) -> str:
     if reports:
         latest = reports[-1]
         lines.append(f"  environment ({len(reports)}): {latest['phase']}, {latest['kind']}: {latest['cause']}")
+    stops = task.get("stops", [])
+    if stops:  # Why work stopped last before the end (task stop, #627): task progress gives the rest.
+        lines.append(f"  stopped ({len(stops)}): {stops[-1]['cause']} at {stops[-1]['status']}, remaining: "
+                     f"{stops[-1]['remaining'][:100]}")
+    suggested = pending_line(task)
+    if suggested:
+        lines.append(f"  {suggested}")
     waiting = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     blocked = blocked_line(task["id"], waiting)
     lines += [*([f"  blocked: {blocked}"] if blocked else []), f"  next: {next_step(task, profile)}",
               f"  all of it: openguildkit task show {task['id']} --full"]
     return "\n".join(lines)
+
+
+def run_obligations(command: TaskCommand) -> None:
+    """Show what the current task needs, including decisions that must be renewed."""
+    from .obligations import projection
+
+    problem = approval_problem(command.task, command.profile, command.catalog, command.root)
+    view = projection(command.task, command.profile, command.catalog, problem=problem)
+    if command.args.json:
+        print_json(view)
+        return
+    print(f"{view['task']} [{view['status']}]: {view['intent']['goal']}")
+    if rationale := view["intent"]["rationale"]:
+        print(f"Reason: {rationale}")
+    for item in view["obligations"]:
+        print(f"- {item['id']} [{item['status']}]: {item['reason']} ({item['detail']})")
+    if view["next"]:
+        print(f"Next: {view['next']}")
 
 
 def run_show(command: TaskCommand) -> None:

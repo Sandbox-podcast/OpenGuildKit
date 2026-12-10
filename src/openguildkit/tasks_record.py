@@ -1,7 +1,7 @@
 """The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a
 brief, and the time stamp records carry.
 
-Entry: timestamp, task_record_problem, board_brief_problem, validate_brief
+Entry: timestamp, task_record_problem, board_brief_problem, validate_brief, SCHEMA_VERSIONS
 Tests: tests/test_blocker_clearances.py, tests/test_task_dependencies.py
 """
 
@@ -15,6 +15,11 @@ from .records import Task
 # The severities and actions of a finding of task diff-review (delivered_review.py).
 ENVIRONMENT_PHASES = ("framing", "consultation", "implementation", "verification")
 ENVIRONMENT_KINDS = ("unavailable-tool", "access-refused", "check-failed")
+# Who reports a task's time and budget (task observe), the budget states a host reports, and why work stops before
+# the task's end (task stop): four causes kept apart, so a wait for the person never reads as a spent budget (#627).
+BUDGET_SOURCES = ("host", "pilot", "person")
+BUDGET_STATUSES = ("within", "low", "exhausted")
+STOP_CAUSES = ("budget-exhausted", "human-wait", "early-stop", "tool-failure")
 
 SEVERITIES = ("blocking", "important", "minor")
 ACTIONS = ("fix", "defer", "decision")
@@ -68,6 +73,7 @@ _CONSULTATION = {
     "adjustments?": [{"board": str, "action": str, "reason": str}],
     "delegations?": {"*": str},
     "domains?": {"*": [str]},
+    "intent_revision?": int,
     # Checked when a pass is printed (board_brief_problem), so that listing tasks stays fast.
     "board_briefs?": {"*": dict},
 }
@@ -92,6 +98,18 @@ _REVIEW = {
     "boards": [{"id": str, "recommendation": str, "evidence": [(str, {"source": str, "ref": str})],
                 "open_questions": [str], "challenge?": _CHALLENGE}],
 }
+# Each value of task observe keeps who reported it and when.
+_OBSERVED = {"source": frozenset(BUDGET_SOURCES), "at": str}
+# The intent of a task of schema_version 2 (task_intent.py), and each revision it replaced.
+_INTENT_FIELDS = {"revision": int, "rationale?": str, "criteria": [{"id": str, "text": str}], "scope": [str],
+                  "invokes": [str]}
+_INTENT = {**_INTENT_FIELDS, "history?": [{**_INTENT_FIELDS, "goal": str,
+                                           "replaced": {"by": str, "at": str, "reason": str, "changed": [str],
+                                                        "renews?": [{"obligation": str}]}}]}
+
+# Each schema_version a reader accepts: 1 before the intent, 2 with it.
+SCHEMA_VERSIONS = (1, 2)
+
 _RESOLUTION = {"kind": frozenset({"cleared", "waived"}), "by": str, "evidence?": str, "supports?": str, "fingerprint?": str,
                "reason?": str, "scope?": str, "until?": str, "signer?": str, "signature?": str}
 _RECORD = {
@@ -103,7 +121,8 @@ _RECORD = {
     "answers?": {"*": (str, [str])},
     "consultation?": _CONSULTATION,
     "review?": _REVIEW,
-    "decision?": {**_DECISION, "confirmed_removals?": [str]},
+    "decision?": {**_DECISION, "confirmed_removals?": [str],
+                  "policy?": {"profile_fingerprint": str, "catalog_version": str, "obligations": [str]}},
     "passes?": {"consultation_id": str, "boards": {"*": {"status": str, "mode?": str, "attempts?": int, "error?": str}}},
     "deliberation?": {
         "objections": [{"id": str, "from": str, "to": str, "point": str}],
@@ -122,13 +141,20 @@ _RECORD = {
     "after?": [str],
     "abandoned?": {"by": str, "reason": str, "at": str, "from": frozenset({"draft", "consulting", "changes-requested"})},
     "authorizations?": [{"action": str, "target": str, "decision": str, "by": str, "reason": str}],
+    # The boards the agent suggested at the routing (tasks_suggestions.py), and the person's dismissal of one.
+    "board_suggestions?": [{"boards": [str], "reason": str, "at": str, "dismissed?": {"reason": str, "at": str}}],
     "environment_problems?": [{"phase": frozenset(ENVIRONMENT_PHASES), "kind": frozenset(ENVIRONMENT_KINDS),
                                "status": str, "cause": str, "at": str}],
     "dependency_alerts?": {"alerts?": [dict]},
+    "intent?": _INTENT,
     "delivered_review?": {"boards": {"*": {
         "base": str, "revision": str, "at": str,
         "findings": [{"file": str, "line": int, "severity": frozenset(SEVERITIES),
                       "action": frozenset(ACTIONS), "finding": str}]}}},
+    "budget?": {"deadline?": {"value": str, **_OBSERVED}, "tokens_used?": {"value": int, **_OBSERVED},
+                "token_limit?": {"value": int, **_OBSERVED}, "status?": {"value": frozenset(BUDGET_STATUSES), **_OBSERVED}},
+    "stops?": [{"cause": frozenset(STOP_CAUSES), "verified": str, "remaining": str, "status": str, "at": str,
+                "revision?": {"commit": str, "dirty": frozenset({True, False})}}],
 }
 _RESOLUTION_FIELDS = {"cleared": ("evidence", "supports"), "waived": ("reason", "scope", "until")}
 
@@ -192,6 +218,10 @@ def task_record_problem(task: Mapping[str, Any]) -> str | None:
     problem = shape_problem(task, _RECORD, "")
     if problem:
         return problem
+    if task.get("schema_version") == 1 and "intent" in task:
+        return "intent belongs to a task of schema_version 2"
+    if task.get("schema_version") == 2 and "intent" not in task:
+        return "a task of schema_version 2 needs intent"
     if ("lane" in task) != bool(task.get("paths")):
         return "lane and paths go together: a short-lane task names the paths it may change"
     for field in RESOLUTION_FIELDS:

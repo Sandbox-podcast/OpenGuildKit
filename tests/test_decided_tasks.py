@@ -99,7 +99,9 @@ class DecidedTaskTests(CapturedCli, unittest.TestCase):
         self.done()
         output, _ = self.run_cli("task", "progress", TASK)
         boards = json.loads(self.run_cli("task", "show", TASK, "--json")[0])["consultation"]["boards"]
-        self.assertEqual(output.splitlines(), [f"{board}: done (in review)" for board in boards])
+        # The time and budget come first (#627), then one line per board.
+        self.assertEqual(output.splitlines()[-len(boards):], [f"{board}: done (in review)" for board in boards])
+        self.assertTrue(output.startswith("Elapsed: "), output)
         self.assertNotIn("missing", output)
 
     def test_a_damaged_record_names_its_file_and_the_command_to_replace_it(self):

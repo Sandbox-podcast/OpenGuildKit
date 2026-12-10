@@ -25,6 +25,8 @@ from .cli_surface import add_by
 from .command import Command
 from .decisions import DECISIONS_DIR, EARLIER_SIGNERS
 from .errors import OgkError
+from .intent_options import add_options as add_intent_options
+from .intent_options import intent_from, revise_options
 from .lock import require_instructions
 from .project import WORK_DIR
 from .records import Catalog, Profile
@@ -33,6 +35,7 @@ from .sensitive import redact_credentials
 from .storage import print_json, project_lock
 from .task_files import read_task, task_path
 from .tasks import create_task, waiting_for, waits_line
+from .tasks_budget import budget_option, observe_options, run_observe, run_stop, stop_options
 from .tasks_close_cli import (
     add_diff_review_parser,
     run_checks,
@@ -64,15 +67,19 @@ from .tasks_decide_cli import (
     run_alerts,
     run_authorize,
     run_blockers,
+    run_clear,
     run_decide,
     run_decision_payload,
-    run_resolve,
+    run_revise,
     run_revoke,
+    run_waive,
 )
+from .tasks_domains import domains_options, run_domains
 from .tasks_environment import report_options, run_report_environment
-from .tasks_list_cli import run_list, run_retro, run_show, show_exported
+from .tasks_list_cli import run_list, run_obligations, run_retro, run_show, show_exported
 from .tasks_record import STATUSES
 from .tasks_status import state_refusal
+from .tasks_suggestions import board_change_options, suggestion_options
 from .workflow import TaskStateError
 
 ACTION_HELP = {
@@ -83,8 +90,10 @@ ACTION_HELP = {
     "template": "Print the review template as JSON.",
     "pass": "Start one board's independent pass and print what it needs.",
     "submit": "Record one board's review entry from its pass.",
-    "progress": "Show which board passes are done, failed, started or missing.",
+    "progress": "Show the time and budget used, then which board passes are done, failed, started or missing.",
     "report-environment": "Record an environment problem encountered while working on a task.",
+    "observe": "Record a deadline, tokens used, a token limit or a budget status that a host, pilot or person reports.",
+    "stop": "Record why work stops before the task's end, what is verified and what remains.",
     "review": "Record the completed board reviews.",
     "challenge": "Print the decision brief and each board's challenge.",
     "deliberate": "Print the objections between boards and the response template.",
@@ -96,8 +105,11 @@ ACTION_HELP = {
     "revoke": "Withdraw an approval: the task goes back to changes requested (the person, at a terminal).",
     "abandon": "End a task that holds no approval: its record stays, out of task list (the person, at a terminal).",
     "handoff": "Print the approved implementation handoff, or the decision record of a decision task.",
+    "domains": "Name the boards whose domain the given or changed files enter, with what their specialists check.",
     "decision-payload": "Print the exact decision an approver signs in a project that requires signed approvals.",
     "show": "Print a summary of the task; --full or --json for the whole record.",
+    "obligations": "Read the task goal, criteria, and applicable obligations.",
+    "revise": "Revise the task intent at the person's terminal.",
     "checks": "List the checks the approved task must report.",
     "verify": "Run the project's check commands and the rules' machine checks, and record their results.",
     "result": "Record the delivered revision, criteria and check outcomes.",
@@ -131,6 +143,7 @@ def add_parser(commands) -> None:
     new.add_argument("--paths", nargs="+", metavar="GLOB",
                      help="With --lane light: the folders or files the task may change, inside the profile's "
                           "light_paths. Write the brief first.")
+    add_intent_options(new, "--criterion")
     listing = actions.add_parser("list", help="List the project's tasks with their status and next open point.")
     listing.add_argument("--status", choices=list(STATUSES), help="Only tasks in this status; it lists abandoned ones.")
     listing.add_argument("--owner", help="Only tasks whose current decision this person took: the approval, the "
@@ -203,14 +216,6 @@ def _revised_brief_options(command) -> None:
                               "is kept.")
     revised.add_argument("--brief-file", type=Path, metavar="FILE",
                          help="Read the revised brief from a UTF-8 text file instead of --brief.")
-
-
-def _board_change_options(command) -> None:
-    command.add_argument("--add", action="append", default=[], metavar="BOARD", help="Add a board to the consultation.")
-    command.add_argument("--remove", action="append", default=[], metavar="BOARD", help="Remove a proposed board.")
-    command.add_argument("--reason", help="Why the boards were added or removed.")
-    command.add_argument("--delegate", action="append", default=[], metavar="BOARD=NAME",
-                         help="Name the person who reviews a required board the project has not enabled.")
 
 
 def _review_source_options(command) -> None:
@@ -349,15 +354,13 @@ def _payload_options(command) -> None:
 # The options of each action, in the order its help lists them.
 ACTION_OPTIONS = {
     "questions": (_answers_option, _follow_ups_option),
-    "route": (_answers_option, _board_change_options, _json_option("Print the selection as JSON.")),
-    "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, _board_change_options),
-    "show": (_show_options,),
-    "review": (_review_source_options,),
-    "pass": (_pass_options, _mode_option),
-    "brief": (_brief_options,),
+    "route": (_answers_option, board_change_options, suggestion_options, _json_option("Print the selection as JSON.")),
+    "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, board_change_options),
+    "show": (_show_options,), "review": (_review_source_options,),
+    "obligations": (_json_option("Print the task contract as JSON."),), "revise": (revise_options,),
+    "pass": (_pass_options, _mode_option), "brief": (_brief_options,),
     "submit": (_mode_option, _file_option("The board's filled-in JSON entry.")),
-    "clear": (_blocker_options, _clear_options),
-    "waive": (_blocker_options, _waive_options),
+    "clear": (_blocker_options, _clear_options), "waive": (_blocker_options, _waive_options),
     "blockers": (_json_option("Print the blockers as JSON."),),
     "export": (_export_options, _json_option("Print the record written as JSON.")),
     "checks": (_json_option("Print the checks as JSON."), _all_rules_option),
@@ -366,14 +369,14 @@ ACTION_OPTIONS = {
     "verify": (_verify_options, _json_option("Print the recorded result as JSON; the text goes to standard error.")),
     "alerts": (_alerts_options,),
     "runs": (_json_option("Print the comparison as JSON."),), "respond": (_file_option("Completed deliberation JSON."),),
-    "progress": (_json_option("Print the progress as JSON."),),
-    "report-environment": (report_options,),
+    "progress": (_json_option("Print the passes as JSON, or with --budget the time and budget."), budget_option),
+    "report-environment": (report_options,), "observe": (observe_options,), "stop": (stop_options,),
+    "domains": (domains_options,),
     "authorize": (_authorize_options,),
     "decide": (_decide_options, _json_option("Print the decision recorded as JSON.")),
     "revoke": (_person_options,), "decision-payload": (_payload_options,),
     "abandon": (lambda command: _person_options(command, "Why the task is abandoned; it stays in its record."),),
 }
-
 
 def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> None:
     """Create a task draft and print its ID; the next step goes to the agent on standard error."""
@@ -389,7 +392,7 @@ def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> N
             raise OgkError("OGK-TASK-008", f"Task ID {args.id} is already used by the exported decision "
                            f"{record.relative_to(root).as_posix()}, a teammate's task or an earlier one: read it "
                            f"with openguildkit task show {args.id}, and choose another ID.")
-        task_id = create_task(state, brief, args.id, args.follows, lane, args.after, requested_by)
+        task_id = create_task(state, brief, args.id, args.follows, lane, args.after, requested_by, intent_from(args, lane))
         statuses = {name: read_task(state, name)["status"] for name in dict.fromkeys(args.after or [])}
     print(task_id)
     if statuses:
@@ -406,14 +409,6 @@ def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> N
           f"(Git ignores it), get the follow-up questions they call for with openguildkit task questions {task_id} "
           f"--answers FILE --follow-ups, preview the boards with openguildkit task route {task_id} --answers FILE, "
           f"then consult the boards with openguildkit task consult {task_id} --answers FILE.", file=sys.stderr)
-
-
-def run_clear(command: TaskCommand) -> None:
-    run_resolve(command)
-
-
-def run_waive(command: TaskCommand) -> None:
-    run_resolve(command)
 
 
 def run_verify(command: TaskCommand) -> int | None:
@@ -447,13 +442,14 @@ HANDLERS = {
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
     "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
-    "report-environment": run_report_environment,
+    "report-environment": run_report_environment, "observe": run_observe, "stop": run_stop, "domains": run_domains,
+    "obligations": run_obligations, "revise": run_revise,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")
 # What an abandoned task still answers: the readers, and export, which writes the withdrawal of an earlier approval.
 ABANDONED_READS = ("show", "questions", "route", "brief", "template", "progress", "challenge", "deliberate", "blockers",
-                   "checks", "runs", "handoff", "export", "decision-payload")
+                   "checks", "runs", "handoff", "export", "decision-payload", "domains", "obligations")
 
 
 def run(command: Command) -> int | None:

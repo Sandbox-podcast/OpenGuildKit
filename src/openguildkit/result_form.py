@@ -314,10 +314,12 @@ def result_template(task: Task, profile: Profile, relevance: dict | None = None,
     the file itself, so standard output carries only JSON.
     """
     outcome = task.get("answers", {}).get("outcome", "")
+    criteria = [item["id"] for item in (task.get("intent") or {}).get("criteria", [])]
     # The revision task verify read from Git, or an earlier report's, is filled in: the report need not name it again.
     delivered = {key: (task.get("result") or {}).get(key, "") for key in ("revision", "pull_request")}
     if is_decision_task(task):
-        template = {"criteria": [{"criterion": outcome, "status": "", "evidence": ""}] if outcome else [],
+        template = {"criteria": [{"criterion": item, "status": "", "evidence": ""}
+                                 for item in (criteria or ([outcome] if outcome else []))],
                     "not_concerned": not_concerned(task, profile, relevance)}
         return {**delivered, **template} if changed else template
     asked = asked_checks(task, profile, relevance)
@@ -344,7 +346,7 @@ def result_template(task: Task, profile: Profile, relevance: dict | None = None,
     return {
         "instructions": TEMPLATE_INSTRUCTIONS,
         **delivered,
-        "criteria": [{"criterion": outcome, "status": "", "evidence": "", "verified_by": ""}],
+        "criteria": [{"criterion": item, "status": "", "evidence": "", "verified_by": ""} for item in (criteria or [outcome])],
         "checks": checks,
         "packs": list(packs.values()),
         "recorded_by_verify": verify,
