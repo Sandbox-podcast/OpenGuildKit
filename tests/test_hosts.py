@@ -100,7 +100,7 @@ class HostControlTests(CapturedCli, unittest.TestCase):
         self.assertEqual(parsed["web_search"], "disabled")
         self.assertEqual(parsed["model"], "gpt-6.1-sol")
         rules = (self.root / ".codex" / "rules" / "openguildkit.rules").read_text(encoding="utf-8")
-        self.assertIn('pattern = ["openguildkit", "task", ["decide", "waive", "authorize", "revoke"]], '
+        self.assertIn('pattern = ["openguildkit", "task", ["decide", "waive", "authorize", "revoke", "abandon"]], '
                       'decision = "forbidden"', rules)
         report, _ = self.run_cli("host", "check", "--json")
         self.assertTrue(all(item["status"] in ("enforced", "partial", "human") for item in json.loads(report)))
@@ -113,6 +113,19 @@ class HostControlTests(CapturedCli, unittest.TestCase):
         self.init(host="codex")
         _, error = self.run_cli("host", "apply", code=1)
         self.assertIn('web_search = "live"', error)
+
+    def test_issue_622_a_codex_search_conflict_still_writes_the_approval_rules_and_hooks(self):
+        """Issue #622: host apply on Codex with web_search = "live" wrote neither the approval rules nor the hooks."""
+        config = self.root / ".codex" / "config.toml"
+        config.parent.mkdir()
+        config.write_text('web_search = "live"\n', encoding="utf-8")
+        self.init(host="codex", guard="observe")
+        _, error = self.run_cli("host", "apply", code=1)
+        self.assertIn("OGK-HOST-007", error)
+        self.assertIn("wrote .codex/rules/openguildkit.rules, .codex/hooks.json and left .codex/config.toml unchanged", error)
+        self.assertIn('"forbidden"', (self.root / ".codex" / "rules" / "openguildkit.rules").read_text(encoding="utf-8"))
+        self.assertIn("guard", (self.root / ".codex" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertEqual(config.read_text(encoding="utf-8"), 'web_search = "live"\n')
 
     def test_an_unknown_host_is_told_which_rules_stay_instructions(self):
         self.init()

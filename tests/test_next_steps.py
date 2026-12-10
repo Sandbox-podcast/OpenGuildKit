@@ -28,13 +28,16 @@ ARGUMENTS = {
     "deliberate": [], "blockers": [], "clear": ["security:1", "--evidence", "README.md", "--supports", "x", "--by", "A"],
     "waive": ["security:1", "--by", "A", "--reason", "r", "--scope", "s", "--until", "2099-01-01"],
     "respond": ["--file", "entry.json"], "decide": ["--approve", "--by", "A", "--reason", "r"],
+    "abandon": ["--by", "A", "--reason", "r"],
     "revoke": ["--by", "A", "--reason", "r"], "handoff": [], "decision-payload": ["--by", "A", "--reason", "r"],
     "show": [], "checks": [], "verify": [], "result": ["--template"], "complete": [], "runs": [], "alerts": [],
     "export": [], "authorize": ["--action", "other", "--target", "example.test", "--deny", "--by", "A", "--reason", "r"],
     "retro": [], "diff-review": [], "consult": ["--answers", "answers.json"],
 }
 # The commands that can run on a task in each status.
-RUNS_IN = {"draft": {"questions", "route", "consult"}, "consulting": {"pass", "submit", "progress", "review", "consult"}}
+# task abandon runs in both, at the person's terminal (#618).
+RUNS_IN = {"draft": {"questions", "route", "consult", "abandon"},
+           "consulting": {"pass", "submit", "progress", "review", "consult", "abandon"}}
 # A reason with every character a shell reads in a double-quoted word, and both quotes.
 REASON = "Billed at $5 per `ogk_page` view, \"net\" of the customer's $(ogk_discount) and \\n"
 

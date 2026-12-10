@@ -27,7 +27,8 @@ export interface FakeApi {
 
 /**
  * Installs the fake API. `commands` answers by the start of the command line (`task route`), the longest start first,
- * with a value or a function of the arguments and the uploaded files; `files` answers the project files the page reads.
+ * with a value or a function of the arguments and the uploaded files; `files` answers the project files the page reads,
+ * and lists those of a folder.
  * A command nobody answers fails the test.
  */
 export async function fakeApi(commands: Record<string, unknown>, files: Record<string, string> = {}): Promise<FakeApi> {
@@ -56,7 +57,12 @@ export async function fakeApi(commands: Record<string, unknown>, files: Record<s
         human_only: [],
       });
     if (input.endsWith('/api/files/read')) return json({ path: body.path, text: files[body.path] ?? null });
-    if (input.endsWith('/api/files/list')) return json({ entries: [] });
+    if (input.endsWith('/api/files/list'))
+      return json({
+        entries: Object.entries(files)
+          .filter(([path]) => path.startsWith(`${body.path}/`) && !path.slice(body.path.length + 1).includes('/'))
+          .map(([path, text]) => ({ name: path.slice(body.path.length + 1), kind: 'file', size: text.length, modified: 0 })),
+      });
     if (input.endsWith('/api/profile/save')) {
       profiles.push(body);
       return json(ok(null));

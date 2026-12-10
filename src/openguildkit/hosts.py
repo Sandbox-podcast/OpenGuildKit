@@ -54,14 +54,15 @@ def unhooked_source(tool_id: str) -> dict:
     tool = UNHOOKED_TOOLS[tool_id]
     return {"pages": list(tool["pages"]), "read": tool["read"]}
 LAUNCHERS = (("openguildkit",), ("python", "-m", "openguildkit"), ("python3", "-m", "openguildkit"), ("py", "-m", "openguildkit"))
-# Approving a task and withdrawing an approval (task revoke) are the person's acts at a terminal.
-APPROVAL_COMMANDS = tuple((*launcher, "task", action) for action in ("decide", "revoke") for launcher in LAUNCHERS[:3])
+# Approving a task, withdrawing an approval (task revoke) and abandoning a task (#618) are the person's acts at a terminal.
+APPROVAL_COMMANDS = tuple((*launcher, "task", action) for action in ("decide", "revoke", "abandon")
+                          for launcher in LAUNCHERS[:3])
 TERMINAL_EMULATORS = ("script", "expect", "unbuffer", "tmux", "screen")
 CLAUDE_RESEARCH_RULES = ("WebSearch", "WebFetch")
 # Wildcards match every launcher (a venv path, python -m) and --project before the subcommand.
 CLAUDE_APPROVAL_PATTERNS = (
     "*openguildkit* task decide*", "*openguildkit* task waive*", "*openguildkit* task authorize *--allow*",
-    "*openguildkit* task revoke*",
+    "*openguildkit* task revoke*", "*openguildkit* task abandon*",
     "*import pty*", "*pty.spawn*", "*pty.fork*", "*openpty*", "*pexpect*", "*ptyprocess*",
 )
 CLAUDE_APPROVAL_RULES = (
@@ -222,7 +223,7 @@ def _codex_rules() -> str:
     rules = [CODEX_RULES_HEADER]
     for launcher in LAUNCHERS:
         for project in ((), ("--project", [".", "./"])):
-            actions = ["decide", "waive", "authorize", "revoke"]
+            actions = ["decide", "waive", "authorize", "revoke", "abandon"]
             pattern = ", ".join(json.dumps(part) for part in (*launcher, *project, "task", actions))
             rules.append(
                 f"prefix_rule(pattern = [{pattern}], decision = \"forbidden\", "
@@ -642,17 +643,21 @@ def _apply_claude(root: Path, profile: Profile, local_only: bool, host: str) -> 
     return written
 
 
-def codex_search_update(root: Path, local_only: bool) -> str | None:
-    """The new Codex settings, if the research choice requires a change the project can make."""
+def codex_search_update(root: Path, local_only: bool, written: tuple[str, ...] = ()) -> str | None:
+    """The new Codex settings, if the research choice requires a change the project can make. `written` names the
+    files host apply already wrote, which a refusal reports with the settings it left unchanged."""
     path = root / CODEX_CONFIG_FILE
     config = _codex_config(root)
     current = path.read_bytes().decode("utf-8-sig") if path.is_file() else ""
+    kept = (f" OpenGuildKit wrote {', '.join(written)} and left {CODEX_CONFIG_FILE.as_posix()} unchanged: apply the host "
+            "settings again once you change it.") if written else ""
     if local_only:
         if "web_search" in config and config["web_search"] != "disabled":
-            raise OgkError("OGK-HOST-007", f'{path.as_posix()} sets web_search = "{config["web_search"]}". Set it to "disabled" yourself.')
+            raise OgkError("OGK-HOST-007",
+                           f'{path.as_posix()} sets web_search = "{config["web_search"]}". Set it to "disabled" yourself.{kept}')
         sandbox = config.get("sandbox_workspace_write", {})
         if isinstance(sandbox, dict) and sandbox.get("network_access") is True:
-            raise OgkError("OGK-HOST-015", f"{path.as_posix()} allows sandbox network access. Turn it off yourself.")
+            raise OgkError("OGK-HOST-015", f"{path.as_posix()} allows sandbox network access. Turn it off yourself.{kept}")
         if "web_search" not in config:
             return _codex_disable_web_search(path, current, config)
     elif config.get("web_search") == "disabled":
@@ -660,15 +665,15 @@ def codex_search_update(root: Path, local_only: bool) -> str | None:
         if updated is None:
             raise OgkError("OGK-HOST-008",
                 f'{path.as_posix()} sets web_search = "disabled" but the research policy is public-sources. '
-                "Remove it yourself, or set research to local-only."
+                f"Remove it yourself, or set research to local-only.{kept}"
             )
         return updated
     return None
 
 
 def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> list[str]:
-    """Write the rules, the hooks and the web search setting of Codex. Returns the files written."""
-    updated = codex_search_update(root, local_only)
+    """Write the rules, the hooks and the web search setting of Codex. Returns the files written. The rules and the
+    hooks come first: a web search setting the team must change itself never leaves the project without them."""
     written = []
     write_text(root / CODEX_RULES_FILE, _codex_rules())
     written.append(CODEX_RULES_FILE.as_posix())
@@ -678,6 +683,11 @@ def _apply_codex(root: Path, profile: Profile, local_only: bool, host: str) -> l
         current["hooks"] = _merge_hooks(current.get("hooks"), host)
         write_text(hooks_path, json.dumps(current, indent=2, ensure_ascii=False) + "\n")
         written.append(CODEX_HOOKS_FILE.as_posix())
+    try:
+        updated = codex_search_update(root, local_only, tuple(written))
+    except OgkError:
+        audit_log.record(root, "host.applied", host=host, paths=written)
+        raise
     if updated is not None:
         write_text(root / CODEX_CONFIG_FILE, updated)
         written.append(CODEX_CONFIG_FILE.as_posix())

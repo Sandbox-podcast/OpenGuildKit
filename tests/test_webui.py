@@ -1042,13 +1042,13 @@ class WebInterfaceTests(unittest.TestCase):
         status, _, body = self.request("/api/run", {"batch": {"ui": ["ui"]}})
         self.assertEqual(json.loads(body)["results"]["ui"]["reason"], "not-in-page")
         seen["not-in-page"] = True
-        # The withdrawal of an approval is refused like an approval; it is checked on the parsed command.
-        withdrawal = SimpleNamespace(command="task", action="revoke")
-        with self.assertRaises(Refused) as refused:
-            check_request(withdrawal, ["task", "revoke", "t1", "--by", "C", "--reason", "R"], self.root)
-        self.assertEqual(refused.exception.reason, "withdraw-at-terminal")
-        self.assertIn("task revoke t1", refused.exception.command)
-        seen["withdraw-at-terminal"] = True
+        # Withdrawing an approval and abandoning a task (#618) are refused like an approval, on the parsed command.
+        for action, code in (("revoke", "withdraw-at-terminal"), ("abandon", "abandon-at-terminal")):
+            with self.assertRaises(Refused) as refused:
+                check_request(SimpleNamespace(command="task", action=action), ["task", action, "t1"], self.root)
+            self.assertEqual(refused.exception.reason, code)
+            self.assertIn(f"task {action} t1", refused.exception.command)
+            seen[code] = True
         # A refusal of the CLI itself that needs a terminal: the code follows the command the page sent.
         terminal = "OpenGuildKit: a person runs the command at an interactive terminal."
         with patch("openguildkit.cli.main", side_effect=lambda argv: print(terminal, file=__import__("sys").stderr) or 1):

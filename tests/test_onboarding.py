@@ -137,6 +137,29 @@ class OnboardingTests(unittest.TestCase):
         self.rejects("OGK-ONBOARDING-004", "--save", self.upload({"revision": 1, "step": "review"}))
         self.assertEqual(self.cli()["draft"], new["draft"])
 
+    def test_issue_622_express_resumes_after_the_saved_step_instead_of_the_first_question(self):
+        """Issue #622: turning express on after q:roles sent the agent back to q:name while the draft kept q:roles."""
+        self.save(answers={"name": "Portal", "sector": "general"}, step="q:roles")
+        express = self.cli("--answer", "express", "--value", "true", "--revision", "1")
+        self.assertEqual(express["next"]["key"], "q:personal_data")
+        self.assertEqual(express["draft"]["step"], "q:personal_data")
+
+    def test_issue_622_a_saved_regulation_no_longer_proposed_resumes_after_the_regulations(self):
+        """Issue #622: a draft saved on a regulation that the answers no longer propose resumed at the first question."""
+        self.save(answers={"name": "Portal", "sector": "general", "personal_data": "yes"}, step="q:people_decisions")
+        norm = self.cli("--answer", "people_decisions", "--value", "no", "--revision", "1")["next"]["key"]
+        self.assertTrue(norm.startswith("norm:"))
+        self.cli("--save", self.upload({"revision": 2, "answers": {"name": "Portal", "sector": "general", "personal_data": "no"},
+                                        "step": norm}))
+        self.assertEqual(self.cli()["next"]["key"], "q:patterns")
+
+    def test_issue_622_an_existing_profile_is_named_instead_of_a_changed_plan(self):
+        """Issue #622: apply after init answered "the setup changed since the preview", and preview gave the same plan."""
+        approval = self.prepared()
+        run_cli(self.root, "init", "--answers", self.upload({"personal_data": "no"}))
+        self.rejects("OGK-ONBOARDING-020", "--apply", approval)
+        self.rejects("OGK-ONBOARDING-020", "--preview")
+
     def test_issue_622_preview_binds_existing_files_and_apply_can_resume_after_writing_the_profile(self):
         agents = self.root / "AGENTS.md"
         agents.write_text("# Team's local conventions\n", encoding="utf-8")

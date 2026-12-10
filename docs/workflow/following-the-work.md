@@ -20,6 +20,7 @@ A completed task whose rules changed afterwards is history: `task list` and `tas
 An approval written by a release older than sealed decisions counts as missing its seal until the task is consulted again, unless the task was completed.
 `check` also names exported records that no longer hold.
 `task list` marks an unreadable task record so the team can restore it from a backup.
+`task list` leaves out a task a person abandoned ([abandoning a task](decide.md#abandoning-a-task)), as does the `task_list` of the MCP server: `task list --status abandoned` lists them, with who abandoned each and why.
 
 `task export` writes the brief, the board recommendations and verdicts, the sealed approval, and the decisions from earlier review rounds.
 It includes the recorded reasons and owners for checks marked skipped or not applicable, and each blocker of the review (`blockers`) with its phase and, once resolved, who cleared or waived it, when, the evidence and what it establishes, or the waiver's reason, scope and end date: teammates and CI see only the record, so the conditions of the approval travel with it.

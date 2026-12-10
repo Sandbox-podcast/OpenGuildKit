@@ -3,6 +3,7 @@
 For: an administrator who connects an MCP server, the person who accepts what the agent may do there, and the agent that calls it.
 
 A server reaches company data, and the agent needs to know what it may do there.
+The project's own read-only MCP tools and their overlap with host tools are listed in the [harness tool inventory](harness-tool-inventory.md).
 Each MCP server of a project has an instructions file, `.openguildkit/mcp/SERVER.md`, committed with the project and named after the server as the host knows it (`atlassian-rovo`, not `jira`).
 It holds these sections:
 

@@ -213,8 +213,9 @@ def _apply_setup_plan(command: Command, draft: dict, questions: list[dict], appr
             profile = _resumed_profile(command, deploy, live)
         else:
             profile = profile_from_draft(draft, questions, live)
+            _refuse_installed(command, draft)
             preview = _preview_setup_plan(command, draft, profile, questions, require_host=True)
-            if profile_path.exists() or approval != preview["confirm"]:
+            if approval != preview["confirm"]:
                 raise OgkError("OGK-ONBOARDING-014", "The setup changed since the preview. Review the current plan before applying it.")
             require_resolved_conflicts(profile, live)
             if preview["weakens"]:
@@ -369,10 +370,15 @@ def _import_answers(command: Command, draft: dict, path: Path) -> dict:
     return draft
 
 
+def _refuse_installed(command: Command, draft: dict) -> None:
+    """A profile written outside this draft (init, another session) is never a plan to preview or apply again."""
+    if (command.state / "project.json").exists() and not draft["deployment"]:
+        raise OgkError("OGK-ONBOARDING-020", "This repository already has a profile. Use profile export to onboard a second repository.")
+
+
 def _edit_setup_answers(command: Command, draft: dict, questions: list[dict]) -> dict:
     args = command.args
-    if (command.state / "project.json").is_file() and not draft["deployment"]:
-        raise OgkError("OGK-ONBOARDING-020", "This repository already has a profile. Use profile export to onboard a second repository.")
+    _refuse_installed(command, draft)
     if args.save:
         value = read_json(args.save)
         return edit_draft(draft, value, value.get("revision"))
@@ -397,6 +403,7 @@ def _run_onboarding(command: Command, draft: dict, questions: list[dict]) -> dic
         save_draft(command.state, draft)
         return result
     elif args.preview:
+        _refuse_installed(command, draft)
         return _preview_setup_plan(command, draft, profile_from_draft(draft, questions, command.catalog), questions)
     elif args.apply:
         _apply_setup_plan(command, draft, questions, args.apply)

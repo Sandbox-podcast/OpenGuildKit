@@ -15,5 +15,7 @@ The record keeps the IDs under `after`; a task without `--after` is written as b
 `task list` adds a line `waits for: auth-flow (draft)` under each task held back, and `--json` gives each such row `after` and `waiting_for`, the tasks not done yet with their status.
 A task is done when its status is `done` or `done-with-reservations`; one whose record is gone still holds the task back, as `unknown`.
 `task list --ready` lists only the open tasks nothing holds back.
+A task that waits for an abandoned task ([abandoning a task](decide.md#abandoning-a-task)) is blocked: nothing will complete that task, and no command removes an `--after` link.
+`task list` adds a `blocked:` line (`blocked` in `--json`), `task list --ready` says it on standard error, and `task show` adds it to the summary, each with the way out: the person abandons the waiting task at their terminal and opens it again without that link.
 The handoff of an approved task that still waits for another starts with `Waits for auth-flow (draft): deliver it first; the order stays the person's decision.`: it blocks nothing.
 In the web interface, the card of a task held back says how many tasks it waits for, and its sheet lists them with their status.

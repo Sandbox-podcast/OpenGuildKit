@@ -208,15 +208,31 @@ def first_blocked(draft: dict, questions: list[dict], plan: dict, catalog: Catal
     return next((step["key"] for step in onboarding_steps(draft, questions, plan, catalog) if _blocks(step, draft)), None)
 
 
+_ORDER = [f"q:{key}" for ids in CHAPTERS.values() for key in ids]
+
+
+def _step_rank(key: str | None) -> float | None:
+    """Where a step key stands in the full questionnaire, whether or not the draft still shows it: express, a
+    question that no longer applies and a regulation no longer proposed keep their place."""
+    if key == "review":
+        return float(len(_ORDER))
+    if isinstance(key, str) and key.startswith("intro:") and key.removeprefix("intro:") in CHAPTERS:
+        return _ORDER.index(f"q:{CHAPTERS[key.removeprefix('intro:')][0]}") - 0.5
+    key = "q:norms" if isinstance(key, str) and key.startswith("norm:") else key
+    return float(_ORDER.index(key)) if key in _ORDER else None
+
+
 def next_onboarding_step(draft: dict, questions: list[dict], plan: dict, catalog: Catalog, after: str | None = None) -> dict:
     steps = onboarding_steps(draft, questions, plan, catalog)
     cursor = after if after is not None else draft["step"]
     for index, step in enumerate(steps):
         if step["key"] == cursor:
             return steps[min(index + (after is not None), len(steps) - 1)]
-        if step["chapter"] and cursor == f"intro:{step['chapter']}":
-            return step
-    return steps[0]
+    # The saved step is no longer shown: resume at the first step shown at or after its place, never back at the start.
+    rank = _step_rank(cursor)
+    if rank is None:
+        return steps[0]
+    return next((step for step in steps if (_step_rank(step["key"]) or 0.0) >= rank), steps[-1])
 
 
 def _require_choice(question: dict, value: Any) -> None:
@@ -246,9 +262,10 @@ def _cursor(previous: str | None, answered: str, draft: dict, questions: list[di
         return answered
     if previous == "review":
         return first_blocked(draft, questions, plan, catalog) or "review"
-    keys = [step["key"] for step in onboarding_steps(draft, questions, plan, catalog)]
-    if previous is not None and previous in keys and answered in keys and keys.index(answered) < keys.index(previous):
-        return previous
+    answered_rank, previous_rank = _step_rank(answered), _step_rank(previous)
+    if answered_rank is not None and previous_rank is not None and answered_rank < previous_rank:
+        # Where the person was, or the first step shown from its place on (next_onboarding_step, #639).
+        return next_onboarding_step({**draft, "step": previous}, questions, plan, catalog)["key"]
     return next_onboarding_step(draft, questions, plan, catalog, after=answered)["key"]
 
 
@@ -278,7 +295,7 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
     answered = key if key.startswith("norm:") else f"q:{key}"
     if key not in ("resolutions", "express"):
         changed["step"] = _cursor(draft["step"], answered, changed, questions, plan, catalog)
-    elif key == "express" and changed["step"] is None:
+    elif key == "express":  # Express can hide the saved step: keep the draft on the step the snapshot resumes at.
         changed["step"] = next_onboarding_step(changed, questions, plan, catalog)["key"]
     if changed["step"] != draft["step"] and changed["revision"] == draft["revision"]:
         changed["revision"] += 1

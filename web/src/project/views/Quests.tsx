@@ -31,6 +31,7 @@ import { ExternalLink, JsonDetails, Q, StepRail, TaskLink, TaskStatusBadge, Unre
 import { usePrefs } from '../prefs';
 import { useWords } from '../words';
 import type { TaskListItem, TaskRecord } from '../types';
+import { Abandon } from './CouncilPasses';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -293,6 +294,8 @@ export function nextPlace(t: { id: string; status: string; severity?: string }) 
       return { to: `/conseil/${t.id}`, label: 'Ouvrir la salle du Conseil', icon: 'council' as const };
     case 'approved':
       return { to: `/forge/${t.id}`, label: 'Aller à la Forge', icon: 'anvil' as const };
+    case 'abandoned':
+      return { to: '/chroniques', label: 'Voir les Chroniques', icon: 'history' as const };
     default:
       return { to: `/documentation`, label: 'Documenter', icon: 'scroll' as const };
   }
@@ -373,6 +376,12 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                 <span lang={nextLang(item.next)}>{nextLabel(item.next)}</span>
               </Notice>
             )}
+            {t.abandoned && (
+              <Notice tone="warn" title={`Abandonnée par ${t.abandoned.by}, le ${fmtWhen(t.abandoned.at)} :`}>
+                <span data-own>{t.abandoned.reason}</span>. Elle ne change plus ; son enregistrement reste comme preuve.
+              </Notice>
+            )}
+            <Abandon task={t} />
             <div className="grid-2">
               <Panel title="Brief">
                 <p className="pre-line" data-own>

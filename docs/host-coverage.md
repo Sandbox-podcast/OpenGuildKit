@@ -17,6 +17,7 @@ This page puts side by side, for each host and each surface where an agent runs,
   They do not stop a write by the shell or by a script, a hook that cannot start, or a session where the hooks do not run.
 - **What OpenGuildKit does not do.** It makes no call to a model and opens no network connection of its own (one command a person asks for aside), so it chooses no model and prevents no leak at the network level.
   It sets no cost budget: `scripts/agent_cost.py` reads a transcript after the fact, with the four prices written in the script (`RATES`).
+  It sets no reasoning effort either: [each host](#reasoning-effort-host-by-host) documents its own.
   For those, turn to the administration console of the host's vendor and to your network controls.
 
 ## Each host and surface
@@ -74,3 +75,21 @@ Whether a given host loads its hooks in a CI run is `not established` in the tab
 The table above is printed by `openguildkit host check --matrix`, and `openguildkit host check --matrix --json` gives the same rows to a fleet view; neither needs a project.
 Its rows come from `host_coverage.py`: the hosts of the first rows are the ones `host apply` writes hooks for (`HOOK_HOSTS` in `hosts.py`, with the edit tools of `EDIT_MATCHERS`), and the rows `cursor` and `copilot` are the tools it knows to have no usable hook (`UNHOOKED_TOOLS`, with the pages and the day each was read).
 `tests/test_doc_pages.py` fails when this table and the command differ: change the rows in the code, then paste the output of the command here.
+
+## Reasoning effort, host by host
+
+The effort setting tells the model how much to reason before it answers: a higher level buys care on a hard review, at the cost of time and tokens, where louder words in the instructions buy nothing ([advice on instructions written for older models](host-scan.md#advice-on-instructions-written-for-older-models)).
+OpenGuildKit sets no effort: the `guild-board` agent carries none, no file `host apply` writes carries one, and `host apply` leaves an effort key of `.claude/settings.json`, `.codex/config.toml` or `.gemini/settings.json` as it is.
+The level is the person's choice, within the administrator's cap where the host has one.
+This table is written by hand from the pages it names, read on 9 December 2026; what a page does not say is written `not documented`.
+
+| Host | The session or the project | A subagent or a Skill | Pages read |
+|---|---|---|---|
+| `claude-code` | `/effort LEVEL` or the `/model` picker in a session; `claude --effort LEVEL` for one session; `effortLevel` in project, local or managed settings (in the user settings, a top-level `effortLevel` is ignored for Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 and newer models, and a level per model goes under `modelSettings`); `CLAUDE_CODE_EFFORT_LEVEL`, which wins over all of them. Levels `low`, `medium`, `high`, `xhigh` and `max`, as far as the model supports them; `effortLevel` does not take `max`. The managed setting `maxEffortLevel` caps the level. | `effort` in the front matter of a subagent or a Skill. A subagent's applies while it runs, over the session's level but not over `CLAUDE_CODE_EFFORT_LEVEL`; a Skill's lasts until the end of the turn it runs in. | [Model configuration](https://code.claude.com/docs/en/model-config#adjust-effort-level) and [subagents](https://code.claude.com/docs/en/sub-agents), read 2026-12-09 |
+| `codex` | `model_reasoning_effort` in `config.toml`: the user's, a profile's, or `.codex/config.toml` of a trusted project; `--config model_reasoning_effort=LEVEL` (`-c`) for one run. The levels are those the selected model advertises, "such as `low`, `medium`, `high`, `xhigh`, `max`, or `ultra`". `plan_mode_reasoning_effort` sets plan mode apart. | `agents.default_subagent_reasoning_effort` in `config.toml`, or `model_reasoning_effort` in a custom agent file (`.codex/agents/NAME.toml`); a subagent without one inherits the parent's. A Skill: not documented. | [Config basics](https://learn.chatgpt.com/docs/config-file/config-basic), [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference), [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) and [skills](https://learn.chatgpt.com/docs/build-skills), read 2026-12-09 |
+| `gemini-cli` | An effort setting: not documented. Thinking is set under `modelConfigs` of `settings.json`, per model alias: `generateContentConfig.thinkingConfig` with `thinkingBudget` (a number), or `thinkingLevel` in the default aliases of Gemini 3. A command or a flag that sets it: not documented. | An override of `modelConfigs.overrides` matched on the agent's name (`overrideScope`) sets that agent's thinking budget. A Skill: not documented. | [Advanced model configuration](https://geminicli.com/docs/cli/generation-settings/) and [configuration](https://geminicli.com/docs/reference/configuration/), read 2026-12-09 |
+| Any other agent (`other`) | Not documented here: read the agent's own pages. | Not documented here. | None read |
+
+In Claude Code, a team that wants board passes at another level than the session's can add `effort: LEVEL` to `.claude/agents/guild-board.md`.
+`openguildkit integrations` then keeps the edited file and says so; with `--force` it installs its own copy and saves the edited one as `guild-board.md.previous`.
+Both Gemini CLI pages open with a notice that Antigravity CLI replaced Gemini CLI on 18 June 2026 (for the unpaid tier and Google One users, the configuration page says).
