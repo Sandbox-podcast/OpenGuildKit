@@ -17,6 +17,7 @@ from pathlib import Path
 from . import lazy_re
 from .detect_gradle import gradle_components, gradle_modules
 from .detect_manifest import DetectedComponent, read_manifest_text
+from .detect_native import CMAKE, MESON, native_build, native_build_members
 from .errors import OgkError
 from .stack_versions import declared_version, version_key
 
@@ -548,6 +549,8 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
         _mix(component, path, label)
     elif name == "pubspec.yaml":
         _pubspec(component, path, label)
+    elif name in (CMAKE, MESON):
+        native_build(component, path, label)
     elif name == "Package.swift":
         _swift_package(component, path, label)
     elif name == "manage.py" and "django" in (read_manifest_text(path) or ""):
@@ -601,6 +604,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
     root = root.resolve()
     components: dict[str, DetectedComponent] = {}
     module_roots: dict[Path, str] = {}
+    native_roots: dict[tuple[str, tuple[str, ...]], str] = {}
     # Each file and marker folder, keyed by its path parts below root: read in that order, a folder's entries come
     # in name order with each subfolder's content in its place, so the first evidence of a technology stays the same.
     found: list[tuple[tuple[str, ...], str, Path, str]] = []
@@ -617,6 +621,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
                 module_roots[member] = relative
         if "mix.exs" in files:
             folders[:] = [name for name in folders if name not in MIX_OUTPUT]
+        module_roots.update(native_build_members(directory, parts, files, folders, native_roots))
         relative = _kustomize_base(module_roots.get(directory, relative), names)
         found += [((*parts, name), "file", directory / name, relative) for name in files]
         for name in [name for name in folders if name.endswith(".xcodeproj")]:
