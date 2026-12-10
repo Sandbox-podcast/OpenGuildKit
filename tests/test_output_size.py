@@ -25,7 +25,9 @@ from tests.support import CapturedCli
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
 # Issue 157 asks for a pass under 10 KB and a consultation under 30 KB. A pass fills what its brief leaves
 # of the budget with the rules of its packs, so it stays under it whatever the number of packs.
-BUDGETS = {"consultation": 30_000, "pass": 10_000, "handoff": 16_000}
+# The handoff's section on the boards' knowledge while implementing (#637) took it from 15 961 to 16 254 bytes on the
+# monorepo with every role.
+BUDGETS = {"consultation": 30_000, "pass": 10_000, "handoff": 16_500}
 EXAMPLE_PASS = 10_000
 MONOREPO_ROLES = ["frontend", "backend", "devops", "security", "qa", "product", "project-management"]
 # The managed block of AGENTS.md, from its first marker to its last, in bytes. Issue 363 asks for 8 000: the agent

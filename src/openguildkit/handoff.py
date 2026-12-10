@@ -81,6 +81,16 @@ def _rules_section(task: Task, checks: list[dict] | None) -> list[str]:
     return [*lines, ""]
 
 
+def _domains_section(task: Task) -> list[str]:
+    """How the agent reads a board's knowledge while it implements, not only at the consultation (#637)."""
+    if is_decision_task(task) or task.get("status") != "approved":
+        return []
+    return ["## Boards' knowledge while you implement", "",
+            ("Before you change a file in a board's domain (security's for authentication), run openguildkit task "
+            f"domains {task['id']} --path PATH, or --changed after: it prints what that board's specialists check. A "
+            "board that did not review the task is a question of scope for the person."), ""]
+
+
 def _handoff_heading(task: Task, status: str) -> tuple[str, str]:
     """The heading and the instruction of a handoff: a decision to report, a scope to implement, or a task already
     closed and shown for reference."""
@@ -190,6 +200,7 @@ def handoff(task: Task, evidence: list[dict] | None = None, checks: list[dict] |
             *([f"- {owner}"] if owner else []),
             "",
             *_rules_section(task, checks),
+            *_domains_section(task),
             "## Advisory review",
             "",
             review["summary"],
