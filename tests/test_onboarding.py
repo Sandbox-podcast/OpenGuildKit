@@ -213,6 +213,21 @@ class OnboardingTests(unittest.TestCase):
                                        typed=preview["confirm"][:8]).stdout)
         self.assertEqual(installed["draft"]["deployment"]["phase"], "installed")
 
+    def test_issue_622_an_interrupted_weakening_plan_needs_the_terminal_again(self):
+        """Issue #622: retrying an interrupted setup must retain the terminal requirement."""
+        self.save(answers={"name": "Portal", "personal_data": "no", "host": "opencode", "guard": "off"})
+        approval = self.cli("--preview")["confirm"]
+        argv = ["onboarding", "--apply", approval, "--json"]
+        with patch("openguildkit.onboarding_cli.write_lock", side_effect=OSError("test interruption")):
+            run_cli(self.root, *argv, typed=approval[:8], expect=1)
+        self.assertEqual(self.cli()["draft"]["deployment"]["phase"], "applying")
+        self.rejects("OGK-ONBOARDING-025", "--apply", approval)
+        with self.assertRaises(Refused) as web:
+            check_request(command_parser().parse_args(["--project", str(self.root), *argv]), argv, self.root)
+        self.assertEqual(web.exception.reason, "setup-weakens-at-terminal")
+        resumed = json.loads(run_cli(self.root, *argv, typed=approval[:8]).stdout)
+        self.assertEqual(resumed["draft"]["deployment"]["phase"], "installed")
+
     def test_issue_622_a_declined_law_needs_the_terminal_and_a_protective_plan_does_not(self):
         """Issue #622: refusing a proposed law is a weakening the agent cannot apply on the conversation's word."""
         self.save(answers={"name": "Portal", "personal_data": "yes", "host": "opencode"},

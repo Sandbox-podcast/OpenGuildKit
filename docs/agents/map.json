@@ -243,7 +243,7 @@
     {"command": "recommend", "function": "_recommendations", "module": "src/openguildkit/catalog_cli.py", "line": 345},
     {"command": "brains", "function": "_brains", "module": "src/openguildkit/catalog_cli.py", "line": 320},
     {"command": "init", "function": "init", "module": "src/openguildkit/init_cli.py", "line": 283},
-    {"command": "onboarding", "function": "run", "module": "src/openguildkit/onboarding_cli.py", "line": 418},
+    {"command": "onboarding", "function": "run", "module": "src/openguildkit/onboarding_cli.py", "line": 420},
     {"command": "sync", "function": "sync", "module": "src/openguildkit/init_cli.py", "line": 327},
     {"command": "guard", "function": "_guard", "module": "src/openguildkit/check_cli.py", "line": 127},
     {"command": "deliverable list", "function": "deliverable", "module": "src/openguildkit/docs_cli.py", "line": 33},

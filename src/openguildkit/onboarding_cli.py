@@ -12,7 +12,6 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 
 from .check_cli import check
 from .clock import real_now
@@ -54,7 +53,7 @@ from .project import load_profile
 from .project_instructions import initialize, sync_instructions
 from .project_rules import require_resolved_conflicts, rule_plan
 from .records import Catalog, Profile
-from .setup_plan import plan_weakens, profile_from_draft, setup_questions
+from .setup_plan import pending_setup_profile, plan_weakens, profile_from_draft, setup_questions
 from .shell import shell_command
 from .storage import canonical_sha256, print_json, project_lock, read_json
 from .terminal import typed
@@ -183,7 +182,7 @@ def _resumed_profile(command: Command, deploy: dict, live: Catalog) -> Profile:
     """The approved profile of an interrupted apply, checked again as the first attempt checked it: its fingerprint,
     its conflicts and the rules the installed catalog gives it."""
     profile_path = command.state / "project.json"
-    profile = cast(Profile, read_json(profile_path) if profile_path.exists() else deploy.get("profile") or {})
+    profile = pending_setup_profile(command.state, deploy)
     if canonical_sha256(profile) != deploy["profile_sha256"]:
         if profile_path.exists():
             raise OgkError("OGK-ONBOARDING-015", "The project profile differs from the one approved in this draft.")
@@ -211,6 +210,9 @@ def _apply_setup_plan(command: Command, draft: dict, questions: list[dict], appr
             if deploy["phase"] != "applying":
                 return
             profile = _resumed_profile(command, deploy, live)
+            weakens = plan_weakens(draft, questions, live, profile)
+            if weakens:
+                _confirm_weakening(command, approval, weakens)
         else:
             profile = profile_from_draft(draft, questions, live)
             _refuse_installed(command, draft)

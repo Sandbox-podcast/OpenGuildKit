@@ -29,7 +29,7 @@ The agent applies a plan on the approval the person gives in the conversation, u
 
 ## Resume, abandon, reconnect
 
-An interrupted apply resumes with its original `PLAN`. Before writing, it checks again the profile saved in the draft against the approved fingerprint, the conflicts between packs and the rules the installed catalog gives that profile. A difference stops it and says what to do. While nothing is written in the repository yet, `openguildkit onboarding --abandon --json` (or **Abandonner l’installation** in the page) leaves the approved plan and returns to the review with the answers kept. Once a file is written, the refusal names it and says to resume the plan or restore the file first.
+An interrupted apply resumes with its original `PLAN`. Before writing, it checks again the profile saved in the draft against the approved fingerprint, the conflicts between packs and the rules the installed catalog gives that profile. A difference stops it and says what to do. If the plan weakens a protection, the person confirms it again at a terminal. While nothing is written in the repository yet, `openguildkit onboarding --abandon --json` (or **Abandonner l’installation** in the page) leaves the approved plan and returns to the review with the answers kept. Once a file is written, the refusal names it and says to resume the plan or restore the file first.
 
 `--connect` merges the host settings into their files. If one of them changed since the preview, it refuses and names it with a value: once the person has read the change and accepts the file as it is, `openguildkit onboarding --connect CHANGES --json` connects with that value.
 

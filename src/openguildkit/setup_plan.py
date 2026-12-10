@@ -6,6 +6,7 @@ Tests: tests/test_onboarding.py, tests/test_gemini_host.py, tests/test_setup_que
 """
 
 from pathlib import Path
+from typing import cast
 
 from .command import Command
 from .detect import components_for_profile, detect_stack, detected_project_name
@@ -15,6 +16,7 @@ from .profile_changes import weakening_changes
 from .project_checks import propose_checks
 from .project_setup import init_questions, is_norm, setup_profile
 from .records import Catalog, Profile
+from .storage import read_json
 from .tool_registry import load_tools
 from .tools import detect_tools
 from .wording import plural
@@ -84,12 +86,20 @@ def plan_weakens(draft: dict, questions: list[dict], catalog: Catalog, profile: 
     return [text for text, _ in weakening_changes(baseline, profile, catalog)]
 
 
+def pending_setup_profile(state: Path, deployment: dict) -> Profile:
+    """Read the profile for a pending apply, which may have already written it to disk."""
+    path = state / "project.json"
+    return cast(Profile, read_json(path) if path.exists() else deployment.get("profile") or {})
+
+
 def weakened_by_apply(args) -> list[str]:
-    """What onboarding --apply would weaken, from the draft, unless an approved setup is already being applied: the
-    web server refuses such a plan with the command to type (web_requests.check_request)."""
+    """What onboarding --apply would weaken, including on a retry of an interrupted apply."""
     command = Command(args)
     draft = read_draft(command.state)
-    if draft["deployment"]:
+    deployment = draft["deployment"]
+    if deployment and deployment["phase"] != "applying":
         return []
     questions = setup_questions(command.root, command.state, command.catalog)[0]
-    return plan_weakens(draft, questions, command.catalog, profile_from_draft(draft, questions, command.catalog))
+    profile = (pending_setup_profile(command.state, deployment) if deployment
+               else profile_from_draft(draft, questions, command.catalog))
+    return plan_weakens(draft, questions, command.catalog, profile)
