@@ -350,23 +350,29 @@ class RustCheckTests(PackCheckCases, unittest.TestCase):
 
 
 class GoCheckTests(PackCheckCases, unittest.TestCase):
-    """Issue #642: a Go module got no rule on its Go version, tests, vet, gofmt or races; each check of the Go pack
-    passes on a repository that meets its rule and fails on one that does not."""
+    """Issues #642 and #643: a Go module got no rule on its Go version, tests, vet, gofmt, races, go.sum or
+    vulnerabilities; each check of the two Go packs passes on a repository that meets its rule and fails on one that
+    does not."""
 
     GOOD = {
         "go.mod": "module example.test/orders\n\ngo 1.23\n",
+        ".gitignore": "/bin/\n",
         ".github/workflows/ci.yml": "jobs:\n  test:\n    steps:\n      - uses: actions/setup-go@v5\n        with:\n"
                                     "          go-version-file: go.mod\n      - run: test -z \"$(gofmt -l .)\"\n"
-                                    "      - run: go vet ./...\n      - run: go test -race ./...\n",
+                                    "      - run: go vet ./...\n      - run: go test -race ./...\n"
+                                    "      - run: govulncheck ./...\n",
     }
     BAD = {
         "go.mod": "module example.test/orders\n\ngo 1.23\n",
+        ".gitignore": "/bin/\ngo.sum\n",
         ".github/workflows/ci.yml": "jobs:\n  build:\n    steps:\n      - uses: actions/setup-go@v5\n        with:\n"
                                     "          go-version: stable\n      - run: go build ./...\n",
     }
     CHECKED = {"go": ["run-the-declared-go-version", "block-on-failing-tests", "run-go-vet", "check-gofmt",
-                      "run-the-race-detector"]}
-    JUDGED = {"go": ["return-errors-on-the-request-path"]}
+                      "run-the-race-detector"],
+               "go-dependencies": ["commit-go-sum", "scan-go-vulnerabilities"]}
+    JUDGED = {"go": ["return-errors-on-the-request-path"],
+              "go-dependencies": ["justify-replace-and-exclude", "check-module-licences"]}
 
     def test_a_formatting_job_that_rewrites_files_does_not_count_as_a_check(self):
         outcomes = self.outcomes({".github/workflows/ci.yml": "      - run: gofmt -w .\n      - run: go fmt ./...\n"})

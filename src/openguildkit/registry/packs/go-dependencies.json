@@ -1,0 +1,86 @@
+{
+  "id": "go-dependencies",
+  "title": "Go dependencies resolved by Go modules",
+  "version": "1.0.0",
+  "description": "For a Go module that resolves its dependencies with the go command: `go.mod` and `go.sum` committed together, a reason for each `replace` and `exclude` directive, known vulnerabilities checked with govulncheck on every change, and the licences that shipped dependencies may carry. The licence policy itself is the legal owner's decision and stays in `licence-policy`; build provenance and SBOMs stay in `supply-chain`. The rules name govulncheck, the Go team's scanner, and go-licenses, whose page says it is not an officially supported Google product; an equivalent tool meets them.",
+  "sources": [
+    {
+      "title": "Go documentation, managing dependencies",
+      "url": "https://go.dev/doc/modules/managing-dependencies",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go Modules Reference",
+      "url": "https://go.dev/ref/mod",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, go.mod file reference",
+      "url": "https://go.dev/doc/modules/gomod-ref",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go Vulnerability Management",
+      "url": "https://go.dev/doc/security/vuln/",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Command govulncheck",
+      "url": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "go-licenses, README",
+      "url": "https://github.com/google/go-licenses",
+      "checked": "2026-12-10"
+    }
+  ],
+  "rules": [
+    {
+      "id": "commit-go-sum",
+      "instruction": "Commit `go.sum` with `go.mod` and review the two together whenever a dependency changes: `go.sum` holds the checksums against which the go command checks each module it downloads. When a download does not match them, the go command reports a security error: find out why instead of deleting the entry or the file.",
+      "verification": "Check that `.gitignore` does not exclude `go.sum`, that `git ls-files go.sum` lists it once the module requires another, and that a change to the requirements of `go.mod` carries the matching `go.sum` diff; where CI runs `go mod verify`, check that it exits with status 0.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".gitignore",
+          "*/.gitignore"
+        ],
+        "contains": [
+          "go.sum"
+        ],
+        "expect": "absent"
+      }
+    },
+    {
+      "id": "justify-replace-and-exclude",
+      "instruction": "Resolve modules through the Go module proxy and checksum database, or through the private sources the team lists in `GOPRIVATE`, and write next to each `replace` and `exclude` directive of `go.mod` a comment that gives its reason and what will remove it. Both directives apply only in the main module, so the modules that depend on this one do not get them, and a `replace` to a local folder builds only where that folder exists.",
+      "verification": "Read the `replace` and `exclude` directives of `go.mod` and check that each one has its reason; check that no CI job or shared environment sets `GOSUMDB=off` or lists public modules in `GOPRIVATE` or `GONOSUMDB`, which skip the checksum database."
+    },
+    {
+      "id": "scan-go-vulnerabilities",
+      "instruction": "Run `govulncheck ./...` on every pull request and on a schedule, and fail the job on a finding: it reports the known vulnerabilities of the Go vulnerability database that the code can reach. Asked for JSON, SARIF or OpenVEX output it exits successfully whatever it finds, so a job that uses them fails on the findings itself. Triage each finding before a release, and record one the team accepts in the alert register or a task, with its identifier and reason.",
+      "verification": "Run `govulncheck ./...` on the branch and read its report; check that the CI job also runs on a schedule and fails on a finding, and that each accepted finding is recorded with its reason.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile"
+        ],
+        "contains": [
+          "govulncheck"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "check-module-licences",
+      "instruction": "Write the licences that the shipped dependencies may carry, taken from the legal owner's policy, and fail the release job on a dependency outside them: `go-licenses check` with the allowed licences (`--allowed_licenses`) or the forbidden types, `unknown` included (`--disallowed_types`), exits with status 1 on a forbidden licence. Review by hand the packages it warns about, such as code that is not Go.",
+      "verification": "On a scratch branch, add a dependency whose licence is outside the list and check that the licence job fails; check that each package left out of the check has a reason."
+    }
+  ]
+}

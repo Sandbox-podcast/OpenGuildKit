@@ -103,7 +103,7 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 
 ## Machine checks by pack
 
-67 of 667 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
+69 of 671 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
 
 | Pack | Rules | Machine checks | Verified by a person, reason given |
 |---|---:|---:|---:|
@@ -158,6 +158,7 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | gitlab-ci-security | 7 | 1 | 0 |
 | go | 6 | 5 | 0 |
 | go-database | 3 | 0 | 0 |
+| go-dependencies | 4 | 2 | 0 |
 | health-data-protection | 7 | 0 | 0 |
 | i18n-readiness | 5 | 0 | 0 |
 | incident-notification | 6 | 0 | 0 |
