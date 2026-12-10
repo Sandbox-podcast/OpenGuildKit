@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- `profile import` applies a team profile export and records it as deployed; `projects --team-profile` is read only by the owners the team file names (`--as`), shows who imported each version and when, sorts what holds open tasks (a person, the environment, a check, a budget), and `--simulate` shows what an import would change or weaken (#637)
 - Open and revise tasks with stable acceptance criteria, seal the resolved policy at approval, and see the applicable obligations and decisions to renew in the CLI, task page and agent skill, including for older tasks (#637)
 - Task routing records an agent's reason for suggesting a board or suggesting that two boards review together. During implementation, `task domains` shows the board guidance for the files being changed (#637)
 - Document the baseline scenarios and acceptance checks for setup and first use (#667)
