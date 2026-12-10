@@ -1,7 +1,7 @@
 {
   "id": "ktor-server",
   "title": "Ktor servers",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For a Ktor server written in Kotlin: request validation, strict JSON decoding, authenticated routes, session cookies, HTTPS with HSTS and CORS, as the Ktor 3 documentation describes them. A Kotlin service on Spring Boot keeps `spring-boot`; the Ktor client alone does not select this pack.",
   "sources": [
     {
@@ -52,7 +52,7 @@
     {
       "title": "Ktor documentation, HSTS",
       "url": "https://ktor.io/docs/server-hsts.html",
-      "checked": "2026-11-25"
+      "checked": "2026-12-10"
     },
     {
       "title": "Ktor documentation, CORS",
@@ -102,7 +102,17 @@
     {
       "id": "serve-https-with-hsts",
       "instruction": "Redirect plain HTTP with `HttpsRedirect` where the service itself receives it, and send `Strict-Transport-Security` with the `HSTS` plugin and a `maxAgeInSeconds` the team chose. Behind a reverse proxy, install `XForwardedHeaders` or `ForwardedHeaders` so that Ktor sees the original request and the redirect does not loop, only if the service accepts connections from that proxy alone. If the proxy sets the HSTS header instead, record that decision.",
-      "verification": "Request the service over plain HTTP and check that the answer redirects to the HTTPS address without looping, then request it over HTTPS and read `Strict-Transport-Security` in the response. Where a forwarded-headers plugin is installed, confirm in the network configuration that clients cannot reach the service without the proxy."
+      "verification": "Request the service over plain HTTP and check that the answer redirects to the HTTPS address without looping, then request it over HTTPS and read `Strict-Transport-Security` in the response. Where a forwarded-headers plugin is installed, confirm in the network configuration that clients cannot reach the service without the proxy. The machine check finds `install(HSTS)` in the main sources.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "**/src/main/**/*.kt"
+        ],
+        "contains": [
+          "install(HSTS)"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "restrict-cors-origins",

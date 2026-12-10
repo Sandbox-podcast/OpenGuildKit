@@ -1,13 +1,13 @@
 {
   "id": "laravel",
   "title": "Laravel applications",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For a Laravel application: mass assignment, policies, form requests, migrations, debug mode and lazy loading.",
   "sources": [
     {
       "title": "Laravel 13.x, Eloquent: mass assignment",
       "url": "https://laravel.com/docs/13.x/eloquent",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Laravel 13.x, authorization",
@@ -44,7 +44,24 @@
     {
       "id": "use-validated-input",
       "instruction": "Validate request data in a form request or `validate` call and pass only `validated()` or `safe()` output to models.",
-      "verification": "Review the changed controllers for `$request->all()` passed to `create`, `update` or `fill`."
+      "verification": "Review the changed controllers for `$request->all()` passed to `create`, `update` or `fill`. The machine check searches the controllers for these calls.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "app/Http/Controllers/*.php",
+          "app/Http/Controllers/*/*.php",
+          "app/Http/Controllers/*/*/*.php"
+        ],
+        "contains": [
+          "create($request->all())",
+          "update($request->all())",
+          "fill($request->all())",
+          "create($request->input())",
+          "update($request->input())",
+          "fill($request->input())"
+        ],
+        "expect": "absent"
+      }
     },
     {
       "id": "write-reversible-migrations",
@@ -59,7 +76,19 @@
     {
       "id": "prevent-lazy-loading",
       "instruction": "Enable `Model::preventLazyLoading` outside production, and eager load the relations a changed view reads.",
-      "verification": "Run the feature tests for the changed routes with lazy loading prevented and confirm they pass."
+      "verification": "Run the feature tests for the changed routes with lazy loading prevented and confirm they pass. The machine check finds `preventLazyLoading` or `shouldBeStrict` in a service provider.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "app/Providers/*.php",
+          "bootstrap/app.php"
+        ],
+        "contains": [
+          "preventLazyLoading",
+          "shouldBeStrict"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "no-unguarded-models",

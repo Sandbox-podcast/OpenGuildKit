@@ -1,7 +1,7 @@
 {
   "id": "angular",
   "title": "Angular applications",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For an Angular application: supported versions, sanitization, XSRF, strict templates, subscriptions and bundle budgets.",
   "sources": [
     {
@@ -17,7 +17,7 @@
     {
       "title": "Angular template type checking",
       "url": "https://angular.dev/tools/cli/template-typecheck",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Angular, takeUntilDestroyed",
@@ -27,7 +27,7 @@
     {
       "title": "Angular CLI, building applications: size budgets",
       "url": "https://angular.dev/tools/cli/build",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     }
   ],
   "depends_on": [
@@ -62,7 +62,20 @@
     {
       "id": "enforce-bundle-budgets",
       "instruction": "Set `maximumWarning` and `maximumError` budgets for the initial bundle in `angular.json`.",
-      "verification": "Run the production build and compare the reported bundle sizes with the budgets."
+      "verification": "Run the production build and compare the reported bundle sizes with the budgets. The machine check finds a `maximumError` budget in `angular.json`.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "angular.json",
+          "*/angular.json",
+          "project.json",
+          "apps/*/project.json"
+        ],
+        "contains": [
+          "\"maximumError\""
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "no-disabled-strict-templates",

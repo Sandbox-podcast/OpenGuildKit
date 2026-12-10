@@ -1,7 +1,7 @@
 {
   "id": "supply-chain",
   "title": "Software supply chain",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Build provenance, artifact verification and software inventory checks for teams that publish packages or deploy images.",
   "depends_on": [
     "secure-sdlc"
@@ -25,12 +25,12 @@
     {
       "title": "SPDX 3.0.1",
       "url": "https://spdx.github.io/spdx-spec/v3.0.1/",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "CycloneDX 1.7 JSON reference",
       "url": "https://cyclonedx.org/docs/1.7/json/",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     }
   ],
   "rules": [
@@ -52,7 +52,26 @@
     {
       "id": "inventory-release-components",
       "instruction": "Generate a software bill of materials (SBOM) for each release artifact in an SPDX or CycloneDX format and version accepted by its consumers. Include shipped direct and transitive components and record any gaps.",
-      "verification": "Validate the SBOM against the selected format version, review component coverage against the resolved dependencies and built artifact, and link the inventory to the release digest."
+      "verification": "Validate the SBOM against the selected format version, review component coverage against the resolved dependencies and built artifact, and link the inventory to the release digest. The machine check finds an SBOM step (`sbom`, `cyclonedx` or `spdx`) in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile"
+        ],
+        "contains": [
+          "sbom",
+          "cyclonedx",
+          "spdx"
+        ],
+        "expect": "present",
+        "ignore_case": true
+      }
     },
     {
       "id": "review-before-sharing",

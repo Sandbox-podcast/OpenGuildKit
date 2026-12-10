@@ -2,9 +2,14 @@
 
 Run `python scripts/coverage.py` after a catalog change, or `--check` to fail when the
 page is out of date. The script reads only the bundled catalog and opens no network.
+The share of rules with a machine check is also measured against a fixed baseline, the
+rules of `scripts/coverage-baseline.json`; `--write-baseline COMMIT` writes that file
+again from the packs of a commit, with Git.
 """
 
 import argparse
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,6 +20,8 @@ from openguildkit.catalog import load_catalog  # noqa: E402 - INTENTIONAL(#522):
 from openguildkit.references import load_references  # noqa: E402 - INTENTIONAL(#522): after sys.path is set above
 
 OUTPUT = ROOT / "docs" / "coverage.md"
+BASELINE = ROOT / "scripts" / "coverage-baseline.json"
+PACKS = "src/openguildkit/registry/packs/"
 
 
 def active_packs(pack_ids, packs):
@@ -103,6 +110,76 @@ def check_rows(catalog):
     ]
 
 
+def baseline_from_git(commit, root=ROOT):
+    """The rules of the bundled packs at a commit, as PACK/RULE, and the ones that carried a machine check then."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
+
+    rules, checked = [], []
+    for name in git("ls-tree", "--name-only", commit, PACKS).decode("utf-8").split():
+        if not name.endswith(".json"):
+            continue
+        pack = json.loads(git("show", f"{commit}:{name}").decode("utf-8"))
+        for rule in pack["rules"]:
+            rules.append(f"{pack['id']}/{rule['id']}")
+            if "check" in rule:
+                checked.append(rules[-1])
+    return {"commit": commit, "rules": sorted(rules), "checked": sorted(checked)}
+
+
+def share(part, whole):
+    return f"{100 * part / whole:.1f} %" if whole else "0 %"
+
+
+def baseline_measure(catalog, baseline):
+    """The machine checks of the baseline's rules then and now; a rule removed since stays in the denominator."""
+    now = {f"{pack_id}/{rule['id']}": "check" in rule for pack_id, pack in catalog["packs"].items() for rule in pack["rules"]}
+    then = set(baseline["checked"])
+    packs = {}
+    for rule_id in baseline["rules"]:
+        row = packs.setdefault(rule_id.split("/", 1)[0], {"rules": 0, "then": 0, "now": 0})
+        row["rules"] += 1
+        row["then"] += rule_id in then
+        row["now"] += now.get(rule_id, False)
+    return {
+        "commit": baseline["commit"],
+        "rules": len(baseline["rules"]),
+        "then": len(then),
+        "now": sum(row["now"] for row in packs.values()),
+        "removed": [rule_id for rule_id in baseline["rules"] if rule_id not in now],
+        "added": len(now.keys() - set(baseline["rules"])),
+        "changed": [{"pack": pack_id, **row} for pack_id, row in sorted(packs.items()) if row["then"] != row["now"]],
+    }
+
+
+def baseline_lines(measure, checks):
+    """The section that keeps one denominator from one measure to the next (#626, #637)."""
+    commit, rules = f"`{measure['commit']}`", measure["rules"]
+    total, machine = sum(row["rules"] for row in checks), sum(row["machine"] for row in checks)
+    removed = ", ".join(f"`{rule_id}`" for rule_id in measure["removed"])
+    lines = [
+        "### Against the baseline",
+        "",
+        f"The baseline is the {rules} rules of the bundled packs at commit {commit}, listed in "
+        "`scripts/coverage-baseline.json`: each measure keeps that denominator, so two measures compare (#626, #637).",
+        f"Of those {rules} rules, {measure['then']} carried a machine check at {commit} ({share(measure['then'], rules)}) "
+        f"and {measure['now']} carry one now ({share(measure['now'], rules)}).",
+        f"Over the whole catalog, {machine} of {total} rules carry one ({share(machine, total)}): "
+        f"the {measure['added']} rules added since {commit} count there, not in the baseline.",
+        f"{len(measure['removed'])} rules of the baseline no longer exist and count without a check: {removed}."
+        if removed else "Every rule of the baseline still exists.",
+        "",
+        f"| Pack | Rules of the baseline | Machine checks at {commit} | Machine checks now |",
+        "|---|---:|---:|---:|",
+    ]
+    lines += [f"| {row['pack']} | {row['rules']} | {row['then']} | {row['now']} |" for row in measure["changed"]]
+    return lines + ["", "### Per pack", ""]
+
+
+def load_baseline():
+    return json.loads(BASELINE.read_text(encoding="utf-8"))
+
+
 def render(catalog, families):
     brains = brain_rows(catalog, families)
     lines = [
@@ -157,6 +234,7 @@ def render(catalog, families):
         "that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, "
         "such as a record kept outside the repository, or is answered in the task result.",
         "",
+        *baseline_lines(baseline_measure(catalog, load_baseline()), checks),
         "| Pack | Rules | Machine checks | Verified by a person, reason given |",
         "|---|---:|---:|---:|",
     ]
@@ -187,8 +265,15 @@ def render(catalog, families):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="Fail if docs/coverage.md is not current.")
+    parser.add_argument("--write-baseline", metavar="COMMIT",
+                        help="Write scripts/coverage-baseline.json from the packs at COMMIT, then stop.")
     args = parser.parse_args(argv)
-    text = render(load_catalog(), load_references())
+    if args.write_baseline:
+        BASELINE.write_text(json.dumps(baseline_from_git(args.write_baseline), indent=2) + "\n", encoding="utf-8", newline="\n")
+        print(f"Wrote {BASELINE.relative_to(ROOT)}")
+        return 0
+    catalog = load_catalog()
+    text = render(catalog, load_references())
     if args.check:
         current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
         if current != text:
@@ -196,7 +281,9 @@ def main(argv=None):
             return 1
         return 0
     OUTPUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"Wrote {OUTPUT.relative_to(ROOT)}")
+    measure = baseline_measure(catalog, load_baseline())
+    print(f"Wrote {OUTPUT.relative_to(ROOT)}: {measure['now']} of the {measure['rules']} rules of {measure['commit']} "
+          f"carry a machine check ({measure['then']} then).")
     return 0
 
 
