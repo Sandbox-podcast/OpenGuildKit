@@ -104,6 +104,8 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   await dialog
     .getByLabel('Ce que l’équipe doit faire')
     .fill('Let customers download a PDF summary of a request.\nKeep the layout of the portal.');
+  await dialog.getByText('Préciser le résultat attendu').click();
+  await dialog.getByLabel('Critères d’acceptation (facultatif)').fill('The customer can download a PDF.');
   await dialog.getByLabel('Identifiant (facultatif)').fill('request-pdf');
   await dialog.getByLabel('Fait suite à (facultatif)').selectOption('request-status');
   await dialog.getByRole('button', { name: 'Ouvrir la quête' }).click();
@@ -112,6 +114,14 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   const record = await cli<{ follows: { task: string }; brief: string }>(page, ['task', 'show', 'request-pdf', '--json']);
   expect(record.json.follows.task).toBe('request-status');
   expect(record.json.brief).toContain('Keep the layout of the portal.');
+  const contract = await cli<{ intent: { criteria: { id: string; text: string }[] } }>(page, [
+    'task', 'obligations', 'request-pdf', '--json',
+  ]);
+  expect(contract.json.intent.criteria).toMatchObject([{ id: 'c1', text: 'The customer can download a PDF.' }]);
+  await open(page, '/quetes/request-pdf');
+  await page.getByText('Consulter le contrat de la tâche').click();
+  await expect(page.getByText('c1 The customer can download a PDF.')).toBeVisible();
+  await expect(page.getByText('criterion:c1', { exact: true })).toBeVisible();
 });
 
 /* ------------------------------------------------------------------ council */
