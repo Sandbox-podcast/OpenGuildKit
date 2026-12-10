@@ -39,6 +39,7 @@ from .onboarding_draft import (
     read_draft,
     recommendations,
     save_draft,
+    topic_choices,
 )
 from .onboarding_hosts import (
     REFERENCE_CHECK,
@@ -85,6 +86,8 @@ def _snapshot(command: Command, draft: dict, questions: list[dict]) -> dict:
         question = upcoming.get("question", {}).get("id")
         if question in ("patterns", "packs"):
             result["recommendations"] = {key: plan[key] for key in ("matched", "suggested", "recommended_packs")}
+        if command.args.questions or draft["step"] is None:  # Before the path is chosen, its themes to offer.
+            result["topics"] = topic_choices()
         if command.args.questions:
             result["questions"] = decorate_questions(questions)
     return result

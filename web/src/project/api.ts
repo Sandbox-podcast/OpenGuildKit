@@ -19,7 +19,10 @@ export interface ServerPrefs {
   shortcuts?: 'on' | 'off';
   decider?: string;
   signer?: string;
+  /** The Royaume's first steps after setup: the files shared with the team, or the list hidden (#622). */
+  first_steps?: FirstStepsPref;
 }
+export type FirstStepsPref = 'shared' | 'hidden';
 
 /** reason: the code of a refusal, next to the command to type (a refused batch entry, a CLI refusal at a terminal). */
 export interface CliResult<T = unknown> {

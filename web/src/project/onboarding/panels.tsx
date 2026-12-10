@@ -1,41 +1,25 @@
 /**
- * The screens of the guided setup around the questions: a chapter's opening, a proposed norm, and the panel that shows
- * the guild taking shape as the answers change.
+ * The screens of the guided setup around the questions: a proposed norm, and the panel that shows the guild taking
+ * shape as the answers change.
  */
 import { useState } from 'react';
 import { Badge } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
+import { Recommended } from '@/shared/ui/tip';
 import { GUARD, NORM_FR, reasonLabel } from '../labels';
 import { En, ExternalLink } from '../parts';
 import type { NormDraft } from '../setup';
-import { GUARD_CARDS, HOST_CARDS, stepTitle } from './copy';
+import { DECLINE_REASONS, GUARD_CARDS, HOST_CARDS } from './copy';
 import { OptionCards, useProblem } from './fields';
-import { chapter, type Answers, type CatalogNorm, type ChapterId, type Step } from './journey';
+import type { Answers, CatalogNorm } from './journey';
 
 export const roomImage = (room: string) => `./assets/rooms/${room}.webp`;
 
-/** The opening of a chapter: what it sets up, and the questions it holds. */
-export function ChapterIntro({ id, steps }: { id: ChapterId; steps: Step[] }) {
-  const c = chapter(id);
-  const questions = steps.filter((s) => s.chapter === id && s.kind !== 'intro');
-  return (
-    <div className="onb-intro">
-      <p className="onb-lead">{c.lead}</p>
-      <ol className="onb-intro-list">
-        {questions.map((s) => (
-          <li key={s.key}>
-            <Icon name={s.kind === 'norm' ? 'shield' : 'question'} size={14} /> {stepTitle(s)}
-          </li>
-        ))}
-      </ol>
-      <p className="tiny muted">
-        {questions.length} étape(s). Chaque réponse se change plus tard, ici avant le sceau, puis avec <code>openguildkit profile</code>.
-      </p>
-    </div>
-  );
-}
-
-/** One proposed norm: why it is proposed, what it covers, its sources, and a yes or a no with who and why. */
+/**
+ * One proposed norm: why it is proposed, what it covers, its sources, and a yes or a no with who and why. Yes is the
+ * advised answer; a no names its decider, the person remembered on this browser by default, and takes a ready reason
+ * in one click.
+ */
 export function NormStep({
   norm,
   reasons,
@@ -89,8 +73,19 @@ export function NormStep({
           onChange(answer === 'yes' ? { answer: 'yes' } : { answer: 'no', by: draft?.by ?? decider, reason: draft?.reason ?? '' })
         }
         options={[
-          { id: 'yes', title: 'Oui, elle s’applique', text: 'Ses règles s’ajoutent aux tâches qu’elle concerne.' },
-          { id: 'no', title: 'Non', text: 'Tu notes qui décide et pourquoi. Elle ne sera plus proposée.' },
+          {
+            id: 'yes',
+            title: 'Oui, elle s’applique',
+            text: 'Ses règles s’ajoutent aux tâches qu’elle concerne.',
+            badge: <Recommended />,
+            tip: 'La réponse protectrice. Si tu hésites, garde oui : l’équipe pourra la refuser plus tard en notant qui décide et pourquoi.',
+          },
+          {
+            id: 'no',
+            title: 'Non',
+            text: 'Tu notes qui décide et pourquoi. Elle ne sera plus proposée.',
+            tip: 'Refuser une loi retire une protection : l’installation se confirmera alors dans ton propre terminal, pas sur cette page.',
+          },
         ]}
       />
       {draft?.answer === 'no' && (
@@ -114,7 +109,20 @@ export function NormStep({
               onChange={(e) => onChange({ ...draft, reason: e.target.value })}
               {...reasonProblem}
             />
-            <p className="hint">Une phrase, relue plus tard par l’équipe et l’auditeur.</p>
+            <p className="hint">Une phrase, relue plus tard par l’équipe et l’auditeur. Choisis-en une ou écris la tienne :</p>
+            <div className="onb-suggest">
+              {DECLINE_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  className="chip onb-chip-add"
+                  aria-pressed={draft.reason === reason}
+                  onClick={() => onChange({ ...draft, reason })}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
