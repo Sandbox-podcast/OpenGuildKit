@@ -238,19 +238,17 @@ def research_line(scope: dict) -> str:
 def entry_guide() -> list[str]:
     """How to fill a board's entry; the template shows the accepted values of every choice."""
     return [
-        "- Write each lens finding before the verdict. An observed finding cites evidence_refs: positions in this "
-        "entry's own evidence list, counted from 1 ([1, 3] cites the first and third items).",
-        "- Proceed or high confidence needs an observed finding with cited evidence, not only the requester's "
-        "words. Insufficient evidence goes with low confidence.",
-        "- alternative: a realistic other approach; failure_mode: one way it could fail; verification: the test or "
-        "evidence that would change the decision.",
-        "- A block names its blockers: who can resolve each and what would clear it, checkable before "
-        "implementation. When only the finished work can show it (a passing test, a measured value), add "
-        "\"phase\": \"verification\": the person can approve, and the task completes once a person clears it. "
-        "Proceed allows only blockers of phase verification.",
-        "- Public sources, measurements and interviews carry the date they were observed.",
-        ("- If the environment kept you from reviewing as this brief intends (missing file, failing command, refused "
-         "access), add \"environment_problems\": one sentence for each."),
+        "- Write lens findings before the verdict. For an observed finding, cite evidence_refs "
+        "(positions in this entry's evidence list, counted from 1).",
+        "- Proceed or high confidence needs an observed finding supported beyond the requester's words. "
+        "Insufficient evidence requires low confidence.",
+        "- alternative: a plausible other approach. failure_mode: how it could fail. verification: the evidence "
+        "that would change the verdict, or an observable success criterion and check. For expected gains, "
+        "give a baseline if available and repeatable measurement conditions. Record missing evidence.",
+        "- Name each blocker's owner and clearing condition. Use \"phase\": \"verification\" when only finished "
+        "work can clear it. A person clears it before completion. Proceed permits only verification blockers.",
+        "- Date public sources, measurements and interviews.",
+        "- If the environment limited the review, add \"environment_problems\": one sentence for each issue.",
     ]
 
 
