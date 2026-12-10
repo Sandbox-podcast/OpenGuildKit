@@ -68,6 +68,11 @@ def next_command(task: Task) -> str:
     """The command that moves a task on from its status, said to the agent: a refusal ends with it, so that a refused
     command leads to one that runs."""
     task_id, status = task["id"], task["status"]
+    if status == "consulting" and "intent" in task:
+        from .task_intent import consultation_change
+
+        if consultation_change(task):
+            return f"consult again after the intent revision: {reconsult_command(task_id)}"
     if status == "draft" and short_lane.is_light(task):
         return (f"consult the one board its paths call for with openguildkit task consult {task_id}: the short lane asks "
                 "no questions")
