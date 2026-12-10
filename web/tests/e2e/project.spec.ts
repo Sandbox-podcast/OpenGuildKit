@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -18,6 +17,7 @@ const HOST = process.env.PW_PROJECT_HOST;
 const EMPTY = `http://${HOST}:${PORT + 1}`;
 const STRIPE = `http://${HOST}:${PORT + 2}`;
 const GDPR = `http://${HOST}:${PORT + 3}`;
+const EXPRESS = `http://${HOST}:${PORT + 4}`;
 const errors: string[] = [];
 /** How a to-do item names the person who acts, as opposed to the agent. */
 const PERSON = 'Toi';
@@ -990,89 +990,79 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
-test('sets up a project with Stripe: PCI DSS accepted, a norm declined with who and why, then connects the agent', async ({
-  page,
-}, testInfo) => {
+test('express Claude Code setup requires each proposed regulation and opens the first request', async ({ page }) => {
   await settingUp(page, STRIPE, 'new-shop');
-  await page.getByRole('button', { name: /Parcours express/ }).click();
-  await page.getByLabel('Nom du projet').fill('Nouvelle boutique');
-  await proceed(page);
-  await proceed(page);
+  await startExpress(page, 'Nouvelle boutique');
   await pick(page, 'personal_data', 'yes');
-  await proceed(page);
-  await proceed(page);
-  // Each proposed law on its own screen, in the order recommend lists them.
-  const decide = async (id: string, answer: 'yes' | 'no') => {
-    await expect(page.locator(`[data-norm="${id}"]`)).toBeVisible();
-    await page.locator(`[data-norm="${id}"] [data-choice="${answer}"]`).click();
-    if (answer === 'no') {
-      await proceed(page);
-      await expect(page.getByRole('alert')).toContainText('qui décide');
-      await page.getByLabel('Personne qui refuse').fill('CM');
-      await page.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
-    }
-    await proceed(page);
-  };
-  await expect(page.locator('.onb-rail')).toContainText('PCI DSS pour les données de carte de paiement');
-  await decide('gdpr-personal-data', 'no');
-  await expect(page.locator('[data-norm="pci-dss-cardholder-data"]')).toContainText('pile : Stripe');
-  await decide('pci-dss-cardholder-data', 'yes');
   await pick(page, 'host', 'claude-code');
-  await proceed(page);
-  await expect(stepTitle(page)).toHaveText('Relis, puis scelle');
-  await expect(page.locator('.onb-recap')).toContainText('refusée (CM)');
-  await expect(page.getByText(/La commande a échoué|n’est pas encore valide/)).toHaveCount(0);
-  const reloaded = page.waitForEvent('load');
-  await page.getByRole('button', { name: 'Installer la guilde' }).click();
-  await reloaded;
-  await expect(page).toHaveURL(/#\/accueil/);
+  const gdpr = page.locator('[data-norm="gdpr-personal-data"]');
+  const pci = page.locator('[data-norm="pci-dss-cardholder-data"]');
+  await expect(gdpr).toBeVisible();
+  await expect(pci).toContainText('pile : Stripe');
+  await gdpr.locator('[data-choice="no"]').click();
+  await page.getByRole('button', { name: 'Voir le plan' }).click();
+  await expect(page.getByRole('alert')).toContainText('qui décide');
+  await gdpr.getByLabel('Personne qui refuse').fill('CM');
+  await gdpr.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
+  await pci.locator('[data-choice="yes"]').click();
+  await openFirstRequest(page, 'Claude Code');
   const profile = await savedProfile(page);
-  expect(profile.name).toBe('Nouvelle boutique');
   expect(patternIds(profile)).toContain('pci-dss-cardholder-data');
   expect(profile.declined).toEqual([
     expect.objectContaining({ id: 'gdpr-personal-data', by: 'CM', reason: 'The pilot stores company accounts only' }),
   ]);
-
-  await page.getByRole('button', { name: 'Installer les réglages de Claude Code' }).click();
-  await expect(page.getByRole('heading', { name: 'Ce que Claude Code fait respecter' })).toBeVisible();
-  await expect(page.locator('.onb-controls')).toContainText('Appliquée par l’hôte');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Vérifier l’installation' })).toBeVisible();
-  await page.getByRole('button', { name: 'Lancer la vérification' }).click();
-  await expect(page.getByText(/Tout est en ordre|point\(s\) à reprendre/)).toBeVisible();
-  await proceed(page);
-  await expect(page.locator('.command-line').first()).toContainText('git add .openguildkit AGENTS.md CLAUDE.md .claude');
-  await page.getByRole('button', { name: 'C’est fait' }).click();
-  const project = await projectRoot(page);
-  const probe = JSON.parse(
-    execFileSync(process.env.OGK_PYTHON ?? 'python', ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', '--json'], {
-      encoding: 'utf-8',
-      env: {
-        ...process.env,
-        PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
-        PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
-      },
-    }),
-  );
-  expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', passes: true, skill: 'openguildkit' });
-  expect(probe.draft.deployment.seconds_to_first_check).toBeGreaterThanOrEqual(0);
-  await testInfo.attach('onboarding-receipt', {
-    body: JSON.stringify({
-      seconds_to_first_check: probe.draft.deployment.seconds_to_first_check,
-      manual_steps: ['Answer both regulations', 'Approve the plan', 'Connect the host', 'Run the reference check from the terminal'],
-    }),
-    contentType: 'application/json',
-  });
-  await page.getByRole('button', { name: 'Relire le résultat' }).click();
-  await expect(page.getByText('La vérification de référence a réussi.')).toBeVisible();
-  await page.getByLabel('Que veux-tu changer en premier ?').fill('Show the order status');
-  await expect(page.locator('.onb-message')).toContainText(
-    'consulte le conseil, puis attends ma décision avant de modifier le code : Show the order status',
-  );
-  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).click();
-  await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
+  await expectInstalled(page, '.claude/skills/openguildkit/SKILL.md', '.claude/settings.json');
 });
+
+test('express Codex setup restores answers and opens the first request without asking for a commit', async ({ page }) => {
+  await settingUp(page, EXPRESS, 'new-portal');
+  await startExpress(page, 'Portail Codex');
+  await pick(page, 'personal_data', 'no');
+  await pick(page, 'host', 'codex');
+  await expect.poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host).toBe('codex');
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(page.getByLabel('Nom du projet')).toHaveValue('Portail Codex');
+  await openFirstRequest(page, 'Codex');
+  await expect(page.getByText('Dans Codex, confirme la confiance du dépôt', { exact: false })).toBeVisible();
+  await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
+  await page.reload();
+  await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
+});
+
+async function startExpress(page: Page, name: string) {
+  await page.getByRole('button', { name: /Parcours express/ }).click();
+  await expect(page.getByText('Étape 1 sur 3')).toBeVisible();
+  await page.getByLabel('Nom du projet').fill(name);
+}
+
+async function openFirstRequest(page: Page, host: string) {
+  await page.getByRole('button', { name: 'Voir le plan' }).click();
+  await expect(page.getByText('Étape 2 sur 3')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Confirmer l’installation' })).toBeVisible();
+  const draft = await cli<{ initialized: boolean }>(page, ['onboarding', '--json']);
+  expect(draft.json.initialized).toBe(false);
+  const loaded = page.waitForEvent('load');
+  await page.getByRole('button', { name: 'Confirmer et installer' }).click();
+  await loaded;
+  await expect(page).toHaveURL(/#\/accueil/);
+  await expect(page.getByText('Étape 3 sur 3')).toBeVisible();
+  await expect(page.getByText('Configuration du projet vérifiée')).toBeVisible();
+  await expect(page.getByText(`Ouvre une nouvelle session de ${host}`, { exact: false })).toBeVisible();
+  await page.getByLabel('Que veux-tu changer en premier ?').fill('Afficher le statut de la demande');
+  await expect(page.getByRole('button', { name: 'Copier le message' })).toBeEnabled();
+  await expect(page.locator('.onb-message')).toContainText('attends ma décision avant de modifier le code : Afficher le statut de la demande');
+  await expect(page.getByText('Partager avec l’équipe (facultatif)')).toBeVisible();
+}
+
+async function expectInstalled(page: Page, skill: string, hooks: string) {
+  const response = await cli<{ draft: { deployment: { phase: string; host_check_passed: boolean } } }>(page, ['onboarding', '--json']);
+  expect(response.json.draft.deployment).toMatchObject({ phase: 'verified', host_check_passed: true });
+  for (const path of [skill, hooks]) {
+    const file = await api<{ text: string }>(page, './api/files/read', { path });
+    expect(file.body.text).toContain('openguildkit');
+  }
+}
 
 /* ------------------------------------------------------------------ arsenal */
 

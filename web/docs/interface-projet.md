@@ -32,17 +32,15 @@ Les préférences de la page (style RPG ou Pro, mouvement réduit, raccourcis à
 - l'origine ne reste la même qu'au même port : si 7311 est pris, le serveur en prend un autre, et le cache repart de zéro ;
 - le nom vient du chemin du projet, et non de la clé du lancement : un processus local qui connaît le chemin peut le calculer. La clé reste secrète (elle ne vit que dans l'adresse imprimée et le cookie), et le serveur répond sous ce seul nom ; mais un nom que personne d'autre ne peut deviner n'existe plus.
 
-Dans un projet sans `.openguildkit/project.json`, la page ouvre le parcours d'accueil (`#/installation`, ou directement `openguildkit init --web`) :
+Dans un projet sans `.openguildkit/project.json`, la page ouvre le parcours d’accueil (`#/installation`, ou directement `openguildkit init --web`). Le brouillon appartient au projet et se reprend depuis le navigateur ou un agent.
 
-- un accueil qui dit ce qui va se passer, avec deux parcours : complet (toutes les questions) ou express (le nom, le secteur, les données personnelles, chaque norme proposée et l'agent) ;
-- sept chapitres par thème, le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent, les habitudes, qui posent les questions de `init --questions` une par écran, avec pourquoi chacune est posée et ce que garde « je ne sais pas » ;
-- chaque norme proposée sur son propre écran, avec sa raison, son champ d'application et ses sources : oui, ou non avec qui décide et pourquoi ;
-- un panneau qui montre les règles en vigueur au fil des réponses (`preview`, les normes sans réponse comptées comme acceptées), les modèles et les lois décidées ;
-- le sceau : toutes les réponses par chapitre, le plan de `preview`, le choix entre deux packs qui se contredisent, puis `init --answers`.
+Le **parcours express** tient en trois étapes :
 
-La page n'envoie à la CLI que les réponses données : une question laissée de côté garde sa valeur par défaut, et la pile détectée reste celle des composants. Le brouillon reste dans le navigateur jusqu'au sceau, et un rechargement reprend à la même étape.
+1. Répondre aux questions essentielles sur le projet, les données, les règles proposées et l’agent. Les autres paramètres gardent leur valeur par défaut. Chaque refus d’une norme demande qui décide et pourquoi.
+2. Relire le plan, résoudre les conflits éventuels et confirmer l’installation. OpenGuildKit installe les réglages de l’agent et vérifie le projet dans la foulée.
+3. Écrire et copier la première demande pour l’agent. La vérification de la Skill depuis l’agent et les commandes Git pour partager la configuration sont proposées sur ce dernier écran.
 
-Après l'installation, la mise en route (`#/accueil`) branche l'agent (`host apply`, `integrations --host`, puis `host check` lu contrôle par contrôle), lance `check`, donne les commandes Git pour partager les fichiers écrits et rédige la première demande à envoyer à l'agent, avec les quatre étapes d'une tâche et qui fait chacune.
+Le **parcours complet** conserve les sept chapitres, une question par écran et la mise en route guidée étape par étape. [Configurer ou reprendre le projet](../../docs/onboarding.md)
 
 ## Ce que fait chaque lieu
 

@@ -3,7 +3,7 @@
  * control by control), check the installation (`check`), share the files with the team, and write the first request
  * to give the agent, with the four steps of a task and who does each.
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Brand } from '@/shared/Brand';
 import { Badge, Button, Notice } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
@@ -42,8 +42,107 @@ export function Launch() {
   const setup = useCli<SetupState>(['onboarding', '--json']);
   return (
     <Q q={setup} label="Lecture de la mise en route">
-      {({ draft }) => <LaunchJourney deployment={draft.deployment} source={draft.source} />}
+      {({ draft }) =>
+        draft.express && draft.deployment ? (
+          <ExpressLaunch initial={draft.deployment} source={draft.source} />
+        ) : (
+          <LaunchJourney deployment={draft.deployment} source={draft.source} />
+        )
+      }
     </Q>
+  );
+}
+
+function ExpressLaunch({ initial, source }: { initial: Deployment; source: SetupState['draft']['source'] }) {
+  const [deployment, setDeployment] = useState(initial);
+  const [busy, setBusy] = useState(() => canResumeLaunch(initial));
+  const [error, setError] = useState<ApiError | null>(null);
+  const started = useRef(false);
+  const ready = deployment.phase === 'verified' || deployment.phase === 'ready';
+  const connectAndVerify = useCallback(async (connect: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (connect) {
+        const { json: connected } = await run<SetupState>(['onboarding', '--connect', '--json']);
+        if (!connected?.draft.deployment) throw new ApiError('Le branchement n’a renvoyé aucun résultat.', 200);
+        setDeployment(connected.draft.deployment);
+      }
+      const { json: verified } = await run<SetupState>(['onboarding', '--verify', '--json']);
+      if (!verified?.draft.deployment) throw new ApiError('La vérification n’a renvoyé aucun résultat.', 200);
+      setDeployment(verified.draft.deployment);
+      invalidate('project');
+    } catch (problem) {
+      setError(problem as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (started.current || !canResumeLaunch(initial)) return;
+    started.current = true;
+    void connectAndVerify(initial.phase === 'installed');
+  }, [initial, connectAndVerify]);
+
+  return (
+    <div className="onb">
+      <header className="onb-top">
+        <Brand />
+      </header>
+      <main className="onb-stage onb-express-stage" id="main">
+        <section className="onb-card stack">
+          <p className="onb-counter tiny muted">Étape 3 sur 3</p>
+          {ready && !busy ? (
+            <QuestStage deployment={deployment} source={source} express />
+          ) : (
+            <>
+              <h1 className="onb-title">Lancer ta première demande</h1>
+              {busy ? (
+                <p role="status">Installation des réglages de l’agent et vérification du projet…</p>
+              ) : (
+                <>
+                  <ErrorNotice error={error} title="La mise en route est interrompue" />
+                  {deployment.check?.passes === false && (
+                    <Notice tone="warn" title="Des réglages restent à corriger">
+                      <En block>{deployment.check.message}</En>
+                    </Notice>
+                  )}
+                  <Button variant="primary" onClick={() => void connectAndVerify(true)}>
+                    Réessayer la configuration
+                  </Button>
+                </>
+              )}
+              <SetupControls controls={deployment.controls} />
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function canResumeLaunch(deployment: Deployment) {
+  return deployment.phase === 'installed' || (deployment.phase === 'connected' && !deployment.check);
+}
+
+function SetupControls({ controls }: { controls?: Control[] }) {
+  const missing = controls?.filter((control) => control.status === 'missing') ?? [];
+  if (!missing.length) return null;
+  return (
+    <div className="stack">
+      {missing.some((control) => control.cause === 'path') && (
+        <p>
+          Ton agent doit pouvoir lancer <code>openguildkit</code>. Ajoute la commande au PATH, puis réessaie.
+        </p>
+      )}
+      <ul>
+        {missing.map((control) => (
+          <li key={control.id}>
+            <En>{control.detail}</En>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -303,12 +402,26 @@ export function writtenFolders(lines: string[]) {
 
 /** The files to commit, so every person and every agent of the project follows the same rules. */
 function ShareStage({ host, written, onNext }: { host: string; written: string[]; onNext: () => void }) {
+  return (
+    <div className="stack">
+      <h1 className="onb-title">Partager avec l’équipe</h1>
+      <ShareFiles host={host} written={written} />
+      <div className="onb-nav">
+        <span className="grow" />
+        <Button variant="primary" onClick={onNext}>
+          C’est fait
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ShareFiles({ host, written }: { host: string; written: string[] }) {
   const files = [
     ...new Set(['.openguildkit', 'AGENTS.md', 'CLAUDE.md', ...(host === 'gemini-cli' ? ['GEMINI.md'] : []), ...writtenFolders(written)]),
   ];
   return (
     <div className="stack">
-      <h1 className="onb-title">Partager avec l’équipe</h1>
       <p className="onb-detail">
         Le profil, le verrou du catalogue et les règles vivent dans le dépôt. Commite-les : chaque personne et chaque agent qui clone le
         projet suit alors les mêmes règles. Le dossier <code>.openguildkit/work/</code> reste hors de Git.
@@ -319,12 +432,6 @@ function ShareStage({ host, written, onNext }: { host: string; written: string[]
         Pour installer un second dépôt avec les mêmes réponses : <code>openguildkit profile export &gt; answers.json</code> ici, puis{' '}
         <code>openguildkit init --answers answers.json</code> là-bas.
       </p>
-      <div className="onb-nav">
-        <span className="grow" />
-        <Button variant="primary" onClick={onNext}>
-          C’est fait
-        </Button>
-      </div>
     </div>
   );
 }
@@ -357,15 +464,36 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
 ];
 
 /** The four steps of a task, and the first request to give the agent. */
-function QuestStage({ deployment, source }: { deployment?: Deployment | null; source?: SetupState['draft']['source'] }) {
+function QuestStage({
+  deployment,
+  source,
+  express = false,
+}: {
+  deployment?: Deployment | null;
+  source?: SetupState['draft']['source'];
+  express?: boolean;
+}) {
   const [request, setRequest] = useState('');
   const [probe, setProbe] = useState(deployment?.probe?.passes ?? false);
   const probeMessage = 'Charge la skill OpenGuildKit et lance la vérification de référence de l’onboarding dans ce dépôt.';
   const message = `Avec OpenGuildKit, cadre cette demande avec moi, consulte le conseil, puis attends ma décision avant de modifier le code : ${request.trim() || '…'}`;
+  const host = deployment?.host ?? 'other';
+  const agent = HOST_CARDS[host]?.title ?? 'ton agent';
   return (
     <div className="stack">
-      <h1 className="onb-title">Ta première quête</h1>
-      {deployment && (
+      <h1 className="onb-title">{express ? 'Lancer ta première demande' : 'Ta première quête'}</h1>
+      {express && (
+        <>
+          <Notice tone="success" title="Configuration du projet vérifiée">
+            Les règles et les réglages de l’agent sont en place.
+          </Notice>
+          <p>Ouvre une nouvelle session de {agent} à la racine du dépôt et colle le message ci-dessous.</p>
+          {host === 'codex' && (
+            <p className="small">Dans Codex, confirme la confiance du dépôt et examine les hooks OpenGuildKit si Codex te le demande.</p>
+          )}
+        </>
+      )}
+      {!express && deployment && (
         <div className="stack">
           <h2 className="onb-section-title">Vérifie la skill dans ton agent</h2>
           <p>{probe ? 'La vérification de référence a réussi.' : probeMessage}</p>
@@ -394,21 +522,23 @@ function QuestStage({ deployment, source }: { deployment?: Deployment | null; so
           </div>
         </div>
       )}
-      <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>
-      <ol className="plain onb-cycle">
-        {CYCLE.map((s, i) => (
-          <li key={s.title}>
-            <span className="onb-cycle-icon">
-              <Icon name={s.icon} size={20} />
-            </span>
-            <strong>
-              {i + 1}. {s.title}
-            </strong>
-            <span className="tiny onb-cycle-who">{s.who}</span>
-            <span className="small">{s.text}</span>
-          </li>
-        ))}
-      </ol>
+      {!express && <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>}
+      {!express && (
+        <ol className="plain onb-cycle">
+          {CYCLE.map((s, i) => (
+            <li key={s.title}>
+              <span className="onb-cycle-icon">
+                <Icon name={s.icon} size={20} />
+              </span>
+              <strong>
+                {i + 1}. {s.title}
+              </strong>
+              <span className="tiny onb-cycle-who">{s.who}</span>
+              <span className="small">{s.text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <div className="field">
         <label htmlFor="onb-request">Que veux-tu changer en premier ?</label>
         <textarea
@@ -430,6 +560,31 @@ function QuestStage({ deployment, source }: { deployment?: Deployment | null; so
         Le moment venu, l’agent te donne la commande d’approbation à taper toi-même, par exemple{' '}
         <code>openguildkit task decide ID --approve --by TES-INITIALES --reason "…"</code>.
       </p>
+      {express && (
+        <>
+          <details className="onb-more">
+            <summary>Vérifier la Skill dans {agent} (facultatif)</summary>
+            <p>{probe ? 'La vérification de référence a réussi.' : probeMessage}</p>
+            <Button size="small" icon="copy" onClick={() => void copyText(probeMessage)}>
+              Copier la commande à demander
+            </Button>
+            <Button
+              size="small"
+              icon="replace"
+              onClick={async () => {
+                const { json } = await run<SetupState>(['onboarding', '--json'], undefined, { allowFailure: true });
+                setProbe(json?.draft.deployment?.probe?.passes ?? false);
+              }}
+            >
+              Relire le résultat
+            </Button>
+          </details>
+          <details className="onb-more">
+            <summary>Partager avec l’équipe (facultatif)</summary>
+            <ShareFiles host={host} written={deployment?.written ?? []} />
+          </details>
+        </>
+      )}
       <div className="onb-nav">
         <span className="grow" />
         <a className="btn primary" href="#/royaume">

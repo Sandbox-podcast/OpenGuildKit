@@ -2,7 +2,13 @@
 
 For: a team lead configuring a repository, or an agent guiding that person through setup.
 
-Open the guided page with `openguildkit init --web`, or ask your coding agent to set up OpenGuildKit. Both begin with the repository's detected settings and the same questionnaire. Use the complete path to review every choice. The express path asks for the project name, sector, data and any proposed regulations, and the host. Other questions use their documented defaults.
+Open the guided page with `openguildkit init --web`, or ask your coding agent to set up OpenGuildKit. Both begin with the repository's detected settings and share a resumable draft. Use the complete path to review every choice.
+
+## Express setup in the browser
+
+1. **Answer the questions.** Enter the project name, sector, data and agent. Review each proposed regulation on the same screen. Remaining settings keep their defaults.
+2. **Confirm the plan.** Review the rules and files, resolve any conflicting packs and confirm installation. OpenGuildKit applies the plan, installs the agent settings and runs the project checks in sequence. Reopen the setup to resume an interrupted installation or retry after fixing a reported problem.
+3. **Send your first request.** Copy the request into a new agent session at the repository root. In Codex, trust the project and review the hooks if prompted. The project check verifies the installed settings. Checking the skill from the agent and sharing the configuration through Git are available on the last screen.
 
 ## Start or resume in an agent
 

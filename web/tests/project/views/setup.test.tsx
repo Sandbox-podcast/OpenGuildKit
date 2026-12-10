@@ -117,7 +117,6 @@ const choose = (container: HTMLElement, question: string, choice: string) =>
       `[data-question="${question}"] input[value="${choice}"], input[name="${question}"][value="${choice}"]`,
     )!,
   );
-const next = (container: HTMLElement) => click(button(container, 'Continuer'));
 // Titles keep a non-breaking space before ? and :, as French typography wants.
 const title = (container: HTMLElement) => container.querySelector('h1')?.textContent?.replace(/\u00a0/g, ' ');
 
@@ -139,46 +138,39 @@ describe('the guided setup of a project without a profile', () => {
     const { container } = await mount(<Onboarding />);
     await wait();
     await click(button(container, /Parcours express/));
-    expect(title(container)).toBe('Comment s’appelle ton projet ?');
+    expect(title(container)).toBe('Répondre aux questions');
+    const preview = () => click(button(container, 'Voir le plan'));
     await type(field(container, 'Nom du projet'), 'Portail');
-    await next(container);
-    expect(title(container)).toBe('Dans quel secteur travaille le projet ?');
-    await next(container);
+    expect(container.textContent).toContain('Dans quel secteur travaille le projet ?');
 
     // Personal data has no default: the page says so and stays.
-    expect(title(container)).toBe('Le logiciel traite-t-il des données personnelles ?');
-    await next(container);
+    await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('pas de réponse par défaut');
     await choose(container, 'personal_data', 'yes');
     await wait(400);
-    await next(container);
-    expect(title(container)).toBe('Le logiciel note-t-il, classe-t-il ou choisit-il des personnes ?');
-    await next(container);
+    expect(container.textContent).toContain('Le logiciel note-t-il, classe-t-il ou choisit-il des personnes ?');
+    await choose(container, 'host', 'claude-code');
 
     // The GDPR, proposed by the answer, waits for a decision; a no names who and why.
-    expect(title(container)).toBe('RGPD : traitement de données personnelles');
+    expect(container.textContent).toContain('RGPD : traitement de données personnelles');
     expect(container.textContent).toContain('Proposée à cause de : données personnelles');
-    await next(container);
+    await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('décision d’une personne');
     await choose(container, 'norm-gdpr-personal-data', 'no');
-    await next(container);
+    await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('qui décide');
     await type(field(container, 'Personne qui refuse'), 'CM');
     await type(field(container, 'Pourquoi'), 'The pilot stores company accounts only');
-    await next(container);
+    await preview();
 
-    expect(title(container)).toBe('Quel agent de code utilise l’équipe ?');
-    await choose(container, 'host', 'claude-code');
-    await next(container);
-
-    expect(title(container)).toBe('Relis, puis scelle');
+    expect(title(container)).toBe('Confirmer l’installation');
     expect(api.sent('onboarding --apply')).toEqual([]);
     await wait(50);
     expect(container.textContent).toContain('Core rules');
     expect(container.textContent).toContain('refusée (CM)');
     // A plan with many rules says so in the CLI's words.
     expect(container.textContent).toContain('Beaucoup de règles : 120 rules in force.');
-    await click(button(container, 'Installer la guilde'));
+    await click(button(container, 'Confirmer et installer'));
     expect(api.sent('onboarding --apply')).toEqual(['onboarding --apply confirmed-preview --json']);
     expect(installed[0]).toMatchObject({
       name: 'Portail',
@@ -228,11 +220,12 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
-    await next(container);
+    await click(button(container, /Parcours complet/));
+    await click(button(container, 'C’est parti'));
+    await click(button(container, 'Continuer'));
     expect(container.textContent).toContain('Pourquoi on te le demande.');
     expect(container.textContent).toContain('Si tu ne sais pas.');
     await click(button(container, 'Je ne sais pas'));
-    expect(title(container)).toBe('Le logiciel traite-t-il des données personnelles ?');
+    expect(title(container)).toBe('Données et lois');
   });
 });

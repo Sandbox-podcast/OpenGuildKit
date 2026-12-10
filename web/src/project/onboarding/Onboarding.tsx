@@ -316,6 +316,143 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       />
     );
 
+  const blocked = firstBlocked(steps, answers, norms);
+  const review = (
+    <Review
+      steps={steps}
+      answers={answers}
+      norms={norms}
+      file={file}
+      prepare={prepare}
+      blocked={blocked >= 0 ? steps[blocked]! : null}
+      summaries={{
+        patterns: !recommendation
+          ? 'la présélection'
+          : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
+        components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
+      }}
+      onGo={go}
+      onAnswer={set}
+      onInstall={(confirmation) => void install(confirmation)}
+      busy={busy}
+      error={error}
+      express={express}
+    />
+  );
+
+  if (express) {
+    const confirming = step.kind === 'review';
+    const renderField = (item: Step) => {
+      if (item.kind === 'norm') {
+        const id = item.norm!;
+        const rule = recommendation?.matched.find((m) => m.id === id);
+        const norm = catalogNorms.find((n) => n.id === id);
+        return (
+          <section key={item.key} aria-labelledby={`express-${id}`}>
+            <h2 className="onb-section-title" id={`express-${id}`}>
+              {NORM_FR[id] ?? norm?.title ?? id}
+            </h2>
+            <NormStep
+              id={id}
+              norm={norm}
+              reasons={rule?.reasons ?? []}
+              rules={rule?.rules}
+              draft={norms[id]}
+              decider={decider}
+              onChange={(d) => {
+                setNorms((n) => ({ ...n, [id]: d }));
+                setProblem(null);
+              }}
+            />
+          </section>
+        );
+      }
+      const question = item.question!;
+      const copy = stepCopy(question);
+      return (
+        <section key={item.key} aria-labelledby={`express-${question.id}`}>
+          <h2 className="onb-section-title" id={`express-${question.id}`}>
+            {copy.title}
+          </h2>
+          <p className="small muted">{copy.detail}</p>
+          <Field
+            q={question}
+            value={answers[question.id]}
+            onChange={(v) => set(question.id, v)}
+            recommendation={recommendation}
+            catalogNorms={catalogNorms}
+            patternBase={patternBase}
+            edits={edits}
+            onEdits={setEdits}
+          />
+        </section>
+      );
+    };
+    return (
+      <div className="onb">
+        <header className="onb-top">
+          <Brand />
+        </header>
+        <main className="onb-stage onb-express-stage" id="main">
+          <form
+            ref={form}
+            className="onb-card stack"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (confirming || pending || recommend.error) return;
+              if (blocked >= 0) {
+                setProblem(`${stepTitle(steps[blocked]!)} ${blocker(steps[blocked]!, answers, norms)}`);
+                return;
+              }
+              go('review');
+            }}
+          >
+            <p className="onb-counter tiny muted">Étape {confirming ? 2 : 1} sur 3</p>
+            <h1 className="onb-title" tabIndex={-1} ref={heading}>
+              {confirming ? 'Confirmer l’installation' : 'Répondre aux questions'}
+            </h1>
+            {confirming ? (
+              review
+            ) : (
+              <>
+                <p>Vérifie les informations du dépôt et choisis ton agent. Le reste reprend les réglages par défaut.</p>
+                {steps.filter((item) => item.kind !== 'review').map(renderField)}
+                {pending && !recommend.error && <p role="status">Recherche des règles applicables…</p>}
+                <ErrorNotice error={recommend.error} title="Impossible de déterminer les règles applicables" />
+                {recommend.error && <Button onClick={recommend.reload}>Réessayer</Button>}
+              </>
+            )}
+            {problem && (
+              <p className="onb-problem" role="alert">
+                {problem}
+              </p>
+            )}
+            {draftError && (
+              <p className="onb-problem" role="alert">
+                Impossible d’enregistrer le brouillon. {draftError}{' '}
+                <button type="button" className="linklike" onClick={() => window.location.reload()}>
+                  Relire le brouillon du projet
+                </button>
+              </p>
+            )}
+            <div className="onb-nav">
+              <Button variant="ghost" onClick={() => go(confirming ? steps[0]!.key : null)}>
+                Retour
+              </Button>
+              <span className="grow" />
+              {!confirming && (
+                <Button type="submit" variant="primary" disabled={pending || !!recommend.error}>
+                  Voir le plan
+                </Button>
+              )}
+            </div>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
   const c = chapter(step.chapter);
   const chapterNumber = CHAPTERS.findIndex((x) => x.id === c.id) + 1;
   const q = step.question;
@@ -329,7 +466,6 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         : step.kind === 'norm'
           ? normTitle
           : (copy?.title ?? '');
-  const blocked = firstBlocked(steps, answers, norms);
   const waiting = pending && !!q && SHAPING.has(q.id);
   const last = index === steps.length - 1;
 
@@ -397,27 +533,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                 onEdits={setEdits}
               />
             )}
-            {step.kind === 'review' && (
-              <Review
-                steps={steps}
-                answers={answers}
-                norms={norms}
-                file={file}
-                prepare={prepare}
-                blocked={blocked >= 0 ? steps[blocked]! : null}
-                summaries={{
-                  patterns: !recommendation
-                    ? 'la présélection'
-                    : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
-                  components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
-                }}
-                onGo={go}
-                onAnswer={set}
-                onInstall={(confirmation) => void install(confirmation)}
-                busy={busy}
-                error={error}
-              />
-            )}
+            {step.kind === 'review' && review}
             {problem && (
               <p className="onb-problem" role="alert">
                 <Icon name="warn" size={14} /> {problem}
@@ -723,13 +839,13 @@ function Welcome({
           </div>
         )}
         <div className="onb-welcome-paths">
+          <button type="button" className="onb-path" onClick={() => onStart(true)}>
+            <strong>Parcours express</strong>
+            <span>Répondre, confirmer l’installation, puis envoyer une première demande.</span>
+          </button>
           <button type="button" className="onb-path" onClick={() => onStart(false)}>
             <strong>Parcours complet</strong>
             <span>Toutes les questions, une par écran, chacune expliquée.</span>
-          </button>
-          <button type="button" className="onb-path" onClick={() => onStart(true)}>
-            <strong>Parcours express</strong>
-            <span>Le nom, le secteur, les données, les lois proposées et l’agent. Le reste garde les réponses par défaut.</span>
           </button>
         </div>
         <details className="onb-more">

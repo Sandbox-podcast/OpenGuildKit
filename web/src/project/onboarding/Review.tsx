@@ -67,6 +67,7 @@ export function Review({
   onInstall,
   busy,
   error,
+  express,
 }: {
   steps: Step[];
   answers: Answers;
@@ -81,6 +82,7 @@ export function Review({
   onInstall: (confirmation: string) => void;
   busy: boolean;
   error: ApiError | null;
+  express: boolean;
 }) {
   const plan = useQuery<Plan | null>(
     blocked ? null : `onboarding-plan:${file}`,
@@ -145,7 +147,7 @@ export function Review({
         {plan.data && (
           <p className="small">
             {plan.data.hook_available
-              ? 'Le branchement installe les hooks du projet. La vérification indiquera s’ils sont actifs sur ce poste.'
+              ? 'OpenGuildKit installera les hooks du projet et vérifiera leurs réglages. L’agent peut demander de les examiner dans une nouvelle session.'
               : 'Pour cet hôte, le harnais fournit les consignes et la skill. Le contrôle avant fusion demande d’activer la CI du dépôt.'}
           </p>
         )}
@@ -187,9 +189,13 @@ export function Review({
             disabled={!!blocked || !plan.data || !!plan.error || conflicted || !!plan.data.host_issue}
             onClick={() => plan.data && onInstall(plan.data.confirm)}
           >
-            Installer la guilde
+            {express ? 'Confirmer et installer' : 'Installer la guilde'}
           </Button>
-          <span className="tiny muted">Ensuite : brancher ton agent et lancer ta première quête.</span>
+          <span className="tiny muted">
+            {express
+              ? 'OpenGuildKit configure l’agent et vérifie le projet automatiquement.'
+              : 'Ensuite : brancher ton agent et lancer ta première quête.'}
+          </span>
         </div>
       </section>
     </div>

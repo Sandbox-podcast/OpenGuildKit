@@ -18,6 +18,9 @@
 /* ------------------------------------------------------------------ layout */
 .onb-body { display: grid; grid-template-columns: 232px minmax(0, 760px) 290px; gap: 24px; justify-content: center; align-items: start; padding: 24px clamp(16px, 3vw, 32px) 64px; }
 .onb-stage { min-width: 0; display: flex; flex-direction: column; }
+.onb-express-stage { width: min(100%, 840px); margin-inline: auto; padding: 24px clamp(4px, 3vw, 24px) 48px; }
+.onb-express-stage .onb-card { padding-top: 24px; }
+.onb-express-stage .onb-name { margin-top: 12px; }
 .onb-banner { --edge: var(--border); position: relative; height: 128px; margin: var(--px); background-size: cover; background-position: center 40%; image-rendering: pixelated;
   box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--edge), var(--px) 0 0 0 var(--edge), calc(-1 * var(--px)) 0 0 0 var(--edge); }
 .onb-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16, 23, 25, 0.1) 30%, var(--surface) 100%); }
