@@ -615,8 +615,8 @@ function InstalledProfile({
       </p>
       {deployed?.record && !deployed.record.current && (
         <Notice tone="warn" title="Le relevé de l’installation ne nomme pas le profil en vigueur.">
-          <code>.openguildkit/project.json</code> a été modifié hors des commandes d’OpenGuildKit. Relance <code>openguildkit profile</code>{' '}
-          pour un changement, ou rétablis le fichier.
+          <code>.openguildkit/project.json</code> a été modifié hors d’OpenGuildKit. Lance <code>openguildkit profile</code> pour un
+          changement, ou rétablis le fichier.
         </Notice>
       )}
       {source && (
