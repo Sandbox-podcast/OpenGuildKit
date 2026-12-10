@@ -92,7 +92,7 @@ class DomainsCommandTests(CapturedCli, unittest.TestCase):
         self.assertEqual((report["task"], report["paths"], report["outside"]), (TASK, 1, []))
         (security,) = report["boards"]
         self.assertEqual((security["id"], security["reviewed"]), ("security", True))
-        self.assertEqual(security["entered_by"], [{"path": "src/auth/session.py",
+        self.assertEqual(security["matched_paths"], [{"path": "src/auth/session.py",
                                                    "reason": '"auth" stands for authentication'}])
         self.assertTrue(all(lens["focus"] and lens["checks"] for lens in security["lenses"]))
         printed = self.run_cli("task", "domains", TASK, "--path", "README.txt")[0]
@@ -115,7 +115,7 @@ class DomainsCommandTests(CapturedCli, unittest.TestCase):
         login.write_text("def login():\n    pass\n", encoding="utf-8")
         report = json.loads(self.run_cli("task", "domains", TASK, "--changed", "--json")[0])
         self.assertEqual([board["id"] for board in report["boards"]], ["security"])
-        self.assertEqual(report["boards"][0]["entered_by"][0]["path"], "src/auth/login.py")
+        self.assertEqual(report["boards"][0]["matched_paths"][0]["path"], "src/auth/login.py")
 
     def test_issue_637_the_handoff_says_when_to_read_a_boards_knowledge(self):
         self.approve()

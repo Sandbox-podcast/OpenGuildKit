@@ -118,7 +118,7 @@ def _domain_report(task: Task, catalog: Catalog, profile: Profile, paths: list[s
     boards = [{
         "id": board_id, "title": catalog["boards"][board_id]["title"], "reviewed": board_id in reviewed,
         "purpose": catalog["boards"][board_id]["description"],
-        "entered_by": [{"path": path, "reason": reason} for path, reason in pairs],
+        "matched_paths": [{"path": path, "reason": reason} for path, reason in pairs],
         "lenses": _lenses(task, catalog["boards"][board_id]),
     } for board_id, pairs in domains.items()]
     return {"task": task["id"], "paths": len(paths), "boards": boards,
@@ -128,8 +128,8 @@ def _domain_report(task: Task, catalog: Catalog, profile: Profile, paths: list[s
 def _board_lines(task_id: str, board: dict) -> list[str]:
     """One board's part of the text: the files that enter its domain, then each lens with its checks (its focus when
     it names none); --json gives the focus of every lens."""
-    entered = [f"{item['path']} ({item['reason']})" for item in board["entered_by"][:SHOWN_PATHS]]
-    more = len(board["entered_by"]) - SHOWN_PATHS
+    entered = [f"{item['path']} ({item['reason']})" for item in board["matched_paths"][:SHOWN_PATHS]]
+    more = len(board["matched_paths"]) - SHOWN_PATHS
     lines = ["", f"## {board['id']}: {board['title']} ({'reviewed' if board['reviewed'] else 'did not review'} this task)",
              f"Entered by: {', '.join(entered)}{f', and {more} more files' if more > 0 else ''}.",
              board["purpose"], "What its specialists check:"]
