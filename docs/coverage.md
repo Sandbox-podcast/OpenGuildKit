@@ -104,7 +104,7 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 
 ## Machine checks by pack
 
-69 of 671 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
+72 of 677 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
 
 | Pack | Rules | Machine checks | Verified by a person, reason given |
 |---|---:|---:|---:|
@@ -123,6 +123,7 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | aws-iam | 6 | 1 | 0 |
 | backend-data-safety | 4 | 0 | 0 |
 | business-case-review | 2 | 0 | 0 |
+| c-cpp-build | 6 | 3 | 0 |
 | campaign-measurement | 2 | 0 | 0 |
 | campaign-planning | 2 | 0 | 0 |
 | channel-selection | 2 | 0 | 0 |

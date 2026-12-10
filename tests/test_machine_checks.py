@@ -387,6 +387,31 @@ class GoCheckTests(PackCheckCases, unittest.TestCase):
         self.assertEqual(latest["go/run-the-declared-go-version"], "failed")
 
 
+class CCppCheckTests(PackCheckCases, unittest.TestCase):
+    """Issue #646: a C or C++ project got no rule on warnings, sanitizers or its language standard; each check of the
+    c-cpp-build pack passes on a build that meets its rule, with CMake, Meson or MSVC, and fails on one that does not."""
+
+    GOOD = {
+        "CMakeLists.txt": "cmake_minimum_required(VERSION 3.24)\nproject(app LANGUAGES C)\nset(CMAKE_C_STANDARD 11)\n"
+                          "set(CMAKE_C_STANDARD_REQUIRED ON)\nset(CMAKE_COMPILE_WARNING_AS_ERROR ON)\n",
+        ".github/workflows/ci.yml": "      - run: cmake -S . -B build -DCMAKE_C_FLAGS=\"-fsanitize=address,undefined "
+                                    "-fno-sanitize-recover=all\"\n      - run: ctest --test-dir build\n",
+    }
+    BAD = {
+        "CMakeLists.txt": "project(app C)\nadd_compile_options(-Wall -Wextra)\n",
+        ".github/workflows/ci.yml": "      - run: cmake -S . -B build && cmake --build build\n",
+    }
+    CHECKED = {"c-cpp-build": ["refuse-new-warnings", "run-sanitizers-on-the-tests", "record-the-language-standard"]}
+    JUDGED = {"c-cpp-build": ["build-from-the-repository", "avoid-undefined-behaviour", "declare-third-party-code"]}
+
+    def test_meson_and_msvc_builds_meet_the_checks_with_their_own_options(self):
+        meson = self.outcomes({"meson.build": "project('app', 'cpp', default_options: ['cpp_std=c++20', 'werror=true', "
+                                              "'b_sanitize=address,undefined'])\n"})
+        msvc = self.outcomes({"CMakePresets.json": '{"configurePresets": [{"cacheVariables": {"CMAKE_CXX_STANDARD": "20", '
+                                                   '"CMAKE_CXX_FLAGS": "/W4 /WX /fsanitize=address"}}]}'})
+        self.assertEqual(set(meson.values()), {"passed"}, meson)
+        self.assertEqual(set(msvc.values()), {"passed"}, msvc)
+
 class DemoProjectTests(CapturedCli, unittest.TestCase):
     cli_output = "stdout"
 
