@@ -1,7 +1,7 @@
 {
   "id": "symfony",
   "title": "Symfony applications",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For a Symfony application: Doctrine migrations, Composer advisories, debug mode and the profiler in production, and static analysis; review a new dependency with secure-sdlc.",
   "sources": [
     {
@@ -22,7 +22,7 @@
     {
       "title": "Composer, command-line interface: audit and install",
       "url": "https://getcomposer.org/doc/03-cli.md",
-      "checked": "2026-11-25"
+      "checked": "2026-12-10"
     },
     {
       "title": "Composer, basic usage: the composer.lock file",
@@ -52,7 +52,7 @@
     {
       "title": "PHPStan, getting started",
       "url": "https://phpstan.org/user-guide/getting-started",
-      "checked": "2026-11-25"
+      "checked": "2026-12-10"
     },
     {
       "title": "PHPStan, rule levels",
@@ -74,7 +74,24 @@
     {
       "id": "audit-composer-dependencies",
       "instruction": "Commit `composer.lock`, install from it with `composer install`, and run `composer audit --locked` in CI. Fix each advisory it reports, or record the reason and an owner for it, before merging a change to `composer.json` or `composer.lock`.",
-      "verification": "Run `composer audit --locked` and check that it exits with 0, or that each advisory it lists has an owner and a reason in the change."
+      "verification": "Run `composer audit --locked` and check that it exits with 0, or that each advisory it lists has an owner and a reason in the change. The machine check finds `composer audit` in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "Makefile"
+        ],
+        "contains": [
+          "composer audit"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "keep-debug-off-in-production",
@@ -95,7 +112,25 @@
     {
       "id": "run-static-analysis",
       "instruction": "Run a static analyser such as PHPStan on `src/` in CI at the level the project sets, and run `php bin/console lint:container`. Fix a new error instead of lowering the level or adding it to the baseline file.",
-      "verification": "Run `vendor/bin/phpstan analyse` or the project's analyser and `php bin/console lint:container` and check that both exit with 0, then review the change for a lowered `level` and for new entries in `phpstan-baseline.neon`."
+      "verification": "Run `vendor/bin/phpstan analyse` or the project's analyser and `php bin/console lint:container` and check that both exit with 0, then review the change for a lowered `level` and for new entries in `phpstan-baseline.neon`. The machine check finds `phpstan` or `psalm` in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "Makefile"
+        ],
+        "contains": [
+          "phpstan",
+          "psalm"
+        ],
+        "expect": "present"
+      }
     }
   ]
 }

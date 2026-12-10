@@ -1,13 +1,18 @@
 {
   "id": "web-performance",
   "title": "Core Web Vitals and client performance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For public or customer-facing web pages: Core Web Vitals targets, field measurement and a lab check against regressions.",
   "sources": [
     {
       "title": "web.dev, Web Vitals",
       "url": "https://web.dev/articles/vitals",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Chrome for Developers, Lighthouse overview: Lighthouse CI",
+      "url": "https://developer.chrome.com/docs/lighthouse/overview",
+      "checked": "2026-12-10"
     }
   ],
   "rules": [
@@ -24,7 +29,27 @@
     {
       "id": "check-lab-regressions",
       "instruction": "Run a lab performance check on the affected pages in CI and compare it with the previous release.",
-      "verification": "Check the CI report for the before and after values of the affected pages."
+      "verification": "Check the CI report for the before and after values of the affected pages. The machine check finds a lab tool (Lighthouse CI, Lighthouse, sitespeed.io or WebPageTest) in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile"
+        ],
+        "contains": [
+          "lhci",
+          "lighthouse",
+          "sitespeed",
+          "webpagetest"
+        ],
+        "expect": "present",
+        "ignore_case": true
+      }
     }
   ]
 }
