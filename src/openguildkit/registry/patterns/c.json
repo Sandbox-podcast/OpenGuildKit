@@ -1,0 +1,35 @@
+{
+  "id": "c",
+  "title": "C",
+  "description": "Review the build system, warnings, undefined behaviour, sanitizers, third-party code and language standard of a C project built with CMake, Meson or a documented equivalent; a C++ project gets cpp instead or as well.",
+  "sources": [
+    {
+      "title": "CWE-658, Weaknesses in Software Written in C",
+      "url": "https://cwe.mitre.org/data/definitions/658.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake Tutorial",
+      "url": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+      "checked": "2026-12-10"
+    }
+  ],
+  "roles": [
+    "engineering",
+    "qa",
+    "security"
+  ],
+  "packs": [
+    "c-cpp-build"
+  ],
+  "references": [
+    "cwe"
+  ],
+  "match": {
+    "stack": [
+      [
+        "c"
+      ]
+    ]
+  }
+}

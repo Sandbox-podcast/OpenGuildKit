@@ -1,0 +1,208 @@
+{
+  "id": "c-cpp-build",
+  "title": "C and C++ builds",
+  "version": "1.0.0",
+  "description": "For a C or C++ project built with CMake, Meson or a documented equivalent: a build a clean machine reproduces, warnings refused in CI, no intentional undefined behaviour, AddressSanitizer and UndefinedBehaviorSanitizer on the tests, third-party code declared in the repository, and the language standard recorded. The C++ Core Guidelines and the CWE view of weaknesses in C are the references behind the rules on undefined behaviour and sanitizers; the rules paraphrase them and quote no paid standard.",
+  "sources": [
+    {
+      "title": "CMake Tutorial",
+      "url": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake, project command",
+      "url": "https://cmake.org/cmake/help/latest/command/project.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake, COMPILE_WARNING_AS_ERROR property",
+      "url": "https://cmake.org/cmake/help/latest/prop_tgt/COMPILE_WARNING_AS_ERROR.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake, CMAKE_C_STANDARD variable",
+      "url": "https://cmake.org/cmake/help/latest/variable/CMAKE_C_STANDARD.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake, CMAKE_CXX_STANDARD variable",
+      "url": "https://cmake.org/cmake/help/latest/variable/CMAKE_CXX_STANDARD.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake, cmake-presets manual",
+      "url": "https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Meson, built-in options",
+      "url": "https://mesonbuild.com/Builtin-options.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Meson, Wrap dependency system manual",
+      "url": "https://mesonbuild.com/Wrap-dependency-system-manual.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "GCC, options to request or suppress warnings",
+      "url": "https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "GCC, program instrumentation options",
+      "url": "https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Microsoft C++, compiler warning level options",
+      "url": "https://learn.microsoft.com/en-us/cpp/build/reference/compiler-option-warning-level",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Microsoft C++, AddressSanitizer",
+      "url": "https://learn.microsoft.com/en-us/cpp/sanitizers/asan",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Clang, AddressSanitizer",
+      "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Clang, UndefinedBehaviorSanitizer",
+      "url": "https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "C++ Core Guidelines",
+      "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CWE-658, Weaknesses in Software Written in C",
+      "url": "https://cwe.mitre.org/data/definitions/658.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CWE-659, Weaknesses in Software Written in C++",
+      "url": "https://cwe.mitre.org/data/definitions/659.html",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "vcpkg, vcpkg.json reference",
+      "url": "https://learn.microsoft.com/en-us/vcpkg/reference/vcpkg-json",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Conan 2, conanfile.txt reference",
+      "url": "https://docs.conan.io/2/reference/conanfile_txt.html",
+      "checked": "2026-12-10"
+    }
+  ],
+  "rules": [
+    {
+      "id": "build-through-a-declared-system",
+      "instruction": "Build through a declared build system, CMake, Meson or the equivalent the project documents, so that a clean machine rebuilds the binaries from the commands of the README, and configure into a build folder outside the source tree when the tool allows it.",
+      "verification": "Check that the README or the build documentation names the configure, build and test commands, that CI runs those same commands, and that the build writes its output to a separate folder such as `build/`.",
+      "check": {
+        "kind": "file-exists",
+        "paths": [
+          "CMakeLists.txt",
+          "meson.build",
+          "CMakePresets.json"
+        ]
+      }
+    },
+    {
+      "id": "refuse-warnings-in-ci",
+      "instruction": "Enable a documented warning set, `-Wall -Wextra` for GCC and Clang or `/W4` for MSVC, and make CI treat warnings as errors (`-Werror`, `/WX`, CMake's `COMPILE_WARNING_AS_ERROR` or Meson's `werror`), or record each accepted warning with its owner.",
+      "verification": "Read the warning flags in the CMake or Meson files or the CI configuration; on a scratch branch, add an unused variable and check that the CI build fails, or that the warning is on the recorded list with an owner.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "CMakeLists.txt",
+          "*/CMakeLists.txt",
+          "cmake/*.cmake",
+          "CMakePresets.json",
+          "meson.build",
+          "meson_options.txt",
+          "meson.options",
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "Makefile"
+        ],
+        "contains": [
+          "-Werror",
+          "/WX",
+          "COMPILE_WARNING_AS_ERROR",
+          "werror=true",
+          "--werror"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "avoid-undefined-behaviour",
+      "instruction": "Write no code that relies on undefined behaviour, such as signed overflow, an out-of-bounds access or a read of an uninitialised value, and give each deliberate reliance on implementation-defined behaviour a comment that links its rationale.",
+      "verification": "Read the code the change adds for the cases the CWE views of C and C++ weaknesses list, check that each reliance on implementation-defined behaviour has its comment, and check that the sanitizer job of `run-sanitizers-in-ci` passes on the change."
+    },
+    {
+      "id": "run-sanitizers-in-ci",
+      "instruction": "Build the automated tests with AddressSanitizer, and UndefinedBehaviorSanitizer where the compiler offers it, and run them in CI on every platform that supports them; a sanitizer report fails the job, and a platform left out is named with the reason.",
+      "verification": "Check that a CI job builds with `-fsanitize=address` (and `-fsanitize=undefined`), Meson's `b_sanitize` or MSVC's `/fsanitize=address` and runs the tests; on a scratch branch, add a read past the end of an array in a test and check that the job fails.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "CMakeLists.txt",
+          "*/CMakeLists.txt",
+          "cmake/*.cmake",
+          "CMakePresets.json",
+          "meson.build",
+          "meson_options.txt",
+          "meson.options",
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "Makefile"
+        ],
+        "contains": [
+          "-fsanitize=",
+          "/fsanitize=",
+          "b_sanitize"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "declare-third-party-code",
+      "instruction": "Declare every third-party library in the repository, in a vcpkg or Conan manifest, a pinned Git submodule, a Meson wrap file or the list of system packages the build documentation gives, with a fixed version where the tool allows it, and keep credentials out of the build scripts and cache files that the tree holds.",
+      "verification": "Check that each library the change adds appears in the manifest, a submodule pinned to a commit or a wrap file with its version; search the committed CMake and Meson files and presets for tokens and passwords."
+    },
+    {
+      "id": "record-the-language-standard",
+      "instruction": "Record the C or C++ standard the project requires in the build, with `CMAKE_C_STANDARD` or `CMAKE_CXX_STANDARD` (and `CMAKE_CXX_STANDARD_REQUIRED`), a `cxx_std_*` compile feature or Meson's `c_std` or `cpp_std` option, and keep the documentation and the CI configure step on that standard.",
+      "verification": "Read the standard in the CMake or Meson files, check that the documentation names the same one, and check that the CI configure step does not override it with another.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "CMakeLists.txt",
+          "*/CMakeLists.txt",
+          "cmake/*.cmake",
+          "CMakePresets.json",
+          "meson.build"
+        ],
+        "contains": [
+          "CMAKE_C_STANDARD",
+          "CMAKE_CXX_STANDARD",
+          "cxx_std_",
+          "c_std_",
+          "c_std=",
+          "cpp_std="
+        ],
+        "expect": "present"
+      }
+    }
+  ]
+}

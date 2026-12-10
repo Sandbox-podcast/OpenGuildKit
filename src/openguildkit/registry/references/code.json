@@ -324,6 +324,9 @@
       ],
       "summary": "Présente des habitudes d'écriture et de conception idiomatiques pour le langage Go.",
       "applies_when": "Pour comprendre les conventions de Go ; compléter avec sa documentation actuelle et les règles du projet.",
+      "packs": [
+        "go"
+      ],
       "sources": [
         {
           "url": "https://go.dev/doc/effective_go",
@@ -342,6 +345,9 @@
       ],
       "summary": "Rassemble des conseils récurrents de relecture de code Go sur le nommage, les erreurs et la structure.",
       "applies_when": "Pour les développements Go, en complément d'Effective Go et des outils de formatage.",
+      "packs": [
+        "go"
+      ],
       "sources": [
         {
           "url": "https://go.dev/wiki/CodeReviewComments",
@@ -515,6 +521,9 @@
       ],
       "summary": "Rassemble des recommandations de conception C++ sur les interfaces, les ressources et la sûreté du code.",
       "applies_when": "Pour le développement C++ ; sélectionner les recommandations adaptées et les contrôles disponibles, sans les confondre avec la norme ISO du langage.",
+      "packs": [
+        "c-cpp-build"
+      ],
       "sources": [
         {
           "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",

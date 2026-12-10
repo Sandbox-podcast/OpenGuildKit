@@ -1,0 +1,36 @@
+{
+  "id": "cpp",
+  "title": "C++",
+  "description": "Review the build system, warnings, undefined behaviour, sanitizers, third-party code and language standard of a C++ project built with CMake, Meson or a documented equivalent, with the C++ Core Guidelines as the reference for modern C++.",
+  "sources": [
+    {
+      "title": "C++ Core Guidelines",
+      "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "CMake Tutorial",
+      "url": "https://cmake.org/cmake/help/latest/guide/tutorial/index.html",
+      "checked": "2026-12-10"
+    }
+  ],
+  "roles": [
+    "engineering",
+    "qa",
+    "security"
+  ],
+  "packs": [
+    "c-cpp-build"
+  ],
+  "references": [
+    "cpp-core-guidelines"
+  ],
+  "match": {
+    "stack": [
+      [
+        "c++",
+        "cpp"
+      ]
+    ]
+  }
+}

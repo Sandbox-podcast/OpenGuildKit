@@ -1,0 +1,168 @@
+{
+  "id": "go",
+  "title": "Go modules built with the go command",
+  "version": "1.0.0",
+  "description": "For a Go module, library, command-line tool or service: the Go version that `go.mod` declares and CI uses, tests, `go vet` and gofmt that block a merge, the race detector on the tests, and, for a service, a request path that returns errors instead of panicking. The panic rule concerns a service that answers requests; a library or a tool applies the others. Modules, `go.sum`, advisories and licences are in `go-dependencies`; database access in a Go service stays in `go-database`.",
+  "sources": [
+    {
+      "title": "Effective Go",
+      "url": "https://go.dev/doc/effective_go",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, Go toolchains",
+      "url": "https://go.dev/doc/toolchain",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, go.mod file reference",
+      "url": "https://go.dev/doc/modules/gomod-ref",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Command go",
+      "url": "https://pkg.go.dev/cmd/go",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Command vet",
+      "url": "https://pkg.go.dev/cmd/vet",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Command gofmt",
+      "url": "https://pkg.go.dev/cmd/gofmt",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, Data Race Detector",
+      "url": "https://go.dev/doc/articles/race_detector",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "The Go Blog, Error handling and Go",
+      "url": "https://go.dev/blog/error-handling-and-go",
+      "checked": "2026-12-10"
+    }
+  ],
+  "rules": [
+    {
+      "id": "pin-go-toolchain",
+      "instruction": "Keep the `go` line of `go.mod`, and its `toolchain` line when the team sets one, at the Go version the project supports, and make CI install that version or a newer one the project documents, read from `go.mod` where the CI tool can (`go-version-file` in `actions/setup-go`).",
+      "verification": "Read the `go` and `toolchain` lines of `go.mod`, open the CI workflow and check that the Go version it installs is the same or the documented newer one; a change of either goes through a pull request.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "Dockerfile"
+        ],
+        "contains": [
+          "go-version-file",
+          "go-version:",
+          "GOTOOLCHAIN",
+          "golang:1."
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "block-merge-on-go-test",
+      "instruction": "Run `go test ./...`, or the test command the project records in its profile, on every pull request, and refuse the merge while it fails.",
+      "verification": "Open the CI log of the pull request and check that the `go test` step ran on every package and passed; on a scratch branch, break one test and check that the job fails.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile",
+          "Taskfile.yml"
+        ],
+        "contains": [
+          "go test"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "run-go-vet-in-ci",
+      "instruction": "Run `go vet ./...`, or a linter that includes its analyzers such as golangci-lint, in CI and make a finding fail the job.",
+      "verification": "Check that a CI step runs `go vet ./...` or the agreed linter; on a scratch branch, add a `fmt.Printf` whose arguments do not match its format and check that the job fails.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile",
+          "Taskfile.yml"
+        ],
+        "contains": [
+          "go vet",
+          "golangci-lint",
+          "staticcheck"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "check-gofmt",
+      "instruction": "Keep every Go file formatted by gofmt, or by gofumpt when the team documents it, and make CI fail when `gofmt -l .` lists a file: the command prints the files it would change and exits with 0, so the job tests that its output is empty.",
+      "verification": "On a scratch branch, break the formatting of one Go file and check that the CI formatting step fails and names the file.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile",
+          "Taskfile.yml"
+        ],
+        "contains": [
+          "gofmt -l",
+          "gofmt -d",
+          "gofumpt -l",
+          "gofumpt -d",
+          "goimports -l"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "return-errors-on-the-request-path",
+      "instruction": "In a service, make every handler and every function it calls on request data return an `error` that becomes a response with the right status, so that a malformed or hostile request never reaches `panic`, a nil dereference or an index out of range; keep `panic` for a programming error found at startup and write a comment that says why where one stays.",
+      "verification": "For each handler the change touches, send a malformed body, a missing field and an out-of-range value in a test and assert a 4xx response, with no 500 and no dropped connection; search the handler packages for `panic(` and check that each hit has its comment."
+    },
+    {
+      "id": "run-tests-with-the-race-detector",
+      "instruction": "When the code starts goroutines or shares memory between them, run `go test -race` in CI on every pull request, or on a named subset or a nightly job that the project's checks list, and treat a reported race as a failure.",
+      "verification": "Check that a CI job runs `go test -race` and that the project's checks name it; read the last run and check that it reports no `WARNING: DATA RACE`.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile",
+          "Taskfile.yml"
+        ],
+        "contains": [
+          "-race"
+        ],
+        "expect": "present"
+      }
+    }
+  ]
+}

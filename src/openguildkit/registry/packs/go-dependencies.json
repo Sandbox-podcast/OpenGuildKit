@@ -1,0 +1,86 @@
+{
+  "id": "go-dependencies",
+  "title": "Go module dependencies",
+  "version": "1.0.0",
+  "description": "For a Go project that resolves its dependencies as modules: `go.sum` committed and verified with `go.mod`, each `replace` and `exclude` directive explained, known vulnerabilities checked with govulncheck, and the licences of the modules the project ships. The licence policy itself is the legal owner's decision and stays in `licence-policy`; build provenance and SBOMs stay in `supply-chain`. The rules name govulncheck and go-licenses because the Go project publishes the first and Google the second; an equivalent tool meets them.",
+  "sources": [
+    {
+      "title": "Go documentation, Managing dependencies",
+      "url": "https://go.dev/doc/modules/managing-dependencies",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, go.mod file reference",
+      "url": "https://go.dev/doc/modules/gomod-ref",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go Modules Reference",
+      "url": "https://go.dev/ref/mod",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, Go vulnerability management",
+      "url": "https://go.dev/doc/security/vuln/",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "govulncheck command",
+      "url": "https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "go-licenses, README",
+      "url": "https://github.com/google/go-licenses",
+      "checked": "2026-12-10"
+    }
+  ],
+  "rules": [
+    {
+      "id": "commit-go-sum",
+      "instruction": "Commit `go.sum` next to `go.mod` and review its diff with every dependency change; never delete checksums from it or set `GOSUMDB=off` to get a build through.",
+      "verification": "Check that `git ls-files go.sum` lists the file, that a change to the requirements of `go.mod` carries the matching `go.sum` diff, and that `go mod verify` succeeds where CI runs it.",
+      "check": {
+        "kind": "file-exists",
+        "paths": [
+          "go.sum",
+          "*/go.sum",
+          "cmd/*/go.sum",
+          "services/*/go.sum",
+          "apps/*/go.sum"
+        ]
+      }
+    },
+    {
+      "id": "explain-replace-and-exclude",
+      "instruction": "Take modules from the public module proxy or from the private sources the team documents in `GOPRIVATE`, and give each `replace` and `exclude` directive of `go.mod` a comment or a linked pull request that says why it exists and when it can go.",
+      "verification": "Read `go.mod` for `replace` and `exclude` lines and check that each one has its reason; check that no `replace` points at a local path in a module that others import, since Go ignores it outside the main module."
+    },
+    {
+      "id": "scan-with-govulncheck",
+      "instruction": "Run govulncheck, or the vulnerability scanner the project chose, on every pull request or on a schedule, and triage each finding before a release: fix it, or record it in the alert register or an accepted task with the reason it does not reach the code.",
+      "verification": "Check that a CI job runs `govulncheck ./...` and read its last report; for each open finding, find its entry in the alert register or the task that accepted it.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          ".circleci/config.yml",
+          "Makefile",
+          "justfile",
+          "Taskfile.yml"
+        ],
+        "contains": [
+          "govulncheck"
+        ],
+        "expect": "present"
+      }
+    },
+    {
+      "id": "check-module-licences",
+      "instruction": "List the licences of the modules the project ships, with `go-licenses` or an equivalent report produced in CI or at release, and refuse a module whose licence is unknown or outside the legal owner's policy.",
+      "verification": "Open the latest licence report and check that every module of the build has a known licence and that none of the licences the policy blocks appears; check that each exception names one module and its reason."
+    }
+  ]
+}

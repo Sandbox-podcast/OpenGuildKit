@@ -4,7 +4,7 @@ Detection only reads local manifests. It never runs a package manager or opens t
 network, and the team confirms or corrects the proposal before it reaches the profile.
 
 Entry: walk, detected_project_name, detect_stack, components_for_profile
-Tests: tests/test_detect_versions.py
+Tests: tests/test_detect_versions.py, tests/test_go_c_cpp.py
 """
 
 import itertools
@@ -17,6 +17,7 @@ from pathlib import Path
 from . import lazy_re
 from .detect_gradle import gradle_components, gradle_modules
 from .detect_manifest import DetectedComponent, read_manifest_text
+from .detect_native import NATIVE_BUILD_FILES, native_components, native_root
 from .errors import OgkError
 from .stack_versions import declared_version, version_key
 
@@ -546,6 +547,8 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
         _cargo(component, path, label)
     elif name == "mix.exs":
         _mix(component, path, label)
+    elif name in NATIVE_BUILD_FILES:
+        native_components(component, path, label)
     elif name == "pubspec.yaml":
         _pubspec(component, path, label)
     elif name == "Package.swift":
@@ -601,6 +604,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
     root = root.resolve()
     components: dict[str, DetectedComponent] = {}
     module_roots: dict[Path, str] = {}
+    native: dict[Path, tuple[str, str]] = {}
     # Each file and marker folder, keyed by its path parts below root: read in that order, a folder's entries come
     # in name order with each subfolder's content in its place, so the first evidence of a technology stays the same.
     found: list[tuple[tuple[str, ...], str, Path, str]] = []
@@ -617,7 +621,8 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
                 module_roots[member] = relative
         if "mix.exs" in files:
             folders[:] = [name for name in folders if name not in MIX_OUTPUT]
-        relative = _kustomize_base(module_roots.get(directory, relative), names)
+        relative = native_root(directory, module_roots.get(directory, relative), files, folders, native)
+        relative = _kustomize_base(relative, names)
         found += [((*parts, name), "file", directory / name, relative) for name in files]
         for name in [name for name in folders if name.endswith(".xcodeproj")]:
             found.append(((*parts, name), "xcode", directory / name, relative))

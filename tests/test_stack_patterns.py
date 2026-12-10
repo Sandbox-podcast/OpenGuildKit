@@ -23,6 +23,9 @@ STACKS = {
     "symfony": ["Symfony", "PHP"],
     "angular": ["Angular", "NestJS"],
     "rust-cargo": ["Rust 1.82", "Axum 0.8", "Tokio 1"],
+    "go": ["Go 1.23"],
+    "c": ["C 11", "CMake 3.20"],
+    "cpp": ["C++ 20", "Meson >=1.1.0"],
     "svelte": ["Svelte 5"],
     "sveltekit": ["Svelte 5", "SvelteKit 2"],
     "react-native": ["React 19", "React Native 0.81"],
@@ -39,7 +42,8 @@ STACKS = {
 PACKS = {
     "django": "django", "rails": "rails", "node-express": "express", "vue": "vue", "angular": "angular",
     "laravel": "laravel", "symfony": "symfony", "ios-swift": "ios-app", "android-kotlin": "android-app",
-    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "svelte": "svelte", "sveltekit": "sveltekit",
+    "kotlin-ktor": "ktor-server", "rust-cargo": "rust-cargo", "go": "go", "c": "c-cpp-build", "cpp": "c-cpp-build",
+    "svelte": "svelte", "sveltekit": "sveltekit",
     "react-native": "react-native", "expo": "expo", "flutter": "flutter", "dbt": "dbt",
     "apache-airflow": "apache-airflow", "elixir-mix": "elixir-mix", "phoenix": "phoenix",
     "gitlab-ci-security": "gitlab-ci-security", "docker-images": "container-images", "aws-iam": "aws-iam",
@@ -81,6 +85,9 @@ REPOSITORIES = {
         "Cargo.toml": '[package]\nname = "orders"\nedition = "2021"\nrust-version = "1.82"\n\n'
                       '[dependencies]\naxum = "0.8"\ntokio = { version = "1", features = ["full"] }\n',
     },
+    "go": {"go.mod": "module example.test/orders\n\ngo 1.23\n"},
+    "c": {"CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(codec LANGUAGES C)\n"},
+    "cpp": {"meson.build": "project('engine', 'cpp', default_options: ['cpp_std=c++20'])\n"},
     "svelte": {"package.json": {"devDependencies": {"svelte": "^5.0.0"}}},
     "sveltekit": {"package.json": {"devDependencies": {"svelte": "^5.0.0", "@sveltejs/kit": "^2.20.0"}}},
     "react-native": {"package.json": {"dependencies": {"react": "19.1.0", "react-native": "0.81.4"}}},
@@ -190,7 +197,7 @@ class StackPatternTests(unittest.TestCase):
         new_packs = {*PACKS.values(), *(pack for packs in EXTRA_PACKS.values() for pack in packs),
                      "mobile-accessibility", "mobile-store-release", "kotlin-service", "rust-dependencies"}
         new_packs |= {"svelte", "sveltekit", "react-native", "expo", "flutter", "dbt", "apache-airflow",
-                      "elixir-mix", "phoenix"}
+                      "elixir-mix", "phoenix", "go-dependencies"}
         for pack_id in sorted(new_packs):
             with self.subTest(pack=pack_id):
                 pack = self.catalog["packs"][pack_id]

@@ -1,0 +1,38 @@
+{
+  "id": "go",
+  "title": "Go modules",
+  "description": "Review the Go version, tests, vet, formatting, race detection and request-path errors of a Go module, with its go.sum, replace directives, vulnerabilities and licences; a Go service on PostgreSQL also gets go-postgresql.",
+  "sources": [
+    {
+      "title": "Effective Go",
+      "url": "https://go.dev/doc/effective_go",
+      "checked": "2026-12-10"
+    },
+    {
+      "title": "Go documentation, Managing dependencies",
+      "url": "https://go.dev/doc/modules/managing-dependencies",
+      "checked": "2026-12-10"
+    }
+  ],
+  "roles": [
+    "engineering",
+    "qa",
+    "security"
+  ],
+  "packs": [
+    "go",
+    "go-dependencies"
+  ],
+  "references": [
+    "effective-go",
+    "go-code-review-comments"
+  ],
+  "match": {
+    "stack": [
+      [
+        "go",
+        "golang"
+      ]
+    ]
+  }
+}
