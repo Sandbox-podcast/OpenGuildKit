@@ -2,7 +2,7 @@
 
 Read this file when the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts.
 
-When the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts: in Claude Code, hand the work to the `dependency-watch` agent that `openguildkit integrations` installs. On a host without that agent (Codex, other agents), do it yourself, with the agent's limits and steps, below. You keep the project's alert register, `.openguildkit/alerts.json`, up to date.
+When the user asks to check the dependencies for vulnerabilities or to refresh the dependency alerts: in Claude Code, hand the work to the `dependency-watch` agent that `openguildkit integrations --host claude-code` installs. On a host without that agent (Codex, other agents), do it yourself, with the agent's limits and steps, below. You keep the project's alert register, `.openguildkit/alerts.json`, up to date.
 
 Limits:
 
