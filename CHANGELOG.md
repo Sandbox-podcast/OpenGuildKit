@@ -4,7 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- A new page, the installation parameters audit, lists every setup parameter with its source, state, default, level and moment, decides where defaults, conditions and help live, and orders the gaps of the setup lots (#662)
+- Two new pages, the installation parameters audit and its parameter matrix, list every setup parameter with its source, state, default, level and moment, decide where defaults, conditions and help live, and order the gaps of the setup lots (#662)
 - Open and revise tasks with stable acceptance criteria, seal the resolved policy at approval, and see the applicable obligations and decisions to renew in the CLI, task page and agent skill, including for older tasks (#637)
 - The catalog adds 26 machine checks and reports coverage against the original 661 rules as well as today's catalog (#637)
 - The setup asks less: an express path, or a personalised one where the person picks the themes to set; answers are multiple choice with a help bubble and a recommended answer, and after setup the Royaume lists the first steps, each checked from the project (#622)

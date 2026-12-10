@@ -43,7 +43,7 @@ The first line after the title of every page names its reader.
 - [Architecture](architecture.md), [testing](testing.md), [catalog coverage](coverage.md) and [roadmap](roadmap.md).
 - [Harness tool inventory](harness-tool-inventory.md) for comparing the CLI, MCP server and native host tools.
 - [Task contract design](harness-task-contract.md) for the next task workflow.
-- [Installation parameters audit](installation-parameters.md) for the defaults, levels and moments of every setup parameter, the decision on where they live, and the backlog of the setup lots.
+- [Installation parameters audit](installation-parameters.md) and its [parameter matrix](installation-parameters-matrix.md) for the defaults, levels and moments of every setup parameter, the decision on where they live, and the backlog of the setup lots.
 
 ## Other pages
 
