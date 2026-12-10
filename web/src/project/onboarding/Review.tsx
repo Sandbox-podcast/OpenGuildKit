@@ -7,18 +7,27 @@ import { Badge, Button, Checkbox, Notice, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { run, type ApiError } from '../api';
 import { NORM_FR, SECTOR_FR } from '../labels';
-import { En, ErrorNotice, Q } from '../parts';
+import { CommandLine, En, ErrorNotice, Q } from '../parts';
 import { useQuery } from '../query';
 import { setupChoice, type NormDraft } from '../setup';
 import type { RulePlan } from '../types';
 import { GUARD_CARDS, HOST_CARDS, RESEARCH_CARDS, reasonText, stepCopy } from './copy';
+import type { HostControl } from './draft';
+import { ControlGroups, HumanActions, WeakeningNotice } from './harness';
 import { CHAPTERS, type Answers, type ChapterId, type SetupQuestion, type Step } from './journey';
 
 /** `preview --json`: the plan with the patterns and laws it brings. */
 type Plan = RulePlan & {
   confirm: string;
+  host: string;
   hook_available: boolean;
   host_issue?: string | null;
+  /** What the plan weakens against the protective defaults: then the person applies it at their terminal. */
+  weakens: string[];
+  needs_terminal: boolean;
+  terminal_command: string | null;
+  controls: HostControl[];
+  human_actions: { id: string; text: string }[];
   files: { path: string; action: 'create' | 'merge' | 'replace' | 'keep' | 'unchanged' }[];
   patterns?: { id: string; title: string; reason: string; rules: number }[];
   regulations?: { id: string; title: string; asks: string }[];
@@ -175,28 +184,39 @@ export function Review({
             </li>
           ))}
         </ul>
+        {plan.data && (
+          <>
+            <ControlGroups controls={plan.data.controls ?? []} host={HOST_CARDS[plan.data.host]?.title ?? plan.data.host} />
+            <HumanActions actions={plan.data.human_actions ?? []} />
+          </>
+        )}
         <ErrorNotice error={error} title="Installation refusée" />
+        {error?.command && <CommandLine command={error.command} label="Commande à taper dans ton terminal" />}
         {error && (
           <Button size="small" onClick={plan.reload}>
             Actualiser le plan
           </Button>
         )}
-        <div className="row">
-          <Button
-            variant="primary"
-            icon="flag"
-            busy={busy}
-            disabled={!!blocked || !plan.data || !!plan.error || conflicted || !!plan.data.host_issue}
-            onClick={() => plan.data && onInstall(plan.data.confirm)}
-          >
-            {express ? 'Confirmer et installer' : 'Installer la guilde'}
-          </Button>
-          <span className="tiny muted">
-            {express
-              ? 'OpenGuildKit configure l’agent et vérifie le projet automatiquement.'
-              : 'Ensuite : brancher ton agent et lancer ta première quête.'}
-          </span>
-        </div>
+        {plan.data?.needs_terminal && plan.data.terminal_command ? (
+          <WeakeningNotice weakens={plan.data.weakens} command={plan.data.terminal_command} onApplied={() => window.location.reload()} />
+        ) : (
+          <div className="row">
+            <Button
+              variant="primary"
+              icon="flag"
+              busy={busy}
+              disabled={!!blocked || !plan.data || !!plan.error || conflicted || !!plan.data.host_issue || plan.data.needs_terminal}
+              onClick={() => plan.data && onInstall(plan.data.confirm)}
+            >
+              {express ? 'Confirmer et installer' : 'Installer la guilde'}
+            </Button>
+            <span className="tiny muted">
+              {express
+                ? 'OpenGuildKit configure l’agent et vérifie le projet automatiquement.'
+                : 'Ensuite : brancher ton agent et lancer ta première quête.'}
+            </span>
+          </div>
+        )}
       </section>
     </div>
   );

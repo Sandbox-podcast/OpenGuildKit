@@ -17,6 +17,7 @@ Build and resume the same harness setup as the guided page.
 - `--import PATH`: Start from the output of profile export.
 - `--preview`: Review the rules, files and host coverage before applying.
 - `--apply PLAN`: Write the setup only after the person confirms this plan.
-- `--connect`: Install the host settings and skill, then report coverage.
+- `--abandon`: Leave an approved setup that has written nothing in the repository yet; the answers stay.
+- `--connect CHANGES`: Install the host settings and skill, then report coverage. CHANGES accepts host settings changed since the preview, as the refusal names it.
 - `--verify`: Run the project and host checks.
-- `--probe`: Complete the reference check from the installed skill.
+- `--probe VALUE`: Complete the reference check with the value the installed skill gives.

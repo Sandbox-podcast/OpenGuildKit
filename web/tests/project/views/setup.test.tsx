@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Onboarding } from '@/project/onboarding/Onboarding';
 import { invalidate } from '@/project/query';
-import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
+import { button, cleanup, click, fails, fakeApi, field, mount, type, wait } from './harness';
 
 afterEach(async () => {
   await cleanup();
@@ -74,15 +74,24 @@ const plan = {
   files: [{ path: 'AGENTS.md', action: 'create' }],
   hook_available: true,
   confirm: 'confirmed-preview',
+  host: 'claude-code',
+  weakens: [],
+  needs_terminal: false,
+  terminal_command: null,
+  controls: [
+    { id: 'approval', title: 'The agent cannot run the approval command', status: 'enforced', detail: 'Deny rules.', relies_on: 'host' },
+    { id: 'external-actions', title: 'External actions need a recorded decision', status: 'human', detail: 'Ask.', relies_on: 'person' },
+  ],
+  human_actions: [{ id: 'new-session', text: 'Start a new agent session once the host is connected.' }],
 };
 const installed: Record<string, unknown>[] = [];
 const emptyDraft = () => ({
   revision: 0,
-  answers: {},
+  answers: {} as Record<string, unknown>,
   norms: {},
   edits: { added: [], removed: [] },
   express: false,
-  step: null,
+  step: null as string | null,
   deployment: null,
   source: null,
 });
@@ -214,6 +223,81 @@ describe('the guided setup of a project without a profile', () => {
     expect(title(container)).toBe('Reprendre l’installation');
     await click(button(container, 'Reprendre l’installation'));
     expect(api.sent('onboarding --apply')).toEqual(['onboarding --apply approved-before-interruption --json']);
+  });
+
+  it('ties the error of a step to its field, with what to do next, and takes the focus there', async () => {
+    await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours complet/));
+    await click(button(container, 'C’est parti'));
+    const next = () => click(button(container, 'Continuer'));
+    await type(field(container, 'Nom du projet'), '   ');
+    await next();
+    const name = field(container, 'Nom du projet');
+    const message = container.querySelector('[role="alert"]')!;
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toBe(message.id);
+    expect(message.textContent).toContain('Donne un nom au projet.');
+    expect(message.textContent).toContain('Corrige le champ signalé, puis appuie sur Entrée');
+    expect(document.activeElement).toBe(name);
+    await type(name, 'Portail');
+    await next();
+    await next();
+    await click(button(container, 'C’est parti'));
+    await next();
+    const radios = [...container.querySelectorAll<HTMLInputElement>('[data-question="personal_data"] input')];
+    expect(radios.every((radio) => radio.getAttribute('aria-describedby') === 'onb-problem')).toBe(true);
+    expect(document.activeElement).toBe(radios[0]);
+  });
+
+  it('hands a plan that weakens a protection to the person’s terminal instead of installing it', async () => {
+    const weakening = {
+      ...plan,
+      weakens: ['guard observe -> off', 'regulation gdpr-personal-data no longer active'],
+      needs_terminal: true,
+      terminal_command: 'openguildkit --project /p onboarding --apply confirmed-preview',
+    };
+    const api = await fakeApi({ ...commands, 'onboarding --preview': weakening, preview: weakening });
+    savedDraft = {
+      ...emptyDraft(),
+      revision: 3,
+      step: 'review',
+      express: true,
+      answers: { name: 'Portail', personal_data: 'no', host: 'claude-code', guard: 'off' },
+    };
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, 'Reprendre'));
+    await wait(50);
+    expect(container.textContent).toContain('Ce plan affaiblit une protection');
+    expect(container.textContent).toContain('Loi refusée : RGPD');
+    expect(container.querySelector('.command-line code')?.textContent).toContain('onboarding --apply confirmed-preview');
+    expect(
+      [...container.querySelectorAll('button')].some((b) =>
+        ['Installer la guilde', 'Confirmer et installer'].includes(b.textContent ?? ''),
+      ),
+    ).toBe(false);
+    expect(container.textContent).toContain('Tenu par Claude Code');
+    expect(container.textContent).toContain('Tenu par une personne');
+    expect(container.textContent).toContain('Ce qui demande ton intervention');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('abandons an approved install that wrote nothing, and says what to do when it did', async () => {
+    const draft = { ...emptyDraft(), deployment: { phase: 'applying', approval: 'approved-before-interruption' } };
+    const refusal =
+      'OpenGuildKit [OGK-ONBOARDING-030]: The approved setup already wrote .openguildkit/project.json. Resume it with openguildkit onboarding --apply approved-before-interruption.';
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --questions': { initialized: false, draft },
+      'onboarding --abandon': fails(refusal),
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, 'Abandonner l’installation'));
+    expect(api.sent('onboarding --abandon')).toEqual(['onboarding --abandon --json']);
+    expect(container.textContent).toContain('already wrote .openguildkit/project.json');
   });
 
   it('says why a question is asked and what "I don’t know" keeps', async () => {

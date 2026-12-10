@@ -37,7 +37,7 @@ Dans un projet sans `.openguildkit/project.json`, la page ouvre le parcours d’
 Le **parcours express** tient en trois étapes :
 
 1. Répondre aux questions essentielles sur le projet, les données, les règles proposées et l’agent. Les autres paramètres gardent leur valeur par défaut. Chaque refus d’une norme demande qui décide et pourquoi.
-2. Relire le plan, résoudre les conflits éventuels et confirmer l’installation. OpenGuildKit installe les réglages de l’agent et vérifie le projet dans la foulée.
+2. Relire le plan, résoudre les conflits éventuels et confirmer l’installation. Si le plan affaiblit une protection, applique-le dans ton terminal avec la commande affichée. OpenGuildKit installe ensuite les réglages de l’agent et vérifie le projet.
 3. Écrire et copier la première demande pour l’agent. La vérification de la Skill depuis l’agent et les commandes Git pour partager la configuration sont proposées sur ce dernier écran.
 
 Le **parcours complet** conserve les sept chapitres, une question par écran et la mise en route guidée étape par étape. [Configurer ou reprendre le projet](../../docs/onboarding.md)
@@ -116,6 +116,7 @@ La commande rendue est celle que la CLI nomme dans son refus quand elle en nomme
 | `alert-severity-at-terminal` | Fixer la sévérité d'une alerte. |
 | `alert-status-at-terminal` | Écarter une alerte critique, ou revenir sur une alerte critique confirmée (`alerts set` ou `task alerts --set`). |
 | `weakens-protection` | Un changement du profil qui affaiblit une protection : la commande `profile` à taper, avec `--by` et `--reason`. |
+| `setup-weakens-at-terminal` | Appliquer un plan d'installation qui affaiblit une protection (garde-fou coupé, loi refusée, recherche publique) : la commande `onboarding --apply` à taper. |
 | `person-at-terminal` | Une autre décision que la CLI réserve à une personne au terminal. |
 | `send-setup-answers` | `init` sans réponses : la page envoie le questionnaire rempli. |
 | `send-task-answers` | `task consult` sans réponses : la page envoie le cadrage rempli. |

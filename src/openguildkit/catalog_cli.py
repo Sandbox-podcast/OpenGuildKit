@@ -328,7 +328,7 @@ def _brains(command: Command) -> int:
 def _setup_questions(command: Command) -> list[dict]:
     """The questions of init for this repository, which --answers completes: init_cli and the detection it walks the
     repository with are imported for those two options only, not for every command of this module (25 ms)."""
-    from .init_cli import setup_questions
+    from .setup_plan import setup_questions
 
     return setup_questions(command.root, command.state, command.catalog)[0]
 

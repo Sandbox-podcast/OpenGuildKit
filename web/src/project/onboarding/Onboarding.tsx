@@ -17,6 +17,7 @@ import {
   BoardsField,
   ChecksField,
   ComponentsField,
+  FieldProblem,
   ListField,
   PacksField,
   PatternsField,
@@ -26,8 +27,10 @@ import {
   ToggleCards,
   ToolsField,
   YesNoField,
+  useProblem,
   type Recommendation,
 } from './fields';
+import { ProvenanceList } from './harness';
 import {
   CHAPTERS,
   NO_EDITS,
@@ -49,7 +52,7 @@ import {
   type SetupQuestion,
   type Step,
 } from './journey';
-import { useDraftWriter, type SetupState } from './draft';
+import { useDraftWriter, type Provenance, type SetupState } from './draft';
 import { ChapterIntro, LivePanel, NormStep, roomImage } from './panels';
 import { Review } from './Review';
 import './onboarding.css';
@@ -84,18 +87,23 @@ async function applySetup(approval: string) {
   window.location.reload();
 }
 
+/** An approved install that stopped before its end: resume it, or leave it while it has written nothing yet. */
 function ResumeInstall({ approval }: { approval: string }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'resume' | 'abandon' | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const resume = async () => {
-    setBusy(true);
+  const act = async (which: 'resume' | 'abandon') => {
+    setBusy(which);
     setError(null);
     try {
-      await applySetup(approval);
+      if (which === 'resume') await applySetup(approval);
+      else {
+        await run(['onboarding', '--abandon', '--json']);
+        window.location.reload();
+      }
     } catch (problem) {
       setError(problem as ApiError);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -103,10 +111,19 @@ function ResumeInstall({ approval }: { approval: string }) {
       <main className="onb-welcome-card stack" id="main">
         <h1 className="onb-welcome-title">Reprendre l’installation</h1>
         <p>Ton plan a déjà été approuvé. Reprends son installation avant de brancher ton agent.</p>
+        <p className="small">
+          Tant que rien n’est encore écrit dans le dépôt, tu peux aussi l’abandonner : tes réponses restent, et tu reviens à la relecture.
+        </p>
         <ErrorNotice error={error} title="L’installation reste interrompue" />
-        <Button variant="primary" busy={busy} onClick={() => void resume()}>
-          Reprendre l’installation
-        </Button>
+        {error?.command && <CommandLine command={error.command} label="Commande à taper dans ton terminal" />}
+        <div className="row">
+          <Button variant="primary" busy={busy === 'resume'} disabled={!!busy} onClick={() => void act('resume')}>
+            Reprendre l’installation
+          </Button>
+          <Button variant="ghost" busy={busy === 'abandon'} disabled={!!busy} onClick={() => void act('abandon')}>
+            Abandonner l’installation
+          </Button>
+        </div>
       </main>
     </div>
   );
@@ -222,6 +239,11 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     (input ?? heading.current)?.focus();
   }, [stepKey]);
 
+  // A step that cannot be left takes the focus to the field to correct, which names the error (aria-describedby).
+  useEffect(() => {
+    if (problem) document.querySelector<HTMLElement>('.onb-stage input[aria-invalid="true"]')?.focus();
+  }, [problem]);
+
   // Enter continues from anywhere on the step, a card or the title included; a text field submits the form itself, and a
   // button, a link, a list's own field or a text area keep their Enter.
   useEffect(() => {
@@ -255,6 +277,8 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const next = (e?: FormEvent) => {
     e?.preventDefault();
     if (!step) return;
+    // Enter submits the form even while the button waits: the laws an answer brings must be known before moving on.
+    if (pending && step.question && SHAPING.has(step.question.id)) return;
     const why = blocker(step, answers, norms);
     if (why) return setProblem(why);
     const following = steps[index + 1];
@@ -310,6 +334,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           void save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, step: null }).catch(() => undefined);
         }}
         existing={state.existing ?? []}
+        provenance={state.provenance ?? []}
         source={state.draft.source?.name}
         failure={draftError}
         onImport={(profile) => void importProfile(profile)}
@@ -481,107 +506,109 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
             </span>
           </div>
           <form ref={form} className="onb-card" onSubmit={next} noValidate>
-            <p className="onb-counter tiny muted">
-              Étape {index + 1} sur {steps.length}
-            </p>
-            <h1 ref={heading} tabIndex={-1} className="onb-title" lang={copy?.lang}>
-              {title.replace(/ ([?:!])/g, '\u00a0$1')}
-            </h1>
-            {copy?.detail && <p className="onb-detail">{copy.detail}</p>}
-            {copy && (
-              <div className="onb-why">
-                <p>
-                  <Icon name="question" size={14} /> <strong>Pourquoi on te le demande.</strong>{' '}
-                  {copy.lang ? <En>{copy.why}</En> : copy.why}
-                </p>
-                {copy.unsure && (
+            <FieldProblem.Provider value={problem ? 'onb-problem' : null}>
+              <p className="onb-counter tiny muted">
+                Étape {index + 1} sur {steps.length}
+              </p>
+              <h1 ref={heading} tabIndex={-1} className="onb-title" lang={copy?.lang}>
+                {title.replace(/ ([?:!])/g, '\u00a0$1')}
+              </h1>
+              {copy?.detail && <p className="onb-detail">{copy.detail}</p>}
+              {copy && (
+                <div className="onb-why">
                   <p>
-                    <Icon name="spark" size={14} /> <strong>Si tu ne sais pas.</strong> {copy.lang ? <En>{copy.unsure}</En> : copy.unsure}
+                    <Icon name="question" size={14} /> <strong>Pourquoi on te le demande.</strong>{' '}
+                    {copy.lang ? <En>{copy.why}</En> : copy.why}
                   </p>
-                )}
-              </div>
-            )}
-            {step.kind === 'intro' && <ChapterIntro id={c.id} steps={steps} />}
-            {step.kind === 'norm' && (
-              <>
-                <p className="onb-detail">
-                  Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
-                </p>
-                <NormStep
-                  id={step.norm!}
-                  norm={catalogNorms.find((n) => n.id === step.norm)}
-                  reasons={recommendation?.matched.find((m) => m.id === step.norm)?.reasons ?? []}
-                  rules={recommendation?.matched.find((m) => m.id === step.norm)?.rules}
-                  draft={norms[step.norm!]}
-                  decider={decider}
-                  onChange={(d) => {
-                    setNorms((n) => ({ ...n, [step.norm!]: d }));
-                    setProblem(null);
-                  }}
+                  {copy.unsure && (
+                    <p>
+                      <Icon name="spark" size={14} /> <strong>Si tu ne sais pas.</strong> {copy.lang ? <En>{copy.unsure}</En> : copy.unsure}
+                    </p>
+                  )}
+                </div>
+              )}
+              {step.kind === 'intro' && <ChapterIntro id={c.id} steps={steps} />}
+              {step.kind === 'norm' && (
+                <>
+                  <p className="onb-detail">
+                    Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
+                  </p>
+                  <NormStep
+                    id={step.norm!}
+                    norm={catalogNorms.find((n) => n.id === step.norm)}
+                    reasons={recommendation?.matched.find((m) => m.id === step.norm)?.reasons ?? []}
+                    rules={recommendation?.matched.find((m) => m.id === step.norm)?.rules}
+                    draft={norms[step.norm!]}
+                    decider={decider}
+                    onChange={(d) => {
+                      setNorms((n) => ({ ...n, [step.norm!]: d }));
+                      setProblem(null);
+                    }}
+                  />
+                </>
+              )}
+              {step.kind === 'question' && q && (
+                <Field
+                  q={q}
+                  value={answers[q.id]}
+                  onChange={(v) => set(q.id, v)}
+                  recommendation={recommendation}
+                  catalogNorms={catalogNorms}
+                  patternBase={patternBase}
+                  edits={edits}
+                  onEdits={setEdits}
                 />
-              </>
-            )}
-            {step.kind === 'question' && q && (
-              <Field
-                q={q}
-                value={answers[q.id]}
-                onChange={(v) => set(q.id, v)}
-                recommendation={recommendation}
-                catalogNorms={catalogNorms}
-                patternBase={patternBase}
-                edits={edits}
-                onEdits={setEdits}
-              />
-            )}
-            {step.kind === 'review' && review}
-            {problem && (
-              <p className="onb-problem" role="alert">
-                <Icon name="warn" size={14} /> {problem}
+              )}
+              {step.kind === 'review' && review}
+              {problem && (
+                <p className="onb-problem" role="alert" id="onb-problem">
+                  <Icon name="warn" size={14} /> {problem} Corrige le champ signalé, puis appuie sur Entrée ou sur Continuer.
+                </p>
+              )}
+              {draftError && (
+                <p className="onb-problem" role="alert">
+                  Impossible d’enregistrer le brouillon. {draftError}{' '}
+                  <button type="button" className="linklike" onClick={() => window.location.reload()}>
+                    Relire le brouillon du projet
+                  </button>
+                </p>
+              )}
+              <p className="onb-keys tiny muted" role="status">
+                {persisting
+                  ? 'Enregistrement du brouillon…'
+                  : draftError
+                    ? 'Brouillon à synchroniser.'
+                    : 'Brouillon enregistré dans le projet.'}
               </p>
-            )}
-            {draftError && (
-              <p className="onb-problem" role="alert">
-                Impossible d’enregistrer le brouillon. {draftError}{' '}
-                <button type="button" className="linklike" onClick={() => window.location.reload()}>
-                  Relire le brouillon du projet
-                </button>
-              </p>
-            )}
-            <p className="onb-keys tiny muted" role="status">
-              {persisting
-                ? 'Enregistrement du brouillon…'
-                : draftError
-                  ? 'Brouillon à synchroniser.'
-                  : 'Brouillon enregistré dans le projet.'}
-            </p>
-            {step.kind !== 'review' && (
-              <div className="onb-nav">
-                <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
-                  Retour
-                </Button>
-                <span className="grow" />
-                {copy?.unsure && q && q.id !== 'name' && q.id !== 'personal_data' && (
-                  <Button variant="ghost" onClick={() => dontKnow(q)}>
-                    Je ne sais pas
+              {step.kind !== 'review' && (
+                <div className="onb-nav">
+                  <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
+                    Retour
                   </Button>
-                )}
-                <Button type="submit" variant="primary" busy={waiting} disabled={waiting || last}>
-                  {step.kind === 'intro' ? 'C’est parti' : 'Continuer'}
-                </Button>
-              </div>
-            )}
-            {step.kind !== 'review' && (
-              <p className="onb-keys tiny muted">
-                <kbd>Entrée</kbd> pour continuer. Tout se change jusqu’au sceau.
-              </p>
-            )}
-            {step.kind === 'review' && (
-              <div className="onb-nav">
-                <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
-                  Retour
-                </Button>
-              </div>
-            )}
+                  <span className="grow" />
+                  {copy?.unsure && q && q.id !== 'name' && q.id !== 'personal_data' && (
+                    <Button variant="ghost" onClick={() => dontKnow(q)}>
+                      Je ne sais pas
+                    </Button>
+                  )}
+                  <Button type="submit" variant="primary" busy={waiting} disabled={waiting || last}>
+                    {step.kind === 'intro' ? 'C’est parti' : 'Continuer'}
+                  </Button>
+                </div>
+              )}
+              {step.kind !== 'review' && (
+                <p className="onb-keys tiny muted">
+                  <kbd>Entrée</kbd> pour continuer. Tout se change jusqu’au sceau.
+                </p>
+              )}
+              {step.kind === 'review' && (
+                <div className="onb-nav">
+                  <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
+                    Retour
+                  </Button>
+                </div>
+              )}
+            </FieldProblem.Provider>
           </form>
         </main>
         <LivePanel
@@ -621,12 +648,7 @@ function Field({
   const props = { q, value, onChange };
   switch (q.id) {
     case 'name':
-      return (
-        <div className="field onb-name" data-question="name">
-          <label htmlFor="onb-name">Nom du projet</label>
-          <input id="onb-name" data-autofocus value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />
-        </div>
-      );
+      return <NameField value={value} onChange={onChange} />;
     case 'sector':
       return <SectorField {...props} norms={catalogNorms} />;
     case 'personal_data':
@@ -670,6 +692,22 @@ function Field({
         {q.prompt}
       </label>
       <input id={`onb-${q.id}`} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function NameField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+  const problem = useProblem();
+  return (
+    <div className="field onb-name" data-question="name">
+      <label htmlFor="onb-name">Nom du projet</label>
+      <input
+        id="onb-name"
+        data-autofocus
+        value={typeof value === 'string' ? value : ''}
+        onChange={(e) => onChange(e.target.value)}
+        {...problem}
+      />
     </div>
   );
 }
@@ -762,6 +800,7 @@ function Welcome({
   onResume,
   onRestart,
   existing,
+  provenance,
   source,
   failure,
   onImport,
@@ -771,6 +810,7 @@ function Welcome({
   onResume: (key: string) => void;
   onRestart: () => void;
   existing: string[];
+  provenance: Provenance[];
   source?: string;
   failure: string | null;
   onImport: (file: File) => void;
@@ -808,10 +848,14 @@ function Welcome({
             </span>
           </li>
         </ol>
-        {existing.length > 0 && (
-          <p className="small">
-            Réglages et consignes détectés dans ce dépôt : <code>{existing.join(', ')}</code>.
-          </p>
+        {provenance.length > 0 ? (
+          <ProvenanceList items={provenance} />
+        ) : (
+          existing.length > 0 && (
+            <p className="small">
+              Réglages et consignes détectés dans ce dépôt : <code>{existing.join(', ')}</code>.
+            </p>
+          )
         )}
         {source && (
           <p className="small">

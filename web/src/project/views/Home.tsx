@@ -5,7 +5,7 @@ import { buildingSprite, cottageSprite } from '@/shared/pixel/buildings';
 import { mapHeight, MAP_W, PLACE_POS, terrainUrl, territoryRect } from '@/shared/pixel/terrain';
 import { Icon } from '@/shared/pixel/icons';
 import { Badge, Button, KV, Panel, Stat } from '@/shared/ui/core';
-import { placeCounts, signalsOf, useOverview, useProfile, type ProjectSignals } from '../data';
+import { placeCounts, signalsOf, useOverview, useProfile, useProfileRecord, type ProjectSignals } from '../data';
 import { usePrefs } from '../prefs';
 import { useAction } from '../query';
 import { RESEARCH, isDone, nextLabel, nextLang, statusesOf, taskStatus } from '../labels';
@@ -118,6 +118,7 @@ export function Home() {
   const { act, busy } = useAction();
   const byStatus = statusesOf(signals.tasks).map((status) => ({ status, n: signals.tasks.filter((t) => t.status === status).length }));
   const p = profile.data;
+  const record = useProfileRecord().data;
 
   return (
     <div className="page-grid">
@@ -190,6 +191,20 @@ export function Home() {
                 ['Recherche', RESEARCH[p.research ?? 'local-only']],
                 ['Hôte', p.host ?? 'non défini'],
                 ['Approbation', p.approval?.mode === 'signed' ? 'signée (SSH)' : 'au terminal'],
+                ...(record
+                  ? [
+                      [
+                        'Profil déployé',
+                        [
+                          record.profile_sha256.slice(0, 12),
+                          record.source && `profil d’équipe ${record.source.name}`,
+                          record.first_check && `premier contrôle réussi après ${record.first_check.seconds} s`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                      ] as [string, string],
+                    ]
+                  : []),
               ]}
             />
           ) : (

@@ -202,6 +202,8 @@ function ProfileEditor() {
               <option value="claude-code">Claude Code</option>
               <option value="codex">Codex</option>
               <option value="gemini-cli">Gemini CLI</option>
+              <option value="opencode">OpenCode</option>
+              <option value="other">Un autre agent</option>
             </select>
           </div>
           <div className="field">

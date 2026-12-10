@@ -136,8 +136,8 @@ class HostCoverageTests(unittest.TestCase):
                     self.assertTrue(row["pages"] and DAY.fullmatch(row["read"] or ""))
                 if row["host"] in hosts.EDIT_MATCHERS:
                     self.assertEqual(row["edit_tools"], hosts.EDIT_MATCHERS[row["host"]].split("|"))
-        self.assertEqual({row["host"] for row in report["rows"]},
-                         {*hosts.HOOK_HOSTS, *hosts.UNHOOKED_TOOLS, "other"})
+        # Every host a profile can name has its row, OpenCode included (#622), and every tool known to have no hook.
+        self.assertEqual({row["host"] for row in report["rows"]}, {*hosts.HOSTS, *hosts.UNHOOKED_TOOLS})
         # OGK-HOST-001
         self.assertIn("--matrix is an option of openguildkit host check.", refused.stderr)
 

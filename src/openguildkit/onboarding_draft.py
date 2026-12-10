@@ -1,6 +1,7 @@
 """Keeps one setup draft per project and resolves the next question for a browser or an agent.
 
-Entry: CHAPTERS, draft_path, read_draft, save_draft, edit_draft, next_onboarding_step, plan_answers.
+Entry: CHAPTERS, draft_path, read_draft, save_draft, edit_draft, next_onboarding_step, onboarding_steps,
+first_blocked, plan_answers.
 Tests: tests/test_onboarding.py.
 """
 
@@ -11,7 +12,7 @@ from .clock import real_timestamp
 from .errors import OgkError
 from .patterns import pattern_selection
 from .project import profile_recommendations
-from .project_setup import complete_answers, is_norm
+from .project_setup import UNSURE, complete_answers, is_norm
 from .records import Catalog
 from .sensitive import credential_kind
 from .storage import read_json, write_json, write_text
@@ -165,7 +166,9 @@ def plan_answers(draft: dict, plan: dict, catalog: Catalog) -> dict:
     return answers
 
 
-def _steps(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> list[dict]:
+def onboarding_steps(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> list[dict]:
+    """The questions, laws and review the draft asks, in order: the same as the page's buildSteps (journey.ts) without
+    the introduction of each chapter, which tests/fixtures/onboarding/journeys.json holds both to."""
     by_id = {question["id"]: question for question in questions}
     has_components = bool(by_id["components"].get("default"))
     steps: list[dict] = []
@@ -186,6 +189,25 @@ def _steps(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> 
     return [*steps, {"key": "review", "chapter": "sceau"}]
 
 
+def _blocks(step: dict, draft: dict) -> bool:
+    """A law without a yes or a complete no, a project without a name, a required question without an answer: the
+    same as the page's blocker (journey.ts)."""
+    if "norm" in step:
+        return not _settled(draft["norms"].get(step["norm"]["id"], {}))
+    question = step.get("question")
+    if question is None:
+        return False
+    value = draft["answers"].get(question["id"], question.get("default"))
+    if question["id"] == "name":
+        return not str(value or "").strip()
+    return bool(question.get("required")) and value in (None, "")
+
+
+def first_blocked(draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> str | None:
+    """The first step that still stops the setup, from the start, or None when the plan can be previewed."""
+    return next((step["key"] for step in onboarding_steps(draft, questions, plan, catalog) if _blocks(step, draft)), None)
+
+
 _ORDER = [f"q:{key}" for ids in CHAPTERS.values() for key in ids]
 
 
@@ -201,7 +223,7 @@ def _step_rank(key: str | None) -> float | None:
 
 
 def next_onboarding_step(draft: dict, questions: list[dict], plan: dict, catalog: Catalog, after: str | None = None) -> dict:
-    steps = _steps(draft, questions, plan, catalog)
+    steps = onboarding_steps(draft, questions, plan, catalog)
     cursor = after if after is not None else draft["step"]
     for index, step in enumerate(steps):
         if step["key"] == cursor:
@@ -211,6 +233,40 @@ def next_onboarding_step(draft: dict, questions: list[dict], plan: dict, catalog
     if rank is None:
         return steps[0]
     return next((step for step in steps if (_step_rank(step["key"]) or 0.0) >= rank), steps[-1])
+
+
+def _require_choice(question: dict, value: Any) -> None:
+    """Refuse at once an answer its question cannot take: a choice it does not list, a list where it wants text."""
+    if isinstance(value, str) and value.strip().casefold() in UNSURE or isinstance(value, bool) and question["id"] in (
+            "personal_data", "people_decisions"):
+        return
+    choices = [choice["id"] for choice in question.get("choices", [])]
+    kind = question["type"]
+    ids = [item["id"] if isinstance(item, dict) and question["id"] == "patterns" else item
+           for item in value] if isinstance(value, list) else None
+    valid = {"select": lambda: value in choices, "multi-select": lambda: ids is not None and all(item in choices for item in ids),
+             "text": lambda: isinstance(value, str),
+             "list": lambda: ids is not None and all(isinstance(item, str) for item in ids)}.get(kind, lambda: True)()
+    if not valid:
+        listed = ", ".join(choices[:12]) + (" ..." if len(choices) > 12 else "")
+        expected = {"select": f"one of {listed}", "multi-select": f"a JSON list of IDs among {listed}",
+                    "text": "text", "list": "a JSON list of texts"}[kind]
+        raise OgkError("OGK-ONBOARDING-032", f"{question['id']} takes {expected}. openguildkit onboarding --questions --json "
+                       "lists every choice.")
+
+
+def _cursor(previous: str | None, answered: str, draft: dict, questions: list[dict], plan: dict, catalog: Catalog) -> str:
+    """Where the person goes after an answer: back to the review they came from, or to the first step that now
+    stops it; back to the later step they were at when they corrected an earlier one; else the next step."""
+    if answered.startswith("norm:") and not _settled(draft["norms"][answered.removeprefix("norm:")]):
+        return answered
+    if previous == "review":
+        return first_blocked(draft, questions, plan, catalog) or "review"
+    answered_rank, previous_rank = _step_rank(answered), _step_rank(previous)
+    if answered_rank is not None and previous_rank is not None and answered_rank < previous_rank:
+        # Where the person was, or the first step shown from its place on (next_onboarding_step, #639).
+        return next_onboarding_step({**draft, "step": previous}, questions, plan, catalog)["key"]
+    return next_onboarding_step(draft, questions, plan, catalog, after=answered)["key"]
 
 
 def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catalog: Catalog) -> dict:
@@ -227,6 +283,8 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
     elif key == "express":
         update["express"] = value
     elif key in {question["id"] for question in questions} - {"norms"} or key == "resolutions":
+        if key != "resolutions":
+            _require_choice(next(question for question in questions if question["id"] == key), value)
         update["answers"] = {**draft["answers"], key: value}
         if key == "patterns":
             update["edits"] = {"added": [], "removed": []}
@@ -236,10 +294,7 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
     plan = recommendations(changed, questions, catalog)
     answered = key if key.startswith("norm:") else f"q:{key}"
     if key not in ("resolutions", "express"):
-        if key.startswith("norm:") and not _settled(changed["norms"][key.removeprefix("norm:")]):
-            changed["step"] = answered
-        else:
-            changed["step"] = next_onboarding_step(changed, questions, plan, catalog, after=answered)["key"]
+        changed["step"] = _cursor(draft["step"], answered, changed, questions, plan, catalog)
     elif key == "express":  # Express can hide the saved step: keep the draft on the step the snapshot resumes at.
         changed["step"] = next_onboarding_step(changed, questions, plan, catalog)["key"]
     if changed["step"] != draft["step"] and changed["revision"] == draft["revision"]:

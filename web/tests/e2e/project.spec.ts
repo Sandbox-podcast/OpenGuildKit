@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -944,10 +945,14 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
 
   // Personal data has no default: the page stays until the person answers.
   await expect(stepTitle(page)).toHaveText(/données personnelles/);
-  await proceed(page);
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toContainText('pas de réponse par défaut');
-  await pick(page, 'personal_data', 'yes');
-  await proceed(page);
+  const yes = page.locator('[data-question="personal_data"] input[value="yes"]');
+  await expect(yes).toBeFocused();
+  await expect(yes).toHaveAttribute('aria-describedby', 'onb-problem');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeEnabled();
+  await page.keyboard.press('Enter');
   await proceed(page);
   await expect(stepTitle(page)).toHaveText('RGPD : traitement de données personnelles');
   await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Proposée à cause de : données personnelles');
@@ -990,7 +995,39 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
-test('express Claude Code setup requires each proposed regulation and opens the first request', async ({ page }) => {
+/** Tab until the element has the focus, as a person without a mouse does; fails after 40 presses. */
+const tabTo = async (page: Page, target: ReturnType<Page['locator']>) => {
+  for (let i = 0; i < 40; i++) {
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('The element never took the keyboard focus.');
+};
+const pythonEnv = (project: string) => ({
+  ...process.env,
+  PATH: [join(dirname(project), 'bin'), process.env.PATH].filter(Boolean).join(delimiter),
+  PYTHONPATH: join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src'),
+  // The agent hosts' own variables: cleared, so that the reference check names the profile's host.
+  AI_AGENT: '',
+  CLAUDECODE: '',
+});
+/** The person at their own terminal: the CLI asks them to type a value, which they type (#622). */
+const atTerminal = (project: string, typed: string, argv: string[]) =>
+  execFileSync(
+    process.env.OGK_PYTHON ?? 'python',
+    [
+      '-c',
+      'import sys\nfrom unittest import mock\nfrom openguildkit.cli import main\nproject, typed, *argv = sys.argv[1:]\n' +
+        "with mock.patch('openguildkit.terminal.interactive', return_value=True), mock.patch('builtins.input', return_value=typed):\n" +
+        "    sys.exit(main(['--project', project, *argv]))",
+      project,
+      typed,
+      ...argv,
+    ],
+    { encoding: 'utf-8', env: pythonEnv(project) },
+  );
+
+test('express Claude Code setup applies a declined regulation at the terminal and opens the first request', async ({ page }, testInfo) => {
   await settingUp(page, STRIPE, 'new-shop');
   await startExpress(page, 'Nouvelle boutique');
   await pick(page, 'personal_data', 'yes');
@@ -1005,13 +1042,55 @@ test('express Claude Code setup requires each proposed regulation and opens the 
   await gdpr.getByLabel('Personne qui refuse').fill('CM');
   await gdpr.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
   await pci.locator('[data-choice="yes"]').click();
-  await openFirstRequest(page, 'Claude Code');
+  await page.getByRole('button', { name: 'Voir le plan' }).click();
+  await expect(page.getByText('Ce plan affaiblit une protection')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Confirmer et installer|Installer la guilde/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Tenu par Claude Code' })).toBeVisible();
+  const command = (await page.getByLabel('Commande à taper dans ton terminal').textContent()) ?? '';
+  const approval = /--apply (\S+)/.exec(command)![1]!;
+  const project = await projectRoot(page);
+  atTerminal(project, approval.slice(0, 8), ['onboarding', '--apply', approval, '--json']);
+  const reloaded = page.waitForEvent('load');
+  await tabTo(page, page.getByRole('button', { name: 'J’ai appliqué le plan' }));
+  await page.keyboard.press('Enter');
+  await reloaded;
+  await expectFirstRequest(page, 'Claude Code');
   const profile = await savedProfile(page);
   expect(patternIds(profile)).toContain('pci-dss-cardholder-data');
   expect(profile.declined).toEqual([
     expect.objectContaining({ id: 'gdpr-personal-data', by: 'CM', reason: 'The pilot stores company accounts only' }),
   ]);
   await expectInstalled(page, '.claude/skills/openguildkit/SKILL.md', '.claude/settings.json');
+  const reference = readFileSync(join(project, '.claude', 'skills', 'openguildkit', 'references', 'reference-check.md'), 'utf-8');
+  const value = /onboarding --probe (\S+) --json/.exec(reference)![1]!;
+  const probe = JSON.parse(
+    execFileSync(
+      process.env.OGK_PYTHON ?? 'python',
+      ['-m', 'openguildkit', '--project', project, 'onboarding', '--probe', value, '--json'],
+      {
+        encoding: 'utf-8',
+        env: pythonEnv(project),
+      },
+    ),
+  );
+  expect(probe.draft.deployment.probe).toEqual({ host: 'claude-code', host_source: 'profile', passes: true, skill: 'openguildkit' });
+  expect(probe.draft.deployment.seconds_to_first_check).toBeGreaterThanOrEqual(0);
+  await testInfo.attach('onboarding-receipt', {
+    body: JSON.stringify({
+      seconds_to_first_check: probe.draft.deployment.seconds_to_first_check,
+      manual_steps: ['Answer both regulations', 'Apply the plan at the terminal', 'Run the reference check from the terminal'],
+    }),
+    contentType: 'application/json',
+  });
+  await page.getByText('Vérifier la Skill dans Claude Code (facultatif)').click();
+  await page.getByRole('button', { name: 'Relire le résultat' }).click();
+  await expect(page.getByText('La vérification de référence a réussi.')).toBeVisible();
+  await page.getByLabel('Que veux-tu changer en premier ?').fill('Show the order status');
+  await expect(page.locator('.onb-message')).toContainText(
+    'consulte le conseil, puis attends ma décision avant de modifier le code : Show the order status',
+  );
+  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).click();
+  await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
 test('express Codex setup restores answers and opens the first request without asking for a commit', async ({ page }) => {
@@ -1047,6 +1126,10 @@ async function openFirstRequest(page: Page, host: string) {
   const loaded = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Confirmer et installer' }).click();
   await loaded;
+  await expectFirstRequest(page, host);
+}
+
+async function expectFirstRequest(page: Page, host: string) {
   await expect(page).toHaveURL(/#\/accueil/);
   await expect(page.getByText('Étape 3 sur 3')).toBeVisible();
   await expect(page.getByText('Configuration du projet vérifiée')).toBeVisible();
