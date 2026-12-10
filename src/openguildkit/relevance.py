@@ -72,7 +72,8 @@ SUBJECTS = {
     **{pack: ("the project's code", _CODE) for pack in (
         "python", "typescript", "api-design", "django", "fastapi", "express", "spring-boot", "aspnet-core", "rails",
         "laravel", "symfony", "symfony-security", "kotlin-service", "ktor-server", "rust-cargo", "rust-dependencies",
-        "dbt", "apache-airflow", "elixir-mix", "phoenix", "go-database", "postgresql", "pytest", "licence-policy")},
+        "go", "go-dependencies", "dbt", "apache-airflow", "elixir-mix", "phoenix", "go-database", "postgresql", "pytest",
+        "licence-policy", "c-cpp-build")},
     **{pack: ("the user interface", _UI) for pack in (
         "react", "vue", "angular", "nextjs", "svelte", "sveltekit", "react-native", "expo", "flutter",
         "frontend-delivery", "web-accessibility", "web-performance",
