@@ -203,6 +203,20 @@ class TeamInventoryTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.assertEqual(app.session()["team_folders"], [str(billing)])
 
+    def test_the_page_shows_the_import_command_without_the_deleted_upload_folder(self):
+        """Issue #629: on the page, the import command of --simulate named the uploaded team file in a temporary folder
+        deleted once the request ended; that folder reads <upload> in the text and in the JSON."""
+        portal = self.portal.resolve()
+        argv = ["projects", str(portal), "--team-profile", "@upload:team.json", "--as", "CM", "--simulate"]
+        uploads = {"team.json": self.team_file.read_text(encoding="utf-8")}
+        runner = webui.CliRunner(portal)
+        answer = runner.run([*argv, "--json"], uploads)
+        self.assertEqual(answer["code"], 0, answer["stderr"])
+        self.assertIn("profile import <upload>/team.json --by", answer["json"]["projects"][0]["simulation"]["apply"])
+        text = runner.run(argv, uploads)
+        self.assertIn("profile import <upload>/team.json --by", text["stdout"])
+        self.assertNotIn("ogk-ui-", text["stdout"] + json.dumps(answer["json"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -107,6 +107,15 @@ def _options(body: dict) -> dict:
     return {"keep_text": bool(body.get("raw")), "omit": omit}
 
 
+def _masked(text: str, folder: str) -> str:
+    """The uploads' folder is gone once the command ends: its path reads <upload> in the answer, JSON included (#629)."""
+    forms = {form for path in (Path(folder), Path(folder).resolve()) for form in (str(path), path.as_posix())}
+    # The resolved form can contain the given one (/private/var/folders on macOS holds /var/folders): it goes first.
+    for shown in sorted(forms | {json.dumps(form)[1:-1] for form in forms}, key=len, reverse=True):
+        text = text.replace(shown, "<upload>")
+    return text
+
+
 class CliRunner:
     """Runs CLI commands in this process, one at a time, with a stdin that is never a terminal."""
 
@@ -158,7 +167,7 @@ class CliRunner:
                         code = exit_.code if isinstance(exit_.code, int) else 2
             finally:
                 sys.stdin = saved
-        stdout = out.getvalue()
+        stdout = _masked(out.getvalue(), folder)
         data = None
         if stdout.lstrip()[:1] in ("{", "["):
             with contextlib.suppress(ValueError):
@@ -174,11 +183,8 @@ class CliRunner:
                 data = _without_unread(data)
             if not keep_text:
                 stdout = ""
-        stderr = err.getvalue()
-        # The resolved form can contain the given one (/private/var/folders on macOS holds /var/folders): it goes first.
-        for shown in sorted({str(Path(folder).resolve()), folder}, key=len, reverse=True):
-            stderr = stderr.replace(shown, "<upload>")
-        result = {"code": code, "stdout": stdout, "stderr": stderr, "json": data}
+        stderr = _masked(err.getvalue(), folder)
+        result ={"code": code, "stdout": stdout, "stderr": stderr, "json": data}
         # Some decisions need a person at a terminal only in some cases (dismissing a critical alert): the CLI says
         # so, and the page shows the command to type, the one the CLI names when it names one.
         refusal = next((line for line in stderr.splitlines() if TERMINAL_NEEDED.search(line)), None)
