@@ -24,7 +24,6 @@ from .project import (
 )
 from .records import Catalog, Profile
 
-
 # What a team profile file holds for the team, not for a repository: setup and import leave it out of the profile (#629).
 TEAM_ONLY_ANSWERS = ("inventory_owners",)
 
