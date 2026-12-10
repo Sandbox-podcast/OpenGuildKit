@@ -11,7 +11,7 @@ import { CommandLine, En, ErrorNotice, Q } from '../parts';
 import { useQuery } from '../query';
 import { setupChoice, type NormDraft } from '../setup';
 import type { RulePlan } from '../types';
-import { GUARD_CARDS, HOST_CARDS, RESEARCH_CARDS, reasonText, stepCopy } from './copy';
+import { GUARD_CARDS, HOST_CARDS, RESEARCH_CARDS, TOPIC_CARDS, reasonText, stepCopy } from './copy';
 import type { HostControl } from './draft';
 import { ControlGroups, HumanActions, WeakeningNotice } from './harness';
 import { CHAPTERS, type Answers, type ChapterId, type SetupQuestion, type Step } from './journey';
@@ -71,6 +71,8 @@ export function Review({
   prepare,
   blocked,
   summaries,
+  kept,
+  onTopic,
   onGo,
   onAnswer,
   onInstall,
@@ -86,6 +88,10 @@ export function Review({
   blocked: Step | null;
   /** The words of an answer the page keeps apart from the answers: the patterns kept, the components detected. */
   summaries: Record<string, string>;
+  /** The themes the path did not ask, which keep their recommended settings. */
+  kept: ChapterId[];
+  /** Asks a kept theme's questions after all. */
+  onTopic: (id: ChapterId) => void;
   onGo: (key: string) => void;
   onAnswer: (id: string, value: unknown) => void;
   onInstall: (confirmation: string) => void;
@@ -113,6 +119,7 @@ export function Review({
             <RecapCard key={c.id} id={c.id} steps={steps} answers={answers} norms={norms} summaries={summaries} onGo={onGo} />
           ))}
         </div>
+        {kept.length > 0 && <KeptTopics kept={kept} onTopic={onTopic} />}
       </section>
 
       <section aria-labelledby="onb-plan">
@@ -238,7 +245,7 @@ function RecapCard({
   onGo: (key: string) => void;
 }) {
   const c = CHAPTERS.find((x) => x.id === id)!;
-  const own = steps.filter((s) => s.chapter === id && s.kind !== 'intro');
+  const own = steps.filter((s) => s.chapter === id);
   if (!own.length) return null;
   return (
     <article className="onb-recap-card">
@@ -269,6 +276,31 @@ function RecapCard({
           ),
         )}
       </dl>
+    </article>
+  );
+}
+
+/** The themes left to their recommended settings, each with what it keeps and a way to set it after all. */
+function KeptTopics({ kept, onTopic }: { kept: ChapterId[]; onTopic: (id: ChapterId) => void }) {
+  return (
+    <article className="onb-recap-card onb-kept-topics" aria-labelledby="onb-kept-topics">
+      <h3 id="onb-kept-topics">Réglages recommandés, gardés sans question</h3>
+      <p className="tiny muted">
+        Tu peux régler un thème maintenant, ou plus tard avec <code>openguildkit profile</code>.
+      </p>
+      <ul className="plain stack tight">
+        {kept.map((id) => (
+          <li key={id} className="row onb-kept-topic">
+            <span className="grow">
+              <strong>{TOPIC_CARDS[id]!.title}</strong>
+              <span className="tiny muted block">Gardé : {TOPIC_CARDS[id]!.keeps}.</span>
+            </span>
+            <Button size="small" variant="ghost" icon="edit" onClick={() => onTopic(id)} aria-label={`Régler : ${TOPIC_CARDS[id]!.title}`}>
+              Régler
+            </Button>
+          </li>
+        ))}
+      </ul>
     </article>
   );
 }

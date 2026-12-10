@@ -21,6 +21,7 @@ from openguildkit.decisions import check_decision_seal, export_digest
 from openguildkit.project import validate_profile
 from openguildkit.project_rules import profile_fingerprint
 from openguildkit.storage import write_json
+from tests.test_before_delivered_review import legacy_stdout
 from tests.support import registry_days_on_the_real_clock, run_cli, subprocess_environment
 
 REPO = Path(__file__).resolve().parents[1]
@@ -1045,13 +1046,7 @@ class BeforeTheShortLaneTests(unittest.TestCase):
                 result = run_cli(self.root, *shlex.split(name), expect=None,
                                  stdin=stdin.replace('"$PROJECT', json.dumps(str(self.root))[:-1]) if stdin else stdin)
                 self.assertEqual(result.returncode, expected["code"])
-                actual = result.stdout.replace(str(self.root), "$PROJECT")
-                if name == "task progress approved-task":
-                    elapsed, deadline, tokens, actual = actual.split("\n", 3)
-                    self.assertRegex(elapsed, r"^Elapsed: .+ since the task started at .+ \(task record\)\.$")
-                    self.assertEqual(deadline, "Deadline: unknown, no host, pilot or person reported one.")
-                    self.assertEqual(tokens, "Tokens: used unknown, limit unknown, budget status unknown.")
-                self.assertEqual(actual, expected["stdout"])
+                self.assertEqual(legacy_stdout(self, name, result.stdout.replace(str(self.root), "$PROJECT")), expected["stdout"])
                 self.assertEqual(result.stderr.replace(str(self.root), "$PROJECT"), expected["stderr"])
 
     def test_an_exported_record_of_the_old_code_is_written_again_byte_for_byte(self):
