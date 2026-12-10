@@ -20,6 +20,10 @@ Create a task draft.
 - `--requested-by NAME`: The person who asked for the work; required when the profile separates the requester from the approver, who cannot then be the same person.
 - `--lane {light}`: Open the task in the short lane, which a person turned on in the profile: one board, no questionnaire, limited to --paths.
 - `--paths GLOB ...`: With --lane light: the folders or files the task may change, inside the profile's light_paths. Write the brief first.
+- `--rationale RATIONALE`: Why this outcome matters.
+- `--criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--scope PATH`: Propose a project path or component. Repeat for more.
+- `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
 
 ### task list
 
@@ -61,6 +65,8 @@ Preview the boards a consultation would select, and why.
 - `--remove BOARD`: Remove a proposed board.
 - `--reason WHY`: Why the boards were added or removed.
 - `--delegate BOARD=NAME`: Name the person who reviews a required board the project has not enabled.
+- `--suggest BOARD[+BOARD]`: Record, with --reason, a board the routing did not select, or two boards that read the same files; it changes no board: only the person adds it with --add.
+- `--dismiss BOARD[+BOARD]`: Dismiss a pending suggestion, with --reason (the person's decision).
 - `--json`: Print the selection as JSON.
 
 ### task consult
@@ -241,6 +247,15 @@ Print the approved implementation handoff, or the decision record of a decision 
 
 - `ID`: Task ID.
 
+### task domains
+
+Name the boards whose domain the given or changed files enter, with what their specialists check.
+
+- `ID`: Task ID.
+- `--path PATH ...`: The project files you change or are about to change.
+- `--changed`: The files changed since the approved revision, committed or not.
+- `--json`: Print the boards and their checks as JSON.
+
 ### task decision-payload
 
 Print the exact decision an approver signs in a project that requires signed approvals.
@@ -260,6 +275,27 @@ Print a summary of the task; --full or --json for the whole record.
 - `--summary`: Print the summary, the default: kept for scripts.
 - `--full`: Print the whole record as JSON (the default until 0.17).
 - `--json`: Print the record as JSON, for scripts (enveloped if OPENGUILDKIT_JSON_ENVELOPE=1).
+
+### task obligations
+
+Read the task goal, criteria, and applicable obligations.
+
+- `ID`: Task ID.
+- `--json`: Print the task contract as JSON.
+
+### task revise
+
+Revise the task intent at the person's terminal.
+
+- `ID`: Task ID.
+- `--by INITIALS`: Your initials or team handle, not your full name: it is committed.
+- `--reason WHY`: Why the intent is revised.
+- `--rationale RATIONALE`: Why this outcome matters.
+- `--add-criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--scope PATH`: Propose a project path or component. Repeat for more.
+- `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
+- `--goal GOAL`: Replace the task goal.
+- `--drop-criterion ID`: Drop a criterion. Repeat for more.
 
 ### task checks
 

@@ -29,6 +29,7 @@ from .sensitive import input_warnings, redact_data
 from .shell import shell_word
 from .storage import print_json, project_lock, read_json
 from .task_files import read_task, task_path
+from .task_intent import require_current_consultation
 from .tasks import last_approval, write_task
 from .tasks_budget import budget_lines, budget_view
 from .tasks_closing import record_deliberation
@@ -47,6 +48,7 @@ from .tasks_review import (
     submit_pass,
 )
 from .tasks_status import passes_left
+from .tasks_suggestions import pending_line, record_suggestion, suggestion_lines, suggestions_view
 from .terminal import interactive
 from .tool_connections import connected_tools
 from .tool_registry import load_tools
@@ -138,6 +140,8 @@ def _print_route(state: Path, task: Task, answers: dict, profile: Profile, selec
     others = [board_id for board_id in selected["not_selected"] if board_id not in expected]
     if others:
         print(f"Other boards you can add with --add: {len(others)} (openguildkit brains lists them).")
+    for line in suggestion_lines(task, selected["routing"]):
+        print(line)
     task_id = task["id"]
     answers_file = shell_word(answers_path.as_posix()) if answers_path else "FILE"
     print(f"Change the boards: openguildkit task route {task_id} --answers {answers_file} --add BOARD --remove BOARD "
@@ -260,8 +264,10 @@ def run_route(command: TaskCommand) -> None:
         task_scope_profile(profile, catalog, answers.get("components", [])),
         catalog, {**task, "answers": answers}, answers, _selection(args)
     )
+    if args.suggest or args.dismiss:
+        task = record_suggestion(command, selected["routing"])
     if args.json:
-        print_json(selected)
+        print_json({**selected, "suggestions": suggestions_view(task, selected["routing"])})
     else:
         _print_route(state, task, answers, profile, selected, _selection(args), args.answers)
 
@@ -379,6 +385,7 @@ def run_review(command: TaskCommand) -> None:
         current_task = read_task(state, args.id)
         if current_task != task:
             raise OgkError("OGK-TASK-140", "The task changed while you were reviewing. Read the consultation and retry.")
+        require_current_consultation(current_task)
         if review is not None:
             with input_file(args.file):
                 result = record_review(current_task, review, root)
@@ -403,6 +410,7 @@ def run_pass(command: TaskCommand) -> None:
     entry = read_json(args.file) if action == "submit" else {}
     with project_lock(state):
         current_task = read_task(state, args.id)
+        require_current_consultation(current_task)
         if action == "pass":
             board_brief_problem(current_task, args.board)
             result = start_pass(current_task, args.board, args.mode or "sequential", args.again)
@@ -453,3 +461,6 @@ def run_progress(command: TaskCommand) -> None:
                 print(f"    {item['error']}")
             for problem in item.get("environment_problems", []):
                 print(f"    Environment: {problem}")
+        suggested = pending_line(task)
+        if suggested:
+            print(suggested)

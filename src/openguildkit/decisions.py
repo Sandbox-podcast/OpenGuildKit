@@ -8,7 +8,8 @@ allowed-signers file kept in the repository, and the CLI verifies it locally. Th
 certificate of an authority (a `cert-authority` line); an approver who adds signed_at to the
 payload has the approval, once recorded, verified at that time, so that an expiry later on voids none.
 
-Entry: git_revision, changed_paths_since, exported_boards, exported_rounds, shared_digest, task_shared_digest
+Entry: git_revision, changed_paths_since, exported_boards, exported_rounds, shared_digest, task_shared_digest,
+sealed_intent
 Tests: tests/test_decisions.py
 """
 
@@ -91,9 +92,19 @@ def export_digest(record: dict) -> str:
 
 
 # Approvals sealed from version 2 on also cover what their exported record shows; from version 3 on, the payload a
-# signer reads carries the brief and the review summary in clear. Earlier ones verify as before.
-PAYLOAD_VERSION = 3
-PAYLOAD_VERSIONS = (3, 2, 1)
+# signer reads carries the brief and the review summary in clear; from version 4 on, the task's intent and the policy
+# sealed at approval (obligations.sealed_policy), both in clear. Earlier ones verify as before, byte for byte.
+PAYLOAD_VERSION = 4
+PAYLOAD_VERSIONS = (4, 3, 2, 1)
+
+
+def sealed_intent(task: Task) -> dict:
+    """What an approval binds of the task's intent (task_intent.py): its goal, which is the brief, its acceptance
+    criteria, its proposed scope and the onboarding decisions it invokes. A task of schema_version 1 is read with its
+    brief alone. The rationale explains the change and binds nothing, so revising it alone renews no approval."""
+    intent = task.get("intent") or {}
+    return {"goal": task["brief"], "criteria": intent.get("criteria", []), "scope": intent.get("scope", []),
+            "invokes": intent.get("invokes", [])}
 
 
 SIGNED_AT_FORMAT = "YYYY-MM-DDTHH:MM:SSZ"
@@ -148,10 +159,11 @@ def verify_time(payload: dict) -> str | None:
 
 
 def decision_payload(task: Task, by: str, reason: str, base_revision: dict | None, version: int = PAYLOAD_VERSION,
-                     separate: bool = False, signed_at: str | None = None) -> dict:
+                     separate: bool = False, signed_at: str | None = None, policy: dict | None = None) -> dict:
     """What an approval covers. The approver signs exactly this object in signed mode. separate says that the profile
     separated the requester from the approver when it was given (requester.py). signed_at, when the approver gives
-    it, is the time they sign at: the recorded approval is then verified at that time (verify_recorded_signature)."""
+    it, is the time they sign at: the recorded approval is then verified at that time (verify_recorded_signature).
+    policy is the copy of the resolved policy the approval seals from version 4 on (obligations.sealed_policy)."""
     payload = {
         "task": task["id"],
         "outcome": "approved",
@@ -187,6 +199,9 @@ def decision_payload(task: Task, by: str, reason: str, base_revision: dict | Non
         payload["shared_sha256"] = task_shared_digest(task)
     if version >= 3:
         payload.update(brief=task["brief"], summary=task["review"]["summary"])
+    # Without a policy, version 4 adds nothing: the payload is the one version 3 seals.
+    if version >= 4 and policy is not None:
+        payload.update(intent=sealed_intent(task), policy=policy)
     return payload
 
 
@@ -423,9 +438,11 @@ def check_decision_seal(task: Task) -> dict:
         raise OgkError("OGK-DECISION-006", f"The approval for {task['id']} has no seal: it was edited by hand or written by a release "
                          f"older than sealed decisions. {reconsult_hint(task['id'])}")
     for version in PAYLOAD_VERSIONS:
+        if version >= 4 and not isinstance(decision.get("policy"), dict):
+            continue  # Approved before the policy was sealed: an earlier version holds it.
         payload = decision_payload(task, decision["by"], decision["reason"], decision.get("base_revision"), version,
                                    separate=decision.get("separate_requester") is True,
-                                   signed_at=decision.get("signed_at"))
+                                   signed_at=decision.get("signed_at"), policy=decision.get("policy"))
         if seal(payload) == decision["seal"]:
             if date_moved(decision, payload):
                 raise OgkError("OGK-DECISION-007", f"The date of the approval of {task['id']} was changed after it was sealed. "

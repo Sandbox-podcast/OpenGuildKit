@@ -696,6 +696,10 @@ def select_boards(profile: Profile, catalog: Catalog, task: Task, answers: dict,
     enabled = set(profile.get("boards") or boards)
     routing = {board_id: list(reasons) for board_id, reasons in proposed.items()} if proposed is not None \
         else _route_boards(profile, catalog, task, answers)
+    if "intent" in task:
+        from .task_intent import add_invoked_boards
+
+        add_invoked_boards(routing, task, profile, catalog)
     required = list(profile.get("required_boards", []))
     delegations = dict(selection.get("delegate") or {})
     unknown = sorted(set(delegations) - set(required))
@@ -730,6 +734,8 @@ def select_boards(profile: Profile, catalog: Catalog, task: Task, answers: dict,
             raise OgkError("OGK-ROUTE-006", f"Board {board_id!r} was not proposed for this task.")
         if board_id in required:
             raise OgkError("OGK-ROUTE-005", f"The project requires the {board_id} review; it cannot be removed.")
+        if any(reason.startswith("Invoked by the task intent (") for reason in routing[board_id]):
+            raise OgkError("OGK-CONTRACT-014", f"The task intent requires the {board_id} review. Revise the intent first.")
         adjustment = {"action": "remove", "board": board_id, "reason": reason}
         protected = _STRUCTURED_ROUTES["data"].get(answers["data"], {}).get(board_id)
         if answers["data"] in PROTECTED_DATA and protected in routing[board_id]:

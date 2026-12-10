@@ -104,6 +104,8 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   await dialog
     .getByLabel('Ce que l’équipe doit faire')
     .fill('Let customers download a PDF summary of a request.\nKeep the layout of the portal.');
+  await dialog.getByText('Préciser le résultat attendu').click();
+  await dialog.getByLabel('Critères d’acceptation (facultatif)').fill('The customer can download a PDF.');
   await dialog.getByLabel('Identifiant (facultatif)').fill('request-pdf');
   await dialog.getByLabel('Fait suite à (facultatif)').selectOption('request-status');
   await dialog.getByRole('button', { name: 'Ouvrir la quête' }).click();
@@ -112,6 +114,17 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   const record = await cli<{ follows: { task: string }; brief: string }>(page, ['task', 'show', 'request-pdf', '--json']);
   expect(record.json.follows.task).toBe('request-status');
   expect(record.json.brief).toContain('Keep the layout of the portal.');
+  const contract = await cli<{ intent: { criteria: { id: string; text: string }[] } }>(page, [
+    'task',
+    'obligations',
+    'request-pdf',
+    '--json',
+  ]);
+  expect(contract.json.intent.criteria).toMatchObject([{ id: 'c1', text: 'The customer can download a PDF.' }]);
+  await open(page, '/quetes/request-pdf');
+  await page.getByText('Consulter le contrat de la tâche').click();
+  await expect(page.getByText('c1 The customer can download a PDF.')).toBeVisible();
+  await expect(page.getByText('criterion:c1', { exact: true })).toBeVisible();
 });
 
 /* ------------------------------------------------------------------ council */
@@ -229,10 +242,19 @@ test('passes each board, records its entry and assembles the review', async ({ p
     const pass = page.getByRole('dialog', { name: `Passe du cerveau ${board}` });
     await expect(pass.getByRole('heading', { name: /Board pass/ })).toBeVisible();
     await pass.getByRole('button', { name: 'Fermer' }).last().click();
+    await expect(seat.locator('time')).toHaveText('Il y a moins d’une minute');
 
-    await page.getByLabel('Déposer l’avis d’un cerveau (JSON)').setInputFiles(join(root, '.sample', `status-labels-${board}.json`));
+    const report = JSON.parse(readFileSync(join(root, '.sample', `status-labels-${board}.json`), 'utf8'));
+    const problem = `The ${board} fixture could not read the sandbox documentation.`;
+    await page.getByLabel('Déposer l’avis d’un cerveau (JSON)').setInputFiles({
+      name: `status-labels-${board}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ ...report, environment_problems: [problem] })),
+    });
     done++;
     await expect(page.getByText(`${done}/${progress.length} avis déposés.`)).toBeVisible();
+    await expect(seat.getByText('Problèmes d’environnement signalés')).toBeVisible();
+    await expect(seat.getByText(problem)).toBeVisible();
   }
   await page.getByLabel(/Synthèse pour assembler la revue/).fill('Map internal states to four customer labels; support owns the wording.');
   await page.getByRole('button', { name: 'Assembler la revue' }).click();

@@ -29,7 +29,7 @@
         {
           "file": "src/openguildkit/tasks_decide_cli.py",
           "symbol": "run_decide",
-          "line": 111
+          "line": 137
         },
         {
           "file": "src/openguildkit/terminal.py",
@@ -149,12 +149,12 @@
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "decision_payload",
-          "line": 150
+          "line": 161
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "seal",
-          "line": 197
+          "line": 212
         },
         {
           "file": "src/openguildkit/guard_records.py",
@@ -180,17 +180,17 @@
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "verify_signature",
-          "line": 233
+          "line": 248
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "committed_signers",
-          "line": 205
+          "line": 220
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "verify_recorded_signature",
-          "line": 332
+          "line": 347
         }
       ],
       "in_dossier": [

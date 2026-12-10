@@ -100,6 +100,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `incident.py` | Incident response, off by default (#481): a freeze that stops the edit hook and `guard --ci`, and a longest age of an approval, both set with `profile set`. |
 | `init_cli.py` | The `init` command, with its questions at a terminal or in the guided page of the web interface, and `sync`. |
 | `integrations.py` | Installs the agent skill and the subagents shipped with this version. |
+| `intent_options.py` | Arguments shared by task creation and the person's revision of an explicit task intent. |
 | `lazy_re.py` | Regular expressions compiled when a command first uses them, so that importing a module compiles none. |
 | `legal_basis.py` | The legal reason of each regulatory pack: the subject relevance.py retains for it and the text it rests on, a table for maintainers. |
 | `lock.py` | Pins the catalog records a project uses in `catalog.lock.json`; `update` shows and applies a newer catalog. |
@@ -108,6 +109,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `market_cli.py` | The `market` command: create, fill, check and watch market dossiers. |
 | `mcp_mock.py` | Stand-in MCP servers over stdio for demos and tests: synthetic answers, no network, no credentials. |
 | `mcp_protocol.py` | Shared stdio transport, handshake and tool dispatch for local MCP servers. |
+| `obligations.py` | The policy a task resolves to, computed and never typed: each obligation with the onboarding answer or profile rule that triggered it, why, what it waits for and the evidence that satisfies it; the approval seals a copy of it. |
 | `onboarding_cli.py` | Runs the shared project onboarding from an agent or the local web interface. |
 | `onboarding_draft.py` | Keeps one setup draft per project and resolves the next question for a browser or an agent. |
 | `onboarding_hosts.py` | What the onboarding says about the host before and after it connects: the rules, tools and settings the repository already holds with the file and key each comes from, the controls a plan sets up and what each relies on, the person's own steps, the value of the installed skill's reference check, and the agent that runs a command (#622). |
@@ -160,6 +162,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `surfaces.py` | `host scan`: lists the agent tools, MCP servers and permissive settings a project shows, and reads its instruction files and settings (`surface_text.py`, `surface_servers.py`), offline and read-only. |
 | `task_files.py` | Finds and reads a task record: its file, its check, and the records kept between the requests of the web page. |
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |
+| `task_intent.py` | The intent of a task, which a person or the agent proposes: its goal (the brief), why, the acceptance criteria with the IDs the CLI gives and never gives again, the proposed scope and the onboarding decisions it invokes. |
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |
@@ -170,11 +173,13 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks_command.py` | The one argument of every task action that acts on a task: the command line, the project, its profile and catalog, and the task record. |
 | `tasks_consult_cli.py` | The task actions from the questions to the boards' review: questions, route, consult, brief, template, pass, submit, progress, review, deliberate, respond, challenge. |
 | `tasks_decide_cli.py` | The task actions a person decides at a terminal: decide, revoke, abandon, decision-payload, authorize, blockers, clear, waive, alerts. |
+| `tasks_domains.py` | task domains: the boards whose domain the files of a change enter, with what their specialists check (#637). |
 | `tasks_environment.py` | Record the environment problems an agent encounters outside a board pass. |
 | `tasks_list_cli.py` | The task actions that read the tasks: list, show and retro, with a teammate's exported records and what the team does not share. |
 | `tasks_record.py` | The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a brief, and the time stamp records carry. |
 | `tasks_review.py` | The consultation and the boards' review of a task: the rounds kept on a new consultation, the sequential passes, and the text a person reads before deciding. |
 | `tasks_status.py` | The next step of a task and the command that takes it, what its status refuses, and the line of the task list, kept while nothing it was built from changed. |
+| `tasks_suggestions.py` | The boards the agent suggests at the routing, each with its reason, and the person's answer to each (#637). |
 | `terminal.py` | Tells whether standard input is a terminal a person types in (on Windows a console, not the NUL device), and sets up the output streams and the error line of a command. |
 | `tool_connections.py` | Writes the MCP servers a person accepted into each host's configuration, removes them, and reports which are connected. |
 | `tool_instructions.py` | The instructions file of each MCP server: what the agent may do there, what it never does and what it asks the person first; `tools instructions` lists, shows and writes them, and `tools apply` refuses a live server without them. |

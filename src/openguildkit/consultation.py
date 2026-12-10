@@ -336,7 +336,7 @@ def _scope_met(applies: list[str] | None, answers: list[str] | None) -> bool:
     return not applies or not answers or bool({"unsure", "other"} & set(answers)) or bool(set(applies) & set(answers))
 
 
-def _lens_concerned(lens: dict, surfaces: list[str], concerns: list[str] | None = None) -> bool:
+def lens_concerned(lens: dict, surfaces: list[str], concerns: list[str] | None = None) -> bool:
     """A lens that names the surfaces or the concerns it applies to is concerned when the task's answers meet them."""
     return _scope_met(lens.get("applies_to"), surfaces) and _scope_met(lens.get("applies_to_concerns"), concerns)
 
@@ -357,7 +357,7 @@ def _board_template(board: dict, reviewer: str | None = None, surfaces: list[str
         entry["challenge"] = {
             "specialists": [
                 {"id": specialist["id"], "finding": "", "basis": _choices("basis"), "evidence_refs": []}
-                for specialist in board["review"]["specialists"] if _lens_concerned(specialist, surfaces or [], concerns)
+                for specialist in board["review"]["specialists"] if lens_concerned(specialist, surfaces or [], concerns)
             ],
             "verdict": _choices("verdict"),
             "confidence": _choices("confidence"),
@@ -454,10 +454,10 @@ def _board_brief_data(
     data = {
         "title": board["title"], "purpose": board["description"], "routing": reasons,
         "questions": board["questions"],
-        "lenses": [lens for lens in lenses if _lens_concerned(lens, surfaces, concerns)],
+        "lenses": [lens for lens in lenses if lens_concerned(lens, surfaces, concerns)],
         "lenses_not_concerned": [
             {"id": lens["id"], "applies_to": _lens_scope(lens, surfaces)} for lens in lenses
-            if not _lens_concerned(lens, surfaces, concerns)
+            if not lens_concerned(lens, surfaces, concerns)
         ],
         "evidence": review.get("evidence", []), "challenge": review.get("challenge", []),
         "decision_criteria": review.get("decision_criteria", []), "source_leads": board.get("sources", []),
