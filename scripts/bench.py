@@ -99,20 +99,24 @@ def example_project(folder: Path, guard: str = "off") -> Path:
 
 def in_process(project: Path, *args, typed: str | None = None) -> str:
     """Run one command in this process, typing at a terminal when typed is given; return its output."""
-    stdout = io.StringIO()
-    terminal = patch("sys.stdin.isatty", return_value=True) if typed else contextlib.nullcontext()
-    answer = patch("builtins.input", return_value=typed) if typed else contextlib.nullcontext()
-    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()), terminal, answer:
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(contextlib.redirect_stdout(stdout))
+        stack.enter_context(contextlib.redirect_stderr(stderr))
+        if typed is not None:
+            stack.enter_context(patch("sys.stdin", io.StringIO()))
+            stack.enter_context(patch("sys.stdin.isatty", return_value=True))
+            stack.enter_context(patch("builtins.input", return_value=typed))
         code = openguildkit_main(["--project", str(project), *map(str, args)])
     if code:
-        raise RuntimeError(f"openguildkit {' '.join(map(str, args))} failed")
+        raise RuntimeError(f"openguildkit {' '.join(map(str, args))} failed: {stderr.getvalue().strip()}")
     return stdout.getvalue()
 
 
 def approve(project: Path, task_id: str) -> None:
     """Consult the example task, record the example review and approve it, as a person at a terminal does."""
     reviewed(project, task_id)
-    in_process(project, "task", "decide", task_id, "--approve", "--by", "Camille Example", "--reason", "Agreed",
+    in_process(project, "task", "decide", task_id, "--approve", "--by", "CE", "--reason", "Agreed",
                typed=task_id)
 
 

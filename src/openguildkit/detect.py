@@ -571,12 +571,17 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
         _kubernetes(component, path, label)
 
 
-def _component_id(relative: str, taken: set[str]) -> str:
+def _component_id(relative: str, taken: set[str], next_suffix: dict[str, int]) -> str:
     base = "root" if relative == "." else re.sub(r"[^a-z0-9]+", "-", relative.lower()).strip("-") or "component"
-    candidate, counter = base[:48], 2
-    while candidate in taken:
-        candidate = f"{base[:44]}-{counter}"
-        counter += 1
+    candidate = base[:48]
+    if candidate in taken:
+        stem = base[:44]
+        counter = next_suffix.get(stem, 2)
+        while f"{stem}-{counter}" in taken:
+            counter += 1
+        candidate = f"{stem}-{counter}"
+        # Every lower suffix for this stem is now taken, and taken only grows during detection.
+        next_suffix[stem] = counter + 1
     taken.add(candidate)
     return candidate
 
@@ -643,6 +648,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         components.setdefault(".", DetectedComponent(".")).add("GitHub Actions", None, ".github/workflows")
 
     taken: set[str] = set()
+    next_suffix: dict[str, int] = {}
     result = []
     for relative in sorted(components):
         component = components[relative]
@@ -651,7 +657,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         technologies = sorted(component.technologies.values(), key=lambda item: item["name"].casefold())
         result.append(
             {
-                "id": _component_id(relative, taken),
+                "id": _component_id(relative, taken, next_suffix),
                 "path": relative,
                 "stack": [_technology(item["name"], item["version"]) for item in technologies],
                 "evidence": technologies,

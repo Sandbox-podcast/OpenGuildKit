@@ -79,13 +79,29 @@ class AgentCostTests(unittest.TestCase):
                   [{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {}}]]
         _write_lines(three, [_assistant("msg_1", "claude-sonnet-x", usage, pieces=piece) for piece in pieces])
         names = (*agent_cost._USAGE, "turns", "cost_usd")
-        self.assertEqual({name: agent_cost.summarise(three)[name] for name in names},
-                         {name: agent_cost.summarise(once)[name] for name in names})
+        baseline = agent_cost.summarise(once)
+        reported = agent_cost.summarise(three)
+        self.assertEqual({name: reported[name] for name in names}, {name: baseline[name] for name in names})
         self.assertEqual(agent_cost.summarise(three)["turns"], 1)
         # The last line of a message holds its final usage.
         _write_lines(three, [_assistant("msg_1", "claude-sonnet-x", {**usage, "output_tokens": 3}),
                              _assistant("msg_1", "claude-sonnet-x", usage)])
         self.assertEqual(agent_cost.summarise(three)["output_tokens"], 40)
+
+    def test_splitting_a_message_does_not_change_its_cost_or_turn_count(self):
+        """Issue #485: each line of a split message was counted as a new message."""
+        path = self.root / "parts.jsonl"
+        model = "claude-sonnet-x"
+        rates = {"claude-sonnet": (3.0, 15.0, 0.30, 3.75)}
+        for turns in (1, 2, 5):
+            for parts in (1, 2, 3, 7, 16):
+                with self.subTest(turns=turns, parts=parts):
+                    _write_lines(path, [_assistant(f"message-{turn}", model, {"input_tokens": turn, "output_tokens": part})
+                                        for turn in range(1, turns + 1) for part in range(1, parts + 1)])
+                    report = agent_cost.summarise(path, rates=rates)
+                    inputs, outputs = turns * (turns + 1) // 2, turns * parts
+                    self.assertEqual((report["turns"], report["input_tokens"], report["output_tokens"]), (turns, inputs, outputs))
+                    self.assertAlmostEqual(report["cost_usd"], (inputs * 3 + outputs * 15) / 1_000_000)
 
     def test_issue_485_a_session_folder_adds_the_subagent_files(self):
         """Issue #485: the files of subagents/*.jsonl are not read, so `subagents` stays 0."""
