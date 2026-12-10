@@ -1,13 +1,13 @@
 {
   "id": "chaosfolk-e2e",
   "title": "ChaosFolk end-to-end replays",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Optional checks for teams that replay browser journeys with ChaosFolk in CI. Written for ChaosFolk commit b406600 (Python 3.12 or later). Projects that do not select this pack keep their usual tests.",
   "sources": [
     {
       "title": "ChaosFolk b406600, Regression tests, CI and visual checks",
       "url": "https://github.com/loukan42/chaosfolk/blob/b406600b229485cfeb77f54ef6f8f0cf0cd4fc07/docs/regression.md",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "ChaosFolk b406600, Replay and evidence",
@@ -54,7 +54,23 @@
     {
       "id": "gate-ci-on-replays",
       "instruction": "Install the ChaosFolk version the project pins and run `chaosfolk regression run` on the saved scenarios with several trials. Treat exit code 1 as a product regression and exit code 2 as an unusable run, never as a pass.",
-      "verification": "The CI log shows the pinned ChaosFolk version, the command and its exit code. A required check fails on code 1 or 2, and an intermittent series counts as a failure."
+      "verification": "The CI log shows the pinned ChaosFolk version, the command and its exit code. A required check fails on code 1 or 2, and an intermittent series counts as a failure. The machine check finds `chaosfolk regression run` in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile"
+        ],
+        "contains": [
+          "chaosfolk regression run"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "attach-replay-evidence",

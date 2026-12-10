@@ -1,7 +1,7 @@
 {
   "id": "rails",
   "title": "Ruby on Rails applications",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For a Rails application: strong parameters, Brakeman, reversible migrations, SQL placeholders, credentials and eager loading.",
   "sources": [
     {
@@ -12,7 +12,7 @@
     {
       "title": "Brakeman documentation",
       "url": "https://brakemanscanner.org/docs/",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Brakeman, ignoring false positives",
@@ -44,7 +44,27 @@
     {
       "id": "scan-with-brakeman",
       "instruction": "Run Brakeman on the application and fix new warnings. Record each accepted warning in `config/brakeman.ignore` with a note giving the reason.",
-      "verification": "Run `brakeman` from the application root in CI and check that it reports no warning absent from the reviewed ignore file."
+      "verification": "Run `brakeman` from the application root in CI and check that it reports no warning absent from the reviewed ignore file. The machine check finds `brakeman` in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "bin/ci",
+          "config/ci.rb",
+          "Rakefile",
+          "Makefile"
+        ],
+        "contains": [
+          "brakeman"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "write-reversible-migrations",

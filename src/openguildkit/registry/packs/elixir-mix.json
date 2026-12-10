@@ -1,7 +1,7 @@
 {
   "id": "elixir-mix",
   "title": "Elixir projects built with Mix",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For an Elixir project built with Mix: a committed mix.lock, warnings that fail the build, checked formatting and the Hex audit of retired and vulnerable packages.",
   "sources": [
     {
@@ -27,7 +27,7 @@
     {
       "title": "Hex documentation, mix hex.audit",
       "url": "https://hex.hexdocs.pm/Mix.Tasks.Hex.Audit.html",
-      "checked": "2026-11-26"
+      "checked": "2026-12-10"
     }
   ],
   "rules": [
@@ -86,7 +86,22 @@
     {
       "id": "audit-hex-dependencies",
       "instruction": "Run `mix hex.audit` in CI: it fails when a locked Hex package is retired or has a security advisory. Replace or update the package, or list it in the audit's ignores with the reason and an owner in the change.",
-      "verification": "Run `mix hex.audit` and check that it exits with 0, or that each ignored advisory or retirement has a reason and an owner in the change."
+      "verification": "Run `mix hex.audit` and check that it exits with 0, or that each ignored advisory or retirement has a reason and an owner in the change. The machine check finds `hex.audit` in the CI configuration, a Makefile or a Mix alias.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "Makefile",
+          "mix.exs",
+          "*/mix.exs"
+        ],
+        "contains": [
+          "hex.audit"
+        ],
+        "expect": "present"
+      }
     }
   ]
 }

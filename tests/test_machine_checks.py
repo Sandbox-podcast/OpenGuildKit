@@ -24,7 +24,6 @@ PERSON_ONLY = {"gdpr", "dora", "eu-ai-act", "european-accessibility-act"}
 # system or a judgement, and no literal text or field of a file says whether the rule is met.
 STACK_EXCEPTIONS = {
     "api-design": "the contract and the status codes are judged against the behaviour of each endpoint",
-    "chaosfolk-e2e": "the scenarios and replays are reviewed by a person and run by ChaosFolk itself",
     "go-database": "context, transactions and cleanup show in integration tests, not in a literal text",
     "kubernetes-gitops": "drift, pruning and recovery show in the controller's preview of a test environment",
     "mobile-accessibility": "labels, text sizes and targets are checked with VoiceOver, TalkBack and the scanners",
@@ -138,6 +137,7 @@ class StackCheckTests(unittest.TestCase):
         "aspnet-core": ("appsettings.json", '{"ConnectionStrings": {"Db": "Host=db"}}',
                         '{"ConnectionStrings": {"Db": "Host=db;Password=example"}}'),
         "pci-dss": (".pre-commit-config.yaml", "- repo: https://github.com/gitleaks/gitleaks", "repos: []"),
+        "chaosfolk-e2e": (".github/workflows/ci.yml", "      - run: chaosfolk regression run", "      - run: npm test"),
         "rust-cargo": ("Cargo.toml", '[package]\nname = "svc"\nrust-version = "1.82"\n', '[package]\nname = "svc"\n'),
         "rust-dependencies": (".github/workflows/ci.yml", "      - run: cargo build --locked", "      - run: cargo build"),
         "go": (".github/workflows/ci.yml", "      - run: go vet ./...\n", "      - run: go build ./...\n"),

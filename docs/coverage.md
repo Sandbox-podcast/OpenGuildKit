@@ -106,7 +106,37 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 
 ## Machine checks by pack
 
-72 of 677 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
+98 of 677 rules carry a machine check that `task verify` evaluates. A rule without one either says in `manual` why only a person can verify it, such as a record kept outside the repository, or is answered in the task result.
+
+### Against the baseline
+
+The baseline is the 661 rules of the bundled packs at commit `4e4246d`, listed in `scripts/coverage-baseline.json`: each measure keeps that denominator, so two measures compare (#626, #637).
+Of those 661 rules, 62 carried a machine check at `4e4246d` (9.4 %) and 88 carry one now (13.3 %).
+Over the whole catalog, 98 of 677 rules carry one (14.5 %): the 16 rules added since `4e4246d` count there, not in the baseline.
+Every rule of the baseline still exists.
+
+| Pack | Rules of the baseline | Machine checks at `4e4246d` | Machine checks now |
+|---|---:|---:|---:|
+| android-app | 7 | 1 | 4 |
+| angular | 7 | 1 | 2 |
+| aws-iam | 6 | 1 | 3 |
+| chaosfolk-e2e | 10 | 0 | 1 |
+| container-images | 6 | 1 | 4 |
+| django | 7 | 1 | 3 |
+| elixir-mix | 4 | 3 | 4 |
+| express | 7 | 1 | 2 |
+| flutter | 6 | 2 | 3 |
+| ios-app | 6 | 1 | 2 |
+| ktor-server | 6 | 2 | 3 |
+| laravel | 7 | 1 | 3 |
+| rails | 7 | 1 | 2 |
+| supply-chain | 5 | 0 | 1 |
+| symfony | 4 | 1 | 3 |
+| symfony-security | 7 | 2 | 3 |
+| vue | 7 | 1 | 2 |
+| web-performance | 3 | 0 | 1 |
+
+### Per pack
 
 | Pack | Rules | Machine checks | Verified by a person, reason given |
 |---|---:|---:|---:|
@@ -116,21 +146,21 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | agentic-application-security | 16 | 1 | 0 |
 | airborne-software-assurance | 10 | 0 | 10 |
 | airworthiness-security | 7 | 0 | 7 |
-| android-app | 7 | 1 | 0 |
-| angular | 7 | 1 | 0 |
+| android-app | 7 | 4 | 0 |
+| angular | 7 | 2 | 0 |
 | apache-airflow | 6 | 1 | 0 |
 | api-design | 3 | 0 | 0 |
 | aspnet-core | 5 | 1 | 0 |
 | aviation-information-security | 12 | 0 | 12 |
-| aws-iam | 6 | 1 | 0 |
+| aws-iam | 6 | 3 | 0 |
 | backend-data-safety | 4 | 0 | 0 |
 | business-case-review | 2 | 0 | 0 |
 | c-cpp-build | 6 | 3 | 0 |
 | campaign-measurement | 2 | 0 | 0 |
 | campaign-planning | 2 | 0 | 0 |
 | channel-selection | 2 | 0 | 0 |
-| chaosfolk-e2e | 10 | 0 | 0 |
-| container-images | 6 | 1 | 0 |
+| chaosfolk-e2e | 10 | 1 | 0 |
+| container-images | 6 | 4 | 0 |
 | controlled-experiments | 2 | 0 | 0 |
 | cyber-resilience-act | 6 | 2 | 4 |
 | data-definitions | 3 | 0 | 0 |
@@ -138,19 +168,19 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | deal-approval | 4 | 0 | 0 |
 | design-process | 2 | 0 | 0 |
 | device-and-access-lifecycle | 4 | 0 | 0 |
-| django | 7 | 1 | 0 |
+| django | 7 | 3 | 0 |
 | dora | 7 | 0 | 7 |
-| elixir-mix | 4 | 3 | 0 |
+| elixir-mix | 4 | 4 | 0 |
 | employee-offboarding | 4 | 0 | 0 |
 | enterprise-risk-review | 2 | 0 | 0 |
 | eu-ai-act | 8 | 0 | 8 |
 | european-accessibility-act | 4 | 0 | 4 |
 | expo | 4 | 1 | 0 |
-| express | 7 | 1 | 0 |
+| express | 7 | 2 | 0 |
 | fastapi | 4 | 1 | 0 |
 | financial-planning | 2 | 0 | 0 |
 | finops-cost-management | 4 | 0 | 0 |
-| flutter | 6 | 2 | 0 |
+| flutter | 6 | 3 | 0 |
 | france-cookies-and-trackers | 8 | 0 | 8 |
 | france-e-invoicing | 7 | 0 | 7 |
 | france-health-data-hosting | 8 | 0 | 8 |
@@ -168,14 +198,14 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | incident-notification | 6 | 0 | 0 |
 | incident-response | 4 | 0 | 0 |
 | insurance-distribution | 6 | 0 | 0 |
-| ios-app | 6 | 1 | 0 |
+| ios-app | 6 | 2 | 0 |
 | iso-27001 | 14 | 1 | 13 |
 | jobs-to-be-done | 1 | 0 | 0 |
 | kanban-delivery | 5 | 0 | 0 |
 | kotlin-service | 6 | 4 | 0 |
-| ktor-server | 6 | 2 | 0 |
+| ktor-server | 6 | 3 | 0 |
 | kubernetes-gitops | 3 | 0 | 0 |
-| laravel | 7 | 1 | 0 |
+| laravel | 7 | 3 | 0 |
 | leadership-planning | 2 | 0 | 0 |
 | licence-policy | 3 | 1 | 2 |
 | llm-evaluations | 5 | 0 | 0 |
@@ -205,7 +235,7 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | public-sector-accessibility | 7 | 0 | 0 |
 | pytest | 3 | 0 | 0 |
 | python | 3 | 0 | 0 |
-| rails | 7 | 1 | 0 |
+| rails | 7 | 2 | 0 |
 | react | 5 | 1 | 0 |
 | react-native | 5 | 0 | 0 |
 | release-communication | 4 | 0 | 0 |
@@ -223,12 +253,12 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | spring-boot | 3 | 0 | 0 |
 | strategy-map | 2 | 0 | 0 |
 | structured-hiring | 3 | 0 | 0 |
-| supply-chain | 5 | 0 | 0 |
+| supply-chain | 5 | 1 | 0 |
 | support-readiness | 4 | 0 | 0 |
 | svelte | 4 | 1 | 0 |
 | sveltekit | 4 | 2 | 0 |
-| symfony | 4 | 1 | 0 |
-| symfony-security | 7 | 2 | 0 |
+| symfony | 4 | 3 | 0 |
+| symfony-security | 7 | 3 | 0 |
 | terraform-kubernetes | 3 | 0 | 0 |
 | test-strategy | 3 | 0 | 0 |
 | threat-modeling | 3 | 0 | 0 |
@@ -238,9 +268,9 @@ Patterns that a sector preselects at `init` and in `recommend`, for the person t
 | user-research-practice | 2 | 0 | 0 |
 | vat-and-e-invoicing | 4 | 0 | 0 |
 | vendor-due-diligence | 5 | 0 | 0 |
-| vue | 7 | 1 | 0 |
+| vue | 7 | 2 | 0 |
 | web-accessibility | 7 | 0 | 0 |
-| web-performance | 3 | 0 | 0 |
+| web-performance | 3 | 1 | 0 |
 | web-search-optimization | 4 | 0 | 0 |
 | workforce-capacity | 2 | 0 | 0 |
 

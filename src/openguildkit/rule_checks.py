@@ -8,7 +8,7 @@ of the project's own catalog may declare a `command` check, which task verify ru
 project's check commands.
 
 Entry: validate_path, validate_check, describe_check, parse_fields, compare_field, matching_paths
-Tests: tests/test_rule_checks.py
+Tests: tests/test_pack_checks.py, tests/test_rule_checks.py
 """
 
 import json

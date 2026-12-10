@@ -1,7 +1,7 @@
 {
   "id": "symfony-security",
   "title": "Symfony application security",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "For a Symfony application: firewalls and access control, voters, CSRF tokens, validation constraints and secrets kept out of the repository; the general rules of secure-sdlc and backend-data-safety still apply.",
   "sources": [
     {
@@ -22,7 +22,7 @@
     {
       "title": "Symfony 8.1, how to implement CSRF protection",
       "url": "https://symfony.com/doc/8.1/security/csrf.html",
-      "checked": "2026-11-25"
+      "checked": "2026-12-10"
     },
     {
       "title": "Symfony 8.1, validation",
@@ -74,7 +74,25 @@
     {
       "id": "keep-csrf-protection-enabled",
       "instruction": "Keep `framework.csrf_protection` enabled and give each form that changes state a CSRF token: the Form component adds and checks one by default, and a plain HTML form sends `csrf_token()` and checks it with `isCsrfTokenValid()`. Set `csrf_protection` to false only on a read-only GET form, and enable `enable_csrf` on the `form_login` of a login form.",
-      "verification": "Send a POST to each changed state-changing route without its token and assert that the request is rejected, and search the change for `csrf_protection` set to false: each one must be a read-only GET form."
+      "verification": "Send a POST to each changed state-changing route without its token and assert that the request is rejected, and search the change for `csrf_protection` set to false: each one must be a read-only GET form. The machine check finds no `csrf_protection` set to false under `config/packages`.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "config/packages/*.yaml",
+          "config/packages/**/*.yaml",
+          "config/packages/*.yml",
+          "config/packages/**/*.yml",
+          "config/packages/*.php",
+          "config/packages/**/*.php"
+        ],
+        "contains": [
+          "csrf_protection: false",
+          "csrf_protection:false",
+          "'csrf_protection' => false",
+          "csrfProtection(false)"
+        ],
+        "expect": "absent"
+      }
     },
     {
       "id": "validate-input-with-constraints",
