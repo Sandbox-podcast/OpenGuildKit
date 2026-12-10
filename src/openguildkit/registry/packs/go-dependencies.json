@@ -1,6 +1,6 @@
 {
   "id": "go-dependencies",
-  "title": "Go dependencies resolved by Go modules",
+  "title": "Go module dependencies",
   "version": "1.0.0",
   "description": "For a Go module that resolves its dependencies with the go command: `go.mod` and `go.sum` committed together, a reason for each `replace` and `exclude` directive, known vulnerabilities checked with govulncheck on every change, and the licences that shipped dependencies may carry. The licence policy itself is the legal owner's decision and stays in `licence-policy`; build provenance and SBOMs stay in `supply-chain`. The rules name govulncheck, the Go team's scanner, and go-licenses, whose page says it is not an officially supported Google product; an equivalent tool meets them.",
   "sources": [

@@ -1,6 +1,6 @@
 {
   "id": "go",
-  "title": "Go modules",
+  "title": "Go",
   "description": "Review the Go version CI runs, tests, vet, formatting, races and request-path errors, and the go.sum, replace directives, vulnerabilities and licences of the dependencies, in a Go module, library, tool or service. A Go service on PostgreSQL also gets go-postgresql, whose rules on queries and transactions add to these.",
   "sources": [
     {
