@@ -231,6 +231,7 @@
     {"path": "tests/fixtures/upgrade/decision-record-v1.json", "tests": ["tests/test_record_integrity.py"], "generated": "fixture"},
     {"path": "tests/fixtures/upgrade/v0.1.0.json", "tests": ["tests/test_release.py", "tests/test_upgrade.py"], "generated": "fixture"},
     {"path": "tests/fixtures/upgrade/v0.16.1.json", "tests": ["tests/e2e/test_task_retro.py", "tests/test_agent_native.py", "tests/test_release.py", "tests/test_upgrade.py"], "generated": "fixture"},
+    {"path": "tests/output_budget_limits.py", "tests": ["tests/test_command_output_budget.py"]},
     {"path": "tests/routing_cases.json", "tests": ["tests/test_new_brains.py", "tests/test_performance.py", "tests/test_routing.py"], "generated": "fixture"},
     {"path": "tests/routing_cases_new_brains.json", "tests": ["tests/test_new_brains.py", "tests/test_performance.py", "tests/test_routing.py"], "generated": "fixture"},
     {"path": "tests/support.py", "tests": ["tests/test_test_suite.py"]},
