@@ -1,7 +1,7 @@
 {
   "id": "vue",
   "title": "Vue components",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For a Vue 3 interface: typed props and emits, composables, one-way data flow, list keys, v-html and type checking of single-file components.",
   "sources": [
     {
@@ -22,7 +22,7 @@
     {
       "title": "Vue.js style guide, essential rules",
       "url": "https://vuejs.org/style-guide/rules-essential.html",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "Vue.js security best practices",
@@ -33,6 +33,11 @@
       "title": "Vue.js guide, using Vue with TypeScript",
       "url": "https://vuejs.org/guide/typescript/overview.html",
       "checked": "2026-11-21"
+    },
+    {
+      "title": "Vue.js guide, tooling: linting with eslint-plugin-vue",
+      "url": "https://vuejs.org/guide/scaling-up/tooling.html",
+      "checked": "2026-12-10"
     }
   ],
   "rules": [
@@ -54,7 +59,21 @@
     {
       "id": "key-list-items",
       "instruction": "Give each `v-for` a stable `:key`, and filter lists in a computed value rather than combining `v-if` with `v-for` on one element.",
-      "verification": "Run the project's Vue lint rules on the changed templates."
+      "verification": "Run the project's Vue lint rules on the changed templates. The machine check finds `eslint-plugin-vue` in `package.json`.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          "package.json",
+          "*/package.json",
+          "apps/*/package.json",
+          "services/*/package.json",
+          "packages/*/package.json"
+        ],
+        "contains": [
+          "eslint-plugin-vue"
+        ],
+        "expect": "present"
+      }
     },
     {
       "id": "avoid-untrusted-html",

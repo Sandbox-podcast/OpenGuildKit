@@ -1,18 +1,18 @@
 {
   "id": "aws-iam",
   "title": "AWS IAM permissions",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "For a workload or pipeline that uses AWS: temporary credentials, least-privilege policies, policy validation, trust conditions and unused access.",
   "sources": [
     {
       "title": "AWS IAM, security best practices",
       "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "AWS IAM Access Analyzer, policy validation",
       "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-validation.html",
-      "checked": "2026-11-21"
+      "checked": "2026-12-10"
     },
     {
       "title": "AWS IAM, create a role for OpenID Connect federation",
@@ -24,7 +24,29 @@
     {
       "id": "use-temporary-credentials",
       "instruction": "Give workloads IAM roles and pipelines federated roles with temporary credentials. Do not add IAM user access keys for them.",
-      "verification": "Search the change and the CI configuration for `aws_access_key_id`, `AWS_SECRET_ACCESS_KEY` and `aws_iam_access_key` resources."
+      "verification": "Search the change and the CI configuration for `aws_access_key_id`, `AWS_SECRET_ACCESS_KEY` and `aws_iam_access_key` resources. The machine check finds no access key variable or input in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          ".github/actions/*/action.yml",
+          ".github/actions/*/action.yaml"
+        ],
+        "contains": [
+          "aws_access_key_id",
+          "aws-access-key-id",
+          "aws_secret_access_key",
+          "aws-secret-access-key"
+        ],
+        "expect": "absent",
+        "ignore_case": true
+      }
     },
     {
       "id": "scope-actions-and-resources",
@@ -34,7 +56,28 @@
     {
       "id": "validate-policies",
       "instruction": "Validate new and changed policies with IAM Access Analyzer before applying them.",
-      "verification": "Run `aws accessanalyzer validate-policy` or the equivalent check in the infrastructure pipeline and attach the findings with their resolution."
+      "verification": "Run `aws accessanalyzer validate-policy` or the equivalent check in the infrastructure pipeline and attach the findings with their resolution. The machine check finds an IAM Access Analyzer validation in the CI configuration.",
+      "check": {
+        "kind": "text",
+        "paths": [
+          ".github/workflows/*.yml",
+          ".github/workflows/*.yaml",
+          ".gitlab-ci.yml",
+          "bitbucket-pipelines.yml",
+          "azure-pipelines.yml",
+          ".circleci/config.yml",
+          "Jenkinsfile",
+          "Makefile",
+          ".pre-commit-config.yaml"
+        ],
+        "contains": [
+          "accessanalyzer",
+          "access-analyzer",
+          "policy-validator"
+        ],
+        "expect": "present",
+        "ignore_case": true
+      }
     },
     {
       "id": "restrict-role-trust",
