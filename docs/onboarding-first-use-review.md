@@ -2,7 +2,7 @@
 
 For: maintainers validating setup and first use on a test repository.
 
-Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #655. The parameter inventory in #662 owns proposed defaults and required decisions. Treat the screen text below as a design to validate against that inventory.
+Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #655. The [installation audit](installation-parameters.md) and its [parameter matrix](installation-parameters-matrix.md) record the current defaults and the changes proposed in #662. The screen text below remains a design to test against that audit.
 
 ## Installation paths (#663)
 
@@ -17,7 +17,7 @@ The Express screen currently asks for name, sector, personal data and agent, and
 
 ## First useful action (#664)
 
-Use a disposable local repository with a small status command and a failing regression test for a missing status value. Send the first request with the installed agent, follow the ordinary review and decision flow, change the command within the accepted scope and run the test. The result is a passing test and observed status output. Record the task's relevant rule or check and where its result is shown. No external connector or account is required by this fixture.
+Use a disposable local repository with a small status command and a failing regression test for a missing status value. Send the first request with the installed agent, follow the ordinary review and decision flow, change the command within the accepted scope and run the test. The result is a passing test and observed status output. Record the task's relevant rule or check and where its result is shown. The installation audit found that Express keeps no project check by default. Record that outcome in the baseline, and identify any test run directly by the operator separately from a check run by the harness. No external connector or account is required by this fixture.
 
 | Project state | Primary action | Evidence |
 | --- | --- | --- |
