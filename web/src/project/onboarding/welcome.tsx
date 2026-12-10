@@ -56,8 +56,8 @@ export function Welcome({
           <li>
             <Icon name="question" size={18} />
             <span>
-              <strong>Tu réponds à quelques questions à choix.</strong> Le bouton <span className="onb-tip-sample">?</span> à côté
-              d’une question dit pourquoi elle est posée ; à côté d’une réponse, ce qu’elle change.
+              <strong>Tu réponds à quelques questions à choix.</strong> Le bouton <span className="onb-tip-sample">?</span> à côté d’une
+              question dit pourquoi elle est posée ; à côté d’une réponse, ce qu’elle change.
             </span>
           </li>
           <li>

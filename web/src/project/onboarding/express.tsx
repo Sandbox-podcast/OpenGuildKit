@@ -102,8 +102,8 @@ export function ExpressPage({
           ) : (
             <>
               <p>
-                {asked.length} questions à choix{laws.length ? `, puis ${laws.length} loi(s) à confirmer` : ''}. Le reste prend les
-                réglages recommandés : tu les verras dans le plan avant d’installer.
+                {asked.length} questions à choix{laws.length ? `, puis ${laws.length} loi(s) à confirmer` : ''}. Le reste prend les réglages
+                recommandés : tu les verras dans le plan avant d’installer.
               </p>
               <details className="onb-more onb-kept">
                 <summary>Ce que l’express règle pour toi</summary>
@@ -117,7 +117,8 @@ export function ExpressPage({
                 </dl>
               </details>
               {steps.map((step) => {
-                if (step.kind === 'question') return <Section key={step.key} step={step} index={asked.indexOf(step) + 1} body={question(step)} />;
+                if (step.kind === 'question')
+                  return <Section key={step.key} step={step} index={asked.indexOf(step) + 1} body={question(step)} />;
                 if (step.kind !== 'norm') return null;
                 return (
                   <div key={step.key} className="stack">

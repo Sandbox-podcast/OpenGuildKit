@@ -285,7 +285,9 @@ function KeptTopics({ kept, onTopic }: { kept: ChapterId[]; onTopic: (id: Chapte
   return (
     <article className="onb-recap-card onb-kept-topics" aria-labelledby="onb-kept-topics">
       <h3 id="onb-kept-topics">Réglages recommandés, gardés sans question</h3>
-      <p className="tiny muted">Tu peux régler un thème maintenant, ou plus tard avec <code>openguildkit profile</code>.</p>
+      <p className="tiny muted">
+        Tu peux régler un thème maintenant, ou plus tard avec <code>openguildkit profile</code>.
+      </p>
       <ul className="plain stack tight">
         {kept.map((id) => (
           <li key={id} className="row onb-kept-topic">

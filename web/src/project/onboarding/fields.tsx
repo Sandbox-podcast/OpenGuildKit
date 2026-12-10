@@ -346,7 +346,9 @@ export function ToolsField(props: FieldProps) {
       options: g.tools.filter((tool) => !found.has(tool)).map((tool) => ({ id: tool, title: tool })),
     })),
   ];
-  return <ChoiceList {...props} groups={groups} other={{ label: 'Un autre outil', placeholder: 'Le nom que l’équipe emploie, puis Entrée' }} />;
+  return (
+    <ChoiceList {...props} groups={groups} other={{ label: 'Un autre outil', placeholder: 'Le nom que l’équipe emploie, puis Entrée' }} />
+  );
 }
 
 /** The team conventions: common ones as cards, written in AGENTS.md in its language, then the person's own. */

@@ -20,7 +20,9 @@ const states = (container: HTMLElement) =>
 describe('first steps after setup', () => {
   it('Issue #622: after setup the Royaume did not say what to do next; it reads each step from the project', () => {
     const done = (statuses: string[], shared = false) =>
-      firstSteps(tasks(...statuses), profile, shared).filter((s) => s.done).map((s) => s.id);
+      firstSteps(tasks(...statuses), profile, shared)
+        .filter((s) => s.done)
+        .map((s) => s.id);
     expect(done([])).toEqual(['agent']);
     expect(done(['draft'], true)).toEqual(['agent', 'share', 'task']);
     expect(done(['reviewed'])).toEqual(['agent', 'task', 'council']);

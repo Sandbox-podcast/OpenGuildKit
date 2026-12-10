@@ -463,19 +463,14 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const chapterNumber = CHAPTERS.findIndex((x) => x.id === c.id) + 1;
   const q = step.question;
   const copy = q && step.kind === 'question' ? stepCopy(q) : null;
-  const title = step.kind === 'review' ? 'Relis, puis scelle' : step.kind === 'norm' ? normTitle(step.norm!, catalogNorms) : (copy?.title ?? '');
+  const title =
+    step.kind === 'review' ? 'Relis, puis scelle' : step.kind === 'norm' ? normTitle(step.norm!, catalogNorms) : (copy?.title ?? '');
   const waiting = pending && !!q && SHAPING.has(q.id);
   const last = index === steps.length - 1;
 
   return (
     <div className="onb">
-      <TopBar
-        topics={topics}
-        onTopics={() => setPicking(true)}
-        onExpress={startExpress}
-        index={index}
-        total={steps.length}
-      />
+      <TopBar topics={topics} onTopics={() => setPicking(true)} onExpress={startExpress} index={index} total={steps.length} />
       <div className="onb-body">
         <Rail steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
         <main className="onb-stage" id="main">

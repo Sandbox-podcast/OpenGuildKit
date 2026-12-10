@@ -909,10 +909,10 @@ const pick = (page: Page, question: string, choice: string) =>
 
 test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
-  await page.getByRole('button', { name: /Parcours complet/ }).click();
-  await expect(stepTitle(page)).toHaveText('Ton projet');
-  await expect(page.locator('.onb-intro-list')).toContainText('Le nom du projet');
-  await page.getByRole('button', { name: 'C’est parti' }).click();
+  await page.getByRole('button', { name: /Parcours personnalisé/ }).click();
+  await expect(page.getByRole('heading', { name: 'Que veux-tu régler toi-même ?' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Thèmes à régler' })).toBeVisible();
+  await page.getByRole('button', { name: 'Commencer' }).click();
   await expect(stepTitle(page)).toHaveText(/Comment s’appelle ton projet/);
   await page.getByLabel('Nom du projet').fill('Brouillon');
   await page.keyboard.press('Enter');
@@ -941,7 +941,6 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await expect(page.locator('[data-choice="healthcare"]')).toContainText('Santé');
   await expect(page.locator('[data-choice="financial-services"]')).toContainText('DORA pour les entités financières');
   await page.locator('.onb-rail').getByRole('button', { name: 'Données et lois' }).click();
-  await page.getByRole('button', { name: 'C’est parti' }).click();
 
   // Personal data has no default: the page stays until the person answers.
   await expect(stepTitle(page)).toHaveText(/données personnelles/);

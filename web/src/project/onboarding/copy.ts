@@ -171,7 +171,8 @@ export const CHOICE_TIPS: Record<string, Record<string, string>> = {
     insurance: 'Un assureur, un réassureur, un intermédiaire, ou un logiciel qui distribue, tarifie ou gère des contrats.',
     healthcare: 'Un logiciel qui traite des données de santé ou sert des soignants, des patients ou des dispositifs médicaux.',
     education: 'Un logiciel pour des écoles, des universités, des organismes de formation, des élèves ou leurs parents.',
-    'public-sector': 'Un logiciel construit pour une administration, une collectivité ou une institution publique, ou vendu à l’une d’elles.',
+    'public-sector':
+      'Un logiciel construit pour une administration, une collectivité ou une institution publique, ou vendu à l’une d’elles.',
     'critical-infrastructure': 'Énergie, transport, eau, infrastructures numériques, industrie : les secteurs que liste NIS 2.',
     aerospace: 'Un organisme agréé de l’aviation civile : conception, production, maintenance, exploitation, navigation aérienne.',
     automotive: 'Un constructeur, un équipementier, ou un logiciel qui met à jour ou gère des véhicules routiers.',
@@ -197,10 +198,12 @@ export const CHOICE_TIPS: Record<string, Record<string, string>> = {
     off: 'Rien ne rappelle le conseil à l’agent. Baisser le garde-fou affaiblit une protection : tu le confirmes dans ton terminal.',
     observe:
       'Le bon départ : à chaque demande, l’agent est rappelé à l’ordre, sans jamais être bloqué. Tu passeras en « Appliqué » quand l’équipe sera rodée.',
-    enforce: 'Le plus strict : sans tâche approuvée, les outils d’édition de l’agent sont bloqués. À utiliser avec des approbations signées.',
+    enforce:
+      'Le plus strict : sans tâche approuvée, les outils d’édition de l’agent sont bloqués. À utiliser avec des approbations signées.',
   },
   research: {
-    'local-only': 'L’agent s’appuie sur le dépôt. Pour une tâche précise, tu peux autoriser une recherche publique, et ta décision est enregistrée.',
+    'local-only':
+      'L’agent s’appuie sur le dépôt. Pour une tâche précise, tu peux autoriser une recherche publique, et ta décision est enregistrée.',
     'public-sources':
       'L’agent peut citer des pages web publiques quand une tâche l’autorise, sans y glisser de détail privé. Ce choix affaiblit une protection : il se confirme dans ton terminal.',
   },
