@@ -104,7 +104,9 @@ def waits_line(waiting: list[dict]) -> str:
 
 
 def create_task(state: Path, brief: str, task_id: str | None, follows: str | None = None,
-                lane: dict | None = None, after: list[str] | None = None, requested_by: str | None = None) -> str:
+                lane: dict | None = None, after: list[str] | None = None, requested_by: str | None = None,
+                intent: dict | None = None) -> str:
+    """Write a new draft, using schema version 2 when the task has an explicit intent."""
     brief = validate_brief(brief)
     if task_id is not None and not task_id.strip():
         raise OgkError("OGK-TASK-003", "The task ID is empty. Omit --id to generate one.")
@@ -113,7 +115,7 @@ def create_task(state: Path, brief: str, task_id: str | None, follows: str | Non
     if path.exists():
         raise OgkError("OGK-TASK-004", f"Task already exists: {task_id}")
     record = cast(Task, {  # lane, when given, adds the short lane and its paths.
-        "schema_version": 1,
+        "schema_version": 2 if intent is not None else 1,
         "id": task_id,
         "brief": brief,
         "created_at": timestamp(),
@@ -122,6 +124,7 @@ def create_task(state: Path, brief: str, task_id: str | None, follows: str | Non
         **(lane or {}),
         # Who asked for the work (requester.py): written only when named, so a task without one is as before.
         **({"requested_by": requested_by} if requested_by is not None else {}),
+        **({"intent": intent} if intent is not None else {}),
     })
     if after:
         record["after"] = list(dependencies(state, task_id, after))

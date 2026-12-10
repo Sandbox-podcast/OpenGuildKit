@@ -1,7 +1,7 @@
 """The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a
 brief, and the time stamp records carry.
 
-Entry: timestamp, task_record_problem, board_brief_problem, validate_brief
+Entry: timestamp, task_record_problem, board_brief_problem, validate_brief, SCHEMA_VERSIONS
 Tests: tests/test_blocker_clearances.py, tests/test_task_dependencies.py
 """
 
@@ -92,6 +92,16 @@ _REVIEW = {
     "boards": [{"id": str, "recommendation": str, "evidence": [(str, {"source": str, "ref": str})],
                 "open_questions": [str], "challenge?": _CHALLENGE}],
 }
+# The intent of a task of schema_version 2 (task_intent.py), and each revision it replaced.
+_INTENT_FIELDS = {"revision": int, "rationale?": str, "criteria": [{"id": str, "text": str}], "scope": [str],
+                  "invokes": [str]}
+_INTENT = {**_INTENT_FIELDS, "history?": [{**_INTENT_FIELDS, "goal": str,
+                                           "replaced": {"by": str, "at": str, "reason": str, "changed": [str],
+                                                        "renews?": [{"obligation": str}]}}]}
+
+# Each schema_version a reader accepts: 1 before the intent, 2 with it.
+SCHEMA_VERSIONS = (1, 2)
+
 _RESOLUTION = {"kind": frozenset({"cleared", "waived"}), "by": str, "evidence?": str, "supports?": str, "fingerprint?": str,
                "reason?": str, "scope?": str, "until?": str, "signer?": str, "signature?": str}
 _RECORD = {
@@ -103,7 +113,8 @@ _RECORD = {
     "answers?": {"*": (str, [str])},
     "consultation?": _CONSULTATION,
     "review?": _REVIEW,
-    "decision?": {**_DECISION, "confirmed_removals?": [str]},
+    "decision?": {**_DECISION, "confirmed_removals?": [str],
+                  "policy?": {"profile_fingerprint": str, "catalog_version": str, "obligations": [str]}},
     "passes?": {"consultation_id": str, "boards": {"*": {"status": str, "mode?": str, "attempts?": int, "error?": str}}},
     "deliberation?": {
         "objections": [{"id": str, "from": str, "to": str, "point": str}],
@@ -125,6 +136,7 @@ _RECORD = {
     "environment_problems?": [{"phase": frozenset(ENVIRONMENT_PHASES), "kind": frozenset(ENVIRONMENT_KINDS),
                                "status": str, "cause": str, "at": str}],
     "dependency_alerts?": {"alerts?": [dict]},
+    "intent?": _INTENT,
     "delivered_review?": {"boards": {"*": {
         "base": str, "revision": str, "at": str,
         "findings": [{"file": str, "line": int, "severity": frozenset(SEVERITIES),
@@ -192,6 +204,8 @@ def task_record_problem(task: Mapping[str, Any]) -> str | None:
     problem = shape_problem(task, _RECORD, "")
     if problem:
         return problem
+    if task.get("schema_version") == 1 and "intent" in task:
+        return "intent belongs to a task of schema_version 2"
     if ("lane" in task) != bool(task.get("paths")):
         return "lane and paths go together: a short-lane task names the paths it may change"
     for field in RESOLUTION_FIELDS:

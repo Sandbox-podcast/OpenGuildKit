@@ -1,7 +1,7 @@
 """Deciding and closing a task: the decision and its withdrawal, the abandonment of a task, authorizations of
 external actions, the result, evidence handed to a follow-up task, and the points left open.
 
-Entry: record_decision, revoke_approval, abandon_task, record_authorization, record_result, complete_task,
+Entry: record_decision, revoke_approval, revise_task, abandon_task, record_authorization, record_result, complete_task,
 points_left_open
 Tests: tests/test_blocker_clearances.py, tests/test_blockers.py, tests/test_closing_points.py,
 tests/test_deliberation.py, tests/test_task_abandon.py
@@ -27,9 +27,10 @@ from .results import (
     result_warnings,
     waiting_evidence,
 )
+from .task_intent import criteria_problems, renewed_by, revised_intent
 from .tasks_approval import decided_message, revoke_command
 from .tasks_blockers import expired_waiver_step, expired_waivers, unresolved_blockers, verification_blocker_problems
-from .tasks_record import timestamp
+from .tasks_record import timestamp, validate_brief
 from .tasks_review import archived_round
 from .wording import plural
 from .workflow import (
@@ -146,7 +147,7 @@ def complete_task(task: Task, profile: Profile, root: Path | None = None, releva
     problems = (verification_blocker_problems(task, profile, root)
                 + [f"Blocker {item['id']}: {expired_waiver_step(task, item)}" for item in expired_waivers(blocker_list(task))
                    if item.get("phase") != "verification"]
-                + completion_problems(task, profile, relevance, changed=changed, root=root))
+                + completion_problems(task, profile, relevance, changed=changed, root=root) + criteria_problems(task))
     if problems:
         raise OgkError("OGK-TASK-050", "The task cannot be declared done:\n- " + "\n- ".join(problems))
     groups = points_left_open(task, profile, relevance, root)
@@ -326,6 +327,59 @@ def revoke_approval(task: Task, by: str, reason: str) -> Task:
     result: Task = {**task, "status": "changes-requested", "decision": decision, "rounds": [*task["rounds"], archived]}
     for key in (resolution_field("verification"), "result", "waiting_for", "completed_at"):
         as_dict(result).pop(key, None)
+    return result
+
+
+# The statuses whose intent can be revised: a closed or abandoned task keeps its record as history.
+REVISABLE = ("draft", "consulting", "reviewed", "changes-requested", "approved")
+
+
+def _renews(task: Task, impact: str) -> list[dict]:
+    """What a revision of the intent marks to renew without erasing it: the approval given, and the boards' reviews or
+    passes when it changed what they read."""
+    renews = []
+    if impact == "consultation":
+        reviewed = [entry["id"] for entry in task.get("review", {}).get("boards", [])]
+        passed = [board_id for board_id, item in task.get("passes", {}).get("boards", {}).items() if item.get("entry")]
+        renews += [{"obligation": f"board:{board_id}"} for board_id in dict.fromkeys(reviewed or passed)]
+    decision = task.get("decision") or {}
+    if impact != "nothing" and task["status"] == "approved":
+        renews.append({"obligation": "approval:person", "given_by": decision["by"], "on": decision["at"][:10]})
+    return renews
+
+
+def revise_task(task: Task, changes: dict, by: str, reason: str) -> Task:
+    """The person's revision of the intent (task_intent.revised_intent), recorded in its history. An approval it
+    alters goes to the rounds as a withdrawal, marked revised: the task waits for the person's decision again, or for
+    a new consultation when the revision changed what the boards read. Nothing is erased."""
+    if task["status"] not in REVISABLE:
+        raise OgkError("OGK-CONTRACT-010", decided_message(task) or f"Task {task['id']} is closed ({task['status']}): "
+                       f'its intent stays as it was approved. Open a follow-up task: openguildkit task new "BRIEF" '
+                       f"--follows {task['id']}.")
+    if changes.get("invokes") and task.get("lane"):
+        raise OgkError("OGK-CONTRACT-011", f"Task {task['id']} is in the short lane, which convenes one board: a task "
+                                           "that invokes an onboarding decision takes the full path.")
+    if not by.strip() or not reason.strip():
+        raise OgkError("OGK-CONTRACT-012", "Name the person who revises the intent with --by and say why with --reason.")
+    at = clock.real_timestamp()
+    intent, goal, changed = revised_intent(task, changes, by.strip(), reason.strip(), at)
+    impact = renewed_by(changed)
+    renews = _renews(task, impact)
+    if renews:
+        intent["history"][-1]["replaced"]["renews"] = renews
+    said = f"Intent revised (revision {intent['revision']}): {reason.strip()}"
+    # The round keeps the approval with the brief it approved: the intent's history keeps the rest.
+    withdrawn = task["status"] == "approved" and impact != "nothing"
+    result: Task = {**(revoke_approval(task, by, said) if withdrawn else task), "schema_version": 2,
+                    "brief": validate_brief(goal), "intent": intent}
+    if withdrawn:
+        result["rounds"][-1]["revised"] = {"revision": intent["revision"], "changed": changed}
+        if impact == "approval":
+            as_dict(result).pop("decision")
+            result["status"] = "reviewed"
+    elif task["status"] == "reviewed" and impact == "consultation":
+        result["status"] = "changes-requested"
+        result["decision"] = {"outcome": "changes-requested", "by": by.strip(), "reason": said, "at": at}
     return result
 
 

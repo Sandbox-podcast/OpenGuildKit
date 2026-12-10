@@ -579,6 +579,14 @@ The register holds the message of each code as the code writes it and the tests 
 - `read_task`: OGK-TASK-021
 - `task_path`: OGK-TASK-019, OGK-TASK-020, OGK-TASK-110
 
+### task_intent.py
+
+- `_intent_text`: OGK-CONTRACT-001, OGK-CONTRACT-002
+- `_invokes`: OGK-CONTRACT-005
+- `_scope`: OGK-CONTRACT-003, OGK-CONTRACT-004
+- `new_intent`: OGK-CONTRACT-006
+- `revised_intent`: OGK-CONTRACT-007, OGK-CONTRACT-008, OGK-CONTRACT-009
+
 ### tasks.py
 
 - `_period_day`: OGK-TASK-006
@@ -624,6 +632,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `record_authorization`: OGK-TASK-055, OGK-TASK-131, OGK-TASK-132
 - `record_decision`: OGK-TASK-052, OGK-TASK-053, OGK-TASK-106, OGK-TASK-128, OGK-TASK-129
 - `record_result`: OGK-TASK-049, OGK-TASK-105
+- `revise_task`: OGK-CONTRACT-010, OGK-CONTRACT-011, OGK-CONTRACT-012
 - `revoke_approval`: OGK-TASK-054, OGK-TASK-107, OGK-TASK-130
 
 ### tasks_consult_cli.py

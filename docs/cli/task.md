@@ -240,6 +240,13 @@ Print a summary of the task; --full or --json for the whole record.
 - `--full`: Print the whole record as JSON (the default until 0.17).
 - `--json`: Print the record as JSON, for scripts (enveloped if OPENGUILDKIT_JSON_ENVELOPE=1).
 
+### task obligations
+
+Read the task goal, criteria, and applicable obligations.
+
+- `ID`: Task ID.
+- `--json`: Print the task contract as JSON.
+
 ### task checks
 
 List the checks the approved task must report.

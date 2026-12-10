@@ -64,13 +64,14 @@ from .tasks_decide_cli import (
     run_alerts,
     run_authorize,
     run_blockers,
+    run_clear,
     run_decide,
     run_decision_payload,
-    run_resolve,
     run_revoke,
+    run_waive,
 )
 from .tasks_environment import report_options, run_report_environment
-from .tasks_list_cli import run_list, run_retro, run_show, show_exported
+from .tasks_list_cli import run_list, run_obligations, run_retro, run_show, show_exported
 from .tasks_record import STATUSES
 from .tasks_status import state_refusal
 from .workflow import TaskStateError
@@ -98,6 +99,7 @@ ACTION_HELP = {
     "handoff": "Print the approved implementation handoff, or the decision record of a decision task.",
     "decision-payload": "Print the exact decision an approver signs in a project that requires signed approvals.",
     "show": "Print a summary of the task; --full or --json for the whole record.",
+    "obligations": "Read the task goal, criteria, and applicable obligations.",
     "checks": "List the checks the approved task must report.",
     "verify": "Run the project's check commands and the rules' machine checks, and record their results.",
     "result": "Record the delivered revision, criteria and check outcomes.",
@@ -352,6 +354,7 @@ ACTION_OPTIONS = {
     "route": (_answers_option, _board_change_options, _json_option("Print the selection as JSON.")),
     "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, _board_change_options),
     "show": (_show_options,),
+    "obligations": (_json_option("Print the task contract as JSON."),),
     "review": (_review_source_options,),
     "pass": (_pass_options, _mode_option),
     "brief": (_brief_options,),
@@ -408,14 +411,6 @@ def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> N
           f"then consult the boards with openguildkit task consult {task_id} --answers FILE.", file=sys.stderr)
 
 
-def run_clear(command: TaskCommand) -> None:
-    run_resolve(command)
-
-
-def run_waive(command: TaskCommand) -> None:
-    run_resolve(command)
-
-
 def run_verify(command: TaskCommand) -> int | None:
     """task verify; with --json, its text goes to standard error and the result it recorded to standard output."""
     if not command.args.json:
@@ -447,13 +442,13 @@ HANDLERS = {
     "consult": run_consult, "review": run_review, "pass": run_pass, "submit": run_submit, "progress": run_progress,
     "decide": run_decide, "revoke": run_revoke, "decision-payload": run_decision_payload, "authorize": run_authorize,
     "handoff": run_handoff, "diff-review": run_diff_review, "abandon": run_abandon,
-    "report-environment": run_report_environment,
+    "report-environment": run_report_environment, "obligations": run_obligations,
 }
 # The actions that read an approval: an approval that no longer holds stops them, or is shown with show and checks.
 READ_APPROVAL = ("show", "checks", "handoff", "export", "verify", "result", "complete", "diff-review")
 # What an abandoned task still answers: the readers, and export, which writes the withdrawal of an earlier approval.
 ABANDONED_READS = ("show", "questions", "route", "brief", "template", "progress", "challenge", "deliberate", "blockers",
-                   "checks", "runs", "handoff", "export", "decision-payload")
+                   "checks", "runs", "handoff", "export", "decision-payload", "obligations")
 
 
 def run(command: Command) -> int | None:

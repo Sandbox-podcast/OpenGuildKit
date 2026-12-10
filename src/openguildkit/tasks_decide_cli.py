@@ -222,6 +222,14 @@ EVIDENCE_WORDS = {"unchanged": "fingerprint: unchanged since it was cleared",
                   "no fingerprint": "no fingerprint: cleared before OpenGuildKit recorded one"}
 
 
+def run_clear(command: TaskCommand) -> None:
+    run_resolve(command)
+
+
+def run_waive(command: TaskCommand) -> None:
+    run_resolve(command)
+
+
 def run_resolve(command: TaskCommand) -> None:
     """The person clears a blocker with evidence, or waives it within the project's policy."""
     args, root, state, profile, catalog, task = (command.args, command.root, command.state, command.profile,

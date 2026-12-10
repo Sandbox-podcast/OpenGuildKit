@@ -108,6 +108,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `market_cli.py` | The `market` command: create, fill, check and watch market dossiers. |
 | `mcp_mock.py` | Stand-in MCP servers over stdio for demos and tests: synthetic answers, no network, no credentials. |
 | `mcp_protocol.py` | Shared stdio transport, handshake and tool dispatch for local MCP servers. |
+| `obligations.py` | The policy a task resolves to, computed and never typed: each obligation with the onboarding answer or profile rule that triggered it, why, what it waits for and the evidence that satisfies it; the approval seals a copy of it. |
 | `onboarding_cli.py` | Runs the shared project onboarding from an agent or the local web interface. |
 | `onboarding_draft.py` | Keeps one setup draft per project and resolves the next question for a browser or an agent. |
 | `onboarding_hosts.py` | What the onboarding says about the host before and after it connects: the rules, tools and settings the repository already holds with the file and key each comes from, the controls a plan sets up and what each relies on, the person's own steps, the value of the installed skill's reference check, and the agent that runs a command (#622). |
@@ -160,6 +161,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `surfaces.py` | `host scan`: lists the agent tools, MCP servers and permissive settings a project shows, and reads its instruction files and settings (`surface_text.py`, `surface_servers.py`), offline and read-only. |
 | `task_files.py` | Finds and reads a task record: its file, its check, and the records kept between the requests of the web page. |
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |
+| `task_intent.py` | The intent of a task, which a person or the agent proposes: its goal (the brief), why, the acceptance criteria with the IDs the CLI gives and never gives again, the proposed scope and the onboarding decisions it invokes. |
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |
