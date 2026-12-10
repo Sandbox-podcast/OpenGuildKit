@@ -380,12 +380,15 @@ class ReleaseAssetsTest(unittest.TestCase):
 
 class InstallDocsTest(unittest.TestCase):
     def test_the_readmes_and_the_install_guide_give_the_line(self):
-        for page in ("README.md", "README.en.md", "docs/install.md"):
+        for page in ("README.md", "README.en.md"):
             with self.subTest(page=page):
                 text = (ROOT / page).read_text(encoding="utf-8")
-                self.assertIn(LINE, text)
+                self.assertRegex(text, r"(?m)^version=\d+\.\d+\.\d+$")
+                self.assertIn('releases/download/v$version/install.sh" | sh -s -- --version "$version"', text)
+                self.assertIn('releases/download/v$version/install.ps1"))) -Version $version', text)
                 self.assertIn("--version", text)
-        guide = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+        text = guide = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+        self.assertIn(LINE, text)
         self.assertIn(PS_LINE, guide)
         self.assertIn("OPENGUILDKIT_RELEASES_URL", guide)
         self.assertIn("## Download and verify", guide, "the manual installation stays documented")

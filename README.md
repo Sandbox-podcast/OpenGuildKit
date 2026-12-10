@@ -14,6 +14,46 @@ C'est un outil en ligne de commande écrit en Python, sans dépendance à l'exé
 
 https://github.com/user-attachments/assets/d4e4e58d-fa36-41c1-8c8e-2a18d33faa72
 
+## Démarrage rapide
+
+### 1. Installer OpenGuildKit
+
+Prérequis de l'installateur : Python 3.11 ou plus récent, et `pipx` ou `uv`. Choisis une version sur [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), par exemple `0.18.0`. L'installateur vérifie l'empreinte du paquet avant de l'installer. Le paquet contient l'interface web.
+
+**Windows (PowerShell)**
+
+```powershell
+$version = '0.18.0'
+& ([scriptblock]::Create((irm "https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v$version/install.ps1"))) -Version $version
+```
+
+**macOS et Linux**
+
+```sh
+version=0.18.0
+curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/v$version/install.sh" | sh -s -- --version "$version"
+```
+
+Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, suis le [guide d'installation et de vérification des fichiers](docs/install.md).
+
+### 2. Configurer ton dépôt
+
+Dans le dépôt où tu travailles avec Codex ou Claude Code, lance :
+
+```sh
+openguildkit init --web
+```
+
+Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s'appliquent, puis sélectionne ton agent. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l'assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
+
+### 3. Envoyer ta première demande
+
+Dans l'écran final, écris ce que tu veux changer et copie le message. Ouvre une nouvelle session de **Codex** ou de **Claude Code** dans ce même dépôt et colle-le. Si Codex te le demande, confirme la confiance du dépôt et examine les hooks OpenGuildKit.
+
+L'agent cadre la tâche et te présente les avis avant de modifier le code. Tu prends la décision dans ton terminal. [Le parcours d'une tâche](#le-parcours-dune-tâche)
+
+Pour explorer le produit sans configurer ton dépôt, suis la [visite de la démo](docs/try-the-demo.md). Pour travailler sur les sources, consulte le [guide de contribution](docs/first-contribution.md).
+
 ## Ce que tu obtiens
 
 - **Des règles que tes agents lisent.** Un questionnaire traduit ta stack, ton secteur et les réglementations que tu rencontres en packs de règles. `AGENTS.md` nomme chaque règle par son identifiant, et un fichier de verrou fige la version en vigueur. Le catalogue compte plus de 120 packs, plus de 100 patterns (stacks, méthodes de travail, réglementations) et plus de 500 références.
@@ -50,98 +90,6 @@ flowchart TB
 | agent hôte | L'agent de code qui travaille dans le projet : `claude-code`, `codex`, `gemini-cli` ou `other`. |
 | hook | Une commande que l'agent hôte lance de lui-même, à chaque demande ou à chaque modification de fichier. |
 | garde-fou | Le réglage qui dit avec quelle fermeté le board est rappelé à l'agent : `off`, `observe` ou `enforce`. |
-
-## Pour commencer
-
-Il te faut Python 3.11 ou plus récent, et Git. Node 22.12 ou 24 est facultatif : il ne sert qu'à construire l'interface web. Choisis la première ligne qui correspond à ce que tu veux, puis suis les étapes dans l'ordre : l'étape 1 d'abord, sauf pour une équipe, où l'étape 6 la remplace. Chaque étape dit ce que tu dois voir.
-
-| Tu veux | Va à |
-|---|---|
-| Voir OpenGuildKit fonctionner en deux minutes | [2. Le voir fonctionner](#2-le-voir-fonctionner) |
-| Le tester, en mainteneur ou en relecteur, sur un projet qui a une tâche dans chaque état | [3. L'essayer dans le projet de démo](#3-lessayer-dans-le-projet-de-démo) |
-| L'utiliser sur ton dépôt | [4. Configurer ton projet](#4-configurer-ton-projet) |
-| Travailler avec Claude Code, Codex, Gemini CLI ou un autre agent | [5. Travailler avec ton agent](#5-travailler-avec-ton-agent) |
-| L'installer sur chaque poste d'une équipe | [6. L'installer pour une équipe](#6-linstaller-pour-une-équipe) |
-
-### 1. Récupérer le code
-
-```bash
-git clone https://github.com/Sandbox-podcast/OpenGuildKit.git
-cd OpenGuildKit
-python -m pip install -e .
-```
-
-`openguildkit --version` doit afficher le numéro de version. Si ton shell ne trouve pas la commande, lance `python -m openguildkit --version`, ou installe dans un environnement virtuel que tu actives d'abord.
-
-### 2. Le voir fonctionner
-
-```bash
-python examples/request-status/replay.py
-```
-
-Le script rejoue une tâche, de la configuration au brief d'implémentation, pour un portail support fictif qui veut montrer à ses clients l'état de leurs demandes. Il crée un projet temporaire, déroule chaque étape avec des avis préparés et affiche les boards choisis, avec la raison de chacun.
-
-- Dans un terminal, il te demande ton nom, te laisse valider en tapant l'identifiant de la tâche, puis affiche le brief que reçoit l'agent.
-- Sans terminal, il s'arrête avant la décision et affiche les deux commandes à lancer toi-même.
-
-[Quoi regarder](examples/request-status/README.md#what-to-look-at) pendant le déroulé.
-
-### 3. L'essayer dans le projet de démo
-
-```bash
-python scripts/demo.py
-```
-
-En une minute environ, la commande crée `~/openguildkit-demo` avec :
-
-- OpenGuildKit installé depuis ton clone, dans son propre environnement ;
-- un portail support fictif et six tâches, chacune dans un état différent ;
-- le garde-fou en `observe` et les réglages de Claude Code (`--host codex` ou `--host gemini-cli` pour un autre agent) ;
-- l'interface web, si Node est installé.
-
-La [visite guidée](docs/try-the-demo.md) montre ce que répond chaque commande, comment une tâche bloquée est débloquée puis validée, et comment les hooks réagissent quand ton agent modifie un fichier. Supprime le dossier quand tu as fini.
-
-### 4. Configurer ton projet
-
-Depuis ton propre dépôt :
-
-```bash
-openguildkit init --web
-```
-
-Une page guidée pose les questions de configuration, une par écran, et n'écrit rien avant que tu confirmes le plan. Sans navigateur, `openguildkit init` pose les mêmes questions dans le terminal ([Configurer ton projet](#configurer-ton-projet)).
-
-### 5. Travailler avec ton agent
-
-```bash
-openguildkit integrations --host claude-code
-```
-
-Remplace `claude-code` par `codex` ou `gemini-cli`, ou par `other` pour tout agent qui lit le dossier Agent Skills `.agents/skills/`. La commande copie la Skill OpenGuildKit dans le projet et, pour Claude Code, trois sous-agents : le board, l'analyste de marché et la veille des dépendances.
-
-Ensuite, dans ton agent et depuis le dossier du projet, écris cette phrase suivie de ta demande :
-
-```text
-With OpenGuildKit, frame this request with me, consult the board, then wait for my decision before changing the code:
-```
-
-L'agent cadre la tâche avec toi, joue chaque board, puis s'arrête. Tu valides dans ton propre terminal, et il n'implémente qu'ensuite. [Le board avant chaque changement](integrations/README.md#the-board-before-every-change) dit ce que les hooks refusent.
-
-### 6. L'installer pour une équipe
-
-Pour une équipe, installe plutôt sur chaque poste une [release GitHub](https://github.com/Sandbox-podcast/OpenGuildKit/releases). L'installeur télécharge la roue, vérifie son empreinte SHA-256 dans le `SHA256SUMS.txt` de la release, et seulement ensuite l'installe avec pipx, ou uv si pipx manque. Remplace `X.Y.Z` par la version que la page des releases affiche, sans son `v` :
-
-```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/download/vX.Y.Z/install.sh | sh -s -- --version X.Y.Z
-```
-
-La ligne plus courte prend la dernière release stable. Une release du canal `pilot` est une pré-version, que GitHub ne sert jamais comme la dernière : tant que toutes les releases publiées en sont, cette ligne répond 404.
-
-```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh
-```
-
-OpenGuildKit n'est pas sur PyPI. À la main, la même roue s'installe avec pipx (`pipx install ./openguildkit-X.Y.Z-py3-none-any.whl`) ou uv (`uv tool install ./openguildkit-X.Y.Z-py3-none-any.whl`). [Installer une release GitHub](docs/install.md) donne la ligne pour Windows, le téléchargement et la vérification des empreintes à la main, et les fichiers de l'agent.
 
 ## Interface web
 
@@ -208,11 +156,9 @@ Dans un script ou depuis ton agent, `openguildkit init --questions` imprime le q
 
 ### Dans ton navigateur
 
-Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Les deux parcours partagent le questionnaire et le brouillon du projet. La page pose les mêmes questions, une par écran, regroupées par thème : le projet, l'équipe, les données et la loi, les règles, le conseil, l'agent et son garde-fou, les habitudes de l'équipe. Elle dit pourquoi chaque question est posée et ce que garde la réponse par défaut, et montre au fil des réponses les règles qu'elles apportent.
+Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Le navigateur et l'agent reprennent le même brouillon. Le parcours complet présente une question à la fois. En mode express, réponds aux questions essentielles sur un écran, confirme le plan, puis prépare ta première demande. OpenGuildKit branche l'agent et vérifie le projet automatiquement après confirmation. Le partage Git est proposé sur le dernier écran.
 
-Un parcours express ne pose que ce qui n'a pas de réponse sûre par défaut : le nom, le secteur, les données personnelles, chaque norme proposée et l'agent hôte.
-
-Rien n'est écrit avant que tu confirmes le plan de `preview`. La page lance alors `init --answers`, branche l'agent (`host apply`, `integrations`, `host check`), lance `check`, liste les fichiers à commiter et rédige ta première demande à l'agent. Tu peux reprendre dans une nouvelle session ou passer du navigateur à un agent. Pour lire l'étape en cours, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre la même page sur un projet sans profil. [Configurer ou reprendre le harnais](docs/onboarding.md).
+Pour lire l'étape enregistrée, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre le même assistant sur un projet sans profil. [Configurer ou reprendre le projet](docs/onboarding.md)
 
 ### Un second dépôt comme le premier
 

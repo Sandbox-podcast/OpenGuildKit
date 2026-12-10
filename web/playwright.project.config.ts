@@ -6,9 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
  * (scripts/serve-sample.mjs). Run `npm run build` first; the server serves web/dist.
  */
 const channel = process.env.PW_CHANNEL ?? 'chrome';
-// Four ports of each copy of the repository, drawn from its path: two copies run their journeys at once (#518). The
+// Five ports of each copy of the repository, drawn from its path: two copies run their journeys at once (#518). The
 // workers read this file again from the same folder and get the same ports.
-const ownPort = 7322 + (parseInt(createHash('sha256').update(process.cwd()).digest('hex').slice(0, 8), 16) % 1000) * 4;
+const ownPort = 7322 + (parseInt(createHash('sha256').update(process.cwd()).digest('hex').slice(0, 8), 16) % 1000) * 5;
 process.env.PW_PROJECT_PORT ??= String(ownPort); // tests/e2e/project.spec.ts reads it in the workers.
 const port = Number(process.env.PW_PROJECT_PORT);
 // The server opens its session only to a browser that holds the key of its printed address, on the host name of the
@@ -36,7 +36,7 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     locale: 'fr-FR',
     trace: 'retain-on-failure',
-    storageState: { cookies: [opened(port), opened(port + 1), opened(port + 2), opened(port + 3)], origins: [] },
+    storageState: { cookies: Array.from({ length: 5 }, (_, i) => opened(port + i)), origins: [] },
   },
   webServer: [
     {
@@ -73,6 +73,14 @@ export default defineConfig({
       gracefulShutdown: graceful,
       timeout: 120_000,
       env: { PW_PROJECT_PORT: String(port + 3) },
+    },
+    {
+      command: 'node scripts/serve-sample.mjs --empty',
+      url: `http://127.0.0.1:${port + 4}/api/session`,
+      reuseExistingServer: false,
+      gracefulShutdown: graceful,
+      timeout: 60_000,
+      env: { PW_PROJECT_PORT: String(port + 4) },
     },
   ],
   projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, channel: channel === 'chromium' ? undefined : channel } }],
