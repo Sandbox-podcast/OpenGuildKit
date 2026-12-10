@@ -57,7 +57,6 @@ TASK_READS = LISTING + tuple(
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
                                                ("task_blockers", {"task_id": TASK}))))
 
-# Include JSON forms and details that print more than the plain command.
 EXAMPLES = [
     # Reading the catalog, no project needed.
     Example("bare", "catalog"), Example("bare", "catalog --json"),
@@ -202,7 +201,6 @@ EXAMPLES = [
     Example("reviewed", "task decision-payload request-status --by CM --reason Agreed"),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed", typed=TASK),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed --json", typed=TASK),
-    Example("approved", "task handoff request-status"),
     Example("approved", "task obligations request-status"), Example("approved", "task obligations request-status --json"),
     Example("approved", "task handoff request-status"), Example("approved", "task domains request-status --path auth.py --json"),
     Example("approved", "task show request-status"), Example("approved", "task show request-status --json"),
