@@ -66,7 +66,7 @@ function passAge(started: string | undefined, now: number): string | null {
   const time = Date.parse(started);
   if (!Number.isFinite(time)) return null;
   const minutes = Math.max(0, Math.floor((now - time) / 60_000));
-  if (minutes === 0) return 'Il y a moins d?une minute';
+  if (minutes === 0) return 'Il y a moins d’une minute';
   if (minutes < 60) return relativeTime.format(-minutes, 'minute');
   return relativeTime.format(-Math.floor(minutes / 60), 'hour');
 }
@@ -149,7 +149,7 @@ export function Passes({ task }: { task: TaskRecord }) {
                     )}
                     {!!p.environment_problems?.length && (
                       <div className="small">
-                        <strong>Probl?mes d?environnement signal?s</strong>
+                        <strong>Problèmes d’environnement signalés</strong>
                         <ul>
                           {p.environment_problems.map((problem, index) => (
                             <li key={index} data-own>

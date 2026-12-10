@@ -57,9 +57,7 @@ TASK_READS = LISTING + tuple(
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
                                                ("task_blockers", {"task_id": TASK}))))
 
-# One example per form measured; its command line names it in a failure and in EXCEPTIONS. A command with --json has a
-# second example with it (the form an agent parses), and a form that prints far more than the plain one, such as a
-# detail by ID or a whole record, has an example of its own.
+# Include JSON forms and details that print more than the plain command.
 EXAMPLES = [
     # Reading the catalog, no project needed.
     Example("bare", "catalog"), Example("bare", "catalog --json"),
@@ -204,6 +202,8 @@ EXAMPLES = [
     Example("reviewed", "task decision-payload request-status --by CM --reason Agreed"),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed", typed=TASK),
     Example("reviewed", "task decide request-status --approve --by CM --reason Agreed --json", typed=TASK),
+    Example("approved", "task handoff request-status"),
+    Example("approved", "task obligations request-status"), Example("approved", "task obligations request-status --json"),
     Example("approved", "task handoff request-status"), Example("approved", "task domains request-status --path auth.py --json"),
     Example("approved", "task show request-status"), Example("approved", "task show request-status --json"),
     Example("approved", "task show request-status --summary"), Example("approved", "task show request-status --full"),
@@ -244,6 +244,7 @@ EXAMPLES = [
 NOT_RUN = {
     "docs share verify": "It asks the Documentalist password at a terminal and opens a session on a portal; "
                          "tests/test_portal_verification.py serves a stand-in portal and drives it.",
+    "task revise": "Terminal confirmation; covered by test_task_intent.py.",
     "ui": "It serves the web interface until it is stopped, so a test cannot wait for its output; it prints a short "
           "banner with the address and the key of the run, and tests/test_webui.py starts the server and drives it.",
 }
