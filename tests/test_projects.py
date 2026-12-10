@@ -5,8 +5,11 @@ import io
 import json
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
+from unittest.mock import patch
 
+from openguildkit.projects_cli import project_folders
 from openguildkit.shell import shell_word
 from openguildkit.storage import write_json
 from tests.support import copy_initialized_project, run_cli
@@ -17,6 +20,24 @@ EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 TASK = "request-status"
 ALERT = "pypi:jinja2:ghsa-h5c8-rqwp-cp95"
+
+
+class ProjectDiscoveryProperties(unittest.TestCase):
+    def test_child_classifications_keep_order_and_fall_back_to_the_parent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            children = [root / name for name in ("alpha", "beta", "gamma", "omega")]
+            for child in (*reversed(children), root / ".hidden"):
+                child.mkdir()
+            (root / "plain.txt").touch()
+            for mask in product((False, True), repeat=len(children)):
+                with self.subTest(mask=mask):
+                    projects = [child for child, present in zip(children, mask, strict=True) if present]
+                    outside = [child for child in children if child not in projects] if projects else [root]
+                    with patch("openguildkit.projects_cli.is_project", side_effect=projects.__contains__) as probe:
+                        result = project_folders([root])
+                    self.assertEqual(result, (projects, [{"path": p.as_posix(), "state": "not-a-project"} for p in outside]))
+                    self.assertEqual([call.args[0] for call in probe.call_args_list], [root, *children])
 
 
 class ProjectsTests(unittest.TestCase):
@@ -271,6 +292,14 @@ class ProjectsTests(unittest.TestCase):
                           ("--policy", policy, "--strict", "--json")):
             self.projects(self.code, *arguments, code=1 if "--strict" in arguments else 0)
         self.assertEqual(snapshot(self.code), before)
+
+    def test_every_invalid_guard_value_is_a_policy_error(self):
+        for value in (None, False, 0, 0.5, "", "strict", [], ["enforce"], {}, {"mode": "enforce"}):
+            with self.subTest(value=value):
+                out, err = self.projects(self.code, "--policy", self.policy(guard=value), code=1)
+                self.assertEqual(out, "")
+                self.assertIn("[OGK-PROJECT-044]", err)
+                self.assertIn("off, observe or enforce", err)
 
     def test_the_root_parser_takes_no_abbreviation_so_policy_is_not_read_as_policy_repo(self):
         """Issue #479: Python 3.11 refused `projects --policy FILE` as an ambiguous prefix of --policy-repo."""
