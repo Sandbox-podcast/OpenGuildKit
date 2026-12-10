@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from openguildkit.shell import shell_word
-from openguildkit.storage import write_json
+from openguildkit.storage import canonical_sha256, read_json, write_json
 from tests.support import copy_initialized_project, run_cli
 from tests.test_org_catalog import git, pack, write_record
 from tests.test_trace import snapshot
@@ -189,6 +189,65 @@ class ProjectsTests(unittest.TestCase):
         self.assertIsNone(portal["catalog_commit"])
         self.assertEqual((billing["catalog_commit"], billing["last_decision"]), (commit, None))
         self.assertIn(f"organization catalog {commit[:12]}", self.projects(self.code, "--surfaces")[0])
+
+    def test_team_profile_compares_receipts_live_settings_and_host_controls(self):
+        """Issue #629: distinguish a different import from local changes, without exporting settings values."""
+        team_file = self.code / "team.json"
+        expected = {"guard": "observe", "host": "other", "conventions": ["team-only content"]}
+        write_json(team_file, expected)
+        team_sha = canonical_sha256(expected)
+        previous = canonical_sha256({**expected, "conventions": []})
+        fingerprints = {}
+        for root, source in ((self.portal, team_sha), (self.billing, previous)):
+            state = root / ".openguildkit"
+            profile = read_json(state / "project.json")
+            profile.update(expected)
+            fingerprints[root.name] = canonical_sha256(profile)
+            write_json(state / "project.json", profile)
+            write_json(state / "onboarding-profile.json", {
+                "schema_version": 1, "profile_sha256": fingerprints[root.name],
+                "source": {"name": "team.json", "sha256": source},
+            })
+        path = self.portal / ".openguildkit" / "project.json"
+        write_json(path, {**read_json(path), "conventions": ["repository-only content"], "host": "claude-code"})
+        before = snapshot(self.code)
+        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--json")
+        result = json.loads(output)
+        portal, billing = (row["deployment"] for row in result["projects"])
+        self.assertEqual(result["team_profile"]["sha256"], team_sha)
+        self.assertEqual((portal["team_status"], portal["profile_status"]), ("current", "changed"))
+        self.assertEqual((billing["team_status"], billing["profile_status"]), ("different", "current"))
+        self.assertEqual(portal["deployed_profile_sha256"], fingerprints["portal"])
+        self.assertEqual(portal["current_profile_sha256"], canonical_sha256(read_json(path)))
+        self.assertEqual(portal["differences"], [
+            {"field": name, "source": ".openguildkit/project.json"} for name in ("conventions", "host")
+        ])
+        self.assertEqual(billing["differences"], [])
+        controls = json.loads(run_cli(self.portal, "host", "check", "--json", expect=1).stdout)
+        self.assertEqual(portal["controls"], [
+            {"id": item["id"], "status": item["status"]} for item in controls
+        ])
+        self.assertNotIn("team-only content", output)
+        self.assertNotIn("repository-only content", output)
+        text, _ = self.projects(self.portal, "--team-profile", team_file)
+        self.assertIn(f"imported {team_sha[:12]} (current)", text)
+        self.assertIn(f"{shell_word(self.portal.as_posix())} host check", text)
+        self.assertEqual(snapshot(self.code), before)
+
+    def test_team_profile_handles_missing_or_broken_receipts(self):
+        """Issue #629: a legacy or broken receipt cannot establish deployment provenance."""
+        team_file = self.code / "team.json"
+        write_json(team_file, {"guard": "enforce"})
+        (self.billing / ".openguildkit" / "onboarding-profile.json").write_text("{broken", encoding="utf-8")
+        output, _ = self.projects(self.portal, self.billing, "--team-profile", team_file, "--json")
+        portal, billing = (row["deployment"] for row in json.loads(output)["projects"])
+        self.assertEqual([portal["onboarding_receipt"], billing["onboarding_receipt"]], ["missing", "unreadable"])
+        for deployment in (portal, billing):
+            self.assertEqual(deployment["team_status"], "unknown")
+            self.assertEqual(deployment["profile_status"], "unknown")
+            self.assertIsNone(deployment["deployed_profile_sha256"])
+            self.assertIsNotNone(deployment["current_profile_sha256"])
+        self.projects(self.portal, "--team-profile", team_file, "--format", "csv", code=1)
 
     def test_csv_prints_a_stable_header_and_one_line_per_folder(self):
         """Issue #479: the fleet could be read as text or JSON only, never as a table."""

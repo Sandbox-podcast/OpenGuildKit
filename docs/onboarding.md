@@ -32,6 +32,16 @@ OpenCode loads the project skill from `.agents/skills` and instructions from `AG
 
 From the source repository, save `openguildkit profile export` as an answers file. In the new repository, choose **Importer un profil d’équipe** in the guided page or run `openguildkit onboarding --import PATH --revision REV --json`. Review the imported settings and settle any local questions before applying. The deployed identifier and the optional source fingerprint appear in the launch page and `openguildkit projects --surfaces --json`.
 
+### Compare two deployments
+
+Run `openguildkit projects repo-a repo-b --team-profile team-profile.json` with the reference file from `openguildkit profile export`. Add `--json` for a report that omits settings values and host configuration details.
+
+The team fingerprint is the hash of the supplied answers. The imported fingerprint comes from each repository's onboarding receipt. The deployed project fingerprint records the project profile at onboarding, and the current fingerprint comes from `.openguildkit/project.json`. The two can differ after a local profile change. A missing receipt leaves the imported and deployed fingerprints unknown.
+
+The comparison lists differences for the portable fields present in the team file. Review each difference in the project's profile. Host control status comes from the same checks as `host check` on this workstation. Run the diagnostic command in the report for the cause of a missing control.
+
+Agents can record an environment problem with `openguildkit task report-environment TASK --phase implementation --kind access-refused --cause "The repository account cannot read the test service"`. Use `task show TASK --full` for the recorded causes. The team profile inventory lists the tasks, phases and incident types, including for tasks that remain open.
+
 ## Verify the four entry points
 
 Use a project with a pre-existing `AGENTS.md` and an empty comparison project. In each of Codex, Claude Code and OpenCode, start the express path, confirm the name and sector, close the session before the personal data question, and open a fresh session in the same folder. Confirm that the name is present and the data question comes next. Finish the answers, inspect and approve the preview, connect the host, and run the reference check from its installed skill. The probe reports the host, and the draft records the project and host check results. Reuse an exported team profile in the comparison project and verify its source fingerprint.

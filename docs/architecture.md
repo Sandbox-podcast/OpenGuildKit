@@ -78,6 +78,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `decisions.py` | Seals an approval to what was approved, verifies signed approvals against the allowed signers in Git, and reads exported records. |
 | `deliverables.py` | Business deliverable templates: inputs, tool actions that need approval, reviewer checks; the architecture decision record filled from a decision task. |
 | `delivered_review.py` | The boards' review of the delivered diff (`task diff-review`): each board's brief with the diff since the approved revision, its findings by file and line, and the open points the closing keeps of them. |
+| `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository. |
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |
@@ -164,6 +165,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tasks_command.py` | The one argument of every task action that acts on a task: the command line, the project, its profile and catalog, and the task record. |
 | `tasks_consult_cli.py` | The task actions from the questions to the boards' review: questions, route, consult, brief, template, pass, submit, progress, review, deliberate, respond, challenge. |
 | `tasks_decide_cli.py` | The task actions a person decides at a terminal: decide, revoke, abandon, decision-payload, authorize, blockers, clear, waive, alerts. |
+| `tasks_environment.py` | Record the environment problems an agent encounters outside a board pass. |
 | `tasks_list_cli.py` | The task actions that read the tasks: list, show and retro, with a teammate's exported records and what the team does not share. |
 | `tasks_record.py` | The shape of a task record: the fields each part may hold, the checks of a record read from disk and of a brief, and the time stamp records carry. |
 | `tasks_review.py` | The consultation and the boards' review of a task: the rounds kept on a new consultation, the sequential passes, and the text a person reads before deciding. |

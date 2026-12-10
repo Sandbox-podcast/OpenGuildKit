@@ -5,6 +5,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - The READMEs start with installation from a release on Windows, macOS or Linux, and the express web setup groups the answers, connects and checks the agent after plan approval, and opens the first request with Git sharing available separately (#622)
+- Refresh council pass progress in the web interface and show the age of running passes and reported environment problems (#637)
+- Compare team profile fingerprints, local settings and host controls across repositories with `projects --team-profile`. Agents can also record environment incidents on open tasks and find them in the team inventory (#638)
 - Harness evaluation adds two replayable scenarios, independent delivery checks and controlled comparisons of instructions, tools and effort with a coverage grid (#630)
 - `onboarding` resumes a draft whose saved step express or the answers no longer show at the next step shown, not at the first question, and turning express on moves the saved step there too (#622)
 - `onboarding --preview` and `--apply` say the repository already has a profile (OGK-ONBOARDING-020) instead of "the setup changed since the preview", which no new preview could fix (#622)
