@@ -239,7 +239,7 @@ def entry_guide() -> list[str]:
     """How to fill a board's entry; the template shows the accepted values of every choice."""
     return [
         "- Write lens findings before the verdict. For an observed finding, cite evidence_refs "
-        "(positions in this entry's evidence list, counted from 1).",
+        "(positions in this entry's list, counted from 1 ([1, 3] cites the first and third items)).",
         "- Proceed or high confidence needs an observed finding supported beyond the requester's words. "
         "Insufficient evidence requires low confidence.",
         "- alternative: a plausible other approach. failure_mode: how it could fail. verification: the evidence "
