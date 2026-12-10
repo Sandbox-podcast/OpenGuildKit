@@ -31,7 +31,6 @@ from .terminal import reader_closed, utf8_streams, warn
 UI_PORT = 7311
 
 
-@cache
 def _init_parser(commands) -> None:
     """init and its three ways to answer: the questions as JSON, an answers file, or the guided page (#559)."""
     init = commands.add_parser("init", help="Initialize a project profile and agent instructions.")
@@ -59,8 +58,9 @@ def _onboarding_parser(commands) -> None:
     mode.add_argument("--probe", action="store_true", help="Complete the reference check from the installed skill.")
 
 
+@cache
 def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentParser:
-    """The CLI's argument parser, built once per process: building it costs more than parsing a command, and the
+    """The CLI's argument parser, cached by the set of omitted modules: building it costs more than parsing a command, and the
     web server parses one command after another. The commands of the modules left_out (cli_surface.deferred_modules)
     get their line of the root's help and no options."""
     # No abbreviations: Python 3.11 read `projects --policy` as an ambiguous prefix of --policy-repo (#479).

@@ -57,6 +57,15 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("iso-27001", section)
         self.assertNotIn("soc", {pack_id.split("-")[0] for pack_id in self.catalog["packs"]})
 
+    def test_the_systems_languages_each_have_their_stack_pattern(self):
+        """Issue #640: Go had only its PostgreSQL pattern and C and C++ none, so the stack table left them out."""
+        text = (ROOT / "docs" / "coverage.md").read_text(encoding="utf-8")
+        section = text.split("## By stack", 1)[1].split("## By sector", 1)[0]
+        for row in ("| go | go / golang | go, go-dependencies |", "| c | c | c-cpp-build |",
+                    "| cpp | c++ / cpp | c-cpp-build |", "| rust-cargo | rust | rust-cargo, rust-dependencies |"):
+            with self.subTest(row=row):
+                self.assertIn(row, section)
+
     def test_every_brain_reaches_packs_and_separates_documentary_references(self):
         self.assertEqual(set(self.rows), set(self.catalog["boards"]))
         for brain, row in self.rows.items():

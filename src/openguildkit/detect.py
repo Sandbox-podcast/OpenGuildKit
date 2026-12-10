@@ -17,6 +17,7 @@ from pathlib import Path
 from . import lazy_re
 from .detect_gradle import gradle_components, gradle_modules
 from .detect_manifest import DetectedComponent, read_manifest_text
+from .detect_native import CMAKE, MESON, native_build, native_build_members
 from .errors import OgkError
 from .stack_versions import declared_version, version_key
 
@@ -548,6 +549,8 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
         _mix(component, path, label)
     elif name == "pubspec.yaml":
         _pubspec(component, path, label)
+    elif name in (CMAKE, MESON):
+        native_build(component, path, label)
     elif name == "Package.swift":
         _swift_package(component, path, label)
     elif name == "manage.py" and "django" in (read_manifest_text(path) or ""):
@@ -571,12 +574,17 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
         _kubernetes(component, path, label)
 
 
-def _component_id(relative: str, taken: set[str]) -> str:
+def _component_id(relative: str, taken: set[str], next_suffix: dict[str, int]) -> str:
     base = "root" if relative == "." else re.sub(r"[^a-z0-9]+", "-", relative.lower()).strip("-") or "component"
-    candidate, counter = base[:48], 2
-    while candidate in taken:
-        candidate = f"{base[:44]}-{counter}"
-        counter += 1
+    candidate = base[:48]
+    if candidate in taken:
+        stem = base[:44]
+        counter = next_suffix.get(stem, 2)
+        while f"{stem}-{counter}" in taken:
+            counter += 1
+        candidate = f"{stem}-{counter}"
+        # Every lower suffix for this stem is now taken, and taken only grows during detection.
+        next_suffix[stem] = counter + 1
     taken.add(candidate)
     return candidate
 
@@ -601,6 +609,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
     root = root.resolve()
     components: dict[str, DetectedComponent] = {}
     module_roots: dict[Path, str] = {}
+    native_roots: dict[tuple[str, tuple[str, ...]], str] = {}
     # Each file and marker folder, keyed by its path parts below root: read in that order, a folder's entries come
     # in name order with each subfolder's content in its place, so the first evidence of a technology stays the same.
     found: list[tuple[tuple[str, ...], str, Path, str]] = []
@@ -617,6 +626,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
                 module_roots[member] = relative
         if "mix.exs" in files:
             folders[:] = [name for name in folders if name not in MIX_OUTPUT]
+        module_roots.update(native_build_members(directory, parts, files, folders, native_roots))
         relative = _kustomize_base(module_roots.get(directory, relative), names)
         found += [((*parts, name), "file", directory / name, relative) for name in files]
         for name in [name for name in folders if name.endswith(".xcodeproj")]:
@@ -643,6 +653,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         components.setdefault(".", DetectedComponent(".")).add("GitHub Actions", None, ".github/workflows")
 
     taken: set[str] = set()
+    next_suffix: dict[str, int] = {}
     result = []
     for relative in sorted(components):
         component = components[relative]
@@ -651,7 +662,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         technologies = sorted(component.technologies.values(), key=lambda item: item["name"].casefold())
         result.append(
             {
-                "id": _component_id(relative, taken),
+                "id": _component_id(relative, taken, next_suffix),
                 "path": relative,
                 "stack": [_technology(item["name"], item["version"]) for item in technologies],
                 "evidence": technologies,

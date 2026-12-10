@@ -114,6 +114,9 @@ A framework stands for its platform: Next.js activates the React rules without R
 The same holds for Django, Rails, Express, Vue (or Nuxt), Angular, Laravel and Symfony.
 An iOS app is recognised by iOS, SwiftUI or UIKit, not by Swift alone, and an Android app by Android, so a server written in Swift or Kotlin gets no app store rules.
 A Rust project is recognised by Rust alone, which a `Cargo.toml` supplies: `rust-cargo` adds the `rust-cargo` and `rust-dependencies` packs, of which two rules concern a service that answers requests.
+A Go project is recognised by Go or Golang, which a `go.mod` supplies: `go` adds the `go` and `go-dependencies` packs, of which one rule concerns a service that answers requests, and a Go service on PostgreSQL also keeps `go-postgresql`.
+A C project is recognised by C, which a `CMakeLists.txt` or a `meson.build` supplies only when it names the language (see [Components and versions](#components-and-versions)): `c` adds the `c-cpp-build` pack and none of the C++ guidance; a project built from a Makefile alone selects it by hand.
+A C++ project is recognised by C++ or cpp in the same way: `cpp` adds the same `c-cpp-build` pack and presents the C++ Core Guidelines (`cpp-core-guidelines`), which no pack turns into rules yet, and a build that names both languages gets both patterns.
 SvelteKit selects `sveltekit` and `svelte`, Svelte alone `svelte`.
 A React Native app (React Native or Expo in the stack) selects `react-native`, and Expo adds `expo`; it keeps `react-web`, whose Rules of React hold for every React renderer, while a React web application, which declares no `react-native`, gets no mobile pattern.
 A dbt project selects `dbt` and an Airflow project `apache-airflow`, with nothing for Python alone.
@@ -133,6 +136,10 @@ Gradle modules declared in `settings.gradle` or `settings.gradle.kts` share thei
 A `Cargo.toml` gives Rust with its `rust-version`, the edition as a line of its own (`Rust edition 2021`) and the Axum, Actix Web, Rocket and Tokio crates with the versions it declares, whether written as `axum = "0.8"`, in a `[dependencies.axum]` table, under `[target]`, renamed with `package`, or inherited from `[workspace.dependencies]`.
 A `pubspec.yaml` gives Dart with the `sdk` constraint of its `environment`, and Flutter, with its `flutter` constraint, only when a dependency names the Flutter SDK (`sdk: flutter`).
 A `mix.exs` gives Elixir with its `elixir:` requirement, and Phoenix, with its constraint, only for a `{:phoenix, ...}` dependency: Phoenix's own libraries such as `phoenix_html` or `phoenix_pubsub` alone, or a commented line, do not count, and the `deps` and `_build` folders that Mix writes next to `mix.exs` are not read.
+A `CMakeLists.txt` gives CMake with the minimum its `cmake_minimum_required` declares, and a `meson.build` gives Meson with its `meson_version`; the build file of a subfolder, which `add_subdirectory()` or `subdir()` reaches, belongs to the component of the build above it.
+C and C++ come only from what these files name: the languages of `project()` (`project(app LANGUAGES CXX)`, `project(tool C)`, `project('lib', 'c', 'cpp')`), `enable_language()` or `add_languages()`, a standard (`CMAKE_C_STANDARD`, `cxx_std_20`, `cpp_std=c++17`), or a source file the build lists (`.c` for C; `.cc`, `.cpp`, `.cxx` and `.c++` for C++).
+A CMake `project()` without languages enables C and C++ by default, so it names neither: the component shows CMake alone, and the person adds the language; a Makefile alone gives nothing.
+Meson's `subprojects` folder and a CMake build tree (a folder with a `CMakeCache.txt` but no `CMakeLists.txt`) hold the code of other projects and are not read, nor are the folders no detection enters, such as `vendor`, `build` and `out`.
 `package.json` gives SvelteKit from `@sveltejs/kit`, React Native from `react-native` and Expo from `expo`.
 Android SDK levels and Android Gradle Plugin versions have separate labels.
 
