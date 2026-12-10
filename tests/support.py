@@ -93,19 +93,22 @@ def write_mcp_instructions(project, *servers: str) -> None:
 
 
 def registry_days_on_the_real_clock(test) -> None:
-    """Check the days the bundled tool registry was read (verified, pin_read) on the real clock while the test stops
-    the clock at the day of an upgrade fixture: a registry read after that day is not in the future (#489)."""
-    from openguildkit import clock, tool_registry
+    """Check the days the bundled catalog and tool registry were read (checked, verified, pin_read) on the real clock
+    while the test stops the clock at the day of an upgrade fixture: a page read after that day is not in the future
+    (#489; the catalog's sources since #642, read on 10 December 2026 when the fixtures stop on 30 November)."""
+    from openguildkit import catalog, clock
 
-    real_now, validate_day = clock.real_now, tool_registry.validate_day
+    real_now, validate_day = clock.real_now, catalog.validate_day
 
     def validate_on_the_real_clock(value, label):
         with patch("openguildkit.clock.real_now", real_now):
             validate_day(value, label)
 
-    registry = patch("openguildkit.tool_registry.validate_day", validate_on_the_real_clock)
-    registry.start()
-    test.addCleanup(registry.stop)
+    # tool_registry imports validate_day from catalog, so each module's name is patched.
+    for module in ("catalog", "tool_registry"):
+        patcher = patch(f"openguildkit.{module}.validate_day", validate_on_the_real_clock)
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 def openguildkit_on_path(test) -> Path:
