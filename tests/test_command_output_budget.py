@@ -243,7 +243,7 @@ EXAMPLES = [
 NOT_RUN = {
     "docs share verify": "It asks the Documentalist password at a terminal and opens a session on a portal; "
                          "tests/test_portal_verification.py serves a stand-in portal and drives it.",
-    "task revise": "A person must confirm the revision at a terminal; tests/test_task_intent.py drives that decision.",
+    "task revise": "Terminal confirmation; covered by test_task_intent.py.",
     "ui": "It serves the web interface until it is stopped, so a test cannot wait for its output; it prints a short "
           "banner with the address and the key of the run, and tests/test_webui.py starts the server and drives it.",
 }
