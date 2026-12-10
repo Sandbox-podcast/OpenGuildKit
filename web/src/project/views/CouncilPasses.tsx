@@ -59,6 +59,18 @@ export function Abandon({ task }: { task: { id: string; status: string } }) {
 
 /* ------------------------------------------------------------------ board passes */
 
+const relativeTime = new Intl.RelativeTimeFormat('fr', { style: 'long' });
+
+function passAge(started: string | undefined, now: number): string | null {
+  if (!started) return null;
+  const time = Date.parse(started);
+  if (!Number.isFinite(time)) return null;
+  const minutes = Math.max(0, Math.floor((now - time) / 60_000));
+  if (minutes === 0) return 'Il y a moins d?une minute';
+  if (minutes < 60) return relativeTime.format(-minutes, 'minute');
+  return relativeTime.format(-Math.floor(minutes / 60), 'hour');
+}
+
 export function Passes({ task }: { task: TaskRecord }) {
   const progress = useCli<PassProgress[]>(['task', 'progress', task.id, '--json']);
   const brains = useBrainTitles();
@@ -66,6 +78,18 @@ export function Passes({ task }: { task: TaskRecord }) {
   const [pass, setPass] = useState<{ board: string; start: boolean; again?: boolean } | null>(null);
   const [summary, setSummary] = useState('');
   const [showBrief, setShowBrief] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const reload = progress.reload;
+
+  useEffect(() => {
+    if (task.status !== 'consulting') return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      setNow(Date.now());
+      reload();
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [task.status, reload]);
   const { act, busy, error } = useAction();
   const done = (progress.data ?? []).filter((p) => p.status === 'done').length;
   const all = progress.data?.length ?? 0;
@@ -100,6 +124,7 @@ export function Passes({ task }: { task: TaskRecord }) {
             <ul className={`plain board-seats ${mode === 'explorer' ? 'rpg' : ''}`}>
               {list.map((p) => {
                 const s = PASS[p.status]!;
+                const age = p.status === 'started' ? passAge(p.started_at, now) : null;
                 return (
                   <li key={p.board} className={`board-seat board-seat-${p.status}`}>
                     <span className="board-seat-icon">
@@ -112,10 +137,27 @@ export function Passes({ task }: { task: TaskRecord }) {
                     <Badge tone={s.tone} icon={s.icon}>
                       {s.label}
                     </Badge>
+                    {age && (
+                      <time className="tiny muted" dateTime={p.started_at}>
+                        {age}
+                      </time>
+                    )}
                     {p.error && (
                       <span className="tiny pre-line" lang="en">
                         {p.error}
                       </span>
+                    )}
+                    {!!p.environment_problems?.length && (
+                      <div className="small">
+                        <strong>Probl?mes d?environnement signal?s</strong>
+                        <ul>
+                          {p.environment_problems.map((problem, index) => (
+                            <li key={index} data-own>
+                              {problem}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
                     {p.status === 'started' && (
                       <span className="tiny muted">Passe interrompue ? Relance-la pour ce cerveau seulement.</span>

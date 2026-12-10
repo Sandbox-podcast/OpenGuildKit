@@ -23,6 +23,25 @@ describe('board passes and a withdrawn approval', () => {
     expect(api.sent('task pass')).toEqual(['task pass status-labels qa --mode sequential --again']);
   });
 
+  /** Issue #637: a person following the council can see the age and issues of each pass. */
+  it('shows when a pass began and attributes environment problems to the reporting board', async () => {
+    const started = new Date(Date.now() - 12 * 60_000).toISOString();
+    await fakeApi({
+      'brains --json': {},
+      'task progress': [
+        { board: 'qa', status: 'started', started_at: started },
+        { board: 'security', status: 'done', environment_problems: ['GitHub access denied'] },
+      ],
+    });
+    const { container } = await mount(<Passes task={task('consulting')} />);
+    await wait();
+    const age = container.querySelector('time');
+    expect(age?.getAttribute('datetime')).toBe(started);
+    expect(age?.textContent).toBe('il y a 12 minutes');
+    expect(container.querySelector('.board-seat-started')?.textContent).not.toContain('GitHub access denied');
+    expect(container.querySelector('.board-seat-done')?.textContent).toContain('GitHub access denied');
+  });
+
   /** Issue #618: withdrawing an approval is the person's act at a terminal, and the page did not give its command. */
   it('gives the command that withdraws an approval, for the terminal', async () => {
     await fakeApi({});

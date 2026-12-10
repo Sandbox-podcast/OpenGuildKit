@@ -214,6 +214,7 @@ EXAMPLES = [
     Example("approved", "task authorize request-status --action publish --target staging --allow --by CM --reason Launch",
             typed=TASK),
     Example("approved", "task revoke request-status --by CM --reason Withdrawn", typed=TASK),
+    Example("approved", "task report-environment request-status --phase framing --kind check-failed --cause Down"),
     Example("draft", "task abandon request-status --by CM --reason Typo", typed=TASK),
     Example("replayed", "task runs request-status"), Example("replayed", "task runs request-status --json"),
     Example("resulted", "task complete request-status --by CM", typed=TASK),
@@ -272,6 +273,8 @@ EXCEPTIONS = {
     "tools list": (13_000, "One line per tool of the registry (161 on 25 November 2026), so it grows with each tool "
                            "added; `--category` and `--brain` narrow it."),
     "tools list --json": (309_000, "The whole tool registry for a program to read."),
+    "completion bash": (12_000, "Shell code, not prose: a row per command, 10.3 KB on 9 December 2026."),
+    "completion zsh": (12_000, "As `completion bash`."),
     "features list --json": (20_000, "Each feature with its options and their servers, for a program to read; "
                                      "`features list` prints 5 KB."),
     "storybook extract --src $root/src --json": (12_000, "The whole inventory of the sources it scanned, every token and "
