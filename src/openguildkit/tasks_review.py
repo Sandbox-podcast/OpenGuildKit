@@ -200,6 +200,9 @@ def decision_text(task: Task, profile: Profile, previous: dict | None = None, re
     commands task verify will run with those changed since the project's last approval, and the task's confirmed
     critical alerts that an import resolved since its last decision."""
     lines = (requester.brief_line(task, profile) + short_lane.decision_lines(task) + decision_summary(task)) + check_command_lines(task, profile, previous)
+    if audit := (task.get("review") or {}).get("audit"):
+        lines += ["Feature audit in one session. Skills by angle",
+                  *(f"- {angle}: {', '.join(skills)}" for angle, skills in audit["skills"].items())]
     if register is not None:
         since = next((entry["decision"]["at"] for entry in reversed(task["rounds"]) if "decision" in entry), None)
         lines += [resolution_line(alert) for alert in resolved_by_import(register, task, since)]
@@ -214,7 +217,8 @@ def record_review(task: Task, review: dict, root: Path | None = None, kept: list
     """
     if task["status"] != "consulting":
         raise TaskStateError("OGK-TASK-095", "A review is recorded while the task is being consulted.")
-    review = validate_review(task["consultation"], {key: value for key, value in review.items() if key != "kept"}
+    review = validate_review(task["consultation"], {key: value for key, value in review.items()
+                                                    if key not in {"kept", "audit"}}
                              if isinstance(review, dict) else review, root)
     if kept:
         review["kept"] = kept

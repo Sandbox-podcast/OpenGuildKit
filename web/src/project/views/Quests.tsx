@@ -603,7 +603,47 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
   );
 }
 
+interface AuditView {
+  summary: string;
+  evidence: ({ ref: string; supports: string } | string)[];
+  open_objections: { id: string; from: string; point: string }[];
+  blockers: { id: string; point: string }[];
+  angles: {
+    id: string;
+    skills: string[];
+    reasons: string[];
+    findings: { id: string; finding: string; evidence_refs: number[] }[];
+    open_questions: string[];
+  }[];
+}
+
+function FeatureAudit({ audit }: { audit: AuditView }) {
+  return (
+    <details>
+      <summary>Audit de la fonctionnalit?</summary>
+      <p>{audit.summary}</p>
+      {audit.angles.map((angle) => (
+        <p key={angle.id} className="pre-line">
+          {[
+            angle.id + ' ? ' + angle.skills.join(', '),
+            ...angle.reasons,
+            ...angle.findings.map((item) => item.finding + ' [' + item.evidence_refs.join(', ') + ']'),
+            ...angle.open_questions,
+          ].join('\n')}
+        </p>
+      ))}
+      <ol aria-label="Preuves">
+        {audit.evidence.map((item, index) => (
+          <li key={index}>{typeof item === 'string' ? item : item.ref + ' ? ' + item.supports}</li>
+        ))}
+      </ol>
+      <p className="pre-line">{[...audit.open_objections, ...audit.blockers].map((item) => item.point).join('\n')}</p>
+    </details>
+  );
+}
+
 interface ContractView {
+  audit?: AuditView;
   intent: { goal: string; rationale?: string; scope: string[]; criteria: { id: string; text: string; status: string }[] };
   obligations: { id: string; reason: string; status: string; detail: string }[];
   renew: { obligation: string }[];
@@ -619,7 +659,7 @@ function TaskContract({ id }: { id: string }) {
         <summary>Consulter le contrat de la tâche</summary>
         {open && (
           <Q q={view} label="Lecture du contrat">
-            {({ intent, obligations, renew, next }) => (
+            {({ intent, obligations, renew, next, audit }) => (
               <div className="stack">
                 <p className="pre-line" data-own>
                   {intent.goal}
@@ -640,6 +680,7 @@ function TaskContract({ id }: { id: string }) {
                     Étape suivante · <En>{next}</En>
                   </p>
                 )}
+                {audit && <FeatureAudit audit={audit} />}
                 {!!renew.length && <p>À renouveler : {renew.map((item) => item.obligation).join(', ')}</p>}
                 <ul>
                   {obligations.map(({ id, reason, status, detail }) => (

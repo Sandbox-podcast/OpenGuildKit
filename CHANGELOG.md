@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Record one feature audit with shared evidence and show its findings and skills by angle in the CLI and web (#637)
 - Projects can require an approved file scope, seal resolved component paths with the decision, and check additions and renames locally and in CI (#637)
 - Record the setup replay on all five host configurations after the onboarding changes (#667)
 - Show the first task before optional team sharing and clarify the Express defaults for checks and the guard (#664)

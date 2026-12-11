@@ -342,7 +342,11 @@ def projection(task: Task, profile: Profile, catalog: Catalog, *, problem: dict 
     outcome = _outcome(task)
     facts = [item for item in obligations if item["kind"] == "fact" and item["status"] != "satisfied"]
     after = next_command(task) if not outcome["terminal"] else None
+    from .feature_audit import feature_audit_view
+
+    audit = feature_audit_view(task)
     return {"task": task["id"], "status": task["status"], "outcome": outcome, "intent": intent,
+            **({"audit": audit} if audit is not None else {}),
             "policy": _policy(task, profile, catalog, obligations), "obligations": obligations,
             "remaining": [] if outcome["terminal"] else [item["id"] for item in obligations if item["status"] != "satisfied"],
             "blocked": blocked, "renew": _renewals(task, obligations), "order": {"enforced": ORDER, "free": FREE},
