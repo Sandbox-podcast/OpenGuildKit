@@ -50,6 +50,23 @@ The replay is `scripts/onboarding_replay.py` (`--json` is the default output; `-
 
 Per host, script time to a verified harness stays between 2 and 7 s; the spread between runs (for instance 3.6 s to 7.9 s for the same Express path on `other`) is the machine's, so repeat a run before reading a difference of one or two seconds into it.
 
+## Replay after #663 to #666
+
+Ran all eight scenarios for five hosts on `2325ba74`, with Windows 11, Python 3.14.0 and Node 24.12.0. The CLI simulated the hosts' settings and hooks. This session could not find the Claude Code, Codex or OpenCode binaries on PATH. The hosted web journeys passed on this commit ([GitHub Actions](https://github.com/Sandbox-podcast/OpenGuildKit/actions/runs/48765530527)).
+
+| Scenario | Result on `2325ba74` |
+|---|---|
+| Fresh repository, Express | All five verified on the first attempt. Five questions and one technical decision. The script took 4.7 to 6.5 s to verify the harness and 5.6 to 7.4 s to record the first request. |
+| Existing repository, expert | All five verified on the first attempt. Nine questions and six technical decisions. Verification took 6.6 to 7.0 s. |
+| Imported team profile | All five plans matched the source. One question and zero technical decisions. Verification took 3.0 to 3.1 s. |
+| Interrupted installation | All five retained their draft and resumed at the personal data question. Each finished on the first attempt. |
+| Recoverable error | The three hosts that write settings each reported the changed file. The retry succeeded and verification passed in all three cases. |
+| Terminal approval | All five required a terminal. The call without one was refused before writing the profile. |
+| No connector | The three hosts with hooks did not pass verification without the CLI on PATH. Both hosts without hooks passed. |
+| Same choices, same result | All five produced matching plans and files on the two runs with the same answers. |
+
+These script timings report the time to create a first task draft. The two-minute and five-minute targets still need an observed person using a live host.
+
 ## First useful result
 
 The script cannot measure it. "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
