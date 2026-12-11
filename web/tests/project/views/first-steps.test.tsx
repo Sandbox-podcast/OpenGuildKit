@@ -24,25 +24,24 @@ describe('first steps after setup', () => {
         .filter((s) => s.done)
         .map((s) => s.id);
     expect(done([])).toEqual(['agent']);
-    expect(done(['draft'], true)).toEqual(['agent', 'share', 'task']);
+    expect(done(['draft'], true)).toEqual(['agent', 'task', 'share']);
     expect(done(['reviewed'])).toEqual(['agent', 'task', 'council']);
     expect(done(['approved'])).toEqual(['agent', 'task', 'council', 'decision']);
-    expect(done(['done'], true)).toEqual(['agent', 'share', 'task', 'council', 'decision', 'delivery']);
+    expect(done(['done'], true)).toEqual(['agent', 'task', 'council', 'decision', 'delivery', 'share']);
     expect(firstSteps(tasks(), { name: 'Portal' } as Profile, false)[0]!.done).toBe(false);
   });
 
   it('shows the current step with its action and leaves once the person marks the share done', async () => {
     const { container } = await mount(<FirstSteps signals={tasks('done')} profile={profile} />);
-    expect(states(container)).toEqual(['done', 'current', 'done', 'done', 'done', 'done']);
+    expect(states(container)).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);
     expect(container.textContent).toContain('5 sur 6 faits');
     await click(button(container, 'C’est fait'));
     expect(container.querySelector('li.first-step')).toBeNull();
   });
 
-  it('opens the page of the current step and hides on request', async () => {
+  it('Issue #664: opens the first task without requiring a team share', async () => {
     const { container } = await mount(<FirstSteps signals={tasks()} profile={profile} />);
     expect(states(container)).toEqual(['done', 'current', 'todo', 'todo', 'todo', 'todo']);
-    act(() => setFirstSteps('shared', false));
     expect(container.querySelector('li.current a')!.getAttribute('href')).toBe('#/quetes?nouvelle=1');
     await click(button(container, 'Masquer'));
     expect(container.textContent).not.toContain('Premiers pas');

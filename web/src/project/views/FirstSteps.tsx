@@ -36,14 +36,6 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       action: { label: 'Brancher', to: '/accueil' },
     },
     {
-      id: 'share',
-      icon: 'guild',
-      title: 'Partager avec l’équipe',
-      why: 'Commiter le profil et les règles fait suivre les mêmes règles à chaque personne et chaque agent qui clone le projet. Les commandes git sont sur la page de lancement.',
-      done: shared,
-      action: { label: 'C’est fait' },
-    },
-    {
       id: 'task',
       icon: 'quest',
       title: 'Ouvrir ta première tâche',
@@ -74,6 +66,14 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       why: 'L’agent réalise le périmètre approuvé dans la Forge, lance les vérifications et rapporte les preuves avant de clore la tâche.',
       done: reached(DELIVERED),
       action: { label: 'Ouvrir la Forge', to: '/forge' },
+    },
+    {
+      id: 'share',
+      icon: 'guild',
+      title: 'Partager avec l’équipe (facultatif)',
+      why: 'Tu peux partager le profil et les règles quand ton équipe en a besoin. Les commandes Git sont sur la page de lancement.',
+      done: shared,
+      action: { label: 'C’est fait' },
     },
   ];
 }
