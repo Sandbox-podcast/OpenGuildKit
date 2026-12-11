@@ -1,0 +1,79 @@
+# Setup replay results
+
+For: maintainers who validate the setup and the first use, and who repeat the replays after each lot of [#660](https://github.com/Sandbox-podcast/OpenGuildKit/issues/660).
+
+This page answers the first reading of issue [#667](https://github.com/Sandbox-podcast/OpenGuildKit/issues/667): what the current version does on eight scenarios, which ones a script can replay, and which need a person. The issue stays open: replay again when [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) to [#666](https://github.com/Sandbox-podcast/OpenGuildKit/issues/666) ship, and add a column here for each run. The [installation audit](installation-parameters.md) lists the parameters the scenarios touch.
+
+## Conditions of this run
+
+| Item | Value |
+|---|---|
+| Commit | `b9d43448` (`main` on 11 December 2026) |
+| System | Windows 11 (10.0.26300) |
+| Python, Node, npm | 3.14.0, 24.12.0, 11.19.0 (the lockfile of `web/` installed with this npm; see [the lockfile with npm 10](#the-web-lockfile-with-npm-10)) |
+| Browser | Google Chrome (`PW_CHANNEL` default `chrome`), Playwright 1.65 |
+| Host versions | Claude Code 2.1.341. Codex, OpenCode and Gemini CLI are not installed here. |
+| Fixture | A disposable repository holding one line of `AGENTS.md`; the expert replay adds a `package.json`. No secret, no customer data. |
+| Client | Automated simulation: separate `openguildkit` processes and a Playwright browser. No live agent session and no person. |
+
+All durations below are the script's. They leave out reading, thinking, the agent's answer time and the browser's human pace. They are not a user's time and must not be compared with the targets as if they were.
+
+## What was run
+
+| Replay | Command | Result |
+|---|---|---|
+| CLI end-to-end, four hosts and team profile | `PYTHONPATH=src python -m unittest tests.e2e.test_onboarding` | 2 tests passed in 29.8 s. |
+| Web journeys, guided setup, Express with Claude Code, Express with Codex | `cd web && npm run build && npx playwright test -c playwright.project.config.ts project.spec.ts -g setup` | 3 passed in 17.7 s. |
+| The whole project interface | `npm run e2e:project` (48 tests) | 27 passed, 3 failed, 18 not run once a failure stopped the run. Run again without the failing test: the 37 other tests of `project.spec.ts` passed. |
+| The scenario replay | `python scripts/onboarding_replay.py` (all scenarios, five hosts) | See below. |
+
+The three failures (`project-sweep.spec.ts` in Pro style on desktop and mobile, and "says a refusal in French by its code") come from the environment: Playwright's `route.fetch` runs in Node, which cannot resolve `ogk-….localhost` on this Windows machine (`getaddrinfo ENOTFOUND`). The refusal test then finds no dialog. The same tests passed their RPG variants, which do not call `route.fetch`. This is not a setup regression, but it means this machine cannot confirm those three.
+
+### The web lockfile with npm 10
+
+`npm ci --ignore-scripts` passed with npm 11 (Node 24). The author of the baseline reported that npm 10 under Node 22 rejects the lockfile, and that is reproduced here with `npx npm@10 ci --dry-run`: `npm ci` can only install packages when your package.json and package-lock.json are in sync, and it lists `@typescript/native@7.1.0-dev…` and its eight platform packages as missing. The lockfile pins `@typescript/native` to `typescript@7.0.2`. Three packages declare it as an optional peer with the range `>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev`, which `7.0.2` does not satisfy. npm 11 leaves that unsatisfied optional peer alone; npm 10 tries to add a prerelease and finds the lockfile out of sync. `web/package.json` allows Node `^22.12.0 || ^24.0.0` and does not name an npm version, so Node 22 with its bundled npm 10 cannot install. Workaround: `npx npm@11 ci --ignore-scripts`. A durable fix is for the maintainers: pin the peer's range with an `overrides` entry, or name an npm version in `engines`.
+
+## Scenario results
+
+The replay is `scripts/onboarding_replay.py` (`--json` is the default output; `--host` and `--scenario` narrow it). It records step names, durations, counts and hashes, never the content of a file. "Questions" counts `--answer` calls. "Technical decisions" counts the answers that are not identity (name, sector, personal data): for Express, the host.
+
+| Scenario | Replayed | Result on the current version |
+|---|---|---|
+| Fresh repository, Express | Yes, five hosts | Verified in 3.1 to 4.5 s of script time; the product's own `seconds_to_first_check` reads 3 to 4 s. 5 questions, 1 technical decision, first attempt succeeded on every host. |
+| Existing repository, expert (every chapter) | Yes, five hosts | 9 questions, 6 technical decisions, verified in 4.5 to 6.4 s. Choosing only the chapters `projet` and `regles` asked nothing more than Express on this fixture, so the replay uses every chapter. |
+| Imported team profile | Yes, five hosts | 1 question (the name), 0 technical decisions, verified in 2.1 to 2.7 s. The import records its source, and the plan's files equal the source repository's. |
+| Interrupted installation | Yes, five hosts | After two saved answers a new process reads the same draft (same revision and answers) and resumes at `q:personal_data`. It then finishes at the first attempt. An interrupted apply (kill during write) was not replayed. |
+| Recoverable error | Yes, three hosts with a host file (Claude Code, Codex, Gemini CLI) | Editing the host file after the preview makes `--connect` refuse with `OGK-ONBOARDING-028`, naming the file and the value to accept; retrying with it takes 0.3 to 2.9 s and verification passes. OpenCode and `other` write no host settings file: not applicable. |
+| Terminal approval | Yes, five hosts | Declining the GDPR regulation lists `regulation gdpr-personal-data no longer active` in `weakens`, `needs_terminal` is true with a command, and `--apply` without a terminal fails with `OGK-ONBOARDING-025` and writes no profile. The web journey "hands a profile change that weakens a protection to the terminal" passed. |
+| No connector | Yes, five hosts | With no `openguildkit` command on `PATH`, Claude Code, Codex and Gemini CLI finish `--connect` but verification does not pass: their hooks cannot run the command. OpenCode and `other` pass: they need no hook. The preview already says so under `human_actions` (`path`). |
+| Same choices, same result | Yes, five hosts | Two empty repositories with the same answers give the same plan fingerprint and the same hashes for the profile, `AGENTS.md`, `CLAUDE.md` and each host file, on every host. The browser snapshot against the agent path is `tests.e2e.test_onboarding`. |
+
+Per host, script time to a verified harness stays between 2 and 7 s; the spread between runs (for instance 3.6 s to 7.9 s for the same Express path on `other`) is the machine's, so repeat a run before reading a difference of one or two seconds into it.
+
+## First useful result
+
+The script cannot measure it. "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
+
+## Against the targets
+
+| Target | Script time | Reading |
+|---|---|---|
+| Express under 2 minutes | 3 to 5 s | Met by a wide margin on script time, but the time a person spends reading the five questions and the plan is not in it, and neither is the install of the agent. Only an observed session can say whether two minutes hold. |
+| First value under 5 minutes | Not measured | Needs the live session above. |
+
+## Cannot be replayed here
+
+| Case | Cause |
+|---|---|
+| First useful result with the agent | A live session of Claude Code, Codex or OpenCode with a person. |
+| Codex and OpenCode with their real binaries | Not installed on this machine; the replay covers their files and checks only. A Codex session also needs the project trusted and its hooks reviewed in its own screens. |
+| User time, abandonment, finding a setting without documentation | They need observed people. Nothing in the replay measures them; the script's abandonments are always zero. |
+| Terminal approval typed by a person | The replay proves the refusal without a terminal; the typing needs a TTY and a person. |
+| The three web tests that need `route.fetch` | The host name `*.localhost` does not resolve in Node on this Windows machine. |
+| Web install under Node 22 | npm 10 rejects the lockfile (see above). |
+
+## Notes for the next run
+
+- Repeat `python scripts/onboarding_replay.py` and the web journeys after each of #663 to #666, on the same fixture, and add the result next to the one above.
+- The CLI cannot accept the preselected patterns: `--answer patterns --value null` is refused (`OGK-ONBOARDING-032`) and `[]` means none, which weakens the plan. In the complete path an agent must either send the list or stop at that question. The replay records such a question in `questions_without_a_sendable_default`.
+- A Codex file that sets `web_search` to anything but `disabled` is refused with `OGK-HOST-007` and asks the person to edit it: that error is not recovered by `--connect CHANGES`.

@@ -5,6 +5,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - `task obligations` shows what remains, why a step is blocked and which decision to give again; tests follow a routine and a customer-data task from request to CI, and a project made before the task contract through CI (#637)
+- `scripts/onboarding_replay.py` replays the setup scenarios on test data and reports the time to a verified harness apart from the first request, the questions and technical decisions, recovery, and whether the same choices give the same plan and files for each host; `docs/onboarding-replay-results.md` records the first run and what cannot be replayed (#667)
 - The Royaume proposes the Arsenal when an open task names a tool no enabled feature covers, with « Voir le réglage », « Plus tard » and « Ne plus me le proposer » kept by the project; a new page lists the contextual recommendations and their signals (#666)
 - Two new pages, the installation parameters audit and its parameter matrix, list every setup parameter with its source, state, default, level and moment, decide where defaults, conditions and help live, and order the gaps of the setup lots (#662)
 - `profile import` applies a team profile export and records it as deployed; `projects --team-profile` is read only by the owners the team file names (`--as`), shows who imported each version and when, sorts what holds open tasks (a person, the environment, a check, a budget), and `--simulate` shows what an import would change or weaken (#637)
