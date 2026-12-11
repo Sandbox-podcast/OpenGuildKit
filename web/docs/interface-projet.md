@@ -155,7 +155,7 @@ cd web && npm ci --ignore-scripts && npm run build && npm run bundle   # copie d
 python -m build --wheel
 ```
 
-`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 10 décembre 2026, la compilation avec le parcours personnalisé et les premiers pas pèse 1 272 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge). La release (`.github/workflows/release.yml`) et le job CI `package` font ces étapes, et refusent une roue sans `openguildkit/web_dist/index.html`. Le job `package` installe ensuite la roue sur Linux, macOS et Windows (avec `pipx` sous Windows) et vérifie que `openguildkit ui` répond 200 sur `/` avec chaque script de la page (`.github/scripts/check-installed-cli.py`). Dans un dépôt source, le serveur prend la plus récente des deux : `web/dist` ou la copie de `web_dist`.
+`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 11 décembre 2026, la compilation avec l’onglet Réglages du Blueprint pèse 1 292 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge). La release (`.github/workflows/release.yml`) et le job CI `package` font ces étapes, et refusent une roue sans `openguildkit/web_dist/index.html`. Le job `package` installe ensuite la roue sur Linux, macOS et Windows (avec `pipx` sous Windows) et vérifie que `openguildkit ui` répond 200 sur `/` avec chaque script de la page (`.github/scripts/check-installed-cli.py`). Dans un dépôt source, le serveur prend la plus récente des deux : `web/dist` ou la copie de `web_dist`.
 
 ## Performances
 
