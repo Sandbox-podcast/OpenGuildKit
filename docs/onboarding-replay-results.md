@@ -67,6 +67,23 @@ Ran all eight scenarios for five hosts on `2325ba74`, with Windows 11, Python 3.
 
 These script timings report the time to create a first task draft. The two-minute and five-minute targets still need an observed person using a live host.
 
+## Replay after #665 and #666
+
+Ran all eight scenarios for five hosts on `9b530512` (`main` after the settings page of [#665](https://github.com/Sandbox-podcast/OpenGuildKit/issues/665)). The same CLI is used by the recommendations integration of [#666](https://github.com/Sandbox-podcast/OpenGuildKit/issues/666) (#685), which changes only the web page. Windows 11, Python 3.14.0, Node 24.12.0, Claude Code 2.1.341. Codex and OpenCode are not installed, so their files and checks are simulated as before.
+
+| Scenario | Result on `9b530512` |
+|---|---|
+| Fresh repository, Express | All five verified on the first attempt. Five questions and one technical decision, as before. 5.0 to 7.1 s to a verified harness, 5.9 to 8.0 s to the first request. |
+| Existing repository, expert | All five verified on the first attempt. Nine questions and six technical decisions. 7.0 to 7.1 s. |
+| Imported team profile | All five plans matched the source. One question and zero technical decisions. 3.1 to 3.3 s. |
+| Interrupted installation | All five kept their draft in a new process and resumed at `q:personal_data`. |
+| Recoverable error | Claude Code, Codex and Gemini CLI each named the edited file (`OGK-ONBOARDING-028`). The retry passed in 0.5 s, then verification passed. Not applicable to OpenCode and `other`. |
+| Terminal approval | All five refused the plan without a terminal (`OGK-ONBOARDING-025`), wrote no profile and gave the terminal command. |
+| No connector | Same as before: the three hosts with hooks fail verification without the CLI on `PATH`. OpenCode and `other` pass. |
+| Same choices, same result | All five produced the same plan and files on two runs. |
+
+The setup asks the same questions as before #665 and #666: five for Express, nine for the expert path. Those lots added ways to find and change a setting after setup. They did not move any question out of it. So the hypothesis of #666, that a recommendation at the moment of need saves a decision at installation, is not shown yet. It needs a setup question moved to a recommendation, then this table again. The time to find a setting without documentation is still a measure that needs a person ("Cannot be replayed here").
+
 ## First useful result
 
 The script cannot measure it. "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
@@ -91,6 +108,6 @@ The script cannot measure it. "First useful result" in [#664](https://github.com
 
 ## Notes for the next run
 
-- Repeat `python scripts/onboarding_replay.py` and the web journeys after each of #663 to #666, on the same fixture, and add the result next to the one above.
+- Repeat `python scripts/onboarding_replay.py` and the web journeys after [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) and [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664), which are still open, on the same fixture, and add the result after the ones above.
 - The CLI cannot accept the preselected patterns: `--answer patterns --value null` is refused (`OGK-ONBOARDING-032`) and `[]` means none, which weakens the plan. In the complete path an agent must either send the list or stop at that question. The replay records such a question in `questions_without_a_sendable_default`.
 - A Codex file that sets `web_search` to anything but `disabled` is refused with `OGK-HOST-007` and asks the person to edit it: that error is not recovered by `--connect CHANGES`.
