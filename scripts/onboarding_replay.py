@@ -67,7 +67,7 @@ class Session:
         started = time.perf_counter()
         process = subprocess.run([sys.executable, "-m", "openguildkit", "--project", str(self.project), *arguments],
                                  capture_output=True, text=True, encoding="utf-8", input=stdin,
-                                 env=self.environment, timeout=180)
+                                 env=self.environment, timeout=180, check=False)
         try:
             payload = json.loads(process.stdout) if process.stdout.strip().startswith("{") else None
         except ValueError:
@@ -282,7 +282,7 @@ def team_profile(root: Path, host: str) -> dict:
     return result
 
 
-def fingerprint(project: Path, host: str, plan: dict) -> dict:
+def fingerprint(project: Path, plan: dict) -> dict:
     """Hashes of the plan, the profile and the host files: they say 'same' without keeping any content."""
     def digest(text: str) -> str:
         return hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:16]
@@ -300,7 +300,7 @@ def determinism(root: Path, host: str) -> dict:
         session = Session(root / f"run{index}")
         session.answer_all(express_answers(host))
         result = session.deploy(host)
-        prints.append(fingerprint(session.project, host, result["plan"]))
+        prints.append(fingerprint(session.project, result["plan"]))
     return {"host": host, "same_plan": prints[0]["plan"] == prints[1]["plan"], "same_files": prints[0]["files"] == prints[1]["files"],
             "files_compared": sorted(prints[0]["files"]), "plan_fingerprint": prints[0]["plan"][:12]}
 
@@ -316,11 +316,11 @@ def environment_report() -> dict:
         if not found:
             return "not installed"
         try:
-            done = subprocess.run([found, "--version"], capture_output=True, text=True, timeout=30)
+            done = subprocess.run([found, "--version"], capture_output=True, text=True, timeout=30, check=False)
             return (done.stdout or done.stderr).strip().splitlines()[0]
         except (OSError, subprocess.SubprocessError, IndexError):
             return "present, version unreadable"
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=SRC.parent)
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=SRC.parent, check=False)
     return {"commit": commit.stdout.strip() or "unknown", "os": platform.platform(), "python": platform.python_version(),
             "node": version("node"), "claude": version("claude"), "codex": version("codex"), "opencode": version("opencode"),
             "client": "automated simulation: separate CLI processes, no live agent, no browser"}
