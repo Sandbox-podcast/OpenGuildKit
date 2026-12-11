@@ -188,3 +188,9 @@ p.tiny > a[target='_blank'] { display: inline-block; padding: 4px 6px 4px 0; }
 .first-step { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; }
 .first-step.done { color: var(--muted); }
 .first-step.current { background: rgba(110, 247, 196, 0.08); outline: 1px solid rgba(110, 247, 196, 0.35); }
+
+.settings-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.setting-row { padding: 10px 12px; box-shadow: inset 0 0 0 1px var(--border); }
+.setting-row.focused { box-shadow: inset 0 0 0 2px var(--accent, currentColor); }
+.setting-row p { margin: 4px 0; }
+.setting-effects, .setting-review { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }

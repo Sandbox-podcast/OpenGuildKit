@@ -102,7 +102,7 @@ export function ProjectApp() {
       page = <Home />;
       break;
     case 'blueprint':
-      page = <Blueprint tab={b} />;
+      page = <Blueprint tab={b} focus={c} />;
       break;
     case 'guilde':
       page = b ? <BrainSheet id={b} /> : <Guild />;
