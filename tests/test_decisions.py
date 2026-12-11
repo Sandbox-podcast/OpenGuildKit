@@ -98,7 +98,7 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         self.assertIn("no longer matches what was approved", error)
 
     def test_enabling_scope_reports_approvals_to_renew(self):
-        """Issue #625: a new scope policy leaves old seals verifiable and names the task to reapprove."""
+        """Issue #625: adopting scope names the task to reapprove."""
         self.reviewed()
         self.approve()
         old = json.loads(self.task_path().read_text(encoding="utf-8"))
@@ -111,7 +111,7 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         self.assertIn("approved file scope required", blocked)
 
     def test_scope_rejects_missing_or_ambiguous_paths(self):
-        """Issue #625: a scoped approval needs explicit project paths and a committed revision."""
+        """Issue #625: scope requires valid paths and Git."""
         from openguildkit.approved_scope import resolve_approved_scope
         from openguildkit.errors import OgkError
 
@@ -180,13 +180,13 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         self.run_cli("task", "handoff", TASK)
 
     @unittest.skipIf(shutil.which("git") is None, "needs git")
-    def test_scope_covers_a_component_and_generated_file_and_reports_both_rename_paths(self):
-        """Issue #625: a sealed scope applies in CI on a host without edit hooks."""
+    def test_scope_checks_components_generated_files_and_renames(self):
+        """Issue #625: CI enforces scope without edit hooks."""
         self.exercise_file_scope()
 
     @unittest.skipIf(shutil.which("ssh-keygen") is None or shutil.which("git") is None, "needs ssh-keygen and git")
-    def test_signed_scope_covers_a_component_and_generated_file_and_reports_both_rename_paths(self):
-        """Issue #625: SSH signs the exact scope, including the resolved component folder."""
+    def test_ssh_signature_covers_resolved_scope(self):
+        """Issue #625: SSH signs the resolved scope."""
         self.exercise_file_scope(self.keys("camille"))
 
     def exercise_file_scope(self, keys=None):
@@ -230,7 +230,6 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         _, error = self.run_cli("task", "export", TASK, code=1)
         self.assertIn("OGK-SCOPE-006", error)
         self.assertIn("other/after.txt, other/before.txt", error)
-        # Recompute the public record digest without altering the signed approval.
         from openguildkit.decisions import export_digest
 
         record_path = self.root / ".openguildkit" / "decisions" / f"{TASK}.json"

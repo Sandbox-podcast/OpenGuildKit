@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path, PurePosixPath
 
-from . import approved_scope, incident, lazy_re, short_lane
+from . import incident, lazy_re, short_lane
 from .catalog import load_catalog
 from .decisions import DECISIONS_DIR, base_commit, revisions_outside_history
 from .errors import InternalError, OgkError
@@ -110,7 +110,9 @@ def covering_approvals(root: Path, state: Path, profile: Profile, catalog: Catal
             else:
                 signed = (task["decision"].get("policy") or {}).get("approved_scope")
                 if signed is not None or profile.get("require_approved_scope"):
-                    entry["scope"] = approved_scope.paths_of(signed)
+                    from .approved_scope import paths_of
+
+                    entry["scope"] = paths_of(signed)
             covered.append(entry)
         except Exception:  # A broken record covers nothing; it must not stop the guard.
             continue
@@ -312,7 +314,11 @@ def hook_answer(event: str, mode: str, outcome: str, detail: str = "", dialect: 
 def _covers_edit(path: str, approval: dict, light: list[str]) -> bool:
     if approval.get("lane"):
         return short_lane.covers(path, approval["paths"], light)
-    return "scope" not in approval or approved_scope.covers_file(path, approval["scope"])
+    if "scope" not in approval:
+        return True
+    from .approved_scope import covers_file
+
+    return covers_file(path, approval["scope"])
 
 
 def guard_hook(event: str, root: Path, state: Path, profile: Profile, catalog: Catalog, hook_input: object) -> tuple[int, str, str]:

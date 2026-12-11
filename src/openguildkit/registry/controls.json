@@ -92,12 +92,12 @@
         {
           "file": "src/openguildkit/guard.py",
           "symbol": "hook_answer",
-          "line": 261
+          "line": 263
         },
         {
           "file": "src/openguildkit/guard.py",
           "symbol": "guard_hook",
-          "line": 318
+          "line": 324
         },
         {
           "file": "src/openguildkit/hosts.py",
