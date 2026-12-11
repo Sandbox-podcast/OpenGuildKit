@@ -2,7 +2,7 @@
 not share.
 
 Entry: run_list, run_show, run_obligations, run_retro, sharing_issues
-Tests: tests/test_task_intent.py, tests/test_next_steps.py, tests/test_retro.py, tests/test_task_abandon.py, tests/test_task_index.py
+Tests: tests/test_task_intent.py, tests/test_task_journeys.py, tests/test_next_steps.py, tests/test_retro.py, tests/test_task_abandon.py, tests/test_task_index.py
 """
 
 import sys
@@ -346,6 +346,13 @@ def run_obligations(command: TaskCommand) -> None:
         print(f"Reason: {rationale}")
     for item in view["obligations"]:
         print(f"- {item['id']} [{item['status']}]: {item['reason']} ({item['detail']})")
+    # What a person resuming the task reads first: what is left, what holds it and why, what to give again.
+    if view["remaining"]:
+        print(f"Remaining: {', '.join(view['remaining'])}")
+    for item in view["blocked"]:
+        print(f"Blocked: {item['obligation']}, {item['reason']}")
+    for item in view["renew"]:
+        print(f"To renew: {item['obligation']}, because {item['because']}")
     if view["next"]:
         print(f"Next: {view['next']}")
 

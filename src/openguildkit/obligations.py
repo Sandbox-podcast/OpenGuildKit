@@ -7,7 +7,7 @@ carries a guarantee is a prerequisite: the review before the approval that seals
 write and before the evidence that verifies the approved scope. Passes, checks and criteria go in any order.
 
 Entry: resolve, catalog_version, sealed_policy, projection, ORDER
-Tests: tests/test_task_intent.py
+Tests: tests/test_task_intent.py, tests/test_task_journeys.py
 """
 
 from typing import cast
