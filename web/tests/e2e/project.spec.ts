@@ -1114,22 +1114,29 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
-test('express Codex setup restores answers and opens the first request without asking for a commit', async ({ page }) => {
+test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
   await settingUp(page, EXPRESS, 'new-portal');
-  await startExpress(page, 'Portail Codex');
-  await pick(page, 'personal_data', 'no');
-  await pick(page, 'host', 'codex');
+  await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
+  await page.getByLabel('Nom du projet').fill('Portail Codex');
+  await page.locator('[data-question="personal_data"] [data-choice="no"] input').press('Space');
+  await page.locator('[data-question="host"] [data-choice="codex"] input').press('Space');
   await expect
     .poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host)
     .toBe('codex');
   await page.reload();
-  await page.getByRole('button', { name: 'Reprendre' }).click();
+  await page.getByRole('button', { name: 'Reprendre' }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Portail Codex');
   await openFirstRequest(page, 'Codex');
   await expect(page.getByText('Dans Codex, confirme la confiance du dépôt', { exact: false })).toBeVisible();
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
+  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).press('Enter');
+  const firstTask = page.locator('.first-steps .current').getByRole('link', { name: 'Nouvelle tâche' });
+  await expect(firstTask).toBeVisible();
+  await tabTo(page, firstTask);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/quetes\?nouvelle=1/);
 });
 
 async function startExpress(page: Page, name: string) {
