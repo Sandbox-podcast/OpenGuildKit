@@ -354,6 +354,14 @@ def run_obligations(command: TaskCommand) -> None:
         print(f"Reason: {rationale}")
     for item in view["obligations"]:
         print(f"- {item['id']} [{item['status']}]: {item['reason']} ({item['detail']})")
+    if audit := view.get("audit"):
+        print(f"Feature audit: {audit['summary']}")
+        for angle in audit["angles"]:
+            print(f"- {angle['id']}: {', '.join(angle['skills'])}")
+        for objection in audit["open_objections"]:
+            print(f"- Open objection from {objection['from']}: {objection['point']}")
+        for blocker in audit["blockers"]:
+            print(f"- Blocker: {blocker['point']}")
     # What a person resuming the task reads first: what is left, what holds it and why, what to give again.
     if view["remaining"]:
         print(f"Remaining: {', '.join(view['remaining'])}")

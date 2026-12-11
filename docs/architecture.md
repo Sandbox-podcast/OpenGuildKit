@@ -89,6 +89,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `docs_cli.py` | The `deliverable` and `docs` commands: drafts from approved tasks, documentation export and its shares. |
 | `errors.py` | The one-line forms of the errors a person reads: a file that cannot be opened, in words, an unknown identifier with the command that lists them, and the stable code of an error (`OpenGuildKit [OGK-TASK-004]: ...`). |
 | `evidence_cli.py` | The `evidence` commands: `export` gathers the decisions with the state of their seal and signature, the profile changes, the history of the signers file, the alerts and the controls of a period into a dossier with a manifest of SHA-256, `verify` recomputes it. Reads the project and states no conformity. |
+| `feature_audit.py` | One review by one agent, with shared evidence and findings grouped by review angle. |
 | `features.py` | The features: a purpose, its lead tool and three alternatives from the tool registry, and which are on. |
 | `features_cli.py` | The `features` commands: list the features, turn an option on or off through the profile's path. |
 | `git.py` | Runs Git for every module: one place for its options, for a machine without Git, and for file names read with `-z` as they are on disk. |

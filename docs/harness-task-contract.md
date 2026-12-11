@@ -22,6 +22,8 @@ Use the current task reader and profile fingerprint as migration boundaries. Rea
 
 Project setup should preview the mapping from historical boards to angles and report every role-based approval that must still be obtained. Existing review records remain readable in their original form. The CLI and web read the same audit projection. Verify it on an agent host without delegation using an authentication change with security and QA angles, and a simple change with one angle.
 
+Run `task template ID --audit` after consultation. Fill the shared evidence list and the findings for each angle. The evidence positions count from one across the audit. Record the skills used per angle and submit with `task review ID --audit FILE`. The review uses the same required boards, blockers and role approvals that the profile already defines. Read the audit with `task obligations ID --json` or from the task contract in the web interface.
+
 ## Approved scope for sensitive work
 
 [Issue #625](https://github.com/Sandbox-podcast/OpenGuildKit/issues/625) extends the short-lane scope check to sensitive tasks with an opt-in policy. Resolve component names to project-relative paths and list explicitly approved generated outputs before approval. Canonicalize the scope and bind it and the policy fingerprint to a new version of [the decision payload](../src/openguildkit/decisions.py). Display the resolved scope at the person's approval entry point. An old payload remains verifiable under its own version. If the current policy requires explicit scope, ask for a new scoped approval before applying that policy to the task.
