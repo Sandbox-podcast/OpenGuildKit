@@ -140,6 +140,25 @@ class RoutineJourneyTests(JourneyCase):
         self.assertEqual((ci["ok"], ci["decisions"], ci["problems"]), (True, ["typo"], []))
 
 
+    def test_loosening_the_verification_retry_limit_requires_a_terminal(self):
+        """Issue #626: raising or removing a verification retry limit requires a person."""
+        command = ("profile", "set", "verification-retries")
+        actor = ("--by", "CM", "--reason", "Adjust verification work")
+        profile = self.root / ".openguildkit/project.json"
+        self.run_cli(*command, "2", *actor)
+        self.run_cli(*command, "0", *actor)
+        saved = profile.read_bytes()
+        for value in ("1", "none"):
+            with self.subTest(value=value):
+                _, error = self.run_cli(*command, value, *actor, code=1, stdin="")
+                self.assertIn("interactive terminal", error)
+                self.assertIn("verification retry limit", error)
+                self.assertEqual(profile.read_bytes(), saved)
+        self.run_cli(*command, "1", *actor, typed="1")
+        self.assertEqual(json.loads(profile.read_bytes())["verification_retries"], 1)
+        self.run_cli(*command, "none", *actor, typed="none")
+        self.assertNotIn("verification_retries", json.loads(profile.read_bytes()))
+
     def test_issue_626_exhaustion_survives_a_revision_and_leaves_other_checks_running(self):
         """Issue #626: a profile gives each failed command its own retry budget."""
         setting = ("profile", "set", "verification-retries")
