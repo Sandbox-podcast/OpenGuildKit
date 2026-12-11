@@ -12,10 +12,16 @@ from . import delivered_review, short_lane
 from .alerts import blocking_alerts, load_register
 from .approval_check import DONE_STATUSES
 from .approved_scope import working_scope_problems
-from .decisions import DECISIONS_DIR, git_revision
-from .doc_links import doc_link
+from .decisions import git_revision
 from .errors import OgkError
-from .guard_export import changes_since_approval, export_decision, export_withdrawal, print_written, untracked_files
+from .guard_export import (
+    changes_since_approval,
+    export_decision,
+    export_withdrawal,
+    print_export_next,
+    print_written,
+    untracked_files,
+)
 from .handoff import handoff
 from .lock import require_instructions
 from .project import STATE_DIR
@@ -218,12 +224,6 @@ def _withdraw(args, root: Path, state: Path, task: Task, profile: Profile, relev
     return ran[0]
 
 
-def _no_check_command() -> str:
-    return ("No project check command is configured: task verify ran no test. To have it run one: openguildkit "
-            f"profile add check \"COMMAND\" --by INITIALS --reason WHY ({doc_link('docs/workflow.md', 'project-checks')}); "
-            "the change applies to tasks consulted after it.")
-
-
 def _print_remaining(args, task: Task, profile: Profile, relevance: dict, root: Path, state: Path,
                      changed: list[str], held: list[str]) -> int:
     """Every point that keeps the task from being done, one per line, then their count.
@@ -231,13 +231,14 @@ def _print_remaining(args, task: Task, profile: Profile, relevance: dict, root: 
     The exit status is 1 when task verify finds a mandatory check command failed, so a script or a CI
     job can tell; points that only need answers keep it at 0.
     """
+    from .criterion_proof import no_check_command, proof_problems
+    from .verification_retries import exhausted_checks
+
     if args.action == "verify" and not task["consultation"]["scope"].get("checks") and not is_decision_task(task):
-        print(_no_check_command())
+        print(no_check_command())
     problems = (completion_problems(task, profile, relevance, changed=changed, root=root)
                 + blocking_alerts(load_register(state), task) + verification_blocker_problems(task, profile, root)
                 + _lane_problems(root, task, profile) + working_scope_problems(root, task, profile))
-    from .criterion_proof import proof_problems
-
     problems += proof_problems(task, profile, root, relevance)
     # Before any report, task verify counts the answers the result file gives rather than one line per rule.
     folded = set(answers_to_report(task, profile, relevance)) if args.action == "verify" else set()
@@ -261,7 +262,9 @@ def _print_remaining(args, task: Task, profile: Profile, relevance: dict, root: 
         print("Ready: run task complete.")
     failed = [item for item in task["result"]["checks"]
               if item["check"].startswith("command:") and item["status"] == "failed"]
-    return 1 if args.action == "verify" and failed else 0
+    capped = exhausted_checks(task, profile.get("verification_retries"))
+    return 1 if args.action == "verify" and (failed or any(item["check"] in capped and item["status"] == "failed"
+                                                         for item in task["result"]["checks"])) else 0
 
 
 def run_checks(command: TaskCommand) -> None:
@@ -317,17 +320,6 @@ def _verify_payload(args, root: Path, state: Path, task: Task, profile: Profile,
     return payload, notes
 
 
-def _print_export_next(state: Path, task_id: str) -> None:
-    """After task complete: commit the work, then export the decision record again."""
-    exported = (state / DECISIONS_DIR / f"{task_id}.json").is_file()
-    print(f"OpenGuildKit: commit the work (git add, git commit), then "
-          f"{'export the decision record again' if exported else 'export the decision record'} so it says the "
-          f"task is completed, and commit it: openguildkit task export {task_id}. The record lists the files Git "
-          "tracks, so a new file left out of Git is in no record. guard --ci accepts it with the work, or in a "
-          "pull request of its own once the approval's record is merged: the same approval, with its completion "
-          "added.", file=sys.stderr)
-
-
 def _print_recorded(result: Task, profile: Profile, held: list, decision: bool, task_id: str) -> None:
     """Print what the result recorded: the answers held back, each check and its status, the missing replays, the
     checks waiting for someone, the criteria and the warnings."""
@@ -358,7 +350,17 @@ def _print_recorded(result: Task, profile: Profile, held: list, decision: bool, 
 
 
 def run_outcome(command: TaskCommand) -> int | None:
-    """Run the checks, record a result file, or close the task; then what is left before it is done."""
+    """Serialize capped verification runs of the same task while allowing other tasks to proceed."""
+    from .verification_retries import verification_lock
+
+    with verification_lock(command.state, command.task,
+                           command.args.action == "verify" and "verification_retries" in command.profile):
+        return _record_outcome(command)
+
+
+def _record_outcome(command: TaskCommand) -> int | None:
+    from .verification_retries import require_outcome_snapshot
+
     args, root, state, profile, catalog, task = (command.args, command.root, command.state, command.profile,
                                                  command.catalog, command.task)
     action = args.action
@@ -370,13 +372,13 @@ def run_outcome(command: TaskCommand) -> int | None:
     relevance = _relevance(root, task, profile, catalog, getattr(args, "all", False))
     notes: list[str] = []
     if action == "verify":
+        if "verification_retries" in profile:
+            require_outcome_snapshot(state, task)
         payload, notes = _verify_payload(args, root, state, task, profile, relevance, decision)
     elif action == "complete":
         closing = _closing(args, state, task, profile, relevance, root, changed)
     with project_lock(state):
-        current_task = read_task(state, args.id)
-        if current_task != task:
-            raise OgkError("OGK-TASK-124", "The task changed meanwhile. Retry.")
+        current_task = require_outcome_snapshot(state, task)
         if action == "verify":
             result = record_result(current_task, profile, payload, "verify", relevance, root)
         elif action == "result":
@@ -392,7 +394,7 @@ def run_outcome(command: TaskCommand) -> int | None:
         print(f"OpenGuildKit: {warning}", file=sys.stderr)
     if action == "complete":
         _print_closing(result, listed=bool(args.by))
-        _print_export_next(state, args.id)
+        print_export_next(state, args.id)
         return None
     for line in notes:
         print(line)

@@ -36,6 +36,7 @@ SET_FIELDS = {
     "light-paths": None,  # Paths, not a choice: set apart in _set.
     "separate-requester": ("on", "off"),
     "approved-scope": ("on", "off"),
+    "verification-retries": None,
     "freeze": ("on", "off"),
     "max-approval-age": None,  # A number of days, or none: set apart in _set.
     "approver-roles": None,  # A board and the people of its role, or none: set apart in _set.
@@ -44,7 +45,7 @@ SET_FIELDS = {
 
 
 # Settings whose value is not one of a short list.
-FREE_VALUES = ("light-paths", "max-approval-age", "approver-roles", "restricted-paths")
+FREE_VALUES = ("light-paths", "max-approval-age", "approver-roles", "restricted-paths", "verification-retries")
 
 
 # The options of profile set, each with the setting and value it belongs to.
@@ -256,6 +257,20 @@ def _light_paths_setting(value: str, options: dict) -> tuple[str, object]:
     return "light_paths", short_lane.normalize_entries(options["paths"], "light-paths")
 
 
+def _verification_retries_setting(value: str, paths: list[str]) -> tuple[str, object]:
+    from .verification_retries import retry_limit
+
+    if len(paths) != 1:
+        raise OgkError("OGK-VERIFY-002", "profile set verification-retries takes one number or none.")
+    if value == "none":
+        return "verification_retries", None
+    try:
+        count = int(value) if value.isascii() and value.isdecimal() else None
+    except ValueError:
+        count = None
+    return "verification_retries", retry_limit(count)
+
+
 def _setting(field: str, value: str, options: dict) -> tuple[str, object]:
     """The profile key a set command writes and its new value; None removes the key."""
     if field == "approval":
@@ -273,6 +288,8 @@ def _setting(field: str, value: str, options: dict) -> tuple[str, object]:
         return _waivers_setting(value, options)
     if field == "ask-every-rule":
         return "ask_every_rule", True if value == "yes" else None
+    if field == "verification-retries":
+        return _verification_retries_setting(value, options["paths"])
     if field == "approved-scope":
         return "require_approved_scope", True if value == "on" else None
     if field == "separate-requester":

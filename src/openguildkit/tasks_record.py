@@ -135,6 +135,7 @@ _RECORD = {
         "revision?": str, "pull_request?": str,
         "criteria?": [{"criterion": str, "status": str}],
         "checks?": [{"check": str, "status": str}],
+        "verification_failures?": {"*": int},
         "runs?": [{"tool": str, "outcomes": {"*": str}}],
     },
     "follows?": {"task": str, "brief": str, "status": str, "decision": _DECISION},

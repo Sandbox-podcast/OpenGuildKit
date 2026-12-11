@@ -191,7 +191,8 @@ def catalog_version(profile: Profile, catalog: Catalog) -> str:
 def sealed_policy(task: Task, profile: Profile, catalog: Catalog) -> dict:
     """The copy of the policy an approval seals: what CI and every later reader compare, never recomputed."""
     return {"profile_fingerprint": task["profile_fingerprint"], "catalog_version": catalog_version(profile, catalog),
-            "obligations": [item["id"] for item in resolve(task, profile, catalog)]}
+            "obligations": [item["id"] for item in resolve(task, profile, catalog)],
+            **({"verification_retries": profile["verification_retries"]} if "verification_retries" in profile else {})}
 
 
 def _review_status(task: Task, board_id: str) -> tuple[str, str]:
