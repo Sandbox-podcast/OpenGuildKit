@@ -189,6 +189,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `tools.py` | The tools of a company's stack: matches them to a project, plans the MCP servers to connect and checks the evidence agents cite from them. |
 | `tools_cli.py` | The `tools` commands: browse the registry, plan and apply MCP connections, call and serve mocks. |
 | `trace_cli.py` | The `trace` command: from a file to the exported decisions that cover it, and whether it changed since the last one. Reads only. |
+| `ui_suggestions.py` | The recommendations the page makes during use, and what the project keeps of the person's answer (#666). |
 | `web_requests.py` | What the local web interface refuses to run or to read: commands that need a person at a terminal, paths outside the project, secrets, and the project files it may show or write. |
 | `webui.py` | The local web interface: serves the built front end and a JSON API over the CLI on 127.0.0.1; `web_requests.py` refuses what needs a person at a terminal. |
 | `wording.py` | The words of the outputs: a count with its noun, in the singular when the count is one. |
