@@ -5,6 +5,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Projects can require an approved file scope, seal resolved component paths with the decision, and check additions and renames locally and in CI (#637)
+- Record the setup replay on all five host configurations after the onboarding changes (#667)
 - Show the first task before optional team sharing and clarify the Express defaults for checks and the guard (#664)
 - `task obligations` shows what remains, why a step is blocked and which decision to give again; tests follow a routine and a customer-data task from request to CI, and a project made before the task contract through CI (#637)
 - A Réglages tab in Blueprint (`#/blueprint/reglages/<id>`) lists the settings of the repository with state, origin and action, saves host, guard, research and separate requester through the profile path, sends a lowering to the terminal and shows the organization's minimum; docs/settings-access.md inventories the `profile` commands and their gaps (#665)
