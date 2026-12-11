@@ -208,6 +208,7 @@
     {"path": "scripts/lint-baseline.json", "tests": ["tests/test_lint_ratchet.py"]},
     {"path": "scripts/lint_ratchet.py", "tests": ["tests/test_lint_ratchet.py"]},
     {"path": "scripts/make_sbom.py", "tests": ["tests/test_release_artifacts.py"]},
+    {"path": "scripts/onboarding_replay.py", "tests": ["tests/e2e/test_onboarding_replay.py"]},
     {"path": "scripts/release_manifests.py", "tests": ["tests/test_release_artifacts.py"]},
     {"path": "scripts/run_tests.py", "tests": ["tests/test_test_suite.py"]},
     {"path": "scripts/watch_editions.py", "tests": ["tests/test_edition_watch.py"]},
