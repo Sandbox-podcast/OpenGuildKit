@@ -57,6 +57,8 @@ This is the row proposed in the draft of [#668](https://github.com/Sandbox-podca
 | `#/blueprint/reglages` | The list |
 | `#/blueprint/reglages/<id>` | The list, scrolled to the row and its effects open |
 
+Following a link to a row also focuses « Voir les effets », so the next Tab key continues within that setting.
+
 The ids are `host`, `guard`, `frozen`, `restricted_paths`, `approval`, `separate_requester`, `waivers`, `light_paths`, `research`, `boards`, `required_boards`, `personal_data`, `people_decisions`, `ask_every_rule`, `checks`, `tools`, `conventions` and `sector`.
 They are the ids of `SPECS` in `web/src/project/settings.ts`; a recommendation, a task or a message links to a setting with them.
 
@@ -71,7 +73,9 @@ They are the ids of `SPECS` in `web/src/project/settings.ts`; a recommendation, 
 | À configurer | The setup left it for later; the effect is missing until it is set | No host, no check command, personal data never answered |
 | Non pertinent | Another setting makes it meaningless | Decisions about people without personal data |
 | Action requise | Something blocks or undercuts it | A profile under the organization's minimum; a guard on with a host that has no hook |
-| Imposé par l'organisation | The organization's minimum is met and cannot be lowered | Guard enforce under a policy that requires enforce |
+| Imposé par l'organisation | The organization requires the only available value | Guard enforce under a policy that requires enforce |
+
+A guard minimum of « Observation » leaves « Appliqué » available. The row shows the value in the profile and cites the policy separately. Restoring « Observation » from « Appliqué » still requires confirmation at the terminal.
 
 ## Wireframes
 
@@ -150,7 +154,6 @@ Garde-fou des modifications                            [Imposé par l'organisati
 Appliqué
 Ton organisation
 Défini par ton organisation (politique 0123456789ab) : au moins « Appliqué ».
-Tu peux faire plus strict, jamais moins.
 [Voir les effets]    (no "Modifier", no "Rétablir le défaut")
 ```
 
@@ -159,7 +162,7 @@ Tu peux faire plus strict, jamais moins.
 ```text
 Revue du changement : Hôte de l'agent
 Nouveau réglage  [Codex v]
-Pas de réglage -> Codex
+Pas encore choisi -> Codex
 Décide des réglages, des hooks et des fichiers d'instructions ...
 Tes initiales [__]   Raison du changement [__]
 [Enregistrer et synchroniser]   [Fermer sans enregistrer]
@@ -202,3 +205,4 @@ Every other setting is edited where it already was, and its row gives the comman
 
 - `web/tests/project/settings.test.ts`: the state of each row, the organization's constraint, the origin, which choices weaken.
 - `web/tests/project/views/settings.test.tsx`: on an existing profile, the way to a deferred setting, the review and the save, a weakening that goes to the terminal, a locked setting, and a profile under the minimum.
+- `web/tests/e2e/project.spec.ts`: the keyboard link to a deferred host, the before and after values, the recorded change, and the guard choices under two organization policies pinned through the CLI.
