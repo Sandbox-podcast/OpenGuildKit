@@ -6,13 +6,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
-import { ApiError, cliMessage, saveProfile } from '../api';
 import { useBrainTitles, useProfile } from '../data';
-import { invalidate, reportTouched, showTerminal, useAction, useCli } from '../query';
-import { toast } from '@/shared/ui/toast';
+import { useAction, useCli } from '../query';
 import { NORM_FR } from '../labels';
-import { ActionForm, BY_HINT, En, JsonDetails, ListEditor, Q, TableBox, useRemembered } from '../parts';
-import { errorText } from '../refusals';
+import { save, useSaver } from './profileSave';
+import { Settings } from './Settings';
+import { ActionForm, En, JsonDetails, ListEditor, Q, TableBox, useRemembered } from '../parts';
 import type { Profile, Recommendation, RulePlan } from '../types';
 
 function PlanView({ plan }: { plan: RulePlan }) {
@@ -69,7 +68,7 @@ function PlanView({ plan }: { plan: RulePlan }) {
 
 /* ------------------------------------------------------------------ blueprint */
 
-export function Blueprint({ tab = 'profil' }: { tab?: string }) {
+export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: string }) {
   return (
     <div className="page-grid">
       <Tabs
@@ -80,74 +79,25 @@ export function Blueprint({ tab = 'profil' }: { tab?: string }) {
         }}
         tabs={[
           { id: 'profil', label: 'Profil', icon: 'plan' },
+          { id: 'reglages', label: 'Réglages', icon: 'settings' },
           { id: 'regles', label: 'Règles en vigueur', icon: 'scroll' },
           { id: 'detection', label: 'Pile détectée', icon: 'search' },
           { id: 'json', label: 'project.json', icon: 'edit' },
         ]}
       />
-      {tab === 'regles' ? <Rules /> : tab === 'detection' ? <Detection /> : tab === 'json' ? <RawProfile /> : <ProfileEditor />}
+      {tab === 'reglages' ? (
+        <Settings focus={focus} />
+      ) : tab === 'regles' ? (
+        <Rules />
+      ) : tab === 'detection' ? (
+        <Detection />
+      ) : tab === 'json' ? (
+        <RawProfile />
+      ) : (
+        <ProfileEditor />
+      )}
     </div>
   );
-}
-
-/** Who saves the profile and why: the server writes them in its history of changes, like every `profile` command (#614). */
-function useSaver() {
-  const [by, setBy] = useRemembered('decider');
-  const [reason, setReason] = useState('');
-  return {
-    by: by.trim(),
-    reason: reason.trim(),
-    ready: !!by.trim() && !!reason.trim(),
-    clear: () => setReason(''),
-    fields: (
-      <div className="row wrap">
-        <TextField label="Tes initiales" hint={BY_HINT} value={by} onChange={(e) => setBy(e.target.value)} required />
-        <TextField
-          label="Raison du changement"
-          hint="Gardée dans l’historique du profil."
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          required
-        />
-      </div>
-    ),
-  };
-}
-
-async function save(next: Profile | string, by: string, reason: string) {
-  const text = typeof next === 'string' ? next : `${JSON.stringify(next, null, 2)}\n`;
-  try {
-    const result = await saveProfile(text, by, reason);
-    if (result.code !== 0) {
-      toast({ tone: 'danger', title: 'Profil refusé, version précédente remise', text: cliMessage(result).slice(0, 240), lang: 'en' });
-      return false;
-    }
-    const named = reportTouched(['sync'], result.stdout);
-    toast({
-      tone: 'success',
-      title: 'Profil enregistré et instructions synchronisées',
-      text: named.length
-        ? `${named.length} tâche(s) consultée(s) sous les règles précédentes : la liste est affichée sur la page.`
-        : undefined,
-    });
-    invalidate();
-    return true;
-  } catch (e) {
-    // A lower guard, public research or a regulation dropped is the person's decision at a terminal.
-    const shown = errorText(e as Error);
-    if (e instanceof ApiError && e.command)
-      showTerminal({
-        title: 'Changement du profil : à faire dans ton terminal',
-        why: shown.text,
-        lang: shown.lang,
-        detail: shown.detail,
-        command: e.command,
-        after:
-          'Remplace NAME par tes initiales ou l’identifiant de ton équipe, et WHY par la raison. La commande demande de confirmer ; reviens ici et actualise.',
-      });
-    else toast({ tone: 'danger', title: 'Enregistrement impossible', text: shown.text, lang: shown.lang });
-    return false;
-  }
 }
 
 function ProfileEditor() {

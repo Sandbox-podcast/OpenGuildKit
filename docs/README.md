@@ -47,6 +47,7 @@ The first line after the title of every page names its reader.
 - [Task contract design](harness-task-contract.md) for the next task workflow.
 - [Contextual recommendations](contextual-recommendations.md): the settings the web interface proposes during use, from a project signal, with deferral and durable dismissal.
 - [Installation parameters audit](installation-parameters.md) and its [parameter matrix](installation-parameters-matrix.md) for the defaults, levels and moments of every setup parameter, the decision on where they live, and the backlog of the setup lots.
+- [Finding and changing a setting after setup](settings-access.md) for the inventory of the commands and screens that change a setting, the Réglages list of Blueprint, its states and wireframes, and the gaps.
 
 ## Other pages
 

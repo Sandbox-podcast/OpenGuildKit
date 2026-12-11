@@ -264,6 +264,11 @@ export interface Profile {
   people_decisions?: boolean;
   /** `profile set separate-requester on`: task new names its requester, who cannot approve it. */
   separate_requester?: boolean;
+  /** `profile set freeze on`: who froze the project, when and why. */
+  frozen?: { by: string; on: string; reason: string };
+  light_paths?: string[];
+  restricted_paths?: { paths: string[]; class?: string; boards?: string[] }[];
+  ask_every_rule?: boolean;
 }
 
 export interface Rule {
