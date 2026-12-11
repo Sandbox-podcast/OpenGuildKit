@@ -18,12 +18,13 @@ const KEPT: [string, ReactNode][] = [
   ['Modèles et packs de règles', 'la présélection recommandée pour ta pile et ton secteur'],
   ['Conseil', 'tous les cerveaux, convoqués seulement quand un changement les concerne'],
   ['Recherche', 'les sources du projet ; une recherche publique se décide tâche par tâche'],
-  ['Garde-fou', 'Observation : l’agent est prévenu, jamais bloqué'],
+  ['Garde-fou', 'Observation : avec un agent compatible, le garde-fou signale les écarts sans bloquer les modifications'],
   ['Outils', 'ceux que le dépôt montre'],
   [
     'Vérifications et règles maison',
     <>
-      aucune pour l’instant, à ajouter plus tard avec <code>openguildkit profile add</code>
+      l’Express n’ajoute aucun contrôle projet ni règle maison. Tu peux les ajouter après l’installation avec{' '}
+      <code>openguildkit profile add</code>
     </>,
   ],
 ];
