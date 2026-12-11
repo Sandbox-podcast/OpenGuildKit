@@ -13,6 +13,7 @@ import { todos } from '../todo';
 import { useWords } from '../words';
 import { TableBox, TaskStatusBadge } from '../parts';
 import { FirstSteps } from './FirstSteps';
+import { Recommendations } from './Recommendations';
 import type { Profile, TaskListItem } from '../types';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -124,6 +125,7 @@ export function Home() {
   return (
     <div className="page-grid">
       {overview.data !== undefined && <FirstSteps signals={signals} profile={p ?? null} />}
+      {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
       {mode === 'explorer' && <ProjectMap profile={p ?? null} signals={signals} />}
       <div className="grid-2">
         <Panel
