@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- The Royaume proposes the Arsenal when an open task names a tool no enabled feature covers, with « Voir le réglage », « Plus tard » and « Ne plus me le proposer » kept by the project; a new page lists the contextual recommendations and their signals (#666)
 - Two new pages, the installation parameters audit and its parameter matrix, list every setup parameter with its source, state, default, level and moment, decide where defaults, conditions and help live, and order the gaps of the setup lots (#662)
 - `profile import` applies a team profile export and records it as deployed; `projects --team-profile` is read only by the owners the team file names (`--as`), shows who imported each version and when, sorts what holds open tasks (a person, the environment, a check, a budget), and `--simulate` shows what an import would change or weaken (#637)
 - Open and revise tasks with stable acceptance criteria, seal the resolved policy at approval, and see the applicable obligations and decisions to renew in the CLI, task page and agent skill, including for older tasks (#637)
