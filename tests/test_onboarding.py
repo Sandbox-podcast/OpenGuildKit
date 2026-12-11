@@ -17,8 +17,8 @@ from openguildkit.onboarding_draft import (
     onboarding_steps,
     plan_answers,
 )
-from openguildkit.web_requests import Refused, check_request
 from openguildkit.ui_suggestions import suggestions_problem
+from openguildkit.web_requests import Refused, check_request
 from openguildkit.webui import read_prefs
 from tests.support import run_cli
 
