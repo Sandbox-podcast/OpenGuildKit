@@ -1244,7 +1244,6 @@ test('shows on its card how many tasks a task waits for, and lists them with the
   await expect(deps.locator('li', { hasText: 'request-status' }).locator('.badge')).toHaveCount(1);
 });
 
-
 /** Issue #665: a setting deferred at setup opens from its link, shows the change, then records who made it and why. */
 test('finds and changes a deferred setting on an existing profile', async ({ page }) => {
   await open(page, '/blueprint');
@@ -1295,6 +1294,8 @@ test('distinguishes an organization minimum from a locked setting', async ({ pag
 
   const minimum = pin('observe');
   await open(page, '/blueprint/reglages/guard');
+  // The terminal changed the profile and policy. Reload before reading them in the browser.
+  await page.reload();
   const guard = page.locator('#reglage-guard');
   await expect(guard).toContainText(`politique ${minimum}`);
   await guard.getByRole('button', { name: 'Modifier' }).click();
