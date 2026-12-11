@@ -180,7 +180,8 @@ def run_command_checks(root: Path, state: Path, task: Task, profile: Profile, re
 
     only limits the run to these check IDs.
     """
-    revision = git_revision(root)
+    needs_proof = bool((task.get("intent") or {}).get("criteria"))
+    revision = git_revision(root, include_untracked=True) if needs_proof else git_revision(root)
     results = []
     for check in asked_checks(task, profile, relevance):
         if only is not None and check["id"] not in only:
@@ -196,6 +197,10 @@ def run_command_checks(root: Path, state: Path, task: Task, profile: Profile, re
             outcome = {"check": check["id"], **evaluate_check(root, check["check"])}
         else:
             continue
+        if check["kind"] == "command" and needs_proof:
+            from .criterion_proof import check_fingerprint
+
+            outcome["check_fingerprint"] = check_fingerprint(task, check)
         results.append(_stamp(outcome, revision, journal=journal))
     return results
 

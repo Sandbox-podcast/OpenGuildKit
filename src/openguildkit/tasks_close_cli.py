@@ -32,7 +32,6 @@ from .results import (
     decision_revision_message,
     declared_cannot_run,
     expected_checks,
-    keep_declarations,
     missing_scenarios,
     outcomes,
     run_command_checks,
@@ -237,6 +236,9 @@ def _print_remaining(args, task: Task, profile: Profile, relevance: dict, root: 
     problems = (completion_problems(task, profile, relevance, changed=changed, root=root)
                 + blocking_alerts(load_register(state), task) + verification_blocker_problems(task, profile, root)
                 + _lane_problems(root, task, profile) + working_scope_problems(root, task, profile))
+    from .criterion_proof import proof_problems
+
+    problems += proof_problems(task, profile, root, relevance)
     # Before any report, task verify counts the answers the result file gives rather than one line per rule.
     folded = set(answers_to_report(task, profile, relevance)) if args.action == "verify" else set()
     if folded:
@@ -309,8 +311,9 @@ def _verify_payload(args, root: Path, state: Path, task: Task, profile: Profile,
         imported = chaosfolk_checks(root, args.chaosfolk, args.tool_version)
         payload.update(checks=imported["checks"], run={**imported["run"], "at": timestamp()})
     elif not decision:
-        payload["checks"], notes = keep_declarations(
-            task, run_command_checks(root, state, task, profile, relevance=relevance))
+        from .criterion_proof import verify_with_existing_proof
+
+        payload["checks"], notes = verify_with_existing_proof(root, state, task, profile, relevance)
     return payload, notes
 
 

@@ -76,6 +76,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `connect_cli.py` | The `integrations`, `mcp`, `ui` and `ci-check` commands, which connect a project to other tools. |
 | `consultation.py` | Prepares the consultation: scope snapshot and review request; `board_brief.py` writes each board's brief. |
 | `controls.py` | The controls of OpenGuildKit and the frameworks they may answer: the registry `controls.json`, its validation (a clause only with its source and the day it was read) and the generated tables of `docs/compliance.md`. |
+| `criterion_proof.py` | Proof of an intent criterion from its recorded check and the verified Git revision. |
 | `decisions.py` | Seals an approval to what was approved, verifies signed approvals against the allowed signers in Git, and reads exported records. |
 | `deliverables.py` | Business deliverable templates: inputs, tool actions that need approval, reviewer checks; the architecture decision record filled from a decision task. |
 | `delivered_review.py` | The boards' review of the delivered diff (`task diff-review`): each board's brief with the diff since the approved revision, its findings by file and line, and the open points the closing keeps of them. |

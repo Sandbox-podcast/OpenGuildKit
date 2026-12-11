@@ -148,6 +148,9 @@ def complete_task(task: Task, profile: Profile, root: Path | None = None, releva
                 + [f"Blocker {item['id']}: {expired_waiver_step(task, item)}" for item in expired_waivers(blocker_list(task))
                    if item.get("phase") != "verification"]
                 + completion_problems(task, profile, relevance, changed=changed, root=root) + criteria_problems(task))
+    from .criterion_proof import criterion_proofs, proof_problems
+
+    problems += proof_problems(task, profile, root, relevance)
     if problems:
         raise OgkError("OGK-TASK-050", "The task cannot be declared done:\n- " + "\n- ".join(problems))
     groups = points_left_open(task, profile, relevance, root)
@@ -161,6 +164,8 @@ def complete_task(task: Task, profile: Profile, root: Path | None = None, releva
         )
     result = {**task.get("result", {}),
               "closing": {"open_points": groups, "not_concerned": not_concerned(task, profile, relevance)}}
+    if proofs := criterion_proofs(task, profile, root, relevance):
+        result["criterion_proofs"] = proofs
     if by and by.strip():
         result["closing"]["by"] = by.strip()
     if not task["consultation"]["scope"].get("checks") and not is_decision_task(task):
