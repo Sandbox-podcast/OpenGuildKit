@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Let profiles cap retries of failed verification commands on an approved task (#637)
 - Link verified acceptance criteria to the check and Git revision, reuse current proof, and require fresh proof before closing a changed revision (#637)
 - Record one feature audit with shared evidence and show its findings and skills by angle in the CLI and web (#637)
 - Projects can require an approved file scope, seal resolved component paths with the decision, and check additions and renames locally and in CI (#637)

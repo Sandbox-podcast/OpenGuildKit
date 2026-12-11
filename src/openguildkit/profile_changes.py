@@ -382,6 +382,8 @@ def export_answers(profile: Profile, catalog: Catalog) -> tuple[dict, list[str]]
     for key in ("required_boards", "required_rules"):
         if profile.get(key):
             answers[key] = profile[key]
+    if "verification_retries" in profile:
+        answers["verification_retries"] = profile["verification_retries"]
     if profile.get("ask_every_rule"):
         answers["ask_every_rule"] = True
     if profile.get("tools"):

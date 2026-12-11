@@ -93,6 +93,10 @@ def record_result(task: Task, profile: Profile, payload: dict, source: str = "re
     validated = validate_result(task, profile, payload, source, relevance, root, changed=changed)
     held = validated.pop("_held", [])
     result = merge_results(task.get("result"), validated, source)
+    if source == "verify" and "verification_retries" in profile:
+        from .verification_retries import remember_check_failures
+
+        remember_check_failures(profile, result, validated["checks"])
     if source == "report" and task.get("answers", {}).get("outcome") and not result["criteria"]:
         raise OgkError("OGK-TASK-049",
             "The task has an expected outcome: report at least one acceptance criterion. Run task result ID --template."

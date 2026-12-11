@@ -310,7 +310,7 @@
         {
           "file": "src/openguildkit/guard_export.py",
           "symbol": "export_decision",
-          "line": 31
+          "line": 32
         },
         {
           "file": "src/openguildkit/guard_records.py",

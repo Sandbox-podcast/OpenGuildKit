@@ -402,6 +402,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_max_age_setting`: OGK-PROFILE-015
 - `_restricted_setting`: OGK-PROFILE-030
 - `_set`: OGK-PROFILE-017, OGK-PROFILE-018, OGK-PROFILE-019, OGK-PROFILE-020, OGK-PROFILE-021
+- `_verification_retries_setting`: OGK-VERIFY-002
 - `_waivers_setting`: OGK-PROFILE-016
 - `rule_argument`: OGK-PROFILE-025, OGK-PROFILE-026
 
@@ -640,12 +641,12 @@ The register holds the message of each code as the code writes it and the tests 
 - `_cannot_run`: OGK-TASK-044, OGK-TASK-045
 - `_closing`: OGK-TASK-037, OGK-TASK-038, OGK-TASK-039, OGK-TASK-040, OGK-TASK-041, OGK-TASK-119
 - `_declaration_checks`: OGK-TASK-042, OGK-TASK-043, OGK-TASK-120
+- `_record_outcome`: OGK-TASK-100
 - `_verify_payload`: OGK-TASK-047, OGK-TASK-123
 - `_withdraw`: OGK-TASK-046, OGK-TASK-121, OGK-TASK-122
 - `run_checks`: OGK-TASK-098
 - `run_diff_review`: OGK-TASK-048, OGK-TASK-125
 - `run_export`: OGK-SCOPE-006
-- `run_outcome`: OGK-TASK-100, OGK-TASK-124
 - `run_result_template`: OGK-TASK-099
 - `run_runs`: OGK-TASK-101
 
@@ -792,6 +793,11 @@ The register holds the message of each code as the code writes it and the tests 
 ### trace_cli.py
 
 - `project_file`: OGK-AUDIT-006, OGK-AUDIT-009
+
+### verification_retries.py
+
+- `require_outcome_snapshot`: OGK-TASK-124
+- `retry_limit`: OGK-VERIFY-001
 
 ### web_requests.py
 

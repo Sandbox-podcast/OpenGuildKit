@@ -38,6 +38,8 @@ Reuse a proof only while its required inputs match. A new revision or a changed 
 
 In `task result`, link an intent criterion to a configured command through `"verified_by": "command:1"`. Commit the delivered files before `task verify`. The proof records the revision and the fingerprints of the command, profile and log. When the check still has current proof, a new verify run reuses it and runs the other checks. Commit any correction and verify again before closing. `task obligations` reports which criterion is waiting on a check and shows an excerpt for failures.
 
+Set `profile set verification-retries N --by INITIALS --reason WHY` to allow N additional attempts after a command fails. The count survives a change of Git revision and clears when the command passes or a new approval starts. An exhausted check keeps its failure and log while other checks run. A person reviews the failure and can renew the approval. Unset the cap with `profile set verification-retries none`.
+
 ## Budget visibility
 
 [Issue #627](https://github.com/Sandbox-podcast/OpenGuildKit/issues/627) extends `task progress` with elapsed time and optional host observations. Keep the start time with the task and attach a source to each observation. Expose a deadline only when supplied by the host or pilot, and calculate remaining time from it. Expose token usage and the limit only when supported by the host. An unavailable value is distinct from zero or unlimited.
