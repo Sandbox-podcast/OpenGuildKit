@@ -46,7 +46,7 @@ class JourneyCase(CapturedCli, unittest.TestCase):
         identity = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org", "GIT_COMMITTER_NAME": "Test",
                     "GIT_COMMITTER_EMAIL": "test@example.org"}
         result = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60,
-                                env={**os.environ, **identity})
+                                env={**os.environ, **identity}, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
 

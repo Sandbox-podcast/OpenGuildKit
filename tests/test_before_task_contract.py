@@ -48,7 +48,7 @@ class BeforeTheTaskContractTests(unittest.TestCase):
 
     def git(self, *args):
         result = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60,
-                                env={**os.environ, **IDENTITY})
+                                env={**os.environ, **IDENTITY}, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def branch_with_the_record(self, *work):
