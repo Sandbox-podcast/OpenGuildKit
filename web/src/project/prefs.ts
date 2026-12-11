@@ -91,6 +91,15 @@ export function setFirstSteps(value: FirstStepsPref | null, send = true) {
 }
 export const useFirstSteps = () => useSyncExternalStore(subscribe, () => firstSteps);
 
+/** The answers to the recommendations of the Royaume (#666), by id: `dismissed`, or `later:N` (N tasks seen at the deferral). */
+let suggestions: Record<string, string> = {};
+export function answerSuggestion(id: string, state: string, send = true) {
+  suggestions = { ...suggestions, [id]: state };
+  notify();
+  if (send) keep({ suggestions });
+}
+export const useSuggestions = () => useSyncExternalStore(subscribe, () => suggestions);
+
 /** Takes the preferences the project kept, from the session, before the first render; what it lacks stays as is. */
 export function adoptServerPrefs(kept: ServerPrefs) {
   const display: Partial<Prefs> = {};
@@ -101,5 +110,6 @@ export function adoptServerPrefs(kept: ServerPrefs) {
   if (kept.shortcuts) setSingleKeyShortcuts(kept.shortcuts === 'on');
   for (const key of NAMES) if (kept[key] !== undefined) rememberName(key, kept[key]!, false);
   if (kept.first_steps) setFirstSteps(kept.first_steps, false);
+  if (kept.suggestions) suggestions = { ...kept.suggestions };
   persistSingleKeyShortcuts((on) => keep({ shortcuts: on ? 'on' : 'off' }));
 }
