@@ -1,0 +1,244 @@
+"""The routine and the sensitive journey of a task contract (#623, in #637), from the request to the record CI reads.
+
+A routine change covered by the policy reaches its final check with only the obligations that apply to it. A feature
+with customer data takes the review and the human approval its profile fixes. In both, the harness enforces the orders
+that carry a guarantee (the approval before a protected write and before the checks) and leaves the agent the order
+of the rest. Resuming shows what remains and why a step is blocked; a revision of the intent that changes what the
+approval covered shows the decision to give again.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.support import CapturedCli, run_cli
+
+CHECK = f'"{sys.executable}" -c "print(1)"'
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "request-status"
+ENFORCED = {(item["before"], item["after"]) for item in [
+    {"before": "approval:person", "after": "protected write"},
+    {"before": "approval:person", "after": "check:*, rules:*, criterion:*"}]}
+
+
+class JourneyCase(CapturedCli, unittest.TestCase):
+    profile: dict = {}
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.write("profile.json", json.dumps({"name": "Support portal", "stack": ["Python"], "guard": "enforce",
+                                               "checks": [CHECK], **self.profile}))
+        self.run_cli("init", "--answers", self.root / "profile.json")
+        self.write("notes.md", "Each support request belongs to the account that opened it.\n")
+
+    def write(self, relative, text):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        return path
+
+    def git(self, *args):
+        identity = {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org", "GIT_COMMITTER_NAME": "Test",
+                    "GIT_COMMITTER_EMAIL": "test@example.org"}
+        result = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60,
+                                env={**os.environ, **identity})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def on_a_branch(self):
+        self.write(".gitignore", "profile.json\n.openguildkit/work/\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        self.git("checkout", "-q", "-b", "feature")
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def contract(self, task_id):
+        return json.loads(self.run_cli("task", "obligations", task_id, "--json")[0])
+
+    def edit_allowed(self, relative):
+        """The host's edit hook on one file: refused (exit 2) while no approved task covers the work."""
+        event = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(self.root / relative)}})
+        return run_cli(self.root, "guard", "--hook", "pre-edit", stdin=event, expect=None).returncode == 0
+
+    def run_passes(self, task_id, order):
+        """Each board's pass in the order given: the agent chooses it."""
+        boards = {entry["id"]: entry for entry in json.loads(self.run_cli("task", "template", task_id)[0])["boards"]}
+        for board_id in order:
+            entry = boards[board_id]
+            entry.update(recommendation="Show each customer their own requests only.", open_questions=[],
+                         evidence=[{"source": "project-file", "ref": "notes.md",
+                                    "supports": "Requests belong to accounts."}])
+            for lens in entry["challenge"]["specialists"]:
+                lens.update(finding="Requests are linked to accounts.", basis="observed", evidence_refs=[1])
+            entry["challenge"].update(verdict="proceed", confidence="medium", alternative="Change nothing.",
+                                      failure_mode="A customer reads another customer's request.",
+                                      verification="Test with two synthetic accounts.")
+            self.run_cli("task", "pass", task_id, board_id)
+            self.run_cli("task", "submit", task_id, "--file", self.write(".openguildkit/work/entry.json",
+                                                                         json.dumps(entry)))
+        self.run_cli("task", "review", task_id, "--summary", "The boards agree on a read-only, per-account change.")
+
+    def report(self, task_id, criteria=None):
+        """The result from its template: the criteria given, each rule and pack answered by its owner, and each named
+        evidence the project's docs/records.md."""
+        form = json.loads(self.run_cli("task", "result", task_id, "--template")[0])
+        answered = {"status": "not-applicable", "reason": "Synthetic journey.", "owner": "CM"}
+        checks = [{"check": item["check"], **({"status": "passed", "evidence": "docs/records.md", "owner": "CM"}
+                                               if "evidence_name" in item else answered)} for item in form["checks"]]
+        result = {"revision": self.git("rev-parse", "HEAD"), "checks": checks,
+                  "packs": [{"pack": item["pack"], **answered} for item in form.get("packs", [])],
+                  **({"criteria": criteria} if criteria else {})}
+        self.run_cli("task", "result", task_id, "--file", self.write(".openguildkit/work/result.json",
+                                                                     json.dumps(result)))
+
+
+class RoutineJourneyTests(JourneyCase):
+    profile = {"personal_data": "no", "packs": []}
+
+    def test_issue_623_a_routine_change_reaches_its_final_check_with_only_its_obligations(self):
+        """Issue #623: a routine change under the policy goes to its final check through only what applies to it."""
+        self.run_cli("profile", "set", "light-paths", "docs/**", "--by", "CM", "--reason", "Docs fixes",
+                     typed="docs/**")
+        self.write("docs/guide.md", "The exprot page lists your requests.\n")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Fix the typo exprot in the guide", "--id", "typo", "--lane", "light",
+                     "--paths", "docs/**", "--criterion", "The guide says export")
+        self.run_cli("task", "consult", "typo")
+        contract = self.contract("typo")
+        ids = [item["id"] for item in contract["obligations"]]
+        self.assertEqual([item for item in ids if not item.startswith("rules:")],
+                         ["board:developer-relations-and-docs", "approval:person", "check:command:1", "criterion:c1"])
+        self.assertFalse([item for item in contract["obligations"] if item["kind"] == "fact"])
+        self.assertEqual(contract["obligations"][0]["trigger"], {"kind": "lane", "ref": "light_paths"})
+
+        self.run_passes("typo", ["developer-relations-and-docs"])
+        self.run_cli("task", "decide", "typo", "--approve", "--by", "CM", "--reason", "Typo only", typed="typo")
+        self.write("docs/guide.md", "The export page lists your requests.\n")
+        self.commit("Fix the typo")
+        self.run_cli("task", "verify", "typo")
+        self.report("typo", [{"criterion": "c1", "status": "met", "evidence": "docs/guide.md says export.",
+                              "verified_by": "command:1"}])
+        self.assertEqual(self.contract("typo")["remaining"], [])
+        self.assertEqual(self.run_cli("task", "complete", "typo")[0].splitlines()[0], "done")
+        done = self.contract("typo")
+        self.assertEqual(done["outcome"], {"state": "done", "terminal": True, "success": True})
+        self.assertEqual(sorted(item["id"] for item in done["obligations"]), sorted(ids))
+        self.assertEqual(done["policy"]["source"], "sealed at approval")
+
+        self.run_cli("task", "export", "typo")
+        self.commit("The decision")
+        ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])
+        self.assertEqual((ci["ok"], ci["decisions"], ci["problems"]), (True, ["typo"], []))
+
+
+class SensitiveJourneyTests(JourneyCase):
+    profile = {"personal_data": "yes", "norms": {"gdpr-personal-data": "yes"}}
+
+    def setUp(self):
+        super().setUp()
+        self.run_cli("profile", "set", "separate-requester", "on", "--by", "CM", "--reason", "Four eyes", typed="on")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Let customers download the history of their own support requests",
+                     "--id", "export", "--requested-by", "Sam", "--criterion", "A customer downloads only their own "
+                     "requests", "--invokes", "q:personal_data", "--scope", "src/**")
+
+    def test_issue_623_customer_data_takes_the_review_and_approval_its_profile_fixes(self):
+        """Issue #623: a feature with customer data triggers the review and the human approval of its profile."""
+        before = {item["id"]: item for item in self.contract("export")["obligations"]}
+        self.assertEqual(before["fact:personal_data"]["status"], "satisfied")
+        for board in ("board:security", "board:legal"):
+            self.assertEqual(before[board]["trigger"], {"kind": "intent", "ref": "q:personal_data"})
+        self.assertIn("fact:personal_data", before["approval:person"]["prerequisites"])
+        self.assertEqual(before["approval:separate-requester"]["trigger"], {"kind": "profile", "ref": "separate_requester"})
+
+        self.run_cli("task", "consult", "export", "--answers", EXAMPLE / "answers.json")
+        contract = self.contract("export")
+        rules = {item["id"]: item for item in contract["obligations"] if item["kind"] == "rules"}
+        self.assertEqual(rules["rules:gdpr"]["trigger"], {"kind": "onboarding", "ref": "q:personal_data=yes"})
+        self.assertTrue(ENFORCED <= {(item["before"], item["after"]) for item in contract["order"]["enforced"]})
+
+        # The agent orders the passes as it likes: here the last boards first.
+        boards = json.loads(self.run_cli("task", "show", "export", "--json")[0])["consultation"]["boards"]
+        self.run_passes("export", list(reversed(boards)))
+        # What carries a guarantee waits for the approval: a protected write, then the checks.
+        self.assertFalse(self.edit_allowed("src/export.py"))
+        self.assertIn("approved task", self.run_cli("task", "verify", "export", code=1)[1])
+        self.assertIn("Sam", self.run_cli("task", "decide", "export", "--approve", "--by", "Sam", "--reason",
+                                          "Mine", code=1, typed="export")[1])
+        self.run_cli("task", "decide", "export", "--approve", "--by", "CM", "--reason", "Own requests only",
+                     typed="export")
+        self.assertTrue(self.edit_allowed("src/export.py"))
+
+        # The rest goes in any order: the criterion before the checks it names.
+        self.write("src/export.py", "def history(account):\n    return account.requests\n")
+        self.write("docs/records.md", "Processing record and impact assessment decision, reviewed by CM.\n")
+        self.commit("The export")
+        self.report("export", [{"criterion": "c1", "status": "met", "evidence": "Tested with two accounts.",
+                                "verified_by": "command:1"}])
+        self.run_cli("task", "verify", "export")
+        self.assertEqual(self.contract("export")["remaining"], [])
+        # A data protection rule declared not applicable is the person's to confirm, at their terminal.
+        self.assertIn("A person confirms each", self.run_cli("task", "complete", "export", code=1)[1])
+        self.run_cli("task", "complete", "export", "--by", "CM", typed="export")
+        self.assertTrue(self.contract("export")["outcome"]["success"])
+
+        # CI judges the record by the policy its approval sealed: a changed copy is refused.
+        exported = self.root / self.run_cli("task", "export", "export")[0].strip()
+        record = json.loads(exported.read_text(encoding="utf-8"))
+        self.assertIn("rules:gdpr", record["decision"]["payload"]["policy"]["obligations"])
+        self.commit("The decision")
+        ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])
+        self.assertEqual((ci["ok"], ci["decisions"]), (True, ["export"]))
+        record["decision"]["payload"]["policy"]["obligations"].remove("rules:gdpr")
+        exported.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
+        self.commit("Drop an obligation")
+        refused = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json", code=1)[0])
+        self.assertFalse(refused["ok"])
+        self.assertIn("the seal does not match the approval", " ".join(refused["problems"]))
+
+    def test_issue_623_resuming_shows_what_remains_and_the_decision_a_revision_reopens(self):
+        """Issue #623: resuming shows the remaining result and why a step is blocked; a revision that changes what
+        the approval covered shows the decision to give again."""
+        self.run_cli("task", "consult", "export", "--answers", EXAMPLE / "answers.json")
+        self.run_passes("export", json.loads(self.run_cli("task", "show", "export", "--json")[0])["consultation"]["boards"])
+        self.run_cli("task", "decide", "export", "--approve", "--by", "CM", "--reason", "Own requests only",
+                     typed="export")
+        resumed = self.run_cli("task", "obligations", "export")[0]
+        self.assertIn("Remaining: check:command:1", resumed)
+        self.assertIn("criterion:c1", resumed.partition("Remaining: ")[2].splitlines()[0])
+
+        # The person adds a decision about people the profile does not answer: the approval is to give again,
+        # after a new consultation, and only it waits for the answer.
+        self.run_cli("task", "revise", "export", "--invokes", "q:personal_data", "--invokes", "q:people_decisions",
+                     "--by", "CM", "--reason", "The export ranks requests by customer", typed="export")
+        renew = {item["obligation"]: item for item in self.contract("export")["renew"]}
+        self.assertEqual(renew["approval:person"]["given_by"], "CM")
+        self.assertIn("changed invokes", renew["approval:person"]["because"])
+        self.assertIn("board:security", renew)
+        self.assertFalse(self.edit_allowed("src/export.py"))
+        self.run_cli("task", "consult", "export", "--reuse-answers")
+        self.run_passes("export", json.loads(self.run_cli("task", "show", "export", "--json")[0])["consultation"]["boards"])
+        contract = self.contract("export")
+        self.assertEqual(contract["blocked"][0]["obligation"], "approval:person")
+        self.assertIn("fact:people_decisions", contract["blocked"][0]["reason"])
+        self.assertIn("q:people_decisions", contract["next"])
+        resumed = self.run_cli("task", "obligations", "export")[0]
+        self.assertIn("Blocked: approval:person, waits for fact:people_decisions", resumed)
+        self.assertIn("To renew: approval:person, because intent revision 2 by CM", resumed)
+        self.assertIn("OGK-CONTRACT-013", self.run_cli("task", "decide", "export", "--approve", "--by", "CM",
+                                                       "--reason", "Again", code=1, typed="export")[1])
+        task = json.loads(self.run_cli("task", "show", "export", "--json")[0])
+        self.assertEqual(task["rounds"][-1]["revised"]["changed"], ["invokes"])
+
+
+if __name__ == "__main__":
+    unittest.main()
