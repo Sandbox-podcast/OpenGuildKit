@@ -434,7 +434,7 @@ def validate_profile(answers: Mapping[str, Any], catalog: Catalog) -> Profile:
         "schema_version", "name", "sector", "stack", "components", "roles", "patterns", "packs",
         "resolutions", "boards", "required_boards", "required_rules", "research", "host", "guard", "waivers", "approval", "tools",
         "conventions", "checks", "personal_data", "people_decisions", "declined", "changes", "ask_every_rule",
-        "light_paths", "require_approved_scope", "declined_rules", "separate_requester", "frozen", "restricted_paths",
+        "light_paths", "require_approved_scope", "verification_retries", "declined_rules", "separate_requester", "frozen", "restricted_paths",
     }
     unknown = sorted(answers.keys() - fields)
     if unknown:
@@ -580,6 +580,10 @@ def _add_options(profile: Profile, answers: Mapping[str, Any], catalog: Catalog)
         if answers["require_approved_scope"] is not True:
             raise OgkError("OGK-SCOPE-007", "require_approved_scope must be true or absent.")
         profile["require_approved_scope"] = True
+    if "verification_retries" in answers:
+        from .verification_retries import retry_limit
+
+        profile["verification_retries"] = retry_limit(answers["verification_retries"])
     # The short lane (short_lane.py): absent, or an empty list, means it is off.
     if answers.get("light_paths"):
         profile["light_paths"] = short_lane.normalize_entries(answers["light_paths"], "light_paths")

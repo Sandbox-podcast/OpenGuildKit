@@ -96,8 +96,22 @@ def verify_with_existing_proof(root: Path, state: Path, task: Task, profile: Pro
     from .results import expected_checks, keep_declarations, run_command_checks
 
     reuse = reusable_checks(task, profile, root, relevance)
-    only = {item["id"] for item in expected_checks(task, profile, relevance)} - reuse if reuse else None
+    limit = profile.get("verification_retries")
+    only = {item["id"] for item in expected_checks(task, profile, relevance)} - reuse if reuse or limit is not None else None
+    retry_notes: list[str] = []
+    if limit is not None and only is not None:
+        from .verification_retries import checks_within_budget
+
+        only, retry_notes = checks_within_budget(task, limit, only)
     results, notes = keep_declarations(task, run_command_checks(root, state, task, profile, relevance=relevance, only=only))
     if reuse:
         notes.append(f"Reused current proof: {', '.join(sorted(reuse))}.")
-    return results, notes
+    return results, [*retry_notes, *notes]
+
+
+def no_check_command() -> str:
+    from .doc_links import doc_link
+
+    return ("No project check command is configured: task verify ran no test. To have it run one: openguildkit "
+            f"profile add check \"COMMAND\" --by INITIALS --reason WHY ({doc_link('docs/workflow.md', 'project-checks')}); "
+            "the change applies to tasks consulted after it.")

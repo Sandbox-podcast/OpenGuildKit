@@ -42,6 +42,7 @@ Dates are written `YYYY-MM-DD`, and a text that records a person is one line.
 | `declined` | List of pattern IDs, or `{"id", "by", "on", "reason"}`: patterns a person declined, never proposed again. Absent when empty | Absent | `profile decline PATTERN --by INITIALS --reason WHY` |
 | `changes` | List of `{"change", "by", "on", "reason"}`: the history of the profile commands. Absent when empty | Absent | Written by every `profile` command |
 | `ask_every_rule` | `true`, or absent: every rule is asked of every task instead of the ones that concern it | Absent | `profile set ask-every-rule yes\|no` |
+| `verification_retries` | Additional attempts allowed per automatic command after a failure | Absent | `profile set verification-retries N` or `none` |
 | `require_approved_scope` | Require an approved file scope on full-path implementation tasks | Absent | `profile set approved-scope on` or `off` |
 | `light_paths` | List of folder or file globs the short lane covers. Absent or empty: the lane is off | Absent | `profile set light-paths GLOB...`; `none` turns it off ([short lane](workflow/short-lane.md)) |
 | `declined_rules` | List of `{"id": "PACK/RULE", "by", "on", "reason"}`: rules set aside while their pack stays in force. Absent when empty | Absent | `profile decline rule PACK/RULE`; `profile adopt rule PACK/RULE` restores one |

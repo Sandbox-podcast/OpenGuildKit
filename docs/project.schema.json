@@ -131,6 +131,7 @@
       }
     },
     "ask_every_rule": {"const": true},
+    "verification_retries": {"type": "integer", "minimum": 0},
     "require_approved_scope": {"const": true},
     "light_paths": {"$ref": "#/$defs/lines"},
     "declined_rules": {

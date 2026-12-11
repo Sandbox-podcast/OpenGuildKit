@@ -10,6 +10,7 @@ tests/test_sarif_commands.py, tests/test_short_lane.py
 
 import json
 import re
+import sys
 from pathlib import Path
 
 from . import lazy_re
@@ -128,7 +129,7 @@ def _exported_result(task: Task) -> dict:
          "verified_by": verification_of(item, task["result"])}
         for item in task["result"].get("criteria", [])
     ]
-    for key in ("packs", "warnings", "deferred", "criterion_proofs"):
+    for key in ("packs", "warnings", "deferred", "criterion_proofs", "verification_failures"):
         if task["result"].get(key):
             result[key] = task["result"][key]
     if "closing" in task["result"]:
@@ -348,3 +349,14 @@ def print_written(args, root: Path, path: Path, withdrawn: bool) -> None:
         print_json({"task": args.id, "path": shown, "withdrawn": withdrawn})
     else:
         print(shown)
+
+
+def print_export_next(state: Path, task_id: str) -> None:
+    """After task complete: commit the work, then export the decision record again."""
+    exported = (state / DECISIONS_DIR / f"{task_id}.json").is_file()
+    print(f"OpenGuildKit: commit the work (git add, git commit), then "
+          f"{'export the decision record again' if exported else 'export the decision record'} so it says the "
+          f"task is completed, and commit it: openguildkit task export {task_id}. The record lists the files Git "
+          "tracks, so a new file left out of Git is in no record. guard --ci accepts it with the work, or in a "
+          "pull request of its own once the approval's record is merged: the same approval, with its completion "
+          "added.", file=sys.stderr)

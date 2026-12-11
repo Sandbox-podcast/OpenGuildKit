@@ -79,8 +79,8 @@ def weakening_changes(before: Profile, after: Profile, catalog: Catalog) -> list
     approvals turned off or on, an approver added or the signers file moved, waivers allowed or widened, a
     required rule, required board or check command removed, every rule no longer asked, a path added to the short
     lane, the separation of the requester and the approver turned on or off, a freeze lifted, the limit on the age of an
-    approval raised or removed, a role of a board removed or widened, a restricted path lifted. The profile commands and
-    the web page ask this."""
+    approval or on verification retries raised or removed, a role of a board removed or widened, a restricted path
+    lifted. The profile commands and the web page ask this."""
     person = ["--by", "INITIALS", "--reason", "WHY"]
     changes = [*_approval_changes(before, after, person), *_waiver_changes(before, after, person),
                *_light_changes(before, after, person), *_requester_changes(before, after, person),
@@ -216,8 +216,7 @@ def _requester_changes(before: Profile, after: Profile, person: list[str]) -> li
 
 
 def _incident_changes(before: Profile, after: Profile, person: list[str]) -> list[tuple[str, list[str]]]:
-    """A freeze lifted, or the limit on the age of an approval raised or removed (incident.py). Freezing and a shorter
-    limit only restrict, so they ask nothing."""
+    """A freeze lifted, or a limit on approval age or verification retries raised or removed."""
     changes = []
     if incident.frozen(before) and not incident.frozen(after):
         changes.append(("freeze lifted: agents may edit again", ["profile", "set", "freeze", "off", *person]))
@@ -226,6 +225,11 @@ def _incident_changes(before: Profile, after: Profile, person: list[str]) -> lis
         what = "removed" if new is None else f"raised from {old} to {new} days"
         changes.append((f"approval age limit {what}: approvals cover work for longer",
                         ["profile", "set", "max-approval-age", "none" if new is None else str(new), *person]))
+    old_retries, new_retries = before.get("verification_retries"), after.get("verification_retries")
+    if old_retries is not None and (new_retries is None or new_retries > old_retries):
+        what = "removed" if new_retries is None else f"raised from {old_retries} to {new_retries}"
+        value = "none" if new_retries is None else str(new_retries)
+        changes.append((f"verification retry limit {what}", ["profile", "set", "verification-retries", value, *person]))
     return changes
 
 
@@ -382,6 +386,8 @@ def export_answers(profile: Profile, catalog: Catalog) -> tuple[dict, list[str]]
     for key in ("required_boards", "required_rules"):
         if profile.get(key):
             answers[key] = profile[key]
+    if "verification_retries" in profile:
+        answers["verification_retries"] = profile["verification_retries"]
     if profile.get("ask_every_rule"):
         answers["ask_every_rule"] = True
     if profile.get("tools"):

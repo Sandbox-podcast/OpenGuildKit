@@ -140,9 +140,76 @@ class RoutineJourneyTests(JourneyCase):
         self.assertEqual((ci["ok"], ci["decisions"], ci["problems"]), (True, ["typo"], []))
 
 
+    def test_loosening_the_verification_retry_limit_requires_a_terminal(self):
+        """Issue #626: raising or removing a verification retry limit requires a person."""
+        command = ("profile", "set", "verification-retries")
+        actor = ("--by", "CM", "--reason", "Adjust verification work")
+        profile = self.root / ".openguildkit/project.json"
+        self.run_cli(*command, "2", *actor)
+        self.run_cli(*command, "0", *actor)
+        saved = profile.read_bytes()
+        for value in ("1", "none"):
+            with self.subTest(value=value):
+                _, error = self.run_cli(*command, value, *actor, code=1, stdin="")
+                self.assertIn("interactive terminal", error)
+                self.assertIn("verification retry limit", error)
+                self.assertEqual(profile.read_bytes(), saved)
+        self.run_cli(*command, "1", *actor, typed="1")
+        self.assertEqual(json.loads(profile.read_bytes())["verification_retries"], 1)
+        self.run_cli(*command, "none", *actor, typed="none")
+        self.assertNotIn("verification_retries", json.loads(profile.read_bytes()))
+
+    def test_issue_626_exhaustion_survives_a_revision_and_leaves_other_checks_running(self):
+        """Issue #626: a profile gives each failed command its own retry budget."""
+        setting = ("profile", "set", "verification-retries")
+        person = ("--by", "CM", "--reason", "Bound the verification work")
+        # OGK-VERIFY-001
+        self.assertIn("non-negative whole number", self.run_cli(*setting, "-1", *person, code=1)[1])
+        # OGK-VERIFY-002
+        self.assertIn("one number or none", self.run_cli(*setting, "1", "2", *person, code=1)[1])
+        self.run_cli(*setting, "1", *person)
+        self.run_cli("profile", "set", "light-paths", "docs/**", *person, typed="docs/**")
+        command = f'"{sys.executable}" -B check.py'
+        self.run_cli("profile", "add", "check", command, *person)
+        self.run_cli("profile", "add", "check", f'"{sys.executable}" -B healthy.py', *person)
+        self.write("healthy.py", """from pathlib import Path
+
+with Path(".openguildkit/work/healthy").open("a") as log:
+    log.write("passed\\n")
+""")
+        self.write("check.py", """from pathlib import Path
+
+with Path(".openguildkit/work/attempts").open("a") as log:
+    log.write("failed\\n")
+raise SystemExit(1)
+""")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Fix the typo in the guide", "--id", "typo", "--lane", "light", "--paths", "docs/**",
+                     "--criterion", "The guide spells export correctly")
+        self.run_cli("task", "consult", "typo")
+        self.run_passes("typo", ["developer-relations-and-docs"])
+        self.run_cli("task", "decide", "typo", "--approve", *person, typed="typo")
+        policy = self.contract("typo")["policy"]
+        self.assertEqual(policy["verification_retries"], 1)
+
+        self.run_cli("task", "verify", "typo", code=1)
+        self.write("docs/guide.md", "Export your support requests.")
+        self.commit("Correct the guide")
+        self.run_cli("task", "verify", "typo", code=1)
+        log = self.root / ".openguildkit/work/attempts"
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["failed", "failed"])
+        result, diagnostics = self.run_cli("task", "verify", "typo", "--json", code=1)
+        self.assertEqual(json.loads(result)["result"]["verification_failures"], {"command:2": 2})
+        self.assertIn("command:2: retry budget exhausted", diagnostics)
+        self.assertIn("command:3: passed", diagnostics)
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ["failed", "failed"])
+        healthy = self.root / ".openguildkit/work/healthy"
+        self.assertEqual(healthy.read_text(encoding="utf-8").splitlines(), ["passed"] * 3)
+
+
 class SensitiveJourneyTests(JourneyCase):
     profile = {"personal_data": "yes", "norms": {"gdpr-personal-data": "yes"},
-               "checks": [f'"{sys.executable}" -B -m unittest discover -s tests']}
+               "checks": [f'"{sys.executable}" -B -m unittest discover -s tests'], "verification_retries": 1}
 
     def setUp(self):
         super().setUp()
@@ -214,7 +281,9 @@ class ExportTests(unittest.TestCase):
         proof, = self.contract("export")["criterion_proofs"]
         self.assertEqual((proof["status"], proof["revision"]), ("passed", self.git("rev-parse", "HEAD")))
         self.assertTrue(proof["sha256"])
-        self.assertIn("Reused current proof: command:1", self.run_cli("task", "verify", "export")[0])
+        outcome, notes = self.run_cli("task", "verify", "export", "--json")
+        self.assertIn("Reused current proof: command:1", notes)
+        self.assertNotIn("verification_failures", json.loads(outcome)["result"])
         self.assertEqual(self.contract("export")["remaining"], [])
         # A data protection rule declared not applicable is the person's to confirm, at their terminal.
         self.assertIn("A person confirms each", self.run_cli("task", "complete", "export", code=1)[1])
