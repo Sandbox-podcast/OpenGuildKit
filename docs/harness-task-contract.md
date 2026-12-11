@@ -34,6 +34,8 @@ Use one path classifier for [the local guard](../src/openguildkit/guard.py) and 
 
 Reuse a proof only while its required inputs match. A new revision or a changed check invalidates the dependent proof. A bounded retry budget for automatic checks comes from policy. Human approvals remain explicit. Use the customer export at `examples/request-status` to verify allowed and denied access with synthetic data, and verify that completion refuses a missing or stale required proof. Use the evaluation protocol from issue #630 for the controlled replay. When the task filter for `scripts/agent_cost.py` from issue #599 is available, use it to report cost per completed task, repeated passes, insufficient-evidence verdicts and interventions outside required human decisions.
 
+In `task result`, link an intent criterion to a configured command through `"verified_by": "command:1"`. Commit the delivered files before `task verify`. The proof records the revision and the fingerprints of the command, profile and log. When the check still has current proof, a new verify run reuses it and runs the other checks. Commit any correction and verify again before closing. `task obligations` reports which criterion is waiting on a check and shows an excerpt for failures.
+
 ## Budget visibility
 
 [Issue #627](https://github.com/Sandbox-podcast/OpenGuildKit/issues/627) extends `task progress` with elapsed time and optional host observations. Keep the start time with the task and attach a source to each observation. Expose a deadline only when supplied by the host or pilot, and calculate remaining time from it. Expose token usage and the limit only when supported by the host. An unavailable value is distinct from zero or unlimited.

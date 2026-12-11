@@ -248,6 +248,8 @@ def _check_entry(task: Task, item: object, known: dict, source: str, root: Path 
     for key in ("exit_code", "seconds", "revision", "chaosfolk_status", "message", "sha256", "journal"):
         if key in item:
             entry[key] = item[key]
+    if source == "verify" and "check_fingerprint" in item:
+        entry["check_fingerprint"] = item["check_fingerprint"]
     return entry, ""
 
 

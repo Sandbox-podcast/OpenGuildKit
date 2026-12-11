@@ -338,9 +338,17 @@ def run_obligations(command: TaskCommand) -> None:
 
     problem = approval_problem(command.task, command.profile, command.catalog, command.root)
     view = projection(command.task, command.profile, command.catalog, problem=problem)
+    from .criterion_proof import criterion_proofs
+
+    proofs = criterion_proofs(command.task, command.profile, command.root)
+    if proofs:
+        view["criterion_proofs"] = proofs
     if command.args.json:
         print_json(view)
         return
+    for row in proofs:
+        detail = f" {row['message']}" if row.get("message") else ""
+        print(f"Criterion {row['criterion']} [{row['status']}] {row['check']}.{detail}")
     print(f"{view['task']} [{view['status']}]: {view['intent']['goal']}")
     if rationale := view["intent"]["rationale"]:
         print(f"Reason: {rationale}")

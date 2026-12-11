@@ -128,7 +128,7 @@ def _exported_result(task: Task) -> dict:
          "verified_by": verification_of(item, task["result"])}
         for item in task["result"].get("criteria", [])
     ]
-    for key in ("packs", "warnings", "deferred"):
+    for key in ("packs", "warnings", "deferred", "criterion_proofs"):
         if task["result"].get(key):
             result[key] = task["result"][key]
     if "closing" in task["result"]:

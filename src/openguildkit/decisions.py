@@ -32,15 +32,16 @@ from .storage import canonical_sha256, read_json
 NAMESPACE = "openguildkit-decision"
 
 
-def git_revision(root: Path) -> dict | None:
+def git_revision(root: Path, *, include_untracked: bool = False) -> dict | None:
     """The commit the project is at, and whether files differ from it. None outside a Git repository."""
     from . import git
 
     head = git.text(root, "rev-parse", "--verify", "HEAD")
     if head is None:
         return None
-    status = git.text(root, "status", "--porcelain", "--untracked-files=no")
-    return {"commit": head.strip(), "dirty": bool(status and status.strip())}
+    untracked = "--untracked-files=normal" if include_untracked else "--untracked-files=no"
+    status = git.text(root, "status", "--porcelain", untracked)
+    return {"commit": head.strip(), "dirty": bool(status is None or status.strip())}
 
 
 def changed_paths_since(root: Path, commit: str) -> list[str]:

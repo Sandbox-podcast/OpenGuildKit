@@ -141,7 +141,8 @@ class RoutineJourneyTests(JourneyCase):
 
 
 class SensitiveJourneyTests(JourneyCase):
-    profile = {"personal_data": "yes", "norms": {"gdpr-personal-data": "yes"}}
+    profile = {"personal_data": "yes", "norms": {"gdpr-personal-data": "yes"},
+               "checks": [f'"{sys.executable}" -B -m unittest discover -s tests']}
 
     def setUp(self):
         super().setUp()
@@ -179,12 +180,41 @@ class SensitiveJourneyTests(JourneyCase):
         self.assertTrue(self.edit_allowed("src/export.py"))
 
         # The rest goes in any order: the criterion before the checks it names.
-        self.write("src/export.py", "def history(account):\n    return account.requests\n")
+        self.write("tests/test_export.py", """import unittest
+
+from src.export import history
+
+
+class ExportTests(unittest.TestCase):
+    def test_owner_gets_their_requests(self):
+        self.assertEqual(history("alice", {"alice": ["A"], "bob": ["B"]}), ["A"])
+
+    def test_unknown_account_gets_no_customer_requests(self):
+        self.assertEqual(history("mallory", {"alice": ["A"]}), [])
+""")
+        self.write("src/export.py", """def history(account, requests):
+    return requests.get(account, [])
+""")
         self.write("docs/records.md", "Processing record and impact assessment decision, reviewed by CM.\n")
         self.commit("The export")
-        self.report("export", [{"criterion": "c1", "status": "met", "evidence": "Tested with two accounts.",
+        self.report("export", [{"criterion": "c1", "status": "met", "evidence": "Test two synthetic accounts.",
                                 "verified_by": "command:1"}])
+        self.assertIn("proof is missing", self.run_cli("task", "complete", "export", code=1)[1])
+
+        # Simulate a regression of the permitted/denied access check using synthetic data.
+        self.write("src/export.py", "def history(account, requests):\n    return []\n")
+        self.commit("Introduce a regression in the test fixture")
+        self.report("export")
+        output, _ = self.run_cli("task", "verify", "export", code=1)
+        self.assertIn("Criterion c1: command:1 proof is failed", output)
+        self.write("src/export.py", "def history(account, requests):\n    return requests.get(account, [])\n")
+        self.commit("Restore account separation")
+        self.assertIn("proof is stale", self.run_cli("task", "complete", "export", code=1)[1])
         self.run_cli("task", "verify", "export")
+        proof, = self.contract("export")["criterion_proofs"]
+        self.assertEqual((proof["status"], proof["revision"]), ("passed", self.git("rev-parse", "HEAD")))
+        self.assertTrue(proof["sha256"])
+        self.assertIn("Reused current proof: command:1", self.run_cli("task", "verify", "export")[0])
         self.assertEqual(self.contract("export")["remaining"], [])
         # A data protection rule declared not applicable is the person's to confirm, at their terminal.
         self.assertIn("A person confirms each", self.run_cli("task", "complete", "export", code=1)[1])
@@ -195,6 +225,7 @@ class SensitiveJourneyTests(JourneyCase):
         exported = self.root / self.run_cli("task", "export", "export")[0].strip()
         record = json.loads(exported.read_text(encoding="utf-8"))
         self.assertIn("rules:gdpr", record["decision"]["payload"]["policy"]["obligations"])
+        self.assertEqual(record["result"]["criterion_proofs"], [proof])
         self.commit("The decision")
         ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])
         self.assertEqual((ci["ok"], ci["decisions"]), (True, ["export"]))
