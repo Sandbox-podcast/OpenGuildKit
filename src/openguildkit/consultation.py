@@ -31,6 +31,7 @@ def profile_settings(profile: Profile) -> dict:
         "required rules": sorted(profile.get("required_rules", [])), "roles": sorted(profile.get("roles", [])),
         "personal data": profile.get("personal_data"), "people decisions": profile.get("people_decisions"),
         "every rule asked": bool(profile.get("ask_every_rule")),
+        **({"approved file scope required": True} if profile.get("require_approved_scope") else {}),
     }
 
 

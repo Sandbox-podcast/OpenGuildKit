@@ -95,8 +95,9 @@ def export_digest(record: dict) -> str:
 # Approvals sealed from version 2 on also cover what their exported record shows; from version 3 on, the payload a
 # signer reads carries the brief and the review summary in clear; from version 4 on, the task's intent and the policy
 # sealed at approval (obligations.sealed_policy), both in clear. Earlier ones verify as before, byte for byte.
-PAYLOAD_VERSION = 4
-PAYLOAD_VERSIONS = (4, 3, 2, 1)
+# Version 5 also binds the canonical, enforceable file scope when required.
+PAYLOAD_VERSION = 5
+PAYLOAD_VERSIONS = (5, 4, 3, 2, 1)
 
 
 def sealed_intent(task: Task) -> dict:
@@ -202,7 +203,10 @@ def decision_payload(task: Task, by: str, reason: str, base_revision: dict | Non
         payload.update(brief=task["brief"], summary=task["review"]["summary"])
     # Without a policy, version 4 adds nothing: the payload is the one version 3 seals.
     if version >= 4 and policy is not None:
-        payload.update(intent=sealed_intent(task), policy=policy)
+        payload.update(intent=sealed_intent(task), policy={key: value for key, value in policy.items()
+                                                          if key != "approved_scope"})
+        if version >= 5 and "approved_scope" in policy:
+            payload["approved_scope"] = policy["approved_scope"]
     return payload
 
 
@@ -441,6 +445,8 @@ def check_decision_seal(task: Task) -> dict:
     for version in PAYLOAD_VERSIONS:
         if version >= 4 and not isinstance(decision.get("policy"), dict):
             continue  # Approved before the policy was sealed: an earlier version holds it.
+        if version < 5 and "approved_scope" in (decision.get("policy") or {}):
+            continue
         payload = decision_payload(task, decision["by"], decision["reason"], decision.get("base_revision"), version,
                                    separate=decision.get("separate_requester") is True,
                                    signed_at=decision.get("signed_at"), policy=decision.get("policy"))

@@ -5,6 +5,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Link verified acceptance criteria to the check and Git revision, reuse current proof, and require fresh proof before closing a changed revision (#637)
+- Projects can require an approved file scope, seal resolved component paths with the decision, and check additions and renames locally and in CI (#637)
 - Record the setup replay on all five host configurations after the onboarding changes (#667)
 - Show the first task before optional team sharing and clarify the Express defaults for checks and the guard (#664)
 - `task obligations` shows what remains, why a step is blocked and which decision to give again; tests follow a routine and a customer-data task from request to CI, and a project made before the task contract through CI (#637)

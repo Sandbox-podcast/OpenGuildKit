@@ -58,6 +58,8 @@ _RULES = {
     "decision-missing": ("No valid decision for the change", "The changes come with no valid exported decision."),
     "decision-files-uncovered": ("Changed files without a decision",
                                  "Changed files are in no decision record of the change."),
+    "decision-scope-outside": ("Change outside the approved scope",
+                               "The decision must cover the project paths in the change."),
     "decision-lane-outside": ("Short-lane decision outside its lane",
                               "A short-lane decision covers files outside its paths, or the base revision has no lane."),
     "decision-signed-late": ("Signature later than its commit",

@@ -29,7 +29,7 @@
         {
           "file": "src/openguildkit/tasks_decide_cli.py",
           "symbol": "run_decide",
-          "line": 137
+          "line": 153
         },
         {
           "file": "src/openguildkit/terminal.py",
@@ -92,12 +92,12 @@
         {
           "file": "src/openguildkit/guard.py",
           "symbol": "hook_answer",
-          "line": 254
+          "line": 263
         },
         {
           "file": "src/openguildkit/guard.py",
           "symbol": "guard_hook",
-          "line": 305
+          "line": 324
         },
         {
           "file": "src/openguildkit/hosts.py",
@@ -149,12 +149,12 @@
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "decision_payload",
-          "line": 162
+          "line": 163
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "seal",
-          "line": 213
+          "line": 217
         },
         {
           "file": "src/openguildkit/guard_records.py",
@@ -180,17 +180,17 @@
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "verify_signature",
-          "line": 249
+          "line": 253
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "committed_signers",
-          "line": 221
+          "line": 225
         },
         {
           "file": "src/openguildkit/decisions.py",
           "symbol": "verify_recorded_signature",
-          "line": 348
+          "line": 352
         }
       ],
       "in_dossier": [
@@ -232,7 +232,7 @@
         {
           "file": "src/openguildkit/guard_ci.py",
           "symbol": "ci_guard",
-          "line": 345
+          "line": 361
         }
       ],
       "in_dossier": [
@@ -263,7 +263,7 @@
         {
           "file": "src/openguildkit/guard_ci.py",
           "symbol": "ci_guard",
-          "line": 345
+          "line": 361
         }
       ],
       "in_dossier": [],
@@ -398,7 +398,7 @@
         {
           "file": "src/openguildkit/profile_changes.py",
           "symbol": "write_change",
-          "line": 296
+          "line": 299
         },
         {
           "file": "src/openguildkit/profile_changes.py",
