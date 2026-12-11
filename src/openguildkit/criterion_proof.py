@@ -46,8 +46,8 @@ def criterion_proofs(task: Task, profile: Profile, root: Path | None, relevance:
     from .results import asked_checks
 
     result = task.get("result") or {}
-    if "closing" in result and "criterion_proofs" in result:
-        return result["criterion_proofs"]
+    if task["status"] in ("done", "done-with-reservations"):
+        return result.get("criterion_proofs", [])
     revision = git_revision(root, include_untracked=True) if root is not None else None
     candidate = revision if revision and result.get("revision") == revision["commit"] else None
     checks = {item["id"]: item for item in asked_checks(task, profile, relevance) if item["kind"] == "command"}

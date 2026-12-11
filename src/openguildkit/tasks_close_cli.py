@@ -31,7 +31,6 @@ from .results import (
     decision_revision_message,
     declared_cannot_run,
     expected_checks,
-    keep_declarations,
     missing_scenarios,
     outcomes,
     run_command_checks,
