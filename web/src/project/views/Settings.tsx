@@ -19,7 +19,6 @@ import {
   currentChoice,
   settingRows,
   weakens,
-  type Choice,
   type OrgPolicy,
   type SettingRow,
   type SettingState,
@@ -37,20 +36,14 @@ const STATE: Record<SettingState, { label: string; tone: Tone; icon: PixelIconNa
   imposed: { label: 'Imposé par l’organisation', tone: 'ai', icon: 'lock' },
 };
 
-/** What the organization requires: `org-catalog policy --json`, null without a policy or when the command cannot read it. */
-function useOrgPolicy(): OrgPolicy | null {
-  const answer = useCli<{ policy: OrgPolicy | null }>(['org-catalog', 'policy', '--json']);
-  return answer.data?.policy ?? null;
-}
-
 export function Settings({ focus }: { focus?: string }) {
   const profile = useProfile();
-  const policy = useOrgPolicy();
+  const policy = useCli<{ policy: OrgPolicy | null }>(['org-catalog', 'policy', '--json']);
   return (
     <Q q={profile}>
       {(data) =>
         data ? (
-          <SettingsList profile={data} policy={policy} focus={focus} />
+          <Q q={policy}>{(result) => <SettingsList profile={data} policy={result.policy} focus={focus} />}</Q>
         ) : (
           <Notice tone="warn">Ce projet n’a pas encore de profil : lance d’abord l’installation guidée.</Notice>
         )
@@ -98,10 +91,17 @@ function SettingsList({ profile, policy, focus }: { profile: Profile; policy: Or
 
 function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Profile; focused: boolean }) {
   const [effects, setEffects] = useState(focused);
-  const [choice, setChoice] = useState<string | null>(null);
+  const [wasFocused, setWasFocused] = useState(focused);
+  const [review, setReview] = useState<'edit' | 'restore' | null>(null);
   const element = useRef<HTMLLIElement>(null);
+  if (focused !== wasFocused) {
+    setWasFocused(focused);
+    if (focused) setEffects(true);
+  }
   useEffect(() => {
-    if (focused) element.current?.scrollIntoView?.({ block: 'center' });
+    if (!focused) return;
+    element.current?.scrollIntoView?.({ block: 'center' });
+    element.current?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.focus({ preventScroll: true });
   }, [focused]);
   const state = STATE[row.state];
   const restorable = row.restore !== undefined && currentChoice(profile, row.id) !== row.restore;
@@ -122,13 +122,13 @@ function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Prof
         <Button size="small" onClick={() => setEffects(!effects)} aria-expanded={effects}>
           Voir les effets
         </Button>
-        {row.choices && row.state !== 'imposed' && (
-          <Button size="small" onClick={() => setChoice(currentChoice(profile, row.id))}>
+        {row.choices && (
+          <Button size="small" onClick={() => setReview('edit')}>
             Modifier
           </Button>
         )}
         {restorable && (
-          <Button size="small" onClick={() => setChoice(row.restore!)}>
+          <Button size="small" onClick={() => setReview('restore')}>
             Rétablir le défaut
           </Button>
         )}
@@ -139,8 +139,8 @@ function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Prof
         )}
       </div>
       {effects && <Effects row={row} />}
-      {choice !== null && (
-        <Review row={row} profile={profile} start={choice} restoring={choice === row.restore} onClose={() => setChoice(null)} />
+      {review && (review === 'edit' ? row.choices : restorable) && (
+        <Review key={review} row={row} profile={profile} restoring={review === 'restore'} onClose={() => setReview(null)} />
       )}
     </li>
   );
@@ -164,25 +164,12 @@ function Effects({ row }: { row: SettingRow }) {
 }
 
 /** The change before it is written: from what to what, what it weakens, then who decides and why. */
-function Review({
-  row,
-  profile,
-  start,
-  restoring,
-  onClose,
-}: {
-  row: SettingRow;
-  profile: Profile;
-  start: string;
-  restoring: boolean;
-  onClose: () => void;
-}) {
-  const [value, setValue] = useState(start);
+function Review({ row, profile, restoring, onClose }: { row: SettingRow; profile: Profile; restoring: boolean; onClose: () => void }) {
+  const before = currentChoice(profile, row.id);
+  const [value, setValue] = useState(restoring ? (row.restore ?? before) : before);
   const [busy, setBusy] = useState(false);
   const saver = useSaver();
-  const before = currentChoice(profile, row.id);
-  const options = row.choices ?? [{ value: start, label: start }];
-  const label = (v: string) => options.find((c: Choice) => c.value === v)?.label ?? v;
+  const options = row.choices ?? [];
   const lowers = weakens(row.id, before, value);
   return (
     <div className="setting-review" role="group" aria-label={`Revue du changement : ${row.label}`}>
@@ -190,6 +177,11 @@ function Review({
         <div className="field">
           <label htmlFor={`new-${row.id}`}>Nouveau réglage</label>
           <select id={`new-${row.id}`} className="input" value={value} onChange={(e) => setValue(e.target.value)}>
+            {options.every((c) => c.value !== before) && (
+              <option value={before} disabled>
+                {row.value} (actuel)
+              </option>
+            )}
             {options.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -199,7 +191,7 @@ function Review({
         </div>
       )}
       <p>
-        {label(before)} → <strong>{label(value)}</strong>
+        {row.value} → <strong>{options.find((c) => c.value === value)?.label ?? row.value}</strong>
         {restoring && ' (valeur par défaut)'}
       </p>
       {value === before && <p className="small muted">Aucune différence avec le réglage actuel.</p>}

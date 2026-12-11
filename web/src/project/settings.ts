@@ -402,28 +402,30 @@ export function settingRows(profile: Profile, policy: OrgPolicy | null): Setting
     const reading = read(spec.id, profile);
     const rule = constraint(spec.id, profile, policy);
     const history = lastChange(profile, spec.keys);
+    const choices = allowed(spec, policy);
+    const locked = rule?.met && (!choices || choices.length < 2);
     const row: SettingRow = {
       id: spec.id,
       category: spec.category,
       label: spec.label,
       state: reading.state,
       value: reading.value,
-      origin: rule ? 'Ton organisation' : history ? `Modifié par ${history.by} le ${history.on}` : 'Choix de l’installation',
+      origin: history ? `Modifié par ${history.by} le ${history.on}` : locked ? 'Ton organisation' : 'Choix de l’installation',
       note: reading.note,
       effects: spec.effects,
       voids: !!spec.voids,
-      command: spec.command,
-      choices: undefined,
-      restore: rule ? undefined : spec.restore,
+      command: rule && choices ? undefined : spec.command,
+      choices: locked ? undefined : choices,
+      restore: choices?.some((c) => c.value === spec.restore) ? spec.restore : undefined,
       link: spec.link,
       history,
     };
-    const choices = allowed(spec, policy);
-    row.choices = rule?.met && (choices?.length ?? 0) < 2 ? undefined : choices;
-    if (rule) {
-      row.constraint = rule.text;
-      row.state = rule.met ? 'imposed' : 'action';
-      row.note = rule.met ? 'Tu peux faire plus strict, jamais moins.' : 'Le profil est sous le minimum : relève-le.';
+    if (rule) row.constraint = rule.text;
+    if (rule && !rule.met) {
+      row.state = 'action';
+      row.note = 'Le profil est sous le minimum de ton organisation : relève-le.';
+    } else if (locked) {
+      row.state = 'imposed';
     } else if (spec.id === 'guard' && hookless(profile)) {
       row.state = 'action';
       row.note = 'Le garde-fou est actif, mais cet hôte n’a pas de hook : seule la CI le fait respecter. Choisis ton hôte.';

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1242,4 +1242,83 @@ test('shows on its card how many tasks a task waits for, and lists them with the
   await expect(deps).toContainText('request-status');
   await expect(deps.locator('li')).toHaveCount(2);
   await expect(deps.locator('li', { hasText: 'request-status' }).locator('.badge')).toHaveCount(1);
+});
+
+/** Issue #665: a setting deferred at setup opens from its link, shows the change, then records who made it and why. */
+test('finds and changes a deferred setting on an existing profile', async ({ page }) => {
+  await open(page, '/blueprint');
+  const profile = await savedProfile(page);
+  delete profile.host;
+  writeFileSync(join(await projectRoot(page), '.openguildkit', 'project.json'), JSON.stringify(profile));
+  await page.reload();
+
+  await page.getByRole('tab', { name: 'Réglages' }).click();
+  await page.getByRole('link', { name: 'Hôte de l’agent', exact: true }).press('Enter');
+  await expect(page).toHaveURL(/#\/blueprint\/reglages\/host$/);
+  const host = page.locator('#reglage-host');
+  const effects = host.getByRole('button', { name: 'Voir les effets' });
+  await expect(effects).toHaveAttribute('aria-expanded', 'true');
+  await expect(effects).toBeFocused();
+  await expect(host).toContainText('À configurer');
+
+  await host.getByRole('button', { name: 'Modifier' }).click();
+  const review = host.getByRole('group', { name: 'Revue du changement : Hôte de l’agent' });
+  await review.getByLabel('Nouveau réglage').selectOption('codex');
+  await expect(review).toContainText('Pas encore choisi → Codex');
+  await review.getByLabel('Tes initiales').fill('CM');
+  await review.getByLabel('Raison du changement').fill('The team uses Codex');
+  await review.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await expect(host).toContainText('Modifié par CM');
+  await expect(host).toContainText('The team uses Codex');
+  expect((await savedProfile(page)).host).toBe('codex');
+});
+
+/** Issue #665: an organization minimum allows strengthening, sends an allowed weakening to the terminal, and locks at enforce. */
+test('distinguishes an organization minimum from a locked setting', async ({ page }, testInfo) => {
+  await open(page, '/blueprint');
+  const project = await projectRoot(page);
+  const who = ['--by', 'CM', '--reason', 'Policy for the settings journey'];
+  atTerminal(project, 'guard', ['profile', 'set', 'guard', 'observe', ...who]);
+  const org = testInfo.outputPath('organization');
+  mkdirSync(org, { recursive: true });
+  const git = (...args: string[]) => execFileSync('git', ['-C', org, ...args], { encoding: 'utf-8' }).trim();
+  git('init', '-q');
+  const pin = (guard: 'observe' | 'enforce') => {
+    writeFileSync(join(org, 'policy.json'), JSON.stringify({ schema_version: 1, minimum: { guard } }));
+    git('add', 'policy.json');
+    git('-c', 'user.name=Org test', '-c', 'user.email=org@example.test', 'commit', '-qm', guard);
+    const commit = git('rev-parse', 'HEAD');
+    atTerminal(project, commit.slice(0, 12), ['org-catalog', 'set', '--repo', org, '--commit', commit, ...who]);
+    return commit.slice(0, 12);
+  };
+
+  const minimum = pin('observe');
+  await open(page, '/blueprint/reglages/guard');
+  // The terminal changed the profile and policy. Reload before reading them in the browser.
+  await page.reload();
+  const guard = page.locator('#reglage-guard');
+  await expect(guard).toContainText(`politique ${minimum}`);
+  await guard.getByRole('button', { name: 'Modifier' }).click();
+  const review = guard.getByRole('group', { name: 'Revue du changement : Garde-fou des modifications' });
+  const select = review.getByLabel('Nouveau réglage');
+  await expect(select.getByRole('option')).toHaveText(['Observation', 'Appliqué']);
+  await select.selectOption('enforce');
+  await expect(review).toContainText('Observation → Appliqué');
+  await review.getByLabel('Tes initiales').fill('CM');
+  await review.getByLabel('Raison du changement').fill('Raise the guard');
+  await review.getByRole('button', { name: 'Enregistrer et synchroniser' }).click();
+  await expect(guard).toContainText('Raise the guard');
+
+  await guard.getByRole('button', { name: 'Rétablir le défaut' }).click();
+  await expect(review).toContainText('Appliqué → Observation');
+  await expect(review).toContainText('openguildkit profile set guard observe --by NOM --reason RAISON');
+  await expect(review.getByRole('button', { name: 'Enregistrer et synchroniser' })).toHaveCount(0);
+  expect((await savedProfile(page)).guard).toBe('enforce');
+
+  const locked = pin('enforce');
+  await page.reload();
+  await expect(guard).toContainText(`politique ${locked}`);
+  await expect(guard).toContainText('Imposé par l’organisation');
+  await expect(guard.getByRole('button', { name: 'Modifier' })).toHaveCount(0);
+  await expect(guard.getByRole('button', { name: 'Rétablir le défaut' })).toHaveCount(0);
 });

@@ -90,7 +90,7 @@ describe('the settings list of an existing profile', () => {
     const guard = row(container, 'guard');
     expect(guard.textContent).toContain('Action requise');
     await click(button(guard, 'Modifier'));
-    const options = [...field(guard, 'Nouveau réglage').querySelectorAll('option')].map((o) => o.value);
+    const options = [...field(guard, 'Nouveau réglage').querySelectorAll('option')].filter((o) => !o.disabled).map((o) => o.value);
     expect(options).toEqual(['enforce']);
   });
 });
