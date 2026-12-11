@@ -434,7 +434,7 @@ def validate_profile(answers: Mapping[str, Any], catalog: Catalog) -> Profile:
         "schema_version", "name", "sector", "stack", "components", "roles", "patterns", "packs",
         "resolutions", "boards", "required_boards", "required_rules", "research", "host", "guard", "waivers", "approval", "tools",
         "conventions", "checks", "personal_data", "people_decisions", "declined", "changes", "ask_every_rule",
-        "light_paths", "declined_rules", "separate_requester", "frozen", "restricted_paths",
+        "light_paths", "require_approved_scope", "declined_rules", "separate_requester", "frozen", "restricted_paths",
     }
     unknown = sorted(answers.keys() - fields)
     if unknown:
@@ -576,6 +576,10 @@ def _add_options(profile: Profile, answers: Mapping[str, Any], catalog: Catalog)
         if type(max_days) is not int or not 1 <= max_days <= 366:
             raise OgkError("OGK-PROJECT-074", "waivers.max_days must be a whole number of days between 1 and 366")
         profile["waivers"] = {"allowed_by": _texts(waivers["allowed_by"], "waivers.allowed_by"), "max_days": max_days}
+    if "require_approved_scope" in answers:
+        if answers["require_approved_scope"] is not True:
+            raise OgkError("OGK-SCOPE-007", "require_approved_scope must be true or absent.")
+        profile["require_approved_scope"] = True
     # The short lane (short_lane.py): absent, or an empty list, means it is off.
     if answers.get("light_paths"):
         profile["light_paths"] = short_lane.normalize_entries(answers["light_paths"], "light_paths")

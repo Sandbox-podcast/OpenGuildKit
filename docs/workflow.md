@@ -146,6 +146,14 @@ Now in [Evidence changed after it was accepted](workflow/evidence-changed.md).
 
 Now in [Dependencies between tasks](workflow/dependencies-between-tasks.md).
 
+### Approved file scope
+
+Run `openguildkit profile set approved-scope on --by INITIALS --reason WHY` to require an approved scope for implementation tasks on the full path. The profile change lists open approvals that need renewal. Set the guard to enforce and commit the new policy so `guard --ci` can read it from the base branch.
+
+Name paths when opening the task with `task new --scope 'services/portal/**' --scope generated/portal.json`. A component ID refers to its declared folder in the profile. The approval prompt shows the resolved paths. `task decision-payload` includes them and the policy fingerprint in the bytes the approver signs. To change the scope, have the person run `task revise --scope` and consult again.
+
+With an enforcing edit hook, each tool edit needs a covering approval. On hosts without that hook, CI checks the changed files against the paths in the sealed approval. Renames count at both the old and new paths. Include required generated outputs in the proposal. Verification, completion and export check the working tree against the committed revision recorded at approval.
+
 ### Short lane
 
 Now in [Short lane](workflow/short-lane.md).

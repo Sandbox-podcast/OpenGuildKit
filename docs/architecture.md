@@ -54,6 +54,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `alerts_cli.py` | The `alerts` commands and `task alerts`: import scanner reports and review alerts. |
 | `allowlist.py` | The allow list an organization keeps (MCP servers, models, provider addresses), read by `host scan --allow` and matched against what a project configures. |
 | `approval_check.py` | Whether an approval still holds, with only the modules the edit hook already loads: its seal, its rules, its age, its signature and its history. |
+| `approved_scope.py` | Resolve an approval's file scope and classify changes for hooks, completion and CI. |
 | `audit_cli.py` | The `audit` commands: verify the chain of the audit log, and export its events for a SIEM. |
 | `audit_log.py` | The audit log: one JSON event per line, chained by SHA-256, off by default, in a folder the guard protects; verifies the chain and rebuilds events from the records. |
 | `board_brief.py` | Writes the brief of one board's pass: its part of the scope, the rules of its packs that concern the task, and its reading list. |

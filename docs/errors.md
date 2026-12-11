@@ -27,6 +27,11 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `load_allow`: OGK-GUARD-001, OGK-GUARD-002, OGK-GUARD-022
 
+### approved_scope.py
+
+- `_pattern`: OGK-SCOPE-004
+- `resolve_approved_scope`: OGK-SCOPE-001, OGK-SCOPE-002, OGK-SCOPE-003
+
 ### audit_cli.py
 
 - `run`: OGK-AUDIT-001, OGK-AUDIT-007, OGK-AUDIT-008
@@ -404,7 +409,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_add_agent_settings`: OGK-PROJECT-020, OGK-PROJECT-021
 - `_add_approval`: OGK-PROJECT-068, OGK-PROJECT-069, OGK-PROJECT-070, OGK-PROJECT-071, OGK-PROJECT-072
-- `_add_options`: OGK-PROJECT-024, OGK-PROJECT-025, OGK-PROJECT-073, OGK-PROJECT-074, OGK-PROJECT-075
+- `_add_options`: OGK-PROJECT-024, OGK-PROJECT-025, OGK-PROJECT-073, OGK-PROJECT-074, OGK-PROJECT-075, OGK-SCOPE-007
 - `_add_rule_choices`: OGK-PROJECT-022, OGK-PROJECT-023
 - `_approval_roles`: OGK-PROJECT-012, OGK-PROJECT-055, OGK-PROJECT-056
 - `_changes`: OGK-PROJECT-057, OGK-PROJECT-058
@@ -639,6 +644,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_withdraw`: OGK-TASK-046, OGK-TASK-121, OGK-TASK-122
 - `run_checks`: OGK-TASK-098
 - `run_diff_review`: OGK-TASK-048, OGK-TASK-125
+- `run_export`: OGK-SCOPE-006
 - `run_outcome`: OGK-TASK-100, OGK-TASK-124
 - `run_result_template`: OGK-TASK-099
 - `run_runs`: OGK-TASK-101
@@ -670,7 +676,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### tasks_decide_cli.py
 
-- `_intent_policy`: OGK-CONTRACT-013
+- `_intent_policy`: OGK-CONTRACT-013, OGK-SCOPE-005
 - `_save_decided`: OGK-TASK-013
 - `run_abandon`: OGK-TASK-152
 - `run_authorize`: OGK-TASK-073

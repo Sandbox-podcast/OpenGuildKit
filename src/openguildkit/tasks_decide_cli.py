@@ -121,8 +121,9 @@ def run_revise(command: TaskCommand) -> None:
     print(f"Read the revised intent and next step: openguildkit task obligations {args.id}", file=sys.stderr)
 
 
-def _intent_policy(task: Task, profile: Profile, catalog: Catalog) -> dict | None:
-    if "intent" not in task:
+def _intent_policy(task: Task, profile: Profile, catalog: Catalog, base: dict | None = None) -> dict | None:
+    scoped = profile.get("require_approved_scope") and not short_lane.is_light(task) and not is_decision_task(task)
+    if "intent" not in task and not scoped:
         return None
     from .obligations import sealed_policy
     from .task_intent import unanswered
@@ -131,7 +132,22 @@ def _intent_policy(task: Task, profile: Profile, catalog: Catalog) -> dict | Non
     if missing:
         raise OgkError("OGK-CONTRACT-013", "Approval needs answers in the project profile: " +
                        ", ".join(f"{ref} (profile set {option} yes|no)" for ref, _, option in missing) + ".")
-    return sealed_policy(task, profile, catalog)
+    contract = sealed_policy(task, profile, catalog)
+    if scoped:
+        from .approved_scope import resolve_approved_scope
+
+        if base is None:
+            raise OgkError("OGK-SCOPE-005", "Approved file scopes require a Git revision. Commit the project first.")
+        contract["approved_scope"] = resolve_approved_scope(task, profile)
+    return contract
+
+
+def _scope_lines(contract: dict | None) -> list[str]:
+    scope = (contract or {}).get("approved_scope")
+    if not scope:
+        return []
+    return ["Approved file scope", *(f"- {path}" for path in scope["paths"]),
+            *(f"- Component {name} resolves to {path}" for name, path in scope["components"].items())]
 
 
 def run_decide(command: TaskCommand) -> None:
@@ -145,8 +161,8 @@ def run_decide(command: TaskCommand) -> None:
         raise OgkError("OGK-TASK-065", same)
     separate = requester.active(profile)
     policy = approval_policy(profile)
-    contract = _intent_policy(task, profile, catalog) if args.approve and task["status"] == "reviewed" else None
     base = git_revision(root) if args.approve else None
+    contract = _intent_policy(task, profile, catalog, base) if args.approve and task["status"] == "reviewed" else None
     signature = None
     if args.signed_at and not (args.approve and policy["mode"] == "signed"):
         raise OgkError("OGK-TASK-066", "--signed-at goes with approving in a project that requires signed approvals. Nothing was "
@@ -182,7 +198,7 @@ def run_decide(command: TaskCommand) -> None:
         if (signature is None or removals) and not interactive():
             raise OgkError("OGK-TASK-070", "Approval requires a person at an interactive terminal.")
         # A signed approval shows the same text: the signature replaces the typed ID, not the reading.
-        print("\n".join(_decision_prompt(state, task, profile, register)), file=sys.stderr)
+        print("\n".join([*_decision_prompt(state, task, profile, register), *_scope_lines(contract)]), file=sys.stderr)
         if signature is None:
             typed(args.id, f"Type {args.id} to approve the reviewed scope: ", cancelled="Approval cancelled.",
                   refusal="Approval requires a person at an interactive terminal.")
@@ -320,11 +336,14 @@ def run_decision_payload(command: TaskCommand) -> None:
     if same:
         raise OgkError("OGK-TASK-072", same)
     # The signer reads what they sign: the same lines as the approval prompt, then the payload with the brief.
-    print("\n".join(_decision_prompt(state, task, profile, load_register(state))), file=sys.stderr)
-    text = payload_text(decision_payload(task, args.by, args.reason, git_revision(root),
+    base = git_revision(root)
+    contract = _intent_policy(task, profile, catalog, base)
+    print("\n".join([*_decision_prompt(state, task, profile, load_register(state)), *_scope_lines(contract)]),
+          file=sys.stderr)
+    text = payload_text(decision_payload(task, args.by, args.reason, base,
                                          separate=requester.active(profile),
                                          signed_at=signing_time(args.signed_at, now_ok=True),
-                                         policy=_intent_policy(task, profile, catalog)))
+                                         policy=contract))
     if args.output:
         # Exact UTF-8 bytes with LF line endings: a shell redirect could change the encoding.
         args.output.write_bytes(text.encode("utf-8"))
