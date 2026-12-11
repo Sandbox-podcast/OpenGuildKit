@@ -79,9 +79,9 @@ def problems(value, schema: dict, root: dict, path: str = "$") -> list[str]:
 
 
 class ProfileReferenceTests(unittest.TestCase):
-    def test_the_page_lists_the_30_fields_validate_profile_accepts_once_each(self):
+    def test_the_page_lists_the_31_fields_validate_profile_accepts_once_each(self):
         """Issue #491: no page listed the 28 fields of the profile, and `schema_version` was in none; #481 and #519 added two."""
-        self.assertEqual(len(profile_fields()), 30)
+        self.assertEqual(len(profile_fields()), 31)
         self.assertEqual(sorted(page_fields()), sorted(profile_fields()))
 
     def test_the_schema_has_one_property_for_each_field_and_refuses_the_others(self):
@@ -113,7 +113,7 @@ class ProfileReferenceTests(unittest.TestCase):
             "personal_data": True, "people_decisions": False,
             "declined": ["eu-ai-act-system", {"id": "dora", "by": "CM", "on": "2026-11-27", "reason": "Not a bank"}],
             "changes": [{"change": "guard enforce", "by": "CM", "on": "2026-11-27", "reason": "Go live"}],
-            "ask_every_rule": True, "light_paths": ["docs/**"],
+            "ask_every_rule": True, "light_paths": ["docs/**"], "require_approved_scope": True,
             "declined_rules": [{"id": "python/lint", "by": "CM", "on": "2026-11-27", "reason": "Linter in CI"}],
             "separate_requester": True, "frozen": {"by": "CM", "on": "2026-11-27", "reason": "Incident"},
             "restricted_paths": [{"paths": ["data/customers/**"], "class": "restricted", "boards": ["security"]}],

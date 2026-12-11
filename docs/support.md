@@ -24,7 +24,7 @@ Each stored record carries a version, and the code refuses one it does not read:
 | Profile (`.openguildkit/project.json`) | `schema_version` | 1 |
 | Catalog lock (`.openguildkit/catalog.lock.json`) | `schema_version` | 1 |
 | Task record | `schema_version` | 1 and 2 |
-| Exported decision record | payload version | 4, 3, 2 and 1 (`PAYLOAD_VERSIONS` in `decisions.py`) |
+| Exported decision record | payload version | 5, 4, 3, 2 and 1 (`PAYLOAD_VERSIONS` in `decisions.py`) |
 
 `tests/test_upgrade.py` loads the files that releases 0.1.0 and 0.16.1 wrote (profile, lock, tasks, one of them approved) and requires this release to read them; `tests/fixtures/upgrade/decision-record-v1.json` is a decision record of the first payload version.
 `tests/test_doc_pages.py` fails when a version above changes and this table does not.

@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path, PurePosixPath
 
-from . import incident, short_lane
+from . import approved_scope, incident, short_lane
 from .decisions import CLOCK_SKEW, DECISIONS_DIR, approval_policy
 from .errors import OgkError
 from .guard import guard_mode
@@ -158,6 +158,23 @@ def _lane_fault(record: dict, files: list[str] | None, light: list[str], base: s
     return short_lane.outside_message(record["task"], record["paths"], light, outside, where) if outside else None
 
 
+def _file_scope_fault(record: dict, profile: Profile, base: str) -> tuple[str, str] | None:
+    from . import git
+
+    if record.get("lane") == short_lane.LANE:
+        lane = _lane_fault(record, record.get("files"), profile.get("light_paths") or [], base)
+        return ("decision-lane-outside", lane) if lane else None
+    payload = record["decision"].get("payload") or {}
+    scope = payload.get("approved_scope")
+    if scope is None and not profile.get("require_approved_scope"):
+        return None
+    revision = payload.get("base_revision")
+    paths = record.get("files") if isinstance(revision, dict) and revision.get("commit") else None
+    files = [git.unquote(path) for path in paths] if paths is not None else None
+    issue = approved_scope.problem(record["task"], approved_scope.paths_of(scope), files)
+    return ("decision-scope-outside", issue) if issue else None
+
+
 def _signed_late(root: Path, base: str, record: dict, relative: str) -> str | None:
     """Why a new record cannot be true: its approval says it was signed (signed_at) after the commit of the change that
     first carries the record, the clocks of two machines allowed to differ by CLOCK_SKEW."""
@@ -244,14 +261,13 @@ def _judge_record(root: Path, base: str, relative: str, prefix: str, flag, *, fi
     expired = None if fault else expired_waiver_problem(record, relative)
     fault = fault or (("decision-waiver-expired", expired) if expired else None)
     journal = _journal_mismatch(root, record)
-    outside = None if fault else _lane_fault(record, (earlier.get(record["task"]) or record).get("files"),
-                                             profile.get("light_paths") or [], base)
+    scope_fault = None if fault else _file_scope_fault(earlier.get(record["task"]) or record, profile, base)
     if fault:
         problems.append(flag(fault[0], fault[1], relative))
     if journal:
         problems.append(flag("evidence-journal-changed", journal, relative))
-    if outside:
-        problems.append(flag("decision-lane-outside", f"{relative}: {outside}", relative))
+    if scope_fault:
+        problems.append(flag(scope_fault[0], f"{relative}: {scope_fault[1]}", relative))
     if fault:
         return problems, None
     # The base revision's profile says whether the requester may approve: a change cannot turn that off for itself.
@@ -265,7 +281,7 @@ def _judge_record(root: Path, base: str, relative: str, prefix: str, flag, *, fi
     outside_role = [] if record["task"] in earlier else roles.record_problems(record, profile)
     for message in outside_role:
         problems.append(flag("decision-role-outside", f"{relative}: {message}", relative))
-    if not journal and not outside and not same and not late and not outside_role:
+    if not journal and not scope_fault and not same and not late and not outside_role:
         return problems, record
     return problems, None
 

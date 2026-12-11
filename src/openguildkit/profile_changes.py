@@ -86,6 +86,9 @@ def weakening_changes(before: Profile, after: Profile, catalog: Catalog) -> list
                *_light_changes(before, after, person), *_requester_changes(before, after, person),
                *_incident_changes(before, after, person), *_role_changes(before, after, person),
                *_restricted_changes(before, after, person)]
+    if before.get("require_approved_scope") and not after.get("require_approved_scope"):
+        changes.append(("approved file scope no longer required",
+                        ["profile", "set", "approved-scope", "off", *person]))
     old_guard, new_guard = before.get("guard", "off"), after.get("guard", "off")
     if GUARD_LEVEL.get(new_guard, 0) < GUARD_LEVEL.get(old_guard, 0):
         changes.append((f"guard {old_guard} -> {new_guard}", ["profile", "set", "guard", str(new_guard), *person]))
@@ -423,6 +426,9 @@ def export_answers(profile: Profile, catalog: Catalog) -> tuple[dict, list[str]]
     if requester.active(profile):
         steps.append("Requester separation is not carried: the person runs openguildkit profile set separate-requester "
                      f"on {PERSON} at a terminal there.")
+    if profile.get("require_approved_scope"):
+        steps.append("Require an approved file scope with openguildkit profile set approved-scope on "
+                     "--by INITIALS --reason WHY. Commit the profile for CI to enforce it.")
     if profile.get("light_paths"):
         steps.append("The short lane is not carried: the person runs openguildkit profile set light-paths GLOB "
                      f"{PERSON} at a terminal there.")
