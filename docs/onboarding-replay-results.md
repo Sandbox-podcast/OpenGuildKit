@@ -2,7 +2,7 @@
 
 For: maintainers who validate the setup and the first use, and who repeat the replays after each lot of [#660](https://github.com/Sandbox-podcast/OpenGuildKit/issues/660).
 
-This page answers the first reading of issue [#667](https://github.com/Sandbox-podcast/OpenGuildKit/issues/667): what the current version does on eight scenarios, which ones a script can replay, and which need a person. The issue stays open: replay again when [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) to [#666](https://github.com/Sandbox-podcast/OpenGuildKit/issues/666) ship, and add a column here for each run. The [installation audit](installation-parameters.md) lists the parameters the scenarios touch.
+This page answers the first reading of issue [#667](https://github.com/Sandbox-podcast/OpenGuildKit/issues/667): what the current version does on eight scenarios, which ones a script can replay, and which need a person. The issue stays open: replay again when [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) to [#666](https://github.com/Sandbox-podcast/OpenGuildKit/issues/666) ship, and add a column here for each run. The [installation audit](installation-parameters.md) lists the parameters the scenarios touch. The protocol and the scenario table come from the [setup and first-use review](onboarding-first-use-review.md).
 
 ## Conditions of this run
 
