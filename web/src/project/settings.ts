@@ -432,7 +432,6 @@ export function settingRows(profile: Profile, policy: OrgPolicy | null): Setting
   });
 }
 
-
 /** The profile after the choice, for the review and the save: the field is removed when the choice is its default. */
 export function applyChoice(profile: Profile, id: string, value: string): Profile {
   const next: Profile = { ...profile };
