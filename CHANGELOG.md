@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- A recommendation of the Royaume opens the tools row of Blueprint, Réglages, and the settings list the answered recommendations with « Proposer à nouveau » to bring a dismissed one back (#666)
 - Fix navigation to deferred settings, editing of default values and the guard choices offered under an organization minimum (#665)
 - Let profiles cap retries of failed verification commands on an approved task and require terminal confirmation to raise or remove the cap (#637)
 - Link verified acceptance criteria to the check and Git revision, reuse current proof, and require fresh proof before closing a changed revision (#637)

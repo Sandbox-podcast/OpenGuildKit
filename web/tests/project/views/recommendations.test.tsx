@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adoptServerPrefs } from '@/project/prefs';
 import { toolRecommendations } from '@/project/recommendations';
 import type { TaskListItem } from '@/project/types';
-import { Recommendations } from '@/project/views/Recommendations';
+import { Recommendations, SuggestionAnswers } from '@/project/views/Recommendations';
 import type { Feature } from '@/shared/featureCards';
 import { button, cleanup, click, fakeApi, mount } from './harness';
 
@@ -30,7 +30,12 @@ const task = (id: string, brief: string, status = 'draft'): TaskListItem => ({
 const fresh = [task('t1', 'Relier les tickets Jira au export CSV')];
 
 /** The page with the project's own storage: the preferences a launch brings, and the ones the page sends back. */
-async function page(tasks: TaskListItem[], features: Feature[], kept: Record<string, string> = {}) {
+async function page(
+  tasks: TaskListItem[],
+  features: Feature[],
+  kept: Record<string, string> = {},
+  view = <Recommendations tasks={tasks} />,
+) {
   await fakeApi({ 'features list': features });
   const real = globalThis.fetch;
   const saved: Record<string, string>[] = [];
@@ -40,16 +45,16 @@ async function page(tasks: TaskListItem[], features: Feature[], kept: Record<str
     return new Response(JSON.stringify({ prefs: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   act(() => adoptServerPrefs({ suggestions: kept }));
-  const mounted = await mount(<Recommendations tasks={tasks} />);
+  const mounted = await mount(view);
   return { ...mounted, saved };
 }
 
 describe('recommendation of a tool at the moment of need', () => {
-  it('Issue #666: appears when an open task names a tool no enabled feature covers, with its Arsenal destination', async () => {
+  it('Issue #666: appears when an open task names a tool no enabled feature covers, with the tools row of the settings as destination', async () => {
     const { container } = await page(fresh, [tracking()]);
     expect(container.textContent).toContain('La tâche t1 parle de Jira');
     expect(container.textContent).toContain('Rien n’est activé d’ici');
-    expect(container.querySelector('a.btn')!.getAttribute('href')).toBe('#/arsenal');
+    expect(container.querySelector('a.btn')!.getAttribute('href')).toBe('#/blueprint/reglages/tools');
   });
 
   it('Issue #666: « Plus tard » hides it, and a new open task naming the tool brings it back', async () => {
@@ -82,5 +87,21 @@ describe('recommendation of a tool at the moment of need', () => {
     expect(await quiet([task('t1', 'Relier les tickets Jira', 'done')], [tracking()])).toBe('');
     expect(await quiet([task('t1', 'Corriger le export CSV')], [tracking()])).toBe('');
     expect(await quiet([task('t1', 'Migrer Jiraiya')], [tracking()])).toBe('');
+  });
+
+  it('Issue #666: the settings list the answered recommendations, and « Proposer à nouveau » brings a dismissed one back', async () => {
+    const settings = await page(fresh, [tracking()], { 'tool:jira': 'dismissed', 'tool:other': 'later:2' }, <SuggestionAnswers />);
+    expect(settings.container.textContent).toContain('Jira : ne plus me le proposer');
+    expect(settings.container.textContent).toContain('other : reportée');
+    await click(button(settings.container, 'Proposer à nouveau'));
+    expect(settings.saved).toEqual([{ 'tool:other': 'later:2' }]);
+    expect(settings.container.textContent).not.toContain('Jira');
+    await settings.unmount();
+    const royaume = await page(fresh, [tracking()], { 'tool:other': 'later:2' });
+    expect(royaume.container.textContent).toContain('La tâche t1 parle de Jira');
+  });
+
+  it('Issue #666: the settings show nothing while no recommendation was answered', async () => {
+    expect((await page(fresh, [tracking()], {}, <SuggestionAnswers />)).container.textContent).toBe('');
   });
 });

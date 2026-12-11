@@ -188,6 +188,8 @@ An organization minimum is read from `org-catalog policy --json`: the page offer
 
 Every other setting is edited where it already was, and its row gives the command to type.
 
+The Suggestions panel at the end of the list shows the recommendations of the Royaume the person answered ([contextual recommendations](contextual-recommendations.md)); « Proposer à nouveau » forgets an answer and enables nothing.
+
 ## Gaps
 
 | Gap | Effect | Where it belongs |
