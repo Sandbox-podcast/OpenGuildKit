@@ -40,6 +40,7 @@ from .errors import OgkError, error_line, named_command
 from .lock import package_version
 from .onboarding_draft import deployment_pending
 from .storage import SCHEMA_VERSION, write_text
+from .ui_suggestions import suggestions_problem
 from .web_requests import (
     HUMAN_ONLY_TEXT,
     REFUSALS,
@@ -443,6 +444,8 @@ PREFS_FILE = Path(".openguildkit", "work", "ui-prefs.json")
 def _pref_problem(key, value) -> str | None:
     if key in PREF_CHOICES:
         return None if value in PREF_CHOICES[key] else f"{key} must be one of {', '.join(PREF_CHOICES[key])}."
+    if key == "suggestions":
+        return suggestions_problem(value)
     if key in PREF_NAMES:
         fits = isinstance(value, str) and len(value) <= PREF_NAME_LENGTH and value.isprintable()
         return None if fits else f"{key} must be one line of at most {PREF_NAME_LENGTH} characters."
