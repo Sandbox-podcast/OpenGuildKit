@@ -12,6 +12,7 @@ import { useProfile } from '../data';
 import { useCli } from '../query';
 import { CommandLine, Q } from '../parts';
 import { save, useSaver } from './profileSave';
+import { SuggestionAnswers } from './Recommendations';
 import {
   applyChoice,
   choiceCommand,
@@ -85,6 +86,7 @@ function SettingsList({ profile, policy, focus }: { profile: Profile; policy: Or
           </Panel>
         ) : null;
       })}
+      <SuggestionAnswers />
     </div>
   );
 }

@@ -98,6 +98,12 @@ export function answerSuggestion(id: string, state: string, send = true) {
   notify();
   if (send) keep({ suggestions });
 }
+/** Forgets the answer to a recommendation, from the settings page: it can show again at its next moment of need. */
+export function forgetSuggestion(id: string) {
+  suggestions = Object.fromEntries(Object.entries(suggestions).filter(([key]) => key !== id));
+  notify();
+  keep({ suggestions });
+}
 export const useSuggestions = () => useSyncExternalStore(subscribe, () => suggestions);
 
 /** Takes the preferences the project kept, from the session, before the first render; what it lacks stays as is. */

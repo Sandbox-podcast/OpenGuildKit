@@ -60,7 +60,7 @@ R1 on the Royaume, below the first steps. The text is French, as the interface i
 +-------------------------------------------------------------------+
 ```
 
-Open: « Voir le réglage » goes to the Arsenal. The recommendation answers nothing yet: it leaves once the feature is on, because its suppression test is then true.
+Open: « Voir le réglage » goes to the tools row of the settings (`#/blueprint/reglages/tools`), whose « Ouvrir l’Arsenal » leads to the tool's card. The recommendation answers nothing yet: it leaves once the feature is on, because its suppression test is then true.
 
 ```
 Arsenal > Suivi des tickets            [ Jira ] [ Linear ] ...
@@ -79,7 +79,7 @@ t1 names Jira   -> hidden, same session or a later one
 t2 names Jira   -> 2 > 1: shown again, « Les tâches t1, t2 parlent de Jira »
 ```
 
-Dismiss: « Ne plus me le proposer » keeps `dismissed`. It stays hidden whatever the tasks say, across sessions and browsers, until the person restores it. Restoring is a row on the settings page ([#665](https://github.com/Sandbox-podcast/OpenGuildKit/issues/665)); until it exists, delete the id from `suggestions` in `.openguildkit/work/ui-prefs.json`.
+Dismiss: « Ne plus me le proposer » keeps `dismissed`. It stays hidden whatever the tasks say, across sessions and browsers, until the person restores it. The Suggestions panel at the end of Blueprint, Réglages ([#665](https://github.com/Sandbox-podcast/OpenGuildKit/issues/665)), lists every answered recommendation, dismissed or deferred, and « Proposer à nouveau » forgets the answer: the recommendation shows again at its next moment of need.
 
 ```
 [Ne plus me le proposer] -> kept: dismissed   (hidden for good)
@@ -94,12 +94,12 @@ The project already keeps the preferences of its page in `.openguildkit/work/ui-
 ## Links to the other lots
 
 - [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664), first useful action: a recommendation never shows before the first task exists, so the first steps keep the page until then.
-- [#665](https://github.com/Sandbox-podcast/OpenGuildKit/issues/665), settings access: the destinations above are the existing routes (`#/arsenal`, `#/blueprint`, `#/intendance`). When the settings entry point exists, only the `href` of « Voir le réglage » changes, to the row of the parameter; the ids, states and wording stay. The settings page should also list the dismissed ids with a restore action, and show the state of the parameter (active, locked by the organization) that a recommendation otherwise leaves out.
+- [#665](https://github.com/Sandbox-podcast/OpenGuildKit/issues/665), settings access: « Voir le réglage » of R1 opens the `tools` row of [the settings](settings-access.md), which shows the state of the parameter (active, locked by the organization) that a recommendation leaves out. R2 to R6 link to their own row the same way (`#/blueprint/reglages/<id>`) when they are built. The settings page lists the answered recommendations with « Proposer à nouveau ».
 - [#660](https://github.com/Sandbox-podcast/OpenGuildKit/issues/660), the setup lots: each parameter the setup defers to M4 needs a row in the table above, or stays asked at setup.
 
 ## Recipe
 
-`web/tests/project/views/recommendations.test.tsx` runs the four cases on R1: appearance at the moment of need, return after a deferral, durable dismissal, and the contexts where it does not apply. `tests/test_ui_suggestions.py` covers what the project keeps.
+`web/tests/project/views/recommendations.test.tsx` runs the four cases on R1: appearance at the moment of need, return after a deferral, durable dismissal, and the contexts where it does not apply; it also checks that the settings list the answers and that « Proposer à nouveau » brings a dismissed recommendation back. `tests/test_onboarding.py` covers what the project keeps (`suggestions` in the page preferences).
 
 ## Not established
 
