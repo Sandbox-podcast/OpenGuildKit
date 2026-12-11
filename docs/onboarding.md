@@ -61,6 +61,8 @@ The comparison lists differences for the portable fields present in the team fil
 
 Agents can record an environment problem with `openguildkit task report-environment TASK --phase implementation --kind access-refused --cause "The repository account cannot read the test service"`. Use `task show TASK --full` for the recorded causes. The team profile inventory lists the tasks, phases and incident types, including for tasks that remain open.
 
+See the [setup and first-use review](onboarding-first-use-review.md) for the baseline scenarios and measurements.
+
 ## Verify the four entry points
 
 The automated tests (`tests/e2e/test_onboarding.py`, `web/tests/e2e/project.spec.ts`, [testing](testing.md)) replay the contract with separate CLI processes and the guided page. This recipe is the live check of each entry point, played by a person with the real host. Play it with the OpenGuildKit version under test and write each result in the table.
