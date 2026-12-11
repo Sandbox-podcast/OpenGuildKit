@@ -204,10 +204,20 @@ def run_brief(command: TaskCommand) -> None:
         print(consultation["markdown"])
 
 
+def _audit_template_options(command) -> None:
+    command.add_argument("--audit", action="store_true", help="Print one audit template with shared evidence.")
+
+
 def run_template(command: TaskCommand) -> None:
     """The review template as JSON."""
     task = command.task
-    print_json(_read_consultation(task)["review_template"])
+    consultation = _read_consultation(task)
+    if command.args.audit:
+        from .feature_audit import feature_audit_template
+
+        print_json(feature_audit_template(consultation))
+    else:
+        print_json(consultation["review_template"])
 
 
 def run_deliberate(command: TaskCommand) -> None:
@@ -380,13 +390,19 @@ def _reused_answers(args, task: Task) -> dict:
 def run_review(command: TaskCommand) -> None:
     """Record the completed board reviews."""
     args, root, state, task = command.args, command.root, command.state, command.task
-    review = read_json(args.file) if args.file else None
+    path = args.audit or args.file
+    review = read_json(path) if path else None
     with project_lock(state):
         current_task = read_task(state, args.id)
         if current_task != task:
             raise OgkError("OGK-TASK-140", "The task changed while you were reviewing. Read the consultation and retry.")
         require_current_consultation(current_task)
-        if review is not None:
+        if args.audit:
+            from .feature_audit import record_feature_audit
+
+            with input_file(args.audit):
+                result = record_feature_audit(current_task, review, root)
+        elif review is not None:
             with input_file(args.file):
                 result = record_review(current_task, review, root)
         else:

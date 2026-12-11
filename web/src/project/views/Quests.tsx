@@ -603,7 +603,84 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
   );
 }
 
+interface AuditView {
+  summary: string;
+  evidence: ({ ref: string; supports: string } | string)[];
+  open_objections: { id: string; from: string; point: string }[];
+  blockers: { id: string; point: string }[];
+  angles: {
+    id: string;
+    skills: string[];
+    reasons: string[];
+    findings: { id: string; finding: string; evidence_refs: number[] }[];
+    open_questions: string[];
+  }[];
+}
+
+function FeatureAudit({ audit }: { audit: AuditView }) {
+  return (
+    <details>
+      <summary>Audit de la fonctionnalit?</summary>
+      <p data-own>{audit.summary}</p>
+      {audit.angles.map((angle) => (
+        <section key={angle.id}>
+          <h4>{angle.id}</h4>
+          <p>Comp?tences utilis?es ? {angle.skills.join(', ')}</p>
+          {!!angle.reasons.length && (
+            <p>
+              <En>{angle.reasons.join(' ? ')}</En>
+            </p>
+          )}
+          <ul>
+            {angle.findings.map((item) => (
+              <li key={item.id}>
+                {item.finding}
+                {!!item.evidence_refs.length && <span> ? Preuves {item.evidence_refs.join(', ')}</span>}
+              </li>
+            ))}
+            {angle.open_questions.map((question) => (
+              <li key={question}>Question ouverte ? {question}</li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {audit.open_objections.length > 0 && (
+        <ul aria-label="Objections ouvertes">
+          {audit.open_objections.map((item) => (
+            <li key={item.id}>
+              {item.from} ? {item.point}
+            </li>
+          ))}
+        </ul>
+      )}
+      {audit.blockers.length > 0 && (
+        <ul aria-label="Points bloquants">
+          {audit.blockers.map((item) => (
+            <li key={item.id}>{item.point}</li>
+          ))}
+        </ul>
+      )}
+      {!!audit.evidence.length && (
+        <ol aria-label="Preuves de l?audit">
+          {audit.evidence.map((item, index) => (
+            <li key={index}>
+              {typeof item === 'string' ? (
+                item
+              ) : (
+                <>
+                  <code>{item.ref}</code> ? {item.supports}
+                </>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
 interface ContractView {
+  audit?: AuditView;
   intent: { goal: string; rationale?: string; scope: string[]; criteria: { id: string; text: string; status: string }[] };
   obligations: { id: string; reason: string; status: string; detail: string }[];
   renew: { obligation: string }[];
@@ -619,7 +696,7 @@ function TaskContract({ id }: { id: string }) {
         <summary>Consulter le contrat de la tâche</summary>
         {open && (
           <Q q={view} label="Lecture du contrat">
-            {({ intent, obligations, renew, next }) => (
+            {({ intent, obligations, renew, next, audit }) => (
               <div className="stack">
                 <p className="pre-line" data-own>
                   {intent.goal}
@@ -640,6 +717,7 @@ function TaskContract({ id }: { id: string }) {
                     Étape suivante · <En>{next}</En>
                   </p>
                 )}
+                {audit && <FeatureAudit audit={audit} />}
                 {!!renew.length && <p>À renouveler : {renew.map((item) => item.obligation).join(', ')}</p>}
                 <ul>
                   {obligations.map(({ id, reason, status, detail }) => (

@@ -185,3 +185,45 @@ class ContractJourneyTests(CapturedCli, unittest.TestCase):
                      "--by", "CM", "--reason", "Scope amended", typed="export")
         self.assertEqual(self.contract()["status"], "reviewed")
         self.assertEqual(self.contract()["renew"][0]["obligation"], "approval:person")
+
+    def test_feature_audit_reuses_one_piece_of_evidence_across_angles_on_a_host_without_delegation(self):
+        """Issue #624: one audit keeps shared evidence and all policy-selected review angles."""
+        self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", "export",
+                     "--criterion", "Show customer status securely")
+        self.run_cli("task", "consult", "export", "--answers", EXAMPLE / "answers.json")
+        template = json.loads(self.run_cli("task", "template", "export", "--audit")[0])
+        review = json.loads((EXAMPLE / "review.json").read_text(encoding="utf-8"))
+        evidence, angles = [], []
+        for board in review["boards"]:
+            positions = {}
+            for index, item in enumerate(board.pop("evidence"), 1):
+                if item not in evidence:
+                    evidence.append(item)
+                positions[index] = evidence.index(item) + 1
+            for finding in board["challenge"]["specialists"]:
+                finding["evidence_refs"] = [positions[ref] for ref in finding["evidence_refs"]]
+            angles.append({**board, "skills": [board["id"] + " review"]})
+        self.assertEqual({angle["id"] for angle in template["angles"]}, {angle["id"] for angle in angles})
+        audit = {**template, "summary": review["summary"], "evidence": evidence, "angles": angles}
+        path = self.root / "audit.json"
+        invalid = (
+            ({**audit, "angles": angles[1:]}, "Board reviews are missing"),
+            ({**audit, "angles": [{**angles[0], "evidence": []}, *angles[1:]]}, "uses the shared evidence list"),  # OGK-AUDIT-014
+            ({**audit, "angles": [{**angles[0], "skills": []}, *angles[1:]]}, "Name the skills used"),  # OGK-AUDIT-015
+            ({**audit, "evidence": {}}, "An audit requires"),  # OGK-AUDIT-016
+        )
+        for candidate, code in invalid:
+            with self.subTest(code=code):
+                path.write_text(json.dumps(candidate), encoding="utf-8")
+                _, error = self.run_cli("task", "review", "export", "--audit", path, code=1)
+                self.assertIn(code, error)
+                self.assertEqual(self.contract()["status"], "consulting")
+        path.write_text(json.dumps(audit), encoding="utf-8")
+        self.run_cli("task", "review", "export", "--audit", path)
+        view = self.contract()["audit"]
+        self.assertEqual(len(view["evidence"]), len(evidence))
+        self.assertTrue(all(angle["reasons"] for angle in view["angles"]))
+        self.assertEqual({item["id"] for item in view["angles"]}, {board["id"] for board in angles})
+        text, _ = self.run_cli("task", "obligations", "export")
+        self.assertIn("Feature audit", text)
+        self.run_cli("task", "challenge", "export")

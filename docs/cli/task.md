@@ -98,6 +98,7 @@ Print the saved consultation for the host agent.
 Print the review template as JSON.
 
 - `ID`: Task ID.
+- `--audit`: Print one audit template with shared evidence.
 
 ### task pass
 
@@ -159,6 +160,7 @@ Record the completed board reviews.
 
 - `ID`: Task ID.
 - `--file FILE`: Completed review JSON.
+- `--audit FILE`: Single audit JSON from task template ID --audit.
 - `--summary SUMMARY`: Assemble the review from completed board passes with this summary.
 
 ### task challenge

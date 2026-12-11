@@ -467,7 +467,8 @@ def validate_board_entry(consultation: dict, entry: object, root: Path | None = 
 def validate_review(consultation: dict, review: dict, root: Path | None = None) -> dict:
     """Require a recommendation for every board in the recorded consultation; report every board's problems at once."""
     # kept: the passes a reopened approval kept (tasks_review.kept_passes); only task review --summary records it.
-    allowed = {"consultation_id", "summary", "boards", "execution", "warnings", "evidence_item", "blocker_item", "kept"}
+    allowed = {"consultation_id", "summary", "boards", "execution", "warnings", "evidence_item", "blocker_item", "kept",
+               "audit"}
     if not isinstance(review, dict) or not {"consultation_id", "summary", "boards"} <= review.keys() \
             or not review.keys() <= allowed:
         raise OgkError("OGK-BOARD-022", "A review must contain consultation_id, summary and boards. Run task template.")

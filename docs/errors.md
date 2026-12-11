@@ -188,6 +188,11 @@ The register holds the message of each code as the code writes it and the tests 
 - `_verify`: OGK-EVIDENCE-003, OGK-EVIDENCE-006
 - `run`: OGK-EVIDENCE-001, OGK-EVIDENCE-004
 
+### feature_audit.py
+
+- `_audit_angle`: OGK-AUDIT-014, OGK-AUDIT-015
+- `record_feature_audit`: OGK-AUDIT-016
+
 ### features.py
 
 - `_feature`: OGK-FEATURE-007, OGK-FEATURE-008, OGK-FEATURE-009, OGK-FEATURE-010
