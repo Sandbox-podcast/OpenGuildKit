@@ -621,60 +621,23 @@ function FeatureAudit({ audit }: { audit: AuditView }) {
   return (
     <details>
       <summary>Audit de la fonctionnalit?</summary>
-      <p data-own>{audit.summary}</p>
+      <p>{audit.summary}</p>
       {audit.angles.map((angle) => (
-        <section key={angle.id}>
-          <h4>{angle.id}</h4>
-          <p>Comp?tences utilis?es ? {angle.skills.join(', ')}</p>
-          {!!angle.reasons.length && (
-            <p>
-              <En>{angle.reasons.join(' ? ')}</En>
-            </p>
-          )}
-          <ul>
-            {angle.findings.map((item) => (
-              <li key={item.id}>
-                {item.finding}
-                {!!item.evidence_refs.length && <span> ? Preuves {item.evidence_refs.join(', ')}</span>}
-              </li>
-            ))}
-            {angle.open_questions.map((question) => (
-              <li key={question}>Question ouverte ? {question}</li>
-            ))}
-          </ul>
-        </section>
+        <p key={angle.id} className="pre-line">
+          {[
+            angle.id + ' ? ' + angle.skills.join(', '),
+            ...angle.reasons,
+            ...angle.findings.map((item) => item.finding + ' [' + item.evidence_refs.join(', ') + ']'),
+            ...angle.open_questions,
+          ].join('\n')}
+        </p>
       ))}
-      {audit.open_objections.length > 0 && (
-        <ul aria-label="Objections ouvertes">
-          {audit.open_objections.map((item) => (
-            <li key={item.id}>
-              {item.from} ? {item.point}
-            </li>
-          ))}
-        </ul>
-      )}
-      {audit.blockers.length > 0 && (
-        <ul aria-label="Points bloquants">
-          {audit.blockers.map((item) => (
-            <li key={item.id}>{item.point}</li>
-          ))}
-        </ul>
-      )}
-      {!!audit.evidence.length && (
-        <ol aria-label="Preuves de l?audit">
-          {audit.evidence.map((item, index) => (
-            <li key={index}>
-              {typeof item === 'string' ? (
-                item
-              ) : (
-                <>
-                  <code>{item.ref}</code> ? {item.supports}
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol aria-label="Preuves">
+        {audit.evidence.map((item, index) => (
+          <li key={index}>{typeof item === 'string' ? item : item.ref + ' ? ' + item.supports}</li>
+        ))}
+      </ol>
+      <p className="pre-line">{[...audit.open_objections, ...audit.blockers].map((item) => item.point).join('\n')}</p>
     </details>
   );
 }

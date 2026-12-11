@@ -49,7 +49,7 @@ from .tasks_close_cli import (
 from .tasks_closing import ACTIONS
 from .tasks_command import TaskCommand
 from .tasks_consult_cli import (
-    _audit_template_options,
+    add_audit_template_options,
     run_brief,
     run_challenge,
     run_consult,
@@ -358,7 +358,7 @@ ACTION_OPTIONS = {
     "questions": (_answers_option, _follow_ups_option),
     "route": (_answers_option, board_change_options, suggestion_options, _json_option("Print the selection as JSON.")),
     "consult": (_answers_option, _reuse_answers_option, _revised_brief_options, board_change_options),
-    "show": (_show_options,), "review": (_review_source_options,), "template": (_audit_template_options,),
+    "show": (_show_options,), "review": (_review_source_options,), "template": (add_audit_template_options,),
     "obligations": (_json_option("Print the task contract as JSON."),), "revise": (revise_options,),
     "pass": (_pass_options, _mode_option), "brief": (_brief_options,),
     "submit": (_mode_option, _file_option("The board's filled-in JSON entry.")),

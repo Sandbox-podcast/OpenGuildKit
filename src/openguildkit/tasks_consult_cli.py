@@ -204,7 +204,7 @@ def run_brief(command: TaskCommand) -> None:
         print(consultation["markdown"])
 
 
-def _audit_template_options(command) -> None:
+def add_audit_template_options(command) -> None:
     command.add_argument("--audit", action="store_true", help="Print one audit template with shared evidence.")
 
 
@@ -390,17 +390,18 @@ def _reused_answers(args, task: Task) -> dict:
 def run_review(command: TaskCommand) -> None:
     """Record the completed board reviews."""
     args, root, state, task = command.args, command.root, command.state, command.task
-    path = args.audit or args.file
+    audit = getattr(args, "audit", None)
+    path = audit or args.file
     review = read_json(path) if path else None
     with project_lock(state):
         current_task = read_task(state, args.id)
         if current_task != task:
             raise OgkError("OGK-TASK-140", "The task changed while you were reviewing. Read the consultation and retry.")
         require_current_consultation(current_task)
-        if args.audit:
+        if audit and review is not None:
             from .feature_audit import record_feature_audit
 
-            with input_file(args.audit):
+            with input_file(audit):
                 result = record_feature_audit(current_task, review, root)
         elif review is not None:
             with input_file(args.file):
