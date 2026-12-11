@@ -32,7 +32,7 @@ npm run bundle       # copie dist/ dans le paquet Python (src/openguildkit/web_d
 npm run build:demo   # build de la démonstration seule dans dist-demo/, servie par npm run preview:demo
 ```
 
-`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 11 décembre 2026, la compilation avec l’onglet Réglages du Blueprint pèse 1 292 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge).
+`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 11 décembre 2026, la compilation avec l’onglet Réglages du Blueprint et ses suggestions pèse 1 296 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge).
 
 Les préférences de la page (style, mouvement, raccourcis, noms du décideur et du signataire) sont gardées par le projet, dans `.openguildkit/work/ui-prefs.json` (hors de Git) : chaque lancement de `openguildkit ui` les retrouve, bien que le nom d'hôte change à chaque fois ([détails](docs/interface-projet.md#lancer)).
 
