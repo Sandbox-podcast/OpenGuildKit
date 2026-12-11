@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from openguildkit.cli import main
 from openguildkit.clock import real_now
-from openguildkit.decisions import decision_payload, payload_text, seal, verify_recorded_signature
+from openguildkit.decisions import check_decision_seal, decision_payload, payload_text, seal, verify_recorded_signature
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
@@ -30,11 +30,12 @@ class DecisionTests(CapturedCli, unittest.TestCase):
                        env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org",
                             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.org"})
 
-    def reviewed(self, profile_extra=None):
+    def reviewed(self, profile_extra=None, scope=()):
         profile = {**json.loads((EXAMPLE / "profile.json").read_text()), **(profile_extra or {})}
         write_json(self.root / "profile.json", profile)
         self.run_cli("init", "--answers", self.root / "profile.json")
-        self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", TASK)
+        self.run_cli("task", "new", "--file", EXAMPLE / "brief.md", "--id", TASK,
+                     *(arg for path in scope for arg in ("--scope", path)))
         self.run_cli("task", "consult", TASK, "--answers", EXAMPLE / "answers.json")
         template = json.loads(self.run_cli("task", "template", TASK)[0])
         review = {"consultation_id": template["consultation_id"], **json.loads((EXAMPLE / "review.json").read_text())}
@@ -96,6 +97,46 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         _, error = self.run_cli("check", code=1)
         self.assertIn("no longer matches what was approved", error)
 
+    def test_enabling_scope_reports_approvals_to_renew(self):
+        """Issue #625: a new scope policy leaves old seals verifiable and names the task to reapprove."""
+        self.reviewed()
+        self.approve()
+        old = json.loads(self.task_path().read_text(encoding="utf-8"))
+        self.assertNotIn("approved_scope", check_decision_seal(old))
+        report, _ = self.run_cli("profile", "set", "approved-scope", "on", "--by", "Camille",
+                                 "--reason", "Require paths")
+        self.assertIn(f"voids the approval of {TASK}", report)
+        self.assertEqual(json.loads(self.task_path().read_text(encoding="utf-8")), old)
+        _, blocked = self.run_cli("task", "handoff", TASK, code=1)
+        self.assertIn("approved file scope required", blocked)
+
+    def test_scope_rejects_missing_or_ambiguous_paths(self):
+        """Issue #625: a scoped approval needs explicit project paths and a committed revision."""
+        from openguildkit.approved_scope import resolve_approved_scope
+        from openguildkit.errors import OgkError
+
+        examples = (
+            ([], {}, "OGK-SCOPE-001"),
+            (["portal"], {"id": "portal"}, "OGK-SCOPE-002"),
+            (["portal"], {"id": "portal", "path": "apps/*"}, "OGK-SCOPE-003"),
+            (["output:info"], {}, "OGK-SCOPE-004"),
+        )
+        for scope, component, code in examples:
+            with self.subTest(scope=scope, code=code):
+                profile = {"components": [component] if component else []}
+                with self.assertRaises(OgkError) as found:
+                    resolve_approved_scope({"id": TASK, "intent": {"scope": scope}}, profile)
+                self.assertEqual(found.exception.code, code)
+        self.reviewed({"require_approved_scope": True}, scope=("docs/**",))
+        _, error = self.run_cli("task", "decision-payload", TASK, "--by", "Camille", "--reason", "Scope", code=1)
+        self.assertIn("OGK-SCOPE-005", error)
+        answers = json.loads((EXAMPLE / "profile.json").read_text(encoding="utf-8"))
+        self.root /= "other"
+        self.root.mkdir()
+        write_json(self.root / "answers.json", {**answers, "require_approved_scope": "yes"})
+        _, error = self.run_cli("init", "--answers", self.root / "answers.json", code=1)
+        self.assertIn("OGK-SCOPE-007", error)
+
     def keys(self, *names):
         """A folder outside the project with a synthetic SSH key pair per name."""
         keys = Path(tempfile.mkdtemp())
@@ -137,6 +178,70 @@ class DecisionTests(CapturedCli, unittest.TestCase):
         with patch("sys.stdin.isatty", return_value=False):
             self.run_cli(*common, "--signature", keys / "camille.sig")
         self.run_cli("task", "handoff", TASK)
+
+    @unittest.skipIf(shutil.which("git") is None, "needs git")
+    def test_scope_covers_a_component_and_generated_file_and_reports_both_rename_paths(self):
+        """Issue #625: a sealed scope applies in CI on a host without edit hooks."""
+        self.exercise_file_scope()
+
+    @unittest.skipIf(shutil.which("ssh-keygen") is None or shutil.which("git") is None, "needs ssh-keygen and git")
+    def test_signed_scope_covers_a_component_and_generated_file_and_reports_both_rename_paths(self):
+        """Issue #625: SSH signs the exact scope, including the resolved component folder."""
+        self.exercise_file_scope(self.keys("camille"))
+
+    def exercise_file_scope(self, keys=None):
+        profile = {"host": "other", "guard": "enforce", "require_approved_scope": True,
+                   "components": [{"id": "portal", "path": "services/portal", "stack": ["python"]}]}
+        if keys is not None:
+            public = (keys / "camille.pub").read_text().strip()
+            (self.root / "allowed_signers").write_text(f"camille@example.org {public}\n", encoding="utf-8")
+            profile["approval"] = {"mode": "signed", "allowed_signers": "allowed_signers",
+                                   "approvers": ["camille@example.org"]}
+        self.git("init", "-q", "-b", "main")
+        self.reviewed(profile, scope=("portal", "generated/portal.json"))
+        (self.root / "other").mkdir()
+        (self.root / "other" / "before.txt").write_text("rename me", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "policy")
+        self.git("switch", "-qc", "feature")
+        common = ("--by", "Camille", "--reason", "Scope")
+        payload, prompt = self.run_cli("task", "decision-payload", TASK, *common)
+        self.assertIn("Component portal resolves to services/portal/**", prompt)
+        decide = ("task", "decide", TASK, "--approve", *common)
+        if keys is None:
+            self.run_cli(*decide, typed=TASK)
+        else:
+            (keys / "decision.json").write_bytes(payload.encode("utf-8"))
+            self.run_cli(*decide, "--signer", "camille@example.org", "--signature", self.sign(keys, "camille"))
+        approved = json.loads(self.task_path().read_text(encoding="utf-8"))
+        self.assertEqual(check_decision_seal(approved), json.loads(payload))
+        for relative in ("services/portal/new.txt", "generated/portal.json"):
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("new", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "new files")
+        self.run_cli("task", "export", TASK)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "decision")
+        self.assertTrue(json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])["ok"])
+
+        self.git("mv", "other/before.txt", "other/after.txt")
+        _, error = self.run_cli("task", "export", TASK, code=1)
+        self.assertIn("OGK-SCOPE-006", error)
+        self.assertIn("other/after.txt, other/before.txt", error)
+        # Recompute the public record digest without altering the signed approval.
+        from openguildkit.decisions import export_digest
+
+        record_path = self.root / ".openguildkit" / "decisions" / f"{TASK}.json"
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+        record["files"].extend(["other/after.txt", "other/before.txt"])
+        record["record_sha256"] = export_digest(record)
+        write_json(record_path, record)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "rename")
+        ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json", code=1)[0])
+        self.assertIn("other/after.txt, other/before.txt", "\n".join(ci["problems"]))
 
     @unittest.skipIf(shutil.which("ssh-keygen") is None or shutil.which("git") is None, "needs ssh-keygen and git")
     def test_a_signature_is_verified_against_the_signers_file_committed_in_git(self):

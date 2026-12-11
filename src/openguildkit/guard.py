@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path, PurePosixPath
 
-from . import incident, lazy_re, short_lane
+from . import approved_scope, incident, lazy_re, short_lane
 from .catalog import load_catalog
 from .decisions import DECISIONS_DIR, base_commit, revisions_outside_history
 from .errors import InternalError, OgkError
@@ -107,6 +107,10 @@ def covering_approvals(root: Path, state: Path, profile: Profile, catalog: Catal
                      "approved_at": task["decision"].get("at"), "stale": age is None or age > STALE_DAYS}
             if short_lane.is_light(task):
                 entry.update(lane=task["lane"], paths=task["paths"])
+            else:
+                signed = (task["decision"].get("policy") or {}).get("approved_scope")
+                if signed is not None or profile.get("require_approved_scope"):
+                    entry["scope"] = approved_scope.paths_of(signed)
             covered.append(entry)
         except Exception:  # A broken record covers nothing; it must not stop the guard.
             continue
@@ -236,6 +240,9 @@ LANE_ADVICE = ("Open a task on the full path (openguildkit task new BRIEF, witho
 def scope_note(approvals: list[dict]) -> str:
     """What the guard compares with the edits: nothing for a task of the full path, the paths for short-lane tasks that
     are the only ones approved."""
+    if any("scope" in item for item in approvals):
+        scopes = [f"{item['task']} ({', '.join(item['scope'])})" for item in approvals if item.get("scope")]
+        return "Approved file scope: " + ", ".join(scopes) + "."
     if not approvals or any(not item.get("lane") for item in approvals):
         return SCOPE_NOTE
     return (f"The guard holds each edit to the paths of the short-lane {'task' if len(approvals) == 1 else 'tasks'} ({short_lane.covered_summary(approvals)}), "
@@ -302,6 +309,12 @@ def hook_answer(event: str, mode: str, outcome: str, detail: str = "", dialect: 
     return 0, _context(event, message, dialect), ""
 
 
+def _covers_edit(path: str, approval: dict, light: list[str]) -> bool:
+    if approval.get("lane"):
+        return short_lane.covers(path, approval["paths"], light)
+    return "scope" not in approval or approved_scope.covers_file(path, approval["scope"])
+
+
 def guard_hook(event: str, root: Path, state: Path, profile: Profile, catalog: Catalog, hook_input: object) -> tuple[int, str, str]:
     """Return the exit code, stdout and stderr for a host hook."""
     mode = guard_mode(profile)
@@ -335,10 +348,11 @@ def guard_hook(event: str, root: Path, state: Path, profile: Profile, catalog: C
     if work and not approvals:
         return hook_answer(event, mode, "uncovered", ", ".join(work), dialect, extra=worktree_note(state))
     if work:
-        # A task of the full path covers every edit; a short-lane task, only the files its paths and the profile name.
         light = profile.get("light_paths") or []
-        left = [relative for relative in work if not any(
-            not item.get("lane") or short_lane.covers(relative, item["paths"], light) for item in approvals)]
+        left = [relative for relative in work if not any(_covers_edit(relative, item, light) for item in approvals)]
+        if left and any("scope" in item for item in approvals):
+            return hook_answer(event, mode, "uncovered", ", ".join(left), dialect,
+                               extra="These paths need an approval that covers them.")
         if left:
             return hook_answer(event, mode, "lane", f"{', '.join(left)} (approved short-lane {'task' if len(approvals) == 1 else 'tasks'}: "
                                                     f"{short_lane.covered_summary(approvals)})", dialect)

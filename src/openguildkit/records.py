@@ -86,6 +86,7 @@ class Profile(TypedDict):
     changes: NotRequired[list[Part]]
     ask_every_rule: NotRequired[bool]
     light_paths: NotRequired[list[str]]
+    require_approved_scope: NotRequired[bool]
     declined_rules: NotRequired[list[Any]]
     separate_requester: NotRequired[bool]
     frozen: NotRequired[Any]

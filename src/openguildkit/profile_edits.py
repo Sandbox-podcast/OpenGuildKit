@@ -35,6 +35,7 @@ SET_FIELDS = {
     "approval": ("local", "signed"), "waivers": ("none", "allowed"), "ask-every-rule": ("yes", "no"),
     "light-paths": None,  # Paths, not a choice: set apart in _set.
     "separate-requester": ("on", "off"),
+    "approved-scope": ("on", "off"),
     "freeze": ("on", "off"),
     "max-approval-age": None,  # A number of days, or none: set apart in _set.
     "approver-roles": None,  # A board and the people of its role, or none: set apart in _set.
@@ -272,6 +273,8 @@ def _setting(field: str, value: str, options: dict) -> tuple[str, object]:
         return _waivers_setting(value, options)
     if field == "ask-every-rule":
         return "ask_every_rule", True if value == "yes" else None
+    if field == "approved-scope":
+        return "require_approved_scope", True if value == "on" else None
     if field == "separate-requester":
         return requester.FIELD, True if value == "on" else None
     if field == "light-paths":

@@ -233,6 +233,10 @@ Export the decision of the approved task (`openguildkit task export ID`) and com
 Changed files are in no decision record of the change.
 Export the record again once the work is committed, or open a task for the change.
 
+#### `decision-scope-outside`
+
+The base profile requires a scoped approval, or the decision carries one, and the record lists files outside that scope or lacks the Git revision needed to check them. Ask the person for a fresh approval covering the paths named in the finding.
+
 #### `decision-lane-outside`
 
 `error`, `guard --ci` only, on the exported decision.

@@ -11,6 +11,7 @@ from pathlib import Path
 from . import delivered_review, short_lane
 from .alerts import blocking_alerts, load_register
 from .approval_check import DONE_STATUSES
+from .approved_scope import working_scope_problems
 from .decisions import DECISIONS_DIR, git_revision
 from .doc_links import doc_link
 from .errors import OgkError
@@ -97,7 +98,7 @@ def _lane_problems(root: Path, task: Task, profile: Profile) -> list[str]:
 
 def _closing(args, state: Path, task: Task, profile: Profile, relevance: dict, root: Path, changed: list[str]) -> Task:
     """The closed task. Deferring evidence or naming who closes needs the person at a terminal."""
-    lane = _lane_problems(root, task, profile)
+    lane = _lane_problems(root, task, profile) + working_scope_problems(root, task, profile)
     if lane:
         raise OgkError("OGK-TASK-037", "The task cannot be declared done:\n- " + "\n- ".join(lane))
     blocking = blocking_alerts(load_register(state), task)
@@ -235,7 +236,7 @@ def _print_remaining(args, task: Task, profile: Profile, relevance: dict, root: 
         print(_no_check_command())
     problems = (completion_problems(task, profile, relevance, changed=changed, root=root)
                 + blocking_alerts(load_register(state), task) + verification_blocker_problems(task, profile, root)
-                + _lane_problems(root, task, profile))
+                + _lane_problems(root, task, profile) + working_scope_problems(root, task, profile))
     # Before any report, task verify counts the answers the result file gives rather than one line per rule.
     folded = set(answers_to_report(task, profile, relevance)) if args.action == "verify" else set()
     if folded:
@@ -420,6 +421,8 @@ def run_export(command: TaskCommand) -> None:
         print(f"OpenGuildKit: the record now carries the withdrawal of the approval of {args.id}: guard --ci refuses "
               "it, and task list --decisions shows it as withdrawn. Commit it.", file=sys.stderr)
         return
+    if problems := working_scope_problems(root, task, profile):
+        raise OgkError("OGK-SCOPE-006", problems[0])
     path = export_decision(root, state, task, profile, args.output)
     print_written(args, root, path, withdrawn=False)
     untracked = untracked_files(root) if task["decision"].get("base_revision") else []
