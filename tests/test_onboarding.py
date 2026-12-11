@@ -18,6 +18,7 @@ from openguildkit.onboarding_draft import (
     plan_answers,
 )
 from openguildkit.web_requests import Refused, check_request
+from openguildkit.ui_suggestions import suggestions_problem
 from openguildkit.webui import read_prefs
 from tests.support import run_cli
 
@@ -349,6 +350,19 @@ class OnboardingTests(unittest.TestCase):
         prefs.parent.mkdir(parents=True, exist_ok=True)
         for kept, read in (("shared", {"first_steps": "shared"}), ("hidden", {"first_steps": "hidden"}), ("done", {})):
             prefs.write_text(json.dumps({"first_steps": kept}), encoding="utf-8")
+            self.assertEqual(read_prefs(self.root), read)
+
+    def test_issue_666_the_answers_to_a_recommendation_outlive_the_page_and_keep_a_closed_shape(self):
+        """Issue #666: « Plus tard » and « Ne plus me le proposer » must outlive the session, and nothing else is kept."""
+        for kept in ({}, {"tool:jira": "dismissed"}, {"tool:jira": "later:2", "tool:notion": "dismissed"}):
+            self.assertIsNone(suggestions_problem(kept))
+        refused = ["dismissed", {"tool:jira": "snoozed"}, {"tool:jira": 3}, {"": "dismissed"}, {"x" * 81: "dismissed"},
+                   {"tool:jira": "later:12345"}, {"a\nb": "dismissed"}, {f"tool:{n}": "dismissed" for n in range(41)}]
+        self.assertTrue(all(suggestions_problem(bad) for bad in refused))
+        prefs = self.root / ".openguildkit" / "work" / "ui-prefs.json"
+        prefs.parent.mkdir(parents=True, exist_ok=True)
+        for kept, read in (({"tool:jira": "later:1"}, {"suggestions": {"tool:jira": "later:1"}}), ({"tool:jira": "forever"}, {})):
+            prefs.write_text(json.dumps({"suggestions": kept}), encoding="utf-8")
             self.assertEqual(read_prefs(self.root), read)
 
     def test_issue_622_browser_pattern_edits_keep_the_agent_choices_and_their_component_scope(self):

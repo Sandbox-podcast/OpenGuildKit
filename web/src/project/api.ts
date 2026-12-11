@@ -21,6 +21,8 @@ export interface ServerPrefs {
   signer?: string;
   /** The Royaume's first steps after setup: the files shared with the team, or the list hidden (#622). */
   first_steps?: FirstStepsPref;
+  /** The recommendations the person answered « Plus tard » or « Ne plus me le proposer », by id (#666). */
+  suggestions?: Record<string, string>;
 }
 export type FirstStepsPref = 'shared' | 'hidden';
 
