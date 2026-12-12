@@ -159,8 +159,7 @@ class TeamInventoryTests(unittest.TestCase):
         self.assertIn("budget: status (token_limit); tokens: status (10 from host)", text)
         task_path = self.portal / ".openguildkit/tasks/status.json"
         task = json.loads(task_path.read_text(encoding="utf-8"))
-        task["stops"][-1]["at"] = "2026-01-01T00:00:00+00:00"
-        task["budget"]["tokens_used"]["value"] = 9
+        task["budget"]["tokens_used"].update(value=9, at=task["stops"][-1]["at"])
         write_json(task_path, task)
         output = self.projects(self.team_file, "--as", "CM", "--json").stdout
         self.assertEqual(json.loads(output)["projects"][0]["waits"]["budget"]["value"], [])

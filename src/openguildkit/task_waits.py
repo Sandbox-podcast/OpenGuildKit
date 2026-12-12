@@ -59,7 +59,7 @@ def _budget_wait(view: dict) -> list[str]:
     if reached or last.get("cause") != "budget-exhausted":
         return reached
     fields = ("deadline", "tokens_used", "token_limit", "budget_status")
-    resumed = any((view[field].get("at") or "") > last["at"] for field in fields)
+    resumed = any((view[field].get("at") or "") >= last["at"] for field in fields)
     return [] if resumed else ["budget-exhausted"]
 
 
