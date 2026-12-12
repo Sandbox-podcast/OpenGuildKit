@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests import support
 
@@ -139,6 +140,32 @@ class ParallelRunnerTests(unittest.TestCase):
         parallel, discover = self.run_both(root)
         self.assertEqual((parallel.returncode, discover), (0, 0), parallel.stdout)
         self.assertEqual(parallel.stdout.count("\n"), 1, parallel.stdout)
+
+    def test_issue_687_a_process_that_cannot_start_fails_both_runners(self):
+        """Issue #687: a missing interpreter must not silently drop a test file."""
+        runner = support.load_script(REPO / "scripts" / "run_tests.py")
+        fast = support.load_script(REPO / "scripts" / "check_fast.py")
+        files = ["tests/test_guard.py", "tests/test_cli_coverage.py"]
+        with tempfile.TemporaryDirectory() as folder, patch.object(sys, "executable", str(Path(folder) / "missing")):
+            for jobs in (1, 2):
+                with self.subTest(jobs=jobs):
+                    result = runner.run(files, jobs)
+                    self.assertCountEqual([path for path, _ in result["failed"]], files)
+                    self.assertEqual(runner.main(["--jobs", str(jobs), *files]), 1)
+                    with patch.object(fast, "changed_files", return_value=files):
+                        self.assertEqual(fast.main(["--all", "--jobs", str(jobs)]), 1)
+
+    def test_issue_687_collection_failure_belongs_to_the_test_file(self):
+        """Issue #687: a collection error must be reported against its test file."""
+        runner = support.load_script(REPO / "scripts" / "run_tests.py")
+        path = "tests/test_guard.py"
+        with patch.object(runner.subprocess, "Popen") as start:
+            start.return_value.communicate.side_effect = OSError("pipe unavailable")
+            result = runner.run([path], 1)
+        self.assertEqual(result["failed"], [(path, "Could not collect test output: pipe unavailable")])
+        self.assertEqual(result["passed"] + result["stopped"] + result["not_run"], [])
+        start.return_value.kill.assert_called_once()
+        start.return_value.wait.assert_called_once()
 
     def test_issue_451_a_failure_or_the_deadline_stops_what_runs_and_starts_nothing_more(self):
         """Issue #451: with stop_on_failure or past the deadline, the files left are named, not run."""

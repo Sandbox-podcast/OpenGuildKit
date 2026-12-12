@@ -202,14 +202,18 @@ def main(argv: list[str] | None = None) -> int:
     if result:
         failures = [f"===== {path} failed\n{output.rstrip()}" for path, output in result["failed"]] + failures
     seconds = time.monotonic() - started
+    left = (result["stopped"] + result["not_run"]) if result else []
     if failures or selected["unattached"]:
         print(f"failed in {seconds:.1f} s.")
+        if left:
+            for key, label in (("stopped", "Interrupted"), ("not_run", "Not run")):
+                if result and result[key]:
+                    print(f"{label}: " + ", ".join(result[key]))
         for output in failures:
             print(output + "\n")
         if selected["unattached"]:
             print("check_fast: no test is attached to:\n" + "\n".join(f"- {path}" for path in selected["unattached"]))
         return 1
-    left = (result["stopped"] + result["not_run"]) if result else []
     print(f"{result['tests'] if result else 0} tests passed in {seconds:.1f} s.", flush=True)
     if left:
         print(f"Warning: check_fast: {len(left)} test file(s) not run within the {args.budget:g} s budget "
