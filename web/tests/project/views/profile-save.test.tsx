@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
+import { invalidate } from '@/project/query';
 import { Blueprint } from '@/project/views/Blueprint';
 import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
 
@@ -27,6 +28,25 @@ describe('profile saved from Blueprint', () => {
     expect(api.profiles[0]).toMatchObject({ by: 'CM', reason: 'The product is renamed' });
     expect(JSON.parse(api.profiles[0]!.text).name).toBe('Portail client');
     expect(field(container, 'Nom du projet').value).toBe('Portail client');
+  });
+
+  /** Issue #689: a kept draft must send the latest recorded history after a refresh. */
+  it('keeps form edits and saves with the refreshed history', async () => {
+    const path = '.openguildkit/project.json';
+    const projectFiles = { ...files };
+    const api = await fakeApi(commands, projectFiles);
+    const { container } = await mount(<Blueprint tab="profil" />);
+    await wait();
+    await type(field(container, 'Nom du projet'), 'Brouillon');
+    const changes = [{ on: '2026-12-12', change: 'Name', by: 'CM', reason: 'External edit' }];
+    projectFiles[path] = JSON.stringify({ ...JSON.parse(files[path]), name: 'External', changes });
+    invalidate();
+    await wait();
+    await click(button(container, 'Garder mon brouillon'));
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Keep the local name');
+    await click(button(container, SAVE));
+    expect(JSON.parse(api.profiles[0]!.text)).toMatchObject({ name: 'Brouillon', changes });
   });
 
   /** Issue #614: the raw project.json tab saves with who and why too. */
