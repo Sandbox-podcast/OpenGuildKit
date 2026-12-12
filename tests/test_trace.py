@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit import decisions, trace_cli
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
@@ -159,6 +160,26 @@ class TraceTests(CapturedCli, unittest.TestCase):
         # A record exported before the fix still names the file.
         write_json(self.root / RECORD, {**record, "files": ["docs/a b.md", '"docs/r\\303\\251sum\\303\\251.md"']})
         self.assertIn(f"{TASK} [", self.trace("docs/résumé.md")[0].splitlines()[0])
+
+    def test_issue_694_reuses_shared_revisions_and_does_not_reread_exports(self):
+        """Issue #694: trace repeatedly read decisions and queried the same Git history."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        for index in range(9):
+            write_json(self.root / f".openguildkit/decisions/copy-{index}.json", record)
+        for target in ("README.md", "unrelated.md"):
+            with patch.object(decisions, "read_json", wraps=decisions.read_json) as reads, \
+                    patch.object(trace_cli, "_printed_lines", wraps=trace_cli._printed_lines) as history:
+                result = json.loads(self.trace(target, "--json")[0])
+            paths = [call.args[0] for call in reads.call_args_list if call.args[0].parent.name == "decisions"]
+            self.assertEqual(len(paths), 10)
+            self.assertEqual(len(set(paths)), 10)
+            if target == "README.md":
+                self.assertEqual(len(result["decisions"]), 10)
+                self.assertEqual(sum(call.args[1] == "rev-parse" for call in history.call_args_list), 1)
+                self.assertLessEqual(history.call_count, 12)
+            else:
+                history.assert_not_called()
 
     def test_two_decisions_of_the_same_day_are_ordered_by_their_time(self):
         """Issue #525: two approvals of one day were ordered by task ID, and the commit of the later one was named as a
