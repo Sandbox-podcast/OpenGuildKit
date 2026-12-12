@@ -159,12 +159,11 @@ def _guard(command: Command) -> int:
     catalog = project_catalog(args, state)
     profile = load_profile(state, catalog)
     approvals = covering_approvals(root, state, profile, catalog)
-    result = {"mode": guard_mode(profile), "covered_by": [item["task"] for item in approvals], "approvals": approvals,
-              # Committed decisions show what the repository carries; only a local approved task covers new edits.
-              "exported_decisions": [row["task"] for row in exported_decisions(
-                  root, state, profile, Fingerprints(profile, catalog)) if not row["problem"]]}
     if args.json:
-        print_json(result)
+        records = exported_decisions(root, state, profile, Fingerprints(profile, catalog))
+        # Committed decisions show what the repository carries; only a local approved task covers new edits.
+        print_json({"mode": guard_mode(profile), "covered_by": [item["task"] for item in approvals], "approvals": approvals,
+                    "exported_decisions": [row["task"] for row in records if not row["problem"]]})
     elif not approvals:
         print(NO_TASK)
     else:

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit import decisions, tasks_list_cli
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
@@ -159,6 +160,26 @@ class TraceTests(CapturedCli, unittest.TestCase):
         # A record exported before the fix still names the file.
         write_json(self.root / RECORD, {**record, "files": ["docs/a b.md", '"docs/r\\303\\251sum\\303\\251.md"']})
         self.assertIn(f"{TASK} [", self.trace("docs/résumé.md")[0].splitlines()[0])
+
+    def test_issue_693_text_commands_only_read_the_export_they_need(self):
+        """Issue #693: text guard and an empty ready list opened every exported decision."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
+        for count in (1, 250):
+            for index in range(count - 1):
+                write_json(self.root / f".openguildkit/decisions/copy-{index}.json", record)
+            with self.subTest(count=count), patch.object(decisions, "read_json", wraps=decisions.read_json) as reads, \
+                    patch.object(tasks_list_cli, "read_json", wraps=tasks_list_cli.read_json) as shown:
+                text, _ = self.run_cli("task", "list", "--ready")
+                self.assertIn(f"{count} exported decision", text)
+                self.run_cli("guard")
+                value, _ = self.run_cli("task", "show", TASK)
+                self.assertEqual(json.loads(value), record)
+                self.assertEqual([call.args[0] for call in shown.call_args_list], [self.root / RECORD])
+                self.assertFalse(any(call.args[0].parent.name == "decisions" for call in reads.call_args_list))
+                self.run_cli("guard", "--json")
+                self.assertEqual(sum(call.args[0].parent.name == "decisions" for call in reads.call_args_list), count)
 
     def test_two_decisions_of_the_same_day_are_ordered_by_their_time(self):
         """Issue #525: two approvals of one day were ordered by task ID, and the commit of the later one was named as a
