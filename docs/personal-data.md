@@ -99,6 +99,8 @@ The file is the team's own, and the same advice holds: a team handle such as `@o
 
 The `inventory_owners` of a team profile name who reads and exports the team inventory of `openguildkit projects --team-profile`, and `--as` names the reader, which `--json` prints as `read_by`.
 Neither is written: `profile import` leaves `inventory_owners` in the team file, out of `.openguildkit/project.json`, and `read_by` lives only in the output ([projects](cli/projects.md)).
+
+For open tasks, the inventory includes reported token counts, limits, deadlines and budget status with their sources and observation times in JSON. It leaves out the notes recorded by `task stop`. Under `waits.budget`, a null value means no task has enough information to assess a limit. A list names the tasks currently at a limit among those observed. An empty list means no observed limit is reached. A new observation can clear an earlier stop without erasing its history.
 Initials or a team handle such as `platform-team` are enough.
 
 ### The CI coordinator

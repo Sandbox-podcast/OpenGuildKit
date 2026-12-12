@@ -15,6 +15,7 @@ from datetime import datetime
 from . import clock
 from .records import Task
 from .tasks_blockers import unresolved_blockers
+from .tasks_budget import budget_view
 
 CLOSED = frozenset({"done", "done-with-reservations", "abandoned"})
 
@@ -52,6 +53,27 @@ def _elapsed(task: Task) -> dict:
     return {"value": max(0, seconds), "source": source}
 
 
+def _measure(task: Task) -> dict:
+    """Share current observations only. Stop notes and the history of earlier limits stay on the task."""
+    row = {"task": task["id"], "elapsed_seconds": _elapsed(task), "tokens": _unknown(), "cost_usd": _unknown(),
+           "human_interventions": _unknown()}
+    if task.get("budget"):
+        view = budget_view(task)
+        row.update(tokens=view["tokens_used"], token_limit=view["token_limit"], budget_status=view["budget_status"],
+                   deadline=view["deadline"], limit_reached=view["limit_reached"])
+    return row
+
+
+def _budget_waits(measures: list[dict]) -> dict:
+    """Only tasks with a reported status, deadline or comparable token counts can tell us about exhaustion."""
+    observed = [row for row in measures if "limit_reached" in row and (
+        row["budget_status"]["source"] or row["deadline"]["source"]
+        or (row["tokens"]["source"] and row["token_limit"]["source"]))]
+    if not observed:
+        return _unknown()
+    return {"value": [row["task"] for row in observed if row["limit_reached"]], "source": "task observations"}
+
+
 def task_waits(tasks: Iterable[Task]) -> dict:
     """The open tasks waiting for a person, held by the environment or by a failed check, the budget stops, and the
     measures of each open task with their source."""
@@ -63,6 +85,6 @@ def task_waits(tasks: Iterable[Task]) -> dict:
                    for task in open_tasks if task.get("environment_problems")]
     checks = [{"task": task["id"], "status": task["status"], "failed": failed}
               for task in open_tasks if (failed := _failed_checks(task))]
-    measures = [{"task": task["id"], "elapsed_seconds": _elapsed(task), "tokens": _unknown(), "cost_usd": _unknown(),
-                 "human_interventions": _unknown()} for task in open_tasks]
-    return {"human": human, "environment": environment, "checks": checks, "budget": _unknown(), "measures": measures}
+    measures = [_measure(task) for task in open_tasks]
+    return {"human": human, "environment": environment, "checks": checks,
+            "budget": _budget_waits(measures), "measures": measures}

@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Show reported token use, sources and current budget limits in the team inventory, including when a task resumes after a stop (#691)
 - A recommendation of the Royaume opens the tools row of Blueprint, Réglages, and the settings list the answered recommendations with « Proposer à nouveau » to bring a dismissed one back (#666)
 - Record the setup replay after the settings page and the recommendations: same results on five hosts, and the setup still asks the same questions, so the saving expected from recommendations is not shown yet (#667)
 - Fix navigation to deferred settings, editing of default values and the guard choices offered under an organization minimum (#665)

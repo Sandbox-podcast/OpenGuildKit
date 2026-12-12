@@ -454,6 +454,24 @@ def _print(result: dict, search: str | None, policy: dict | None) -> None:
               else "Policy: no folder falls short.")
 
 
+def _budget_text(waits: dict) -> str:
+    exhausted = waits["budget"]["value"]
+    summary = "unknown" if exhausted is None else "none reported exhausted"
+    if exhausted:
+        summary = "exhausted for " + ", ".join(exhausted)
+    details = []
+    for row in waits["measures"]:
+        values = []
+        for field, label in (("tokens", "tokens"), ("token_limit", "limit"), ("budget_status", "status"),
+                             ("deadline", "deadline")):
+            item = row.get(field)
+            if item and item["source"]:
+                values.append(f"{label} {item['value']} ({item['source']})")
+        if values:
+            details.append(row["task"] + " " + ", ".join(values))
+    return "; ".join([summary, *details])
+
+
 def _waits_line(waits: dict) -> str:
     """What holds the open tasks, one kind apart from the other: a person, the environment, a failed check, a budget.
     A budget no host reported reads unknown, not none."""
@@ -463,7 +481,7 @@ def _waits_line(waits: dict) -> str:
     parts = [f"waiting for a person: {listed(waits['human'], lambda item: item['for'])}",
              f"environment: {listed(waits['environment'], lambda item: item['kind'] + ' in ' + item['phase'])}",
              f"failed checks: {listed(waits['checks'], lambda item: plural(len(item['failed']), 'check'))}",
-             "budget: " + ("unknown" if waits["budget"]["source"] is None else str(waits["budget"]["value"]))]
+             "budget: " + _budget_text(waits)]
     return "    Open tasks, " + "; ".join(parts) + "."
 
 

@@ -143,6 +143,36 @@ class TeamInventoryTests(unittest.TestCase):
         self.assertIn("Open tasks, waiting for a person: request-status (", text)
         self.assertIn("environment: request-export (access-refused in framing); failed checks: none; budget: unknown.", text)
 
+    def test_budget_waits_follow_current_observations(self):
+        """Issue #691: a reported budget stop and its tokens were unknown in the team inventory."""
+        for root in (self.portal, self.billing):
+            run_cli(root, "task", "new", "Export requests", "--id", "export")
+        run_cli(self.portal, "task", "observe", "export", "--source", "host", "--tokens-used", "500",
+                "--token-limit", "500", "--budget-status", "exhausted")
+        run_cli(self.portal, "task", "stop", "export", "--cause", "budget-exhausted",
+                "--verified", "Private progress note", "--remaining", "Pending work")
+        args = (self.team_file, "--as", "CM")
+        output = self.projects(*args, "--json").stdout
+        self.assertNotIn("Private progress note", output)
+        portal, billing = (row["waits"] for row in json.loads(output)["projects"])
+        self.assertEqual(portal["budget"]["value"], ["export"])
+        measured = portal["measures"][0]
+        self.assertEqual((measured["tokens"]["value"], measured["tokens"]["source"]), (500, "host"))
+        self.assertEqual(measured["limit_reached"], ["token_limit", "budget_status"])
+        self.assertIsNone(measured["cost_usd"]["value"])
+        self.assertIsNone(billing["budget"]["value"])
+        self.assertIsNone(billing["measures"][0]["tokens"]["value"])
+        text = self.projects(*args).stdout
+        self.assertIn("budget: exhausted for export", text)
+        self.assertIn("tokens 500 (host), limit 500 (host)", text)
+        run_cli(self.portal, "task", "observe", "export", "--source", "pilot", "--tokens-used", "0",
+                "--budget-status", "within")
+        resumed = json.loads(self.projects(*args, "--json").stdout)["projects"][0]["waits"]
+        self.assertEqual(resumed["budget"]["value"], [])
+        self.assertEqual(resumed["measures"][0]["tokens"]["value"], 0)
+        self.assertEqual(resumed["measures"][0]["tokens"]["source"], "pilot")
+        self.assertEqual(resumed["measures"][0]["token_limit"]["source"], "host")
+
     def test_a_failed_check_is_a_check_outcome_not_a_wait_for_a_person(self):
         """Issue #629: an approved task whose result names a failed check is held by the check, not by a person."""
         run_cli(self.portal, "task", "new", "--file", EXAMPLE / "brief.md", "--id", "request-status")
