@@ -62,6 +62,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(lint_ratchet.parse_mypy(text), [("src/a.py", "arg-type"), ("src/a.py", "arg-type"),
                                                        ("src/b.py", "union-attr")])
         self.assertEqual(lint_ratchet.parse_mypy(""), [])
+        windows = json.dumps({"file": r"src\openguildkit\old.py", "code": "arg-type", "severity": "error"})
+        self.assertEqual(lint_ratchet.parse_mypy(windows), [("src/openguildkit/old.py", "arg-type")])
 
 
 class RatchetTests(RatchetCase):

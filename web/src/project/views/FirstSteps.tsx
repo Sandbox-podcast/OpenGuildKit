@@ -26,14 +26,20 @@ const DELIVERED: TaskStatus[] = ['done', 'done-with-reservations'];
 
 export function firstSteps(signals: ProjectSignals, profile: Profile | null, shared: boolean): FirstStep[] {
   const reached = (statuses: TaskStatus[]) => signals.tasks.some((t) => statuses.includes(t.status));
+  const repair = signals.offPath || signals.instructionsDrift || signals.hostMissing > 0;
+  const waiting = signals.awaitingDecision[0];
   return [
     {
       id: 'agent',
       icon: 'tower',
-      title: 'Brancher ton agent',
-      why: 'L’agent lit les règles du projet et la guilde lui rappelle de consulter le Conseil avant de coder. Sans branchement, il travaille sans garde-fou.',
-      done: !!profile?.host && !signals.offPath && !signals.instructionsDrift,
-      action: { label: 'Brancher', to: '/accueil' },
+      title: repair ? 'Vérifier la configuration' : 'Brancher ton agent',
+      why: signals.offPath
+        ? 'La commande openguildkit est absente du PATH.'
+        : repair
+          ? 'Consulte les contrôles du projet et de ton agent dans l’Intendance avant de commencer.'
+          : 'Choisis ton agent pour lui transmettre les règles du projet.',
+      done: !!profile?.host && !repair,
+      action: repair ? { label: 'Voir le diagnostic', to: '/intendance/hote' } : { label: 'Brancher', to: '/accueil' },
     },
     {
       id: 'task',
@@ -56,8 +62,10 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       icon: 'lock',
       title: 'Décider',
       why: 'Toi seul approuves, dans ton terminal, avec la commande que l’agent te donne. L’interface n’approuve jamais à ta place.',
-      done: reached(DECIDED),
-      action: { label: 'Voir ce qui attend', to: '/conseil' },
+      done: !waiting && reached(DECIDED),
+      action: waiting
+        ? { label: 'Voir la décision attendue', to: `/conseil/${waiting.id}` }
+        : { label: 'Voir ce qui attend', to: '/conseil' },
     },
     {
       id: 'delivery',
@@ -100,6 +108,9 @@ export function FirstSteps({ signals, profile }: { signals: ProjectSignals; prof
     >
       <p className="small muted">
         {done} sur {steps.length} faits. Chaque étape se coche seule quand le projet la constate.
+      </p>
+      <p className="small">
+        <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages">Réglages</a>
       </p>
       <Progress value={(done / steps.length) * 100} label="Avancement des premiers pas" />
       <ol className="plain stack tight first-steps">

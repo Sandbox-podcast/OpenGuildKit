@@ -20,6 +20,12 @@ afterEach(() => {
 });
 
 describe('npm run check:ratchet', () => {
+  it('Issue #660: reports Windows paths against the same baseline as other hosts', () => {
+    expect(parseList('src\\project\\data.ts\r\n')).toEqual({ 'src/project/data.ts': 1 });
+    expect(parseTsc('src\\project\\data.ts(1,1): error TS1234: message')).toEqual({ 'src/project/data.ts': 1 });
+    expect(longLines(project({ 'src/a.ts': 'x'.repeat(MAX_LINE) + '\r\n' }))).toEqual({});
+  });
+
   /** Issue #515: lines of 731 characters, and nothing to stop a new one. */
   it('counts the lines of src over the width, per file', () => {
     const long = `const x = [${'1, '.repeat(MAX_LINE / 3)}];`;

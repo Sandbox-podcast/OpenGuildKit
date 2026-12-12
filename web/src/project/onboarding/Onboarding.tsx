@@ -425,9 +425,17 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
 
   if (express) {
     const confirming = step.kind === 'review';
+    const checks = questions.find((q) => q.id === 'checks');
     return (
       <ExpressPage
         steps={steps}
+        name={String(answers.name ?? '')}
+        nameField={field({ kind: 'question', chapter: 'projet', key: 'q:name', question: questions.find((q) => q.id === 'name')! })}
+        checks={
+          checks && (checks.proposed?.length || Array.isArray(own.checks))
+            ? field({ kind: 'question', chapter: 'habitudes', key: 'q:checks', question: checks })
+            : null
+        }
         review={review}
         confirming={confirming}
         question={field}

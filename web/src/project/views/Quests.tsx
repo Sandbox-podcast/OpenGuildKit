@@ -620,12 +620,12 @@ interface AuditView {
 function FeatureAudit({ audit }: { audit: AuditView }) {
   return (
     <details>
-      <summary>Audit de la fonctionnalit?</summary>
+      <summary>Audit de la fonctionnalité</summary>
       <p>{audit.summary}</p>
       {audit.angles.map((angle) => (
         <p key={angle.id} className="pre-line">
           {[
-            angle.id + ' ? ' + angle.skills.join(', '),
+            angle.id + ' · ' + angle.skills.join(', '),
             ...angle.reasons,
             ...angle.findings.map((item) => item.finding + ' [' + item.evidence_refs.join(', ') + ']'),
             ...angle.open_questions,
@@ -634,7 +634,7 @@ function FeatureAudit({ audit }: { audit: AuditView }) {
       ))}
       <ol aria-label="Preuves">
         {audit.evidence.map((item, index) => (
-          <li key={index}>{typeof item === 'string' ? item : item.ref + ' ? ' + item.supports}</li>
+          <li key={index}>{typeof item === 'string' ? item : item.ref + ' · ' + item.supports}</li>
         ))}
       </ol>
       <p className="pre-line">{[...audit.open_objections, ...audit.blockers].map((item) => item.point).join('\n')}</p>
@@ -644,6 +644,7 @@ function FeatureAudit({ audit }: { audit: AuditView }) {
 
 interface ContractView {
   audit?: AuditView;
+  criterion_proofs?: { criterion: string; check: string; status: string; revision: string | null; message?: string }[];
   intent: { goal: string; rationale?: string; scope: string[]; criteria: { id: string; text: string; status: string }[] };
   obligations: { id: string; reason: string; status: string; detail: string }[];
   renew: { obligation: string }[];
@@ -659,7 +660,7 @@ function TaskContract({ id }: { id: string }) {
         <summary>Consulter le contrat de la tâche</summary>
         {open && (
           <Q q={view} label="Lecture du contrat">
-            {({ intent, obligations, renew, next, audit }) => (
+            {({ intent, obligations, renew, next, audit, criterion_proofs }) => (
               <div className="stack">
                 <p className="pre-line" data-own>
                   {intent.goal}
@@ -675,6 +676,22 @@ function TaskContract({ id }: { id: string }) {
                     ))}
                   </ul>
                 )}
+                {criterion_proofs?.map((proof) => (
+                  <div key={proof.criterion}>
+                    <strong>Preuve de {proof.criterion}</strong> · <code>{proof.check}</code> · <En>{proof.status}</En>
+                    {proof.revision && (
+                      <>
+                        {' '}
+                        · <code>{proof.revision.slice(0, 12)}</code>
+                      </>
+                    )}
+                    {proof.message && (
+                      <pre className="code-block pre-wrap" data-own>
+                        {proof.message}
+                      </pre>
+                    )}
+                  </div>
+                ))}
                 {next && (
                   <p>
                     Étape suivante · <En>{next}</En>

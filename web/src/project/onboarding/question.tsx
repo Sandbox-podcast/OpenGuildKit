@@ -126,7 +126,7 @@ function NameField({ value, onChange }: { value: unknown; onChange: (value: unkn
         onChange={(e) => onChange(e.target.value)}
         {...problem}
       />
-      <p className="hint">Le nom du dossier est proposé : change-le seulement si tu veux.</p>
+      <p className="hint">Le nom vient du manifeste ou du dossier, sauf si tu l’as déjà modifié.</p>
     </div>
   );
 }

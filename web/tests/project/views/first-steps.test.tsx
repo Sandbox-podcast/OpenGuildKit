@@ -31,6 +31,22 @@ describe('first steps after setup', () => {
     expect(firstSteps(tasks(), { name: 'Portal' } as Profile, false)[0]!.done).toBe(false);
   });
 
+  it('Issue #664: a missing host control returns exit 1 and must lead to the diagnostic', async () => {
+    const signals = signalsOf({ host: { ...ok([{ status: 'missing' }]), code: 1 } });
+    const { container } = await mount(<FirstSteps signals={signals} profile={profile} />);
+    const action = container.querySelector('li.current a')!;
+    expect(action.textContent).toBe('Voir le diagnostic');
+    expect(action.getAttribute('href')).toBe('#/intendance/hote');
+    expect(container.querySelector('a[href="#/blueprint/reglages"]')).toBeTruthy();
+  });
+
+  it('Issue #664: an earlier delivery must not hide a new decision awaiting the person', async () => {
+    const { container } = await mount(<FirstSteps signals={tasks('done', 'reviewed')} profile={profile} />);
+    const action = container.querySelector('li.current a')!;
+    expect(action.textContent).toBe('Voir la décision attendue');
+    expect(action.getAttribute('href')).toBe('#/conseil/t1');
+  });
+
   it('shows the current step with its action and leaves once the person marks the share done', async () => {
     const { container } = await mount(<FirstSteps signals={tasks('done')} profile={profile} />);
     expect(states(container)).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);

@@ -1031,6 +1031,10 @@ const pythonEnv = (project: string) => ({
   // The agent hosts' own variables: cleared, so that the reference check names the profile's host.
   AI_AGENT: '',
   CLAUDECODE: '',
+  CODEX_THREAD_ID: '',
+  CODEX_SANDBOX: '',
+  GEMINI_CLI: '',
+  OPENCODE: '',
 });
 /** The person at their own terminal: the CLI asks them to type a value, which they type (#622). */
 const atTerminal = (project: string, typed: string, argv: string[]) =>
@@ -1117,6 +1121,9 @@ test('express Claude Code setup applies a declined regulation at the terminal an
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
   await settingUp(page, EXPRESS, 'new-portal');
   await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
+  await expect(page.getByLabel('Nom du projet')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
+  await expect(page.getByLabel('Nom du projet')).toBeFocused();
   await page.getByLabel('Nom du projet').fill('Portail Codex');
   await page.locator('[data-question="personal_data"] [data-choice="no"] input').press('Space');
   await page.locator('[data-question="host"] [data-choice="codex"] input').press('Space');
@@ -1125,9 +1132,15 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
     .toBe('codex');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre' }).press('Enter');
+  await expect(page.getByText('Nom du projet · Portail Codex')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Portail Codex');
   await openFirstRequest(page, 'Codex');
   await expect(page.getByText('Dans Codex, confirme la confiance du dépôt', { exact: false })).toBeVisible();
+  await page.getByLabel('Que veux-tu changer en premier ?').clear();
+  await page.getByRole('button', { name: 'Essayer avec le README' }).press('Enter');
+  await expect(page.locator('.onb-message')).toContainText('lance openguildkit check');
+  await expect(page.getByRole('link', { name: 'Voir les vérifications du projet' })).toHaveAttribute('href', '#/blueprint/reglages/checks');
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
@@ -1142,6 +1155,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
 async function startExpress(page: Page, name: string) {
   await page.getByRole('button', { name: /Parcours express/ }).click();
   await expect(page.getByText('Étape 1 sur 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier le nom' }).click();
   await page.getByLabel('Nom du projet').fill(name);
 }
 

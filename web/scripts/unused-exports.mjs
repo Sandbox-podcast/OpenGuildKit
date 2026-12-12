@@ -3,7 +3,7 @@
 // `lazyPlace(() => import(X), 'Name')` and `(await import(X)).Name`) or when its own module refers to it, as
 // a type that describes the module does. Run: npm run check:exports.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseSync } from 'vite';
 
@@ -51,7 +51,7 @@ function resolveSpecifier(root, from, specifier) {
   if (specifier.startsWith('@/')) base = join(root, 'src', specifier.slice(2));
   else if (specifier.startsWith('.')) base = resolve(dirname(from), specifier);
   else return null;
-  const found = EXTENSIONS.map((extension) => base + extension).find((path) => existsSync(path) && statSync(path).isFile());
+  const found = EXTENSIONS.map((extension) => normalize(base + extension)).find((path) => existsSync(path) && statSync(path).isFile());
   return found ?? null;
 }
 
