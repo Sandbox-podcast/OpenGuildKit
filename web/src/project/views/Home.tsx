@@ -4,9 +4,10 @@ import { PLACES } from '@/shared/places';
 import { buildingSprite, cottageSprite } from '@/shared/pixel/buildings';
 import { mapHeight, MAP_W, PLACE_POS, terrainUrl, territoryRect } from '@/shared/pixel/terrain';
 import { Icon } from '@/shared/pixel/icons';
-import { Badge, Button, KV, Panel, Stat } from '@/shared/ui/core';
+import { Badge, Button, KV, Notice, Panel, Stat } from '@/shared/ui/core';
 import { placeCounts, signalsOf, useOverview, useProfile, useProfileRecord, type ProjectSignals } from '../data';
-import { usePrefs } from '../prefs';
+import { useFirstSteps, usePrefs } from '../prefs';
+import type { CliResult } from '../api';
 import { useAction } from '../query';
 import { RESEARCH, isDone, nextLabel, nextLang, statusesOf, taskStatus } from '../labels';
 import { todos } from '../todo';
@@ -110,6 +111,17 @@ function ProjectMap({ profile, signals }: { profile: Profile | null; signals: Pr
   );
 }
 
+/** An unreadable command is not evidence that the project is ready or the task list is empty. */
+function missingOverview(data: Record<string, CliResult>) {
+  const { host, tasks, check } = data;
+  if (!check) return { title: 'Contrôle du projet indisponible', href: '#/intendance' };
+  // Exit 1 with a list is a valid diagnostic: keep the normal missing-control path.
+  if (!host || (host.code !== 0 && host.code !== 1) || !Array.isArray(host.json))
+    return { title: 'Contrôle de l’hôte indisponible', href: '#/intendance/hote' };
+  if (tasks?.code !== 0 || !Array.isArray(tasks.json)) return { title: 'Liste des tâches indisponible', href: '#/quetes' };
+  return null;
+}
+
 export function Home() {
   const overview = useOverview();
   const profile = useProfile();
@@ -121,10 +133,26 @@ export function Home() {
   const byStatus = statusesOf(signals.tasks).map((status) => ({ status, n: signals.tasks.filter((t) => t.status === status).length }));
   const p = profile.data;
   const record = useProfileRecord().data;
+  const kept = useFirstSteps();
+  const missing = overview.error
+    ? { title: 'État du projet indisponible', href: '#/intendance' }
+    : overview.data && missingOverview(overview.data);
 
   return (
     <div className="page-grid">
-      {overview.data !== undefined && <FirstSteps signals={signals} profile={p ?? null} />}
+      {missing ? (
+        <Notice tone="danger" title={missing.title}>
+          La prochaine étape reste à vérifier.
+          <div className="row wrap">
+            <Button size="small" variant="primary" icon="replace" onClick={overview.reload}>
+              Relire le projet
+            </Button>
+            <a href={missing.href}>Voir le diagnostic</a>
+          </div>
+        </Notice>
+      ) : (
+        overview.data !== undefined && <FirstSteps signals={signals} profile={p ?? null} />
+      )}
       {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
       {mode === 'explorer' && <ProjectMap profile={p ?? null} signals={signals} />}
       <div className="grid-2">
@@ -135,7 +163,7 @@ export function Home() {
             </>
           }
           actions={
-            signals.instructionsDrift ? (
+            !overview.error && signals.instructionsDrift ? (
               <Button
                 size="small"
                 variant="primary"
@@ -147,7 +175,9 @@ export function Home() {
             ) : undefined
           }
         >
-          {overview.data === undefined ? (
+          {missing && list.length === 0 ? (
+            <p className="muted">Relis le projet pour vérifier ce qui attend.</p>
+          ) : overview.data === undefined ? (
             <p className="muted">Lecture du projet…</p>
           ) : list.length === 0 ? (
             <p className="muted">Rien n’attend. Ouvre une tâche pour la prochaine demande.</p>
@@ -223,9 +253,11 @@ export function Home() {
           </>
         }
         actions={
-          <a className="btn small primary" href="#/quetes?nouvelle=1">
-            <Icon name="plus" size={14} /> Nouvelle {w.task}
-          </a>
+          !missing && (
+            <a className="btn small primary" href="#/quetes?nouvelle=1">
+              <Icon name="plus" size={14} /> Nouvelle {w.task}
+            </a>
+          )
         }
       >
         <div className="stats">
@@ -280,6 +312,11 @@ export function Home() {
           </>
         }
       >
+        {(kept || missing) && (
+          <p className="small">
+            <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages/checks">Vérifications du projet</a>
+          </p>
+        )}
         <ol className="loop-steps">
           <li>
             <strong>Une tâche</strong> décrit la demande. L’agent la cadre avec toi par le questionnaire.
