@@ -176,7 +176,7 @@ class TraceTests(CapturedCli, unittest.TestCase):
                 self.run_cli("guard")
                 value, _ = self.run_cli("task", "show", TASK)
                 self.assertEqual(json.loads(value), record)
-                self.assertEqual([call.args[0] for call in shown.call_args_list], [self.root / RECORD])
+                self.assertEqual([call.args[0] for call in shown.call_args_list], [(self.root / RECORD).resolve()])
                 self.assertFalse(any(call.args[0].parent.name == "decisions" for call in reads.call_args_list))
                 self.run_cli("guard", "--json")
                 self.assertEqual(sum(call.args[0].parent.name == "decisions" for call in reads.call_args_list), count)
