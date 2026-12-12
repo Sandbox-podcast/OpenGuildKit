@@ -205,12 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     left = (result["stopped"] + result["not_run"]) if result else []
     if failures or selected["unattached"]:
         print(f"failed in {seconds:.1f} s.")
+        for output in failures:
+            print(output + "\n")
         if left:
             for key, label in (("stopped", "Interrupted"), ("not_run", "Not run")):
                 if result and result[key]:
                     print(f"{label}: " + ", ".join(result[key]))
-        for output in failures:
-            print(output + "\n")
         if selected["unattached"]:
             print("check_fast: no test is attached to:\n" + "\n".join(f"- {path}" for path in selected["unattached"]))
         return 1
