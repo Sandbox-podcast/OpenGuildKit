@@ -135,9 +135,8 @@ def budget_lines(view: dict) -> list[str]:
     if view["status"] in CLOSED and elapsed is None and view["started_at"]["value"] is not None:
         lines[0] = "Elapsed: unknown, the task record has no completion time it can read."
     if remaining is None and deadline["value"] is not None:
-        detail = ("time remaining at completion unknown" if view["status"] in CLOSED
-                  else "the reported time could not be read")
-        lines.append(f"Deadline: {deadline['value']}, {detail}.")
+        lines.append(f"Deadline: {deadline['value']}, " + ("time remaining at completion unknown"
+                     if view["status"] in CLOSED else "the reported time could not be read") + ".")
     elif remaining is None:
         lines.append("Deadline: unknown, no host, pilot or person reported one.")
     else:
