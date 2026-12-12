@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { detectSession, run } from '@/project/api';
 import { forget, load, peek } from '@/project/query';
 
 describe('cache of the local API', () => {
@@ -41,4 +42,36 @@ describe('cache of the local API', () => {
     await pending;
     expect(peek('test:typed:c')).toBeUndefined();
   });
+});
+
+it('Issue #688: a lost write response is never retried, but a read can recover', async () => {
+  const write = ['task', 'new', 'Update the login page'];
+  const session = { app: 'openguildkit-ui', token: 'test' };
+  const writes: string[][] = [];
+  let reads = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (!init?.body) return Response.json(session);
+      const { argv } = JSON.parse(String(init.body));
+      if (argv[1] === 'new') {
+        writes.push(argv);
+        if (writes.length === 1) throw new TypeError('response lost after write');
+      } else if (++reads === 1) {
+        throw new TypeError('read connection lost');
+      }
+      return Response.json({ code: 0 });
+    }),
+  );
+  try {
+    await detectSession();
+    await expect(run(write)).rejects.toThrow('vérifie si l’action a abouti');
+    expect(writes).toEqual([write]);
+    await run(write);
+    expect(writes).toEqual([write, write]);
+    await expect(run(['task', 'list'], undefined, { readOnly: true })).resolves.toMatchObject({ code: 0 });
+    expect(reads).toBe(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

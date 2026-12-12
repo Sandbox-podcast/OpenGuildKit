@@ -97,7 +97,7 @@ export function useCli<T>(argv: string[] | null, opts: Pick<RunOptions, 'omit'> 
   return useQuery<T>(
     key,
     useCallback(async () => {
-      const result = await run<T>(argv!, undefined, { omit: opts.omit });
+      const result = await run<T>(argv!, undefined, { omit: opts.omit, readOnly: true });
       if (result.json === null)
         throw new ApiError(
           `La commande « ${argv!.join(' ')} » n’a pas renvoyé de JSON.${result.stdout ? ` Sortie : ${result.stdout.slice(0, 200)}` : ''}`,
@@ -115,7 +115,7 @@ export function useCliText(argv: string[] | null): Query<string> {
   remember(key, argv);
   return useQuery<string>(
     key,
-    useCallback(async () => (await run(argv!, undefined, { raw: true })).stdout, [key]),
+    useCallback(async () => (await run(argv!, undefined, { raw: true, readOnly: true })).stdout, [key]),
   );
 }
 
@@ -124,7 +124,7 @@ export function useCliResult(argv: string[] | null): Query<CliResult> {
   const key = argv ? resultKey(argv) : null;
   return useQuery<CliResult>(
     key,
-    useCallback(() => run(argv!, undefined, { allowFailure: true, raw: true }), [key]),
+    useCallback(() => run(argv!, undefined, { allowFailure: true, raw: true, readOnly: true }), [key]),
   );
 }
 
