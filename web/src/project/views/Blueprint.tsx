@@ -3,7 +3,7 @@
  * repository and the patterns recommended for the stack. A project without a profile opens the guided setup
  * (onboarding/Onboarding.tsx) instead.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Badge, Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { useBrainTitles, useProfile } from '../data';
@@ -100,19 +100,48 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
   );
 }
 
+/** Keep a draft against the version it started from, even when a refresh returns a new object. */
+function useProfileDraft<T>(current: T) {
+  const version = JSON.stringify(current);
+  const [edit, setEdit] = useState<{ value: T; base: string | undefined } | null>(null);
+  const value = edit ? edit.value : current;
+  const dirty = JSON.stringify(value) !== version;
+  return {
+    value,
+    dirty,
+    conflict: dirty && !!edit && edit.base !== version,
+    update: (next: (previous: T) => T) =>
+      setEdit((previous) => ({
+        value: next(previous ? previous.value : current),
+        base: previous ? previous.base : version,
+      })),
+    keep: () => setEdit((previous) => previous && { ...previous, base: version }),
+    reset: () => setEdit(null),
+  };
+}
+
+function DraftConflict({ keep, reload }: { keep: () => void; reload: () => void }) {
+  return (
+    <Notice tone="warn" title="Le profil a changé depuis le début de la saisie">
+      <p>Garde ton brouillon ou recharge la version du projet.</p>
+      <div className="row wrap">
+        <Button onClick={keep}>Garder mon brouillon</Button>
+        <Button onClick={reload}>Recharger le profil</Button>
+      </div>
+    </Notice>
+  );
+}
+
 function ProfileEditor() {
   const profile = useProfile();
   const brains = useBrainTitles();
-  const [draft, setDraft] = useState<Profile | null>(null);
+  const edit = useProfileDraft(profile.data ?? null);
+  const { value: draft, dirty } = edit;
   const [busy, setBusy] = useState(false);
   const saver = useSaver();
-  useEffect(() => {
-    if (profile.data) setDraft(profile.data);
-  }, [profile.data]);
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(profile.data), [draft, profile.data]);
   if (!draft) return <Q q={profile}>{() => null}</Q>;
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
-    setDraft((d) => {
+    edit.update((d) => {
       const next = { ...d! };
       if (
         value === undefined ||
@@ -276,21 +305,25 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
+      {edit.conflict && <DraftConflict keep={edit.keep} reload={edit.reset} />}
       {dirty && saver.fields}
       <div className="sticky-actions row">
         <Button
           variant="primary"
           busy={busy}
-          disabled={!dirty || !saver.ready}
+          disabled={!dirty || !saver.ready || edit.conflict}
           onClick={async () => {
             setBusy(true);
-            if (await save(draft, saver.by, saver.reason)) saver.clear();
+            if (await save(draft, saver.by, saver.reason)) {
+              edit.reset();
+              saver.clear();
+            }
             setBusy(false);
           }}
         >
           Enregistrer et synchroniser
         </Button>
-        <Button disabled={!dirty} onClick={() => setDraft(profile.data ?? null)}>
+        <Button disabled={!dirty} onClick={edit.reset}>
           Annuler les modifications
         </Button>
         {dirty && <span className="small muted">Modifications non enregistrées</span>}
@@ -373,12 +406,10 @@ function ProfileDecisions({ profile }: { profile: Profile }) {
 
 function RawProfile() {
   const profile = useProfile();
-  const [text, setText] = useState('');
+  const edit = useProfileDraft(profile.data ? `${JSON.stringify(profile.data, null, 2)}\n` : '');
+  const { value: text } = edit;
   const [busy, setBusy] = useState(false);
   const saver = useSaver();
-  useEffect(() => {
-    if (profile.data) setText(`${JSON.stringify(profile.data, null, 2)}\n`);
-  }, [profile.data]);
   let error: string | null = null;
   try {
     JSON.parse(text || '{}');
@@ -397,21 +428,28 @@ function RawProfile() {
         data-own
         value={text}
         error={error}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
+      {edit.conflict && <DraftConflict keep={edit.keep} reload={edit.reset} />}
       {saver.fields}
       <Button
         variant="primary"
         busy={busy}
-        disabled={!!error || !saver.ready}
+        disabled={!!error || !saver.ready || !edit.dirty || edit.conflict}
         onClick={async () => {
           setBusy(true);
-          if (await save(text, saver.by, saver.reason)) saver.clear();
+          if (await save(text, saver.by, saver.reason)) {
+            edit.reset();
+            saver.clear();
+          }
           setBusy(false);
         }}
       >
         Enregistrer et synchroniser
+      </Button>
+      <Button disabled={!edit.dirty} onClick={edit.reset}>
+        Annuler les modifications
       </Button>
     </Panel>
   );
