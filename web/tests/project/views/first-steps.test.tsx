@@ -40,6 +40,15 @@ describe('first steps after setup', () => {
     expect(container.querySelector('a[href="#/blueprint/reglages"]')).toBeTruthy();
   });
 
+  it.each(['AGENTS.md no longer matches the profile', "not on this workstation's PATH"])(
+    'Issue #664: a failed project check opens the project diagnostic (%s)',
+    async (stderr) => {
+      const signals = signalsOf({ check: { ...ok({}), code: 1, stderr }, host: ok([{ status: 'missing' }]) });
+      const { container } = await mount(<FirstSteps signals={signals} profile={profile} />);
+      expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/intendance');
+    },
+  );
+
   it('Issue #664: an earlier delivery must not hide a new decision awaiting the person', async () => {
     const { container } = await mount(<FirstSteps signals={tasks('done', 'reviewed')} profile={profile} />);
     const action = container.querySelector('li.current a')!;

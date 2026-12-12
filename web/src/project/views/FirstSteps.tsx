@@ -26,7 +26,8 @@ const DELIVERED: TaskStatus[] = ['done', 'done-with-reservations'];
 
 export function firstSteps(signals: ProjectSignals, profile: Profile | null, shared: boolean): FirstStep[] {
   const reached = (statuses: TaskStatus[]) => signals.tasks.some((t) => statuses.includes(t.status));
-  const repair = signals.offPath || signals.instructionsDrift || signals.hostMissing > 0;
+  const projectCheckFailed = signals.offPath || signals.instructionsDrift;
+  const repair = projectCheckFailed || signals.hostMissing > 0;
   const waiting = signals.awaitingDecision[0];
   return [
     {
@@ -39,7 +40,9 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
           ? 'Consulte les contrôles du projet et de ton agent dans l’Intendance avant de commencer.'
           : 'Choisis ton agent pour lui transmettre les règles du projet.',
       done: !!profile?.host && !repair,
-      action: repair ? { label: 'Voir le diagnostic', to: '/intendance/hote' } : { label: 'Brancher', to: '/accueil' },
+      action: repair
+        ? { label: 'Voir le diagnostic', to: projectCheckFailed ? '/intendance' : '/intendance/hote' }
+        : { label: 'Brancher', to: '/accueil' },
     },
     {
       id: 'task',
