@@ -1,5 +1,7 @@
 # OpenGuildKit | Local verification, December 2026
 
+For: contributors checking Windows setup and diagnostic generation.
+
 **Scope.** Windows, Python 3.14.0, Node 24.12.0, npm 11.19.0. Baseline: `c4850871` on `main`. Work on a separate checkout. No changes to the approval model, host tools, deployed harnesses or the user's configuration. This is a targeted audit, not a proof of the whole system.
 
 ## What failed at the point of use
