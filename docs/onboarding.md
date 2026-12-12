@@ -53,7 +53,14 @@ From the source repository, save `openguildkit profile export` as an answers fil
 
 ### Compare two deployments
 
-Run `openguildkit projects repo-a repo-b --team-profile team-profile.json` with the reference file from `openguildkit profile export`. Add `--json` for a report that omits settings values and host configuration details.
+In the reference file from `openguildkit profile export`, add `"inventory_owners": ["CM"]` with the handles of the people responsible before distributing the file. The list stays in the team file. An empty list grants no access. An owner can compare the deployments and then simulate a new version without changing either repository.
+
+```sh
+openguildkit projects repo-a repo-b --team-profile team-profile.json --as CM --json
+openguildkit projects repo-a repo-b --team-profile team-v2.json --as CM --simulate
+```
+
+The report omits settings values and host configuration details. The local CLI checks the supplied handle against the file. It does not authenticate the reader. Keep the team file and repositories in a trusted workspace. For shared deployments, the proposal in #637 is to verify the owner's identity as well. The choice of identity provider remains open.
 
 The team fingerprint is the hash of the supplied answers. The imported fingerprint comes from each repository's onboarding receipt. The deployed project fingerprint records the project profile at onboarding, and the current fingerprint comes from `.openguildkit/project.json`. The two can differ after a local profile change. A missing receipt leaves the imported and deployed fingerprints unknown.
 

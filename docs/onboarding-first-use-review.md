@@ -8,9 +8,9 @@ Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #6
 
 | Screen | Proposed French copy and action | Check during replay |
 | --- | --- | --- |
-| Start | « Installer rapidement » and « Choisir mes réglages ». When a draft exists, show « Reprendre mon installation » with its last saved step. | Start clean, interrupt after answering, then resume from a different entry point. Keep the saved answers and revision. |
-| Express | Group project identity and detected environment in one screen. Review the sector and personal-data answer, then choose the agent if it could not be detected. Show each detected value and allow correction. | Count required decisions separately from field edits. If a legal or project-specific answer is still needed, show why before advancing. |
-| Personalised | « Choisir les thèmes à régler ». Each optional theme has « Garder les réglages recommandés ». Show the effective value in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
+| Start | « Parcours express » and « Parcours personnalisé ». When a draft exists, show « Reprendre » with its last saved step. | Start clean, interrupt after answering, then resume from a different entry point. Keep the saved answers and revision. |
+| Express | Group project identity and detected environment in one screen. Review the sector and personal-data answer, then confirm the agent. Show each detected value and allow correction. | Count required decisions separately from field edits. If a legal or project-specific answer is still needed, show why before advancing. |
+| Personalised | « Choisir les thèmes à régler ». « Un thème non coché garde les réglages recommandés, que tu verras dans le plan. » Show the effective value in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
 | Review | « Vérifier le plan ». For an existing repository, show what was found and what the plan will change. For an imported profile, show what comes from the team. | Review the plan before any project write. If a protection would be weakened, verify that the browser hands the command to the person's terminal. |
 
 ## Decisions after the audit (#660, #663)

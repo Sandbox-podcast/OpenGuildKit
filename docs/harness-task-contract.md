@@ -38,6 +38,17 @@ Reuse a proof only while its required inputs match. A new revision or a changed 
 
 In `task result`, link an intent criterion to a configured command through `"verified_by": "command:1"`. Commit the delivered files before `task verify`. The proof records the revision and the fingerprints of the command, profile and log. When the check still has current proof, a new verify run reuses it and runs the other checks. Commit any correction and verify again before closing. `task obligations` reports which criterion is waiting on a check and shows an excerpt for failures. A declaration of success linked to a command stays in `remaining` while the proof is missing, inaccessible, unavailable or stale. A failed proof marks the criterion failed. The task sheet reads the same verdict, command, revision and failure excerpt under « Consulter le contrat de la tâche ».
 
+### Scripted check of criterion status (#637)
+
+On 12 December 2026, `python examples/host-validation/evaluate.py replay --repeat 3` used the same fixture, profile and CLI settings on Windows with Python 3.12.7. Each cell gives the median and range in seconds. All three runs of each scenario verified on each revision.
+
+| Scenario | Baseline `c4850871` | `88ad701e` during tests | `88ad701e` after tests | Completion |
+|---|---|---|---|---|
+| request-export | 5.965 (5.228–7.365) | 7.427 (7.415–8.267) | 5.244 (4.826–5.939) | Unknown without an interactive terminal |
+| short-status | 0.368 (0.345–0.427) | 0.515 (0.498–0.545) | 0.359 (0.340–0.398) | All completed |
+
+The timings vary with concurrent work. The replay used prepared answers. A live comparison under the [host protocol](../examples/host-validation/protocol.md) remains open. The regression in [the task journeys](../tests/test_task_journeys.py) checks the contract itself before verification, after a failed command, after a new revision and after verification succeeds.
+
 Set `profile set verification-retries N --by INITIALS --reason WHY` to allow N additional attempts after a command fails. The count survives a change of Git revision and clears when the command passes or a new approval starts. An exhausted check keeps its failure and log while other checks run. A person reviews the failure and can renew the approval. Unset the cap with `profile set verification-retries none`.
 
 ## Budget visibility

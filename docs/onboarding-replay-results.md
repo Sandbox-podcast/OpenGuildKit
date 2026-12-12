@@ -84,6 +84,23 @@ Ran all eight scenarios for five hosts on `9b530512` (`main` after the settings 
 
 The setup asks the same questions as before #665 and #666: five for Express, nine for the expert path. Those lots added ways to find and change a setting after setup. They did not move any question out of it. So the hypothesis of #666, that a recommendation at the moment of need saves a decision at installation, is not shown yet. It needs a setup question moved to a recommendation, then this table again. The time to find a setting without documentation is still a measure that needs a person ("Cannot be replayed here").
 
+## Express and first request on 12 December 2026 (#663, #664)
+
+On Windows 11 build 26320 with Python 3.12.7 and Node 22.20.0, replayed fresh Express on `c4850871` and all eight cases on `88ad701e` with `python scripts/onboarding_replay.py --json`. Five configurations per row. The three Chromium journeys for guided setup, Claude Code and Codex passed, including keyboard recovery and reaching the first request before sharing. Browser confirmation used a fixture. No live agent or participant took part.
+
+| Scenario | Before on this machine | After |
+|---|---|---|
+| Fresh Express | Five answers, one technical decision. Verified in 5.09–6.13 s. | Four answers including the choice of Express. The three remaining questions cover sector, personal data and host. One technical decision. All five verified on the first attempt in 3.86–4.75 s and recorded a draft in 4.56–5.54 s from start. |
+| Existing repository, expert | — | Nine answers, six technical decisions. All five verified in 6.03–7.33 s. |
+| Team profile | — | All five retained the source and matched its plan. One answer, zero technical decisions. |
+| Interrupted | — | All five kept the draft across processes and resumed at `q:personal_data`. |
+| Edited host file | — | Three refusals named the file (`OGK-ONBOARDING-028`). All three retries verified. No host file for OpenCode or other. |
+| Weakened protection | — | All five returned the terminal command and refused to write a profile without approval (`OGK-ONBOARDING-025`). |
+| No CLI on PATH | — | Three hosts with hooks failed verification. OpenCode and other passed. |
+| Determinism | — | All five produced matching plans and files on repeat runs. |
+
+The detected name removes one answer. These times include concurrent test activity. Use the [README exercise](onboarding-first-use-review.md#first-useful-action-664) to measure the two targets with a newcomer. Stop the second timer when they see the change and the check verdict. The draft time above only measures task creation.
+
 ## First useful result
 
 The script cannot measure it. "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
