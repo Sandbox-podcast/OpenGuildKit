@@ -3,7 +3,6 @@
  * deliverables, connect the tools of the stack with their MCP servers or mocks, keep the instructions of each server,
  * and extract a design system.
  */
-import { forgeTaskPath } from '../routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
@@ -15,6 +14,7 @@ import { batchJson, cliMessage, projectPath, readJson, readText, run, terminalCo
 import { useProfile, useTasks } from '../data';
 import { invalidate, showTerminal, useAction, useCli, useCliResult, useCliText, useQuery } from '../query';
 import {
+  forgeTaskPath,
   CLOSING_GROUP,
   checkLabel,
   checkOutcome,

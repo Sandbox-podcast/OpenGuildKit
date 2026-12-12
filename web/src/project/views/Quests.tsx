@@ -1,5 +1,4 @@
 /** Tâches: every task of the project by state, a new task, and the sheet of one task with its next step. */
-import { forgeTaskPath } from '../routes';
 import { useMemo, useState } from 'react';
 import { navigate, setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, KV, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -10,6 +9,7 @@ import { projectPath } from '../api';
 import { useBrainTitles, useProfile, useTasks, boardTitle } from '../data';
 import { useAction, useCli } from '../query';
 import {
+  forgeTaskPath,
   CLOSING_GROUP,
   CONCERNS,
   DATA,

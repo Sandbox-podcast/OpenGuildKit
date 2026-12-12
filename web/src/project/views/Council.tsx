@@ -2,7 +2,6 @@
  * Conseil: frame a task with the questionnaire, preview and adjust the boards, consult, follow each board's
  * pass, read the reviews, deliberate, clear blockers and decide. Approval stays in the person's terminal.
  */
-import { forgeTaskPath } from '../routes';
 import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -13,6 +12,7 @@ import { listFiles, run, terminalCommand } from '../api';
 import { boardTitle, useBrains, useBrainTitles, useProfile, useTasks } from '../data';
 import { showTerminal, useAction, useCli, useCliText, useQuery } from '../query';
 import {
+  forgeTaskPath,
   BASIS,
   BRAIN_FR,
   CONCERNS,
