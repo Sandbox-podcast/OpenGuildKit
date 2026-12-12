@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { detectSession, run } from '@/project/api';
+import { detectSession, run, UncertainWriteError } from '@/project/api';
 import { forget, load, peek } from '@/project/query';
 
 describe('cache of the local API', () => {
@@ -66,12 +66,12 @@ it('Issue #688: a lost write response is never retried, but a read can recover',
   );
   try {
     await detectSession();
-    await expect(run(write)).rejects.toThrow('vérifie si l’action a abouti');
+    await expect(run(write)).rejects.toBeInstanceOf(UncertainWriteError);
     expect(writes).toEqual([write]);
     await run(write);
     expect(writes).toEqual([write, write]);
     const named = [...write, '--id', 'login'];
-    await expect(run(named)).rejects.toThrow('vérifie si l’action a abouti');
+    await expect(run(named)).rejects.toBeInstanceOf(UncertainWriteError);
     expect(writes).toEqual([write, write, named]);
     await expect(run(['task', 'list'], undefined, { readOnly: true })).resolves.toMatchObject({ code: 0 });
     expect(reads).toBe(2);

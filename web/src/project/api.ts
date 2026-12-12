@@ -65,6 +65,12 @@ export class ApiError extends Error {
   }
 }
 
+export class UncertainWriteError extends ApiError {
+  constructor(status = 0) {
+    super('Résultat inconnu. Actualise le projet et vérifie si l’action a abouti avant de réessayer.', status);
+  }
+}
+
 let session: Session | null = null;
 
 /** Detects the local API. Static hosting (the demo) answers with HTML or 404, never this JSON. */
@@ -83,8 +89,6 @@ export async function detectSession(): Promise<Session | null> {
 
 export const currentSession = () => session;
 
-const uncertainWrite = 'Résultat inconnu. Actualise le projet et vérifie si l’action a abouti avant de réessayer.';
-
 async function post<T>(path: string, body: unknown, readOnly = false): Promise<T> {
   if (!session) throw new ApiError('Aucune session : recharge la page.', 0);
   const send = () =>
@@ -98,7 +102,7 @@ async function post<T>(path: string, body: unknown, readOnly = false): Promise<T
   try {
     response = await send();
   } catch {
-    if (!readOnly) throw new ApiError(uncertainWrite, 0);
+    if (!readOnly) throw new UncertainWriteError();
     // One retry: a refused connection during a burst of requests is not a stopped server.
     try {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -108,8 +112,8 @@ async function post<T>(path: string, body: unknown, readOnly = false): Promise<T
     }
   }
   const data = await response.json().catch(() => {
-    const message = readOnly ? `Réponse illisible (${response.status})` : uncertainWrite;
-    throw new ApiError(message, response.status);
+    if (!readOnly) throw new UncertainWriteError(response.status);
+    throw new ApiError(`Réponse illisible (${response.status})`, response.status);
   });
   if (!response.ok) {
     const refusal = data as { error?: string; command?: string; reason?: string };

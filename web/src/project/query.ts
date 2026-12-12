@@ -3,7 +3,7 @@
  * changes the project marks the cache stale, and mounted views reload what they show.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ApiError, run, type CliResult, type RunOptions } from './api';
+import { ApiError, UncertainWriteError, run, type CliResult, type RunOptions } from './api';
 import { toast } from '@/shared/ui/toast';
 import { touchedTasks } from './labels';
 import { errorText, warningText } from './refusals';
@@ -263,7 +263,8 @@ export function useAction() {
     } catch (caught) {
       const failure = caught instanceof ApiError ? caught : new ApiError(String(caught), 0);
       // A refused command can still have recorded something: task submit keeps a failed pass, task verify its checks.
-      if (failure.result) invalidate('project');
+      if (failure instanceof UncertainWriteError) invalidate(changesCatalog(argv) ? 'all' : 'project');
+      else if (failure.result) invalidate('project');
       const shown = errorText(failure);
       if (failure.command)
         showTerminal({
@@ -275,7 +276,12 @@ export function useAction() {
         });
       else {
         setError(failure);
-        toast({ tone: 'danger', title: 'Commande refusée', text: shown.text.slice(0, 240), lang: shown.lang });
+        toast({
+          tone: 'danger',
+          title: failure instanceof UncertainWriteError ? 'Résultat inconnu' : 'Commande refusée',
+          text: shown.text.slice(0, 240),
+          lang: shown.lang,
+        });
       }
       return null;
     } finally {
