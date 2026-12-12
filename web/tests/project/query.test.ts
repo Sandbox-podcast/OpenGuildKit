@@ -57,6 +57,7 @@ it('Issue #688: a lost write response is never retried, but a read can recover',
       if (argv[1] === 'new') {
         writes.push(argv);
         if (writes.length === 1) throw new TypeError('response lost after write');
+        if (writes.length === 3) return new Response('{"code":');
       } else if (++reads === 1) {
         throw new TypeError('read connection lost');
       }
@@ -69,6 +70,9 @@ it('Issue #688: a lost write response is never retried, but a read can recover',
     expect(writes).toEqual([write]);
     await run(write);
     expect(writes).toEqual([write, write]);
+    const named = [...write, '--id', 'login'];
+    await expect(run(named)).rejects.toThrow('vérifie si l’action a abouti');
+    expect(writes).toEqual([write, write, named]);
     await expect(run(['task', 'list'], undefined, { readOnly: true })).resolves.toMatchObject({ code: 0 });
     expect(reads).toBe(2);
   } finally {

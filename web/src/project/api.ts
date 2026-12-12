@@ -83,6 +83,8 @@ export async function detectSession(): Promise<Session | null> {
 
 export const currentSession = () => session;
 
+const uncertainWrite = 'Résultat inconnu. Actualise le projet et vérifie si l’action a abouti avant de réessayer.';
+
 async function post<T>(path: string, body: unknown, readOnly = false): Promise<T> {
   if (!session) throw new ApiError('Aucune session : recharge la page.', 0);
   const send = () =>
@@ -96,7 +98,7 @@ async function post<T>(path: string, body: unknown, readOnly = false): Promise<T
   try {
     response = await send();
   } catch {
-    if (!readOnly) throw new ApiError('Résultat inconnu. Actualise le projet et vérifie si l’action a abouti avant de réessayer.', 0);
+    if (!readOnly) throw new ApiError(uncertainWrite, 0);
     // One retry: a refused connection during a burst of requests is not a stopped server.
     try {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -105,7 +107,10 @@ async function post<T>(path: string, body: unknown, readOnly = false): Promise<T
       throw new ApiError('Le serveur local ne répond plus. Relance « openguildkit ui » dans ton terminal.', 0);
     }
   }
-  const data = await response.json().catch(() => ({ error: `Réponse illisible (${response.status})` }));
+  const data = await response.json().catch(() => {
+    const message = readOnly ? `Réponse illisible (${response.status})` : uncertainWrite;
+    throw new ApiError(message, response.status);
+  });
   if (!response.ok) {
     const refusal = data as { error?: string; command?: string; reason?: string };
     throw new ApiError(String(refusal.error ?? response.statusText), response.status, {
