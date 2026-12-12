@@ -19,6 +19,8 @@ interface Entry {
 const cache = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let version = 0;
+let invalidation = 0;
+export const cacheInvalidation = () => invalidation;
 const emit = () => {
   version++;
   listeners.forEach((listener) => listener());
@@ -142,6 +144,7 @@ export const changesCatalog = (argv: string[]) => ['update', 'sync', 'init', 'in
 
 /** Marks the cache stale; mounted views reload. 'project' keeps what depends only on the catalog. */
 export function invalidate(scope: 'all' | 'project' = 'all') {
+  invalidation++;
   cache.forEach((entry, key) => {
     if (scope === 'all' || !catalogKeys.has(key)) cache.set(key, { ...entry, stale: true });
   });

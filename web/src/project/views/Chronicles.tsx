@@ -1,10 +1,10 @@
 /** Chroniques: the history of the project, rebuilt from the task records (openings, consultations, decisions, results). */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Panel } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { batchJson } from '../api';
 import { useTasks } from '../data';
-import { useCli, useQuery } from '../query';
+import { cacheInvalidation, useCli, useQuery } from '../query';
 import { fmtWhen } from '../labels';
 import { Q } from '../parts';
 import type { TaskListItem, TaskRecord } from '../types';
@@ -95,6 +95,7 @@ export function Chronicles() {
   const abandoned = useCli<TaskListItem[]>(['task', 'list', '--status', 'abandoned', '--json']);
   const [task, setTask] = useState('');
   const [shown, setShown] = useState(CHRONICLE_PAGE);
+  const loaded = useRef({ generation: -1, records: new Map<string, TaskRecord>() });
   const all = useMemo(
     () =>
       [...(tasks.data ?? []), ...(abandoned.data ?? [])]
@@ -108,11 +109,18 @@ export function Chronicles() {
   const records = useQuery<TaskRecord[]>(
     tasks.data ? key : null,
     useCallback(async () => {
+      const generation = cacheInvalidation();
+      if (loaded.current.generation !== generation) loaded.current = { generation, records: new Map() };
+      const cached = loaded.current.records;
+      const missing = ids.filter((id) => !cached.has(id));
       // Only the dates and decisions: the consultations and reviews stay on the server.
-      const records = await batchJson<TaskRecord>(Object.fromEntries(ids.map((id) => [id, ['task', 'show', id, '--json']])), {
+      const fetched = await batchJson<TaskRecord>(Object.fromEntries(missing.map((id) => [id, ['task', 'show', id, '--json']])), {
         omit: ['consultation', 'review', 'answers', 'scope'],
       });
-      return ids.map((id) => records[id]).filter((r): r is TaskRecord => !!r);
+      for (const [id, record] of Object.entries(fetched)) {
+        if (record) cached.set(id, record);
+      }
+      return ids.map((id) => cached.get(id)).filter((r): r is TaskRecord => !!r);
     }, [key]),
   );
   const events = useMemo(() => (records.data ?? []).flatMap(eventsOf).sort((a, b) => b.at.localeCompare(a.at)), [records.data]);
