@@ -26,6 +26,7 @@ describe('profile saved from Blueprint', () => {
     expect(api.profiles).toHaveLength(1);
     expect(api.profiles[0]).toMatchObject({ by: 'CM', reason: 'The product is renamed' });
     expect(JSON.parse(api.profiles[0]!.text).name).toBe('Portail client');
+    expect(field(container, 'Nom du projet').value).toBe('Portail client');
   });
 
   /** Issue #614: the raw project.json tab saves with who and why too. */

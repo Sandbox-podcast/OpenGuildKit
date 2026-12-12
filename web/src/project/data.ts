@@ -1,7 +1,7 @@
 /** Project data every place reads, loaded in one batch and kept in the shared cache. */
 import { useCallback } from 'react';
 import { batch, cliError, readJson, type CliResult } from './api';
-import { useCli, useQuery, type Query } from './query';
+import { peek, useCli, useQuery, type Query } from './query';
 import type { AlertRegister, Brain, Guard, HostControl, MarketDue, Profile, Share, StaleTask, TaskListItem, Update } from './types';
 import type { PlaceKey } from '@/shared/pixel/buildings';
 import type { ProfileRecord } from './onboarding/draft';
@@ -77,11 +77,12 @@ export function useProfile() {
   return useQuery<Profile | null>(
     'file:profile',
     useCallback(async () => {
-      try {
-        return await readJson<Profile>('.openguildkit/project.json');
-      } catch {
+      const profile = await readJson<Profile>('.openguildkit/project.json').catch((error: unknown) => {
+        if (peek('file:profile')?.data) throw error;
         return null;
-      }
+      });
+      if (!profile && peek('file:profile')?.data) throw new Error('Impossible de relire le profil du projet.');
+      return profile;
     }, []),
   );
 }
