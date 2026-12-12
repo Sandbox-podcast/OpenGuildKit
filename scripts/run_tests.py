@@ -53,6 +53,16 @@ def largest_first(paths: list[str], root: Path = ROOT) -> list[str]:
     return sorted(paths, key=lambda path: -(root / path).stat().st_size)
 
 
+def kill_process(process: subprocess.Popen) -> None:
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+            return
+        except ProcessLookupError:
+            pass
+    process.kill()
+
+
 def run(paths: list[str], jobs: int, *, deadline: float | None = None, stop_on_failure: bool = False,
         root: Path = ROOT) -> dict:
     """Run the test files in that order, `jobs` at a time.
@@ -73,13 +83,7 @@ def run(paths: list[str], jobs: int, *, deadline: float | None = None, stop_on_f
         stop.set()
         for path, process in running.items():
             killed.add(path)
-            if os.name == "posix":  # The processes a test started go with it.
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except OSError:
-                    process.kill()
-            else:
-                process.kill()
+            kill_process(process)
 
     def fail(path: str, output: str) -> None:
         result["failed"].append((path, output))
@@ -107,7 +111,7 @@ def run(paths: list[str], jobs: int, *, deadline: float | None = None, stop_on_f
                 with lock:
                     running.pop(path)
                     fail(path, f"Could not collect test output: {error}")
-                process.kill()
+                kill_process(process)
                 process.wait()
                 continue
             with lock:
