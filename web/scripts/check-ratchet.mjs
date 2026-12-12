@@ -15,6 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const MAX_LINE = 140;
+const portable = (path) => path.replaceAll('\\', '/');
 
 function sources(folder) {
   return readdirSync(folder).flatMap((name) => {
@@ -38,9 +39,9 @@ export function longLines(root) {
   const counts = {};
   for (const path of sources(join(root, 'src'))) {
     const n = readFileSync(path, 'utf8')
-      .split('\n')
+      .split(/\r?\n/)
       .filter((line) => codeWidth(line) > MAX_LINE).length;
-    if (n) counts[relative(root, path)] = n;
+    if (n) counts[portable(relative(root, path))] = n;
   }
   return counts;
 }
@@ -48,14 +49,15 @@ export function longLines(root) {
 /** The errors of `tsc --pretty false`, by file. */
 export function parseTsc(output) {
   const counts = {};
-  for (const [, file] of output.matchAll(/^(\S[^(\n]*)\(\d+,\d+\): error TS\d+/gm)) counts[file] = (counts[file] ?? 0) + 1;
+  for (const [, file] of output.matchAll(/^(\S[^(\n]*)\(\d+,\d+\): error TS\d+/gm))
+    counts[portable(file)] = (counts[portable(file)] ?? 0) + 1;
   return counts;
 }
 
 /** The problems of `eslint --format json`, by file, clean files left out. */
 export function parseEslint(json, root) {
   const counts = {};
-  for (const { filePath, messages } of JSON.parse(json)) if (messages.length) counts[relative(root, filePath)] = messages.length;
+  for (const { filePath, messages } of JSON.parse(json)) if (messages.length) counts[portable(relative(root, filePath))] = messages.length;
   return counts;
 }
 
@@ -63,9 +65,9 @@ export function parseEslint(json, root) {
 export function parseList(output) {
   return Object.fromEntries(
     output
-      .split('\n')
+      .split(/\r?\n/)
       .filter(Boolean)
-      .map((file) => [file, 1]),
+      .map((file) => [portable(file), 1]),
   );
 }
 

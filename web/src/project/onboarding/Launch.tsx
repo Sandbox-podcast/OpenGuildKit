@@ -33,7 +33,12 @@ export function Launch() {
       {({ draft, deployed }) => {
         const source = deployed?.record?.source ?? draft.source;
         return draft.express && draft.deployment ? (
-          <ExpressLaunch initial={draft.deployment} source={source} deployed={deployed} />
+          <ExpressLaunch
+            key={`${draft.deployment.approval}:${draft.deployment.phase}`}
+            initial={draft.deployment}
+            source={source}
+            deployed={deployed}
+          />
         ) : (
           <LaunchJourney deployment={draft.deployment} source={source} deployed={deployed} />
         );
@@ -101,7 +106,11 @@ function ExpressLaunch({
                   <ErrorNotice error={error} title="La mise en route est interrompue" />
                   {deployment.check?.passes === false && (
                     <Notice tone="warn" title="Des réglages restent à corriger">
-                      <En block>{deployment.check.message}</En>
+                      {deployment.check.findings?.length ? (
+                        <CheckFindings findings={deployment.check.findings} />
+                      ) : (
+                        <En block>{deployment.check.message}</En>
+                      )}
                     </Notice>
                   )}
                   <Button variant="primary" onClick={() => void connectAndVerify(true)}>
@@ -413,6 +422,9 @@ function ShareStage({ host, written, onNext }: { host: string; written: string[]
       <ShareFiles host={host} written={written} />
       <div className="onb-nav">
         <span className="grow" />
+        <Button variant="ghost" onClick={onNext}>
+          Partager plus tard
+        </Button>
         <Button variant="primary" onClick={onNext}>
           C’est fait
         </Button>
@@ -549,7 +561,19 @@ function QuestStage({
           onChange={(e) => setRequest(e.target.value)}
           placeholder="Montrer aux clients connectés l’état de leurs demandes de support"
         />
-        <p className="hint">Une petite évolution réelle convient bien pour voir tout le cycle.</p>
+        <p className="hint">Choisis un résultat que tu pourras vérifier dans le projet, sans service externe.</p>
+        {!request.trim() && (
+          <Button
+            size="small"
+            onClick={() =>
+              setRequest(
+                'Ajoute au README la commande locale de vérification du projet. Après mon accord, lance openguildkit check et indique son verdict avec la règle vérifiée.',
+              )
+            }
+          >
+            Essayer avec le README
+          </Button>
+        )}
       </div>
       <div className="onb-message">
         <p className="tiny muted">À envoyer à ton agent :</p>
@@ -561,6 +585,10 @@ function QuestStage({
       <p className="small">
         Le moment venu, l’agent te donne la commande d’approbation à taper toi-même, par exemple{' '}
         <code>openguildkit task decide ID --approve --by TES-INITIALES --reason "…"</code>.
+      </p>
+      <p className="small">
+        Retrouve la tâche dans <a href="#/quetes">Quêtes</a>. Ouvre son contrat pour comparer les critères et les preuves. Le contrôle de
+        l’installation ne lance pas tes tests. <a href="#/blueprint/reglages/checks">Voir les vérifications du projet</a>
       </p>
       {express && (
         <>

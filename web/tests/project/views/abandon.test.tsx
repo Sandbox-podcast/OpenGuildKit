@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Chronicles } from '@/project/views/Chronicles';
 import { Quests, QuestSheet } from '@/project/views/Quests';
-import { cleanup, fakeApi, mount, wait } from './harness';
+import { cleanup, click, fakeApi, mount, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -32,6 +32,28 @@ const commands = {
   'host check': [],
   brains: {},
 };
+
+it('Issue #637: links a failed criterion to its check, revision and diagnostic on the quest sheet', async () => {
+  await fakeApi({
+    ...commands,
+    'task obligations portail': {
+      intent: { goal: 'Ouvrir le portail', scope: [], criteria: [{ id: 'c1', text: 'Exporter', status: 'command:1 proof is failed' }] },
+      renew: [],
+      obligations: [],
+      next: null,
+      criterion_proofs: [
+        { criterion: 'c1', status: 'failed', revision: '0123456789abcdef', check: 'command:1', message: 'Expected one request' },
+      ],
+    },
+  });
+  const { container } = await mount(<QuestSheet id="portail" />);
+  await wait();
+  const summary = [...container.querySelectorAll('summary')].find((s) => s.textContent === 'Consulter le contrat de la tâche')!;
+  await click(summary);
+  await wait(50);
+  expect(container.textContent).toContain('Preuve de c1 · command:1 · failed · 0123456789ab');
+  expect(container.textContent).toContain('Expected one request');
+});
 
 describe('an abandoned quest', () => {
   /** Issue #618: a quest opened by mistake stayed on the board for ever; abandoned, it leaves it and stays in the history. */

@@ -78,8 +78,8 @@ describe('the steps of the guided setup', () => {
       'q:guard',
       'review',
     ]);
-    // No theme: the essential questions alone, as express asks them, but one per screen.
-    expect(keys(buildSteps(QUESTIONS, [], {}, false, []))).toEqual(keys(buildSteps(QUESTIONS, [], {}, true)));
+    // Only Express folds a detected name into the review.
+    expect(keys(buildSteps(QUESTIONS, [], {}, false, []))).toEqual(['q:name', ...keys(buildSteps(QUESTIONS, [], {}, true))]);
     // Express asks the essential questions whatever themes a personalised setup chose before.
     expect(keys(buildSteps(QUESTIONS, [], {}, true, ['habitudes']))).toEqual(keys(buildSteps(QUESTIONS, [], {}, true)));
   });
@@ -108,15 +108,7 @@ describe('the steps of the guided setup', () => {
 
   it('keeps on the short path only what has no safe default, the sector and the norms', () => {
     const steps = buildSteps(QUESTIONS, ['gdpr-personal-data'], { personal_data: 'yes' }, true);
-    expect(keys(steps)).toEqual([
-      'q:name',
-      'q:sector',
-      'q:personal_data',
-      'q:people_decisions',
-      'norm:gdpr-personal-data',
-      'q:host',
-      'review',
-    ]);
+    expect(keys(steps)).toEqual(['q:sector', 'q:personal_data', 'q:people_decisions', 'norm:gdpr-personal-data', 'q:host', 'review']);
   });
 
   it('puts a question it does not know with the team habits, so none is out of reach', () => {

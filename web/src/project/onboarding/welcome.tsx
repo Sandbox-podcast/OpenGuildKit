@@ -115,8 +115,8 @@ export function Welcome({
               Parcours express <Recommended />
             </strong>
             <span>
-              Un seul écran : le nom, le secteur, les données personnelles et ton agent, puis les lois proposées. Le reste prend les
-              réglages recommandés.
+              Confirme le secteur, les données personnelles et ton agent. Tu peux corriger le nom détecté. Tes réponses déterminent les lois
+              à examiner.
             </span>
           </button>
           <button type="button" className="onb-path" onClick={onPersonalise}>
@@ -125,7 +125,8 @@ export function Welcome({
           </button>
         </div>
         <p className="tiny muted onb-welcome-later">
-          Rien n’est écrit avant ton accord sur le plan, et tout se change ensuite avec <code>openguildkit profile</code>.
+          Le brouillon est enregistré au fil des réponses. L’installation attend ton accord sur le plan. Tu retrouveras les réglages dans
+          Blueprint.
         </p>
         <details className="onb-more">
           <summary>Importer un profil d’équipe</summary>

@@ -13,7 +13,14 @@ Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #6
 | Personalised | « Choisir les thèmes à régler ». Each optional theme has « Garder les réglages recommandés ». Show the effective value in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
 | Review | « Vérifier le plan ». For an existing repository, show what was found and what the plan will change. For an imported profile, show what comes from the team. | Review the plan before any project write. If a protection would be weakened, verify that the browser hands the command to the person's terminal. |
 
-The Express screen currently asks for name, sector, personal data and agent, and shows proposed regulations. Test which answers can be prefilled and confirmed in context before changing the questionnaire.
+## Decisions after the audit (#660, #663)
+
+The [matrix](installation-parameters-matrix.md) and [audit findings](installation-parameters.md#order) give the reasons for these choices.
+
+1. Keep the sector because it changes the rules proposed. Ask about personal data because the repository cannot establish the answer. Keep the host choice because it changes files and controls. Ask about decisions affecting people only when personal data applies. Each proposed regulation still needs a decision. A refusal requires a reason, a named person and terminal confirmation.
+2. Use the manifest or folder name in Express (U2). A corrected name survives interruption, remains editable and is shown again in the plan. A blank name still blocks review. The personalised path keeps the name question and the recommended base for unselected themes. Check saved or imported values in the plan.
+3. Offer detected commands as optional choices (F1). Running an unfamiliar repository command requires judgment. Show the commands chosen or explicitly say that no project test will run. Read guard and hook availability from the plan (U4). The guided path checks a pinned organization policy on preview, application and recovery (S2).
+4. Continue with the first request, then the [settings](settings-access.md) and [recommendations](contextual-recommendations.md). Keep the proposal to change automatic host selection (F2), the standalone terminal questionnaire (F5), the shared parameter specification (F7/F8), and any automatic execution of detected commands separate. The [replay results](onboarding-replay-results.md) track measurements still needed from people.
 
 ## First useful action (#664)
 
@@ -25,7 +32,9 @@ Use a disposable local repository with a small status command and a failing regr
 | Check failed | « Voir le contrôle à corriger » | Show the recorded finding and its file. After the fix, allow the person to rerun verification from the same step. |
 | Human decision pending | « Voir la décision attendue » | Show the reported action and who must take it. For terminal approval, surface the existing command. |
 
-The Royaume currently ranks sharing before the first task once the agent is connected. Test whether a new user can reach the first request without marking the optional team share as done. Keep links to help and settings available from the launch and landing screens.
+The launch page offers a smaller exercise on an empty test repository. Choose « Essayer avec le README » and give the message to the agent. Record the time when the participant sees both the README change and the verdict of `openguildkit check`. Ask them to identify a checked rule, open the contract in Quêtes and find the test settings without documentation. Count an unanswered decision or a failed check as a stop. Creating a draft alone does not count.
+
+The Royaume now puts the first task ahead of optional sharing. A missing host control opens Intendance. A reviewed task waiting for the person opens its Conseil even if a different task was delivered. Help and settings remain available in « Premiers pas ».
 
 ## Finding a setting after setup (#665)
 

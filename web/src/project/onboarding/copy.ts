@@ -242,7 +242,7 @@ export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: s
   habitudes: {
     title: 'Outils, vérifications et règles maison',
     text: 'Les outils de l’équipe, les commandes de test à lancer, les conventions à suivre.',
-    keeps: 'les outils trouvés dans le dépôt, aucune vérification ni convention',
+    keeps: 'les outils détectés et les choix du brouillon, dont les vérifications indiquées dans le plan',
   },
 };
 

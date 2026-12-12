@@ -149,6 +149,7 @@ export function buildSteps(
   for (const question of questions) {
     const chapter = question.chapter ?? chapterOf(question.id);
     if (!applies(question, answers) || !asked(question, chapter, express, topics)) continue;
+    if (express && question.id === 'name' && String(answers.name ?? question.default ?? '').trim()) continue;
     if (question.id === 'stack' && components) continue;
     if (question.id === 'components' && !components) continue;
     const list = byChapter.get(chapter)!;
