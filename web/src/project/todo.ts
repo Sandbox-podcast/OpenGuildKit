@@ -1,4 +1,5 @@
 /** What waits on whom in the project, as the Royaume lists it: one entry per task, or one per kind when there are many. */
+import { forgeTaskPath } from './routes';
 import type { PixelIconName } from '@/shared/pixel/icons';
 import type { ProjectSignals } from './data';
 import { nextLabel, nextLang } from './labels';
@@ -166,7 +167,7 @@ export function todos(s: ProjectSignals): Todo[] {
       icon: 'anvil',
       tone: 'ai',
       title: (id) => `Réaliser ${id}`,
-      to: (id) => `/forge/${id}`,
+      to: (id) => forgeTaskPath(id),
       many: (n) => `${n} tâches à réaliser`,
       list: '/forge',
     }),

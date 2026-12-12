@@ -2,6 +2,7 @@
  * Conseil: frame a task with the questionnaire, preview and adjust the boards, consult, follow each board's
  * pass, read the reviews, deliberate, clear blockers and decide. Approval stays in the person's terminal.
  */
+import { forgeTaskPath } from '../routes';
 import { useCallback, useMemo, useState } from 'react';
 import { navigate } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -189,7 +190,7 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
           {isDecided(t.status) && t.decision && !reconsult && (
             <Notice tone="success" title="Décision scellée :">
               {t.decision.by}, le {fmtWhen(t.decision.at)} — <span data-own>{t.decision.reason}</span>.{' '}
-              {t.status === 'approved' && <a href={`#/forge/${t.id}`}>Passer à la Forge</a>}
+              {t.status === 'approved' && <a href={`#${forgeTaskPath(t.id)}`}>Passer à la Forge</a>}
             </Notice>
           )}
           {t.status === 'approved' && !reconsult && <Revoke task={t} />}

@@ -3,6 +3,7 @@
  * deliverables, connect the tools of the stack with their MCP servers or mocks, keep the instructions of each server,
  * and extract a design system.
  */
+import { forgeTaskPath } from '../routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
@@ -138,7 +139,7 @@ function ToBuild() {
                 <ul className="plain stack tight">
                   {approved.map((t) => (
                     <li key={t.id}>
-                      <a className="card" href={`#/forge/${t.id}`}>
+                      <a className="card" href={`#${forgeTaskPath(t.id)}`}>
                         <span className="row between">
                           <span className="mono small">{t.id}</span>
                           {hasFailedCheck(t.next) && (
@@ -168,7 +169,7 @@ function ToBuild() {
                 <ul className="plain stack tight">
                   {done.map((t) => (
                     <li key={t.id}>
-                      <a className="card" href={`#/forge/${t.id}`}>
+                      <a className="card" href={`#${forgeTaskPath(t.id)}`}>
                         <span className="mono small">{t.id}</span>
                         <strong data-own>{t.brief}</strong>
                       </a>

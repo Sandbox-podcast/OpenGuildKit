@@ -1,4 +1,5 @@
 /** Tâches: every task of the project by state, a new task, and the sheet of one task with its next step. */
+import { forgeTaskPath } from '../routes';
 import { useMemo, useState } from 'react';
 import { navigate, setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, KV, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
@@ -310,7 +311,7 @@ export function nextPlace(t: { id: string; status: string; severity?: string }) 
     case 'reviewed':
       return { to: `/conseil/${t.id}`, label: 'Ouvrir la salle du Conseil', icon: 'council' as const };
     case 'approved':
-      return { to: `/forge/${t.id}`, label: 'Aller à la Forge', icon: 'anvil' as const };
+      return { to: forgeTaskPath(t.id), label: 'Aller à la Forge', icon: 'anvil' as const };
     case 'abandoned':
       return { to: '/chroniques', label: 'Voir les Chroniques', icon: 'history' as const };
     default:

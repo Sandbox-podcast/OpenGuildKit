@@ -117,6 +117,10 @@ export function ProjectApp() {
       page = b === 'ref' ? <ReferenceSheet id={c} /> : <Library tab={b} />;
       break;
     case 'forge':
+      if (b === 'tache' && c) {
+        page = <ForgeTask id={c} />;
+        break;
+      }
       page = b && !['livrables', 'outils', 'consignes', 'storybook'].includes(b) ? <ForgeTask id={b} /> : <Forge tab={b} />;
       break;
     case 'tour':
