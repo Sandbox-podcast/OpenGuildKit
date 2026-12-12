@@ -143,6 +143,28 @@ class TeamInventoryTests(unittest.TestCase):
         self.assertIn("Open tasks, waiting for a person: request-status (", text)
         self.assertIn("environment: request-export (access-refused in framing); failed checks: none; budget: unknown.", text)
 
+    def test_issue_691_the_inventory_shows_reported_tokens_and_current_budget_stops(self):
+        """Issue #691: budget stops and token measurements were shown as unknown."""
+        run_cli(self.portal, "task", "new", "Export request status", "--id", "status")
+        run_cli(self.billing, "task", "new", "Review billing", "--id", "billing")
+        run_cli(self.portal, "task", "observe", "status", "--source", "host", "--tokens-used", "10", "--token-limit", "10")
+        run_cli(self.portal, "task", "stop", "status", "--cause", "budget-exhausted", "--verified", "Nothing",
+                "--remaining", "Export")
+        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+        portal, billing = (row["waits"] for row in json.loads(output)["projects"])
+        self.assertEqual(portal["measures"][0]["tokens"], {"value": 10, "source": "host"})
+        self.assertEqual(portal["budget"]["value"], [{"task": "status", "limits": ["token_limit"]}])
+        self.assertEqual(billing["budget"], {"value": None, "source": None})
+        text = self.projects(self.team_file, "--as", "CM").stdout
+        self.assertIn("budget: status (token_limit); tokens: status (10 from host)", text)
+        task_path = self.portal / ".openguildkit/tasks/status.json"
+        task = json.loads(task_path.read_text(encoding="utf-8"))
+        task["stops"][-1]["at"] = "2026-01-01T00:00:00+00:00"
+        task["budget"]["tokens_used"]["value"] = 9
+        write_json(task_path, task)
+        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+        self.assertEqual(json.loads(output)["projects"][0]["waits"]["budget"]["value"], [])
+
     def test_a_failed_check_is_a_check_outcome_not_a_wait_for_a_person(self):
         """Issue #629: an approved task whose result names a failed check is held by the check, not by a person."""
         run_cli(self.portal, "task", "new", "--file", EXAMPLE / "brief.md", "--id", "request-status")

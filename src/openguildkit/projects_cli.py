@@ -460,10 +460,15 @@ def _waits_line(waits: dict) -> str:
     def listed(items: list[dict], detail) -> str:
         return ", ".join(f"{item['task']} ({detail(item)})" for item in items) or "none"
 
+    budget = waits["budget"]["value"]
+    limits = "unknown" if budget is None else listed(budget, lambda item: ", ".join(item["limits"]))
+    tokens = [{"task": item["task"], **item["tokens"]} for item in waits["measures"] if item["tokens"]["source"]]
     parts = [f"waiting for a person: {listed(waits['human'], lambda item: item['for'])}",
              f"environment: {listed(waits['environment'], lambda item: item['kind'] + ' in ' + item['phase'])}",
              f"failed checks: {listed(waits['checks'], lambda item: plural(len(item['failed']), 'check'))}",
-             "budget: " + ("unknown" if waits["budget"]["source"] is None else str(waits["budget"]["value"]))]
+             f"budget: {limits}"]
+    if tokens:
+        parts.append("tokens: " + listed(tokens, lambda item: f"{item['value']} from {item['source']}"))
     return "    Open tasks, " + "; ".join(parts) + "."
 
 

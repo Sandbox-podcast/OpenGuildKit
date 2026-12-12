@@ -15,6 +15,7 @@ from datetime import datetime
 from . import clock
 from .records import Task
 from .tasks_blockers import unresolved_blockers
+from .tasks_budget import budget_view
 
 CLOSED = frozenset({"done", "done-with-reservations", "abandoned"})
 
@@ -52,6 +53,16 @@ def _elapsed(task: Task) -> dict:
     return {"value": max(0, seconds), "source": source}
 
 
+def _budget_wait(view: dict) -> list[str]:
+    reached = view["limit_reached"]
+    last = view["stops"][-1] if view["stops"] else {}
+    if reached or last.get("cause") != "budget-exhausted":
+        return reached
+    fields = ("deadline", "tokens_used", "token_limit", "budget_status")
+    resumed = any((view[field].get("at") or "") > last["at"] for field in fields)
+    return [] if resumed else ["budget-exhausted"]
+
+
 def task_waits(tasks: Iterable[Task]) -> dict:
     """The open tasks waiting for a person, held by the environment or by a failed check, the budget stops, and the
     measures of each open task with their source."""
@@ -63,6 +74,12 @@ def task_waits(tasks: Iterable[Task]) -> dict:
                    for task in open_tasks if task.get("environment_problems")]
     checks = [{"task": task["id"], "status": task["status"], "failed": failed}
               for task in open_tasks if (failed := _failed_checks(task))]
-    measures = [{"task": task["id"], "elapsed_seconds": _elapsed(task), "tokens": _unknown(), "cost_usd": _unknown(),
-                 "human_interventions": _unknown()} for task in open_tasks]
-    return {"human": human, "environment": environment, "checks": checks, "budget": _unknown(), "measures": measures}
+    views = [budget_view(task) for task in open_tasks]
+    measures = [{"task": task["id"], "elapsed_seconds": _elapsed(task),
+                 "tokens": {key: view["tokens_used"][key] for key in ("value", "source")}, "cost_usd": _unknown(),
+                 "human_interventions": _unknown()} for task, view in zip(open_tasks, views, strict=True)]
+    blocked = [{"task": view["task"], "limits": limits} for view in views if (limits := _budget_wait(view))]
+    observed = any(view[field]["value"] is not None
+                   for view in views for field in ("tokens_used", "token_limit", "deadline", "budget_status"))
+    budget = {"value": blocked, "source": "task budget records"} if blocked or observed else _unknown()
+    return {"human": human, "environment": environment, "checks": checks, "budget": budget, "measures": measures}
