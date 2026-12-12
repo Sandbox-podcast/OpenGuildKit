@@ -37,8 +37,14 @@ describe('profile saved from Blueprint', () => {
     expect(button(container, SAVE).disabled).toBe(true);
     await type(field(container, 'Tes initiales'), 'CM');
     await type(field(container, 'Raison du changement'), 'Add the components');
+    expect(button(container, SAVE).disabled).toBe(true);
+    const raw = field(container, 'Profil (JSON)');
+    const changed = { ...JSON.parse(raw.value), components: [{ path: 'web', stack: ['React'] }] };
+    await type(raw, JSON.stringify(changed));
+    expect(button(container, SAVE).disabled).toBe(false);
     await click(button(container, SAVE));
     await wait();
     expect(api.profiles[0]).toMatchObject({ by: 'CM', reason: 'Add the components' });
+    expect(JSON.parse(api.profiles[0]!.text)).toEqual(changed);
   });
 });

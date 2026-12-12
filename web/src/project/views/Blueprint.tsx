@@ -111,10 +111,11 @@ function useProfileDraft<T>(current: T) {
     dirty,
     conflict: dirty && !!edit && edit.base !== version,
     update: (next: (previous: T) => T) =>
-      setEdit((previous) => ({
-        value: next(previous ? previous.value : current),
-        base: previous ? previous.base : version,
-      })),
+      setEdit((previous) => {
+        const updated = next(previous ? previous.value : current);
+        if (JSON.stringify(updated) === version) return null;
+        return { value: updated, base: previous ? previous.base : version };
+      }),
     keep: () => setEdit((previous) => previous && { ...previous, base: version }),
     reset: () => setEdit(null),
   };

@@ -846,6 +846,14 @@ test('Issue #689: refreshing Blueprint preserves the form and JSON drafts', asyn
   await refresh();
   await page.getByRole('button', { name: 'Recharger le profil' }).click();
   await expect(json).toHaveValue(saved);
+  await json.fill(saved + ' ');
+  await json.fill(saved);
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await refresh();
+  await expect(json).toHaveValue(JSON.stringify(external, null, 2) + '\n');
 });
 
 test('edits the profile and synchronizes the instructions', async ({ page }) => {
