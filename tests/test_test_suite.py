@@ -159,12 +159,17 @@ class ParallelRunnerTests(unittest.TestCase):
         """Issue #687: a collection error must be reported against its test file."""
         runner = support.load_script(REPO / "scripts" / "run_tests.py")
         path = "tests/test_guard.py"
-        with patch.object(runner.subprocess, "Popen") as start:
+        with patch.object(runner.subprocess, "Popen") as start, patch.object(runner.os, "killpg", create=True) as kill_group:
             start.return_value.communicate.side_effect = OSError("pipe unavailable")
             result = runner.run([path], 1)
         self.assertEqual(result["failed"], [(path, "Could not collect test output: pipe unavailable")])
         self.assertEqual(result["passed"] + result["stopped"] + result["not_run"], [])
-        start.return_value.kill.assert_called_once()
+        if runner.os.name == "posix":
+            kill_group.assert_called_once_with(start.return_value.pid, runner.signal.SIGKILL)
+            start.return_value.kill.assert_not_called()
+        else:
+            kill_group.assert_not_called()
+            start.return_value.kill.assert_called_once()
         start.return_value.wait.assert_called_once()
 
     def test_issue_451_a_failure_or_the_deadline_stops_what_runs_and_starts_nothing_more(self):
