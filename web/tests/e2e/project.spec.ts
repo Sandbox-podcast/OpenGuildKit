@@ -85,6 +85,19 @@ test('opens the project with its counters, map and next actions', async ({ page 
   await expect(page.getByRole('navigation').getByRole('link', { name: /^Quêtes Tâches du projet\s*, 1 bloquée$/ })).toBeVisible();
 });
 
+test('Issue #664: first steps and Council links focus the right section without changing the task ID', async ({ page }) => {
+  await open(page, '/royaume');
+  await page.locator('.first-step.current a').click();
+  await expect(page.locator('#blocages')).toBeFocused();
+  await expect(page.locator('#blocages')).toBeInViewport();
+  await expect(page.locator('.quest-head')).toContainText('request-export');
+  await page.goto('/#/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#decision')).toBeFocused();
+  await expect(page.getByText('La commande a échoué')).toHaveCount(0);
+});
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');

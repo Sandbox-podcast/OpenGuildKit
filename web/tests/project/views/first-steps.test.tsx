@@ -56,6 +56,30 @@ describe('first steps after setup', () => {
     expect(action.getAttribute('href')).toBe('#/conseil/t1');
   });
 
+  it.each([
+    ['reviewed', 'Resolve blockers before approval', '#/conseil/active#blocages'],
+    ['reviewed', '', '#/conseil/active'],
+    ['approved', '', '#/forge/tache/active'],
+    ['draft', '', '#/conseil'],
+    ['consulting', '', '#/conseil'],
+  ])('Issue #664: an earlier delivery cannot finish the active task (%s %s)', async (status, next, destination) => {
+    const signals = signalsOf({
+      tasks: ok([
+        { id: 'old', status: 'done', next: '' },
+        { id: 'active', status, next },
+      ]),
+    });
+    const { container } = await mount(<FirstSteps signals={signals} profile={profile} />);
+    expect(container.querySelector('li.current a')?.getAttribute('href')).toBe(destination);
+    expect(states(container)[4]).toBe(status === 'approved' ? 'current' : 'todo');
+  });
+
+  it('Issue #664: archived tasks do not reopen an earlier delivery or count as one', () => {
+    const delivered = (...statuses: string[]) => firstSteps(tasks(...statuses), profile, false).find((s) => s.id === 'delivery')!.done;
+    expect(delivered('done-with-reservations', 'abandoned')).toBe(true);
+    expect(delivered('abandoned')).toBe(false);
+  });
+
   it('shows the current step with its action and leaves once the person marks the share done', async () => {
     const { container } = await mount(<FirstSteps signals={tasks('done')} profile={profile} />);
     expect(states(container)).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);
