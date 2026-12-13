@@ -152,7 +152,7 @@ class WebInterfaceTests(unittest.TestCase):
         self.assertEqual(json.loads(self.request("/api/session")[2])["prefs"], {"mode": "focus"})
 
     def test_the_preferences_are_not_written_through_a_linked_folder(self):
-        """Issue #463: a work folder that links out of the project must not let the page write there."""
+        """Issue #463: refuse preferences in a linked work folder."""
         outside = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: [p.unlink() for p in outside.iterdir()] and None or outside.rmdir())
         symlink_or_skip(self.root / ".openguildkit" / "work", outside)
@@ -879,7 +879,7 @@ class WebInterfaceTests(unittest.TestCase):
         project = self.root / ".openguildkit" / "project.json"
         saved = json.loads(project.read_text(encoding="utf-8"))
         status, _, body = self.request("/api/profile/save", {"text": json.dumps(
-            {**saved, "checks": ["python3 -c \"raise SystemExit(3)\""]})})
+            {**saved, "checks": [f'"{sys.executable}" -c "raise SystemExit(3)"']})})
         self.assertEqual(json.loads(body)["code"], 0, body)
         self.reviewed_task()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
