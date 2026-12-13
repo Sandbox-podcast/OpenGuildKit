@@ -13,7 +13,15 @@ import { TOPIC_CARDS, stepTitle } from './copy';
 import type { Provenance } from './draft';
 import { ToggleCards } from './fields';
 import { ProvenanceList } from './harness';
-import { TOPIC_IDS, detectedComponents, topicQuestions, type ChapterId, type SetupQuestion, type Step } from './journey';
+import {
+  TOPIC_IDS,
+  detectedComponents,
+  detectedTechnologies,
+  topicQuestions,
+  type ChapterId,
+  type SetupQuestion,
+  type Step,
+} from './journey';
 import { roomImage } from './panels';
 
 /** The welcome: what the setup does, the two paths and how long each takes, and how to resume or import. */
@@ -46,9 +54,7 @@ export function Welcome({
 }) {
   const name = currentSession()?.project.name;
   const [reset, setReset] = useState(false);
-  const stack = questions.find((q) => q.id === 'stack')?.default;
-  const found = detectedComponents(questions).flatMap((c) => c.stack);
-  const tech = [...new Set((found.length ? found : Array.isArray(stack) ? stack : []).filter((v) => typeof v === 'string'))];
+  const tech = detectedTechnologies(questions);
   const checks = questions.find((q) => q.id === 'checks')?.proposed?.length ?? 0;
   return (
     <div className="onb onb-welcome">

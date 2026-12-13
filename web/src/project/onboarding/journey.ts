@@ -132,6 +132,14 @@ export const detectedComponents = (questions: SetupQuestion[]) => {
   const q = questions.find((x) => x.id === 'components');
   return Array.isArray(q?.default) ? (q.default as Component[]) : [];
 };
+/** Before applying the plan, distinguish what the repository showed from any stack the person entered. */
+export function detectedTechnologies(questions: SetupQuestion[]): string[] {
+  const found = detectedComponents(questions).flatMap((c) => c.stack);
+  const stack = questions.find((q) => q.id === 'stack')?.default;
+  const values = found.length ? found : Array.isArray(stack) ? stack : [];
+  return [...new Set(values.filter((v): v is string => typeof v === 'string'))];
+}
+
 export interface Component {
   id: string;
   path: string;

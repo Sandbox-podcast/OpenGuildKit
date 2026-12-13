@@ -110,6 +110,22 @@ class SmokeTest(unittest.TestCase):
         self.assertIn("Test commands found but not kept as project checks: npm test.", output)
         self.assertEqual(json.loads((self.root / ".openguildkit" / "project.json").read_text())["checks"], [])
 
+    def test_configuration_check_distinguishes_detection_and_configured_checks_from_results(self):
+        """Issue #721: a successful check is not a passing project test, even with a configured command."""
+        self.assertIn("Describe the stack during init", self.run_cli("detect")[0])
+        self.write("go.mod", "module example.test/solo\ngo 1.22\n")
+        self.assertIn("Go: 1.22", self.run_cli("detect")[0])
+        self.write("marker.py", "from pathlib import Path; Path('ran').touch()")
+        write_json(self.root / "answers.json", {"name": "Solo", "personal_data": "no", "checks": ["python marker.py"]})
+        self.run_cli("init", "--answers", self.root / "answers.json")
+        out = io.StringIO()
+        with patch.object(out, "isatty", return_value=True), contextlib.redirect_stdout(out):
+            self.assertEqual(main(["--project", str(self.root), "check"]), 0)
+        self.assertIn("Project checks configured: 1. This configuration check ran no project tests.", out.getvalue())
+        self.assertEqual(self.run_cli("check")[0], "OpenGuildKit instructions match the project profile.\n")
+        self.assertTrue(json.loads(self.run_cli("check", "--json")[0])["passes"])
+        self.assertFalse((self.root / "ran").exists())
+
     def test_init_says_which_checks_task_verify_runs(self):
         write_json(self.root / "answers.json", {"name": "Web", "personal_data": "no", "checks": ["npm test"]})
         output, _ = self.run_cli("init", "--answers", self.root / "answers.json")

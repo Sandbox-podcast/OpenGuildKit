@@ -28,6 +28,7 @@ function marked(step: string, issue: string | null, children: ReactNode) {
 
 export function ExpressPage({
   steps,
+  technologies,
   live,
   missing,
   draftStatus,
@@ -52,6 +53,7 @@ export function ExpressPage({
   form,
 }: {
   steps: Step[];
+  technologies: string[];
   live: ReactNode;
   missing: Step[];
   draftStatus: string;
@@ -147,6 +149,18 @@ export function ExpressPage({
                   </Button>
                 </div>
               )}
+              <p className="small">
+                {technologies.length ? (
+                  <>
+                    Technologies détectées : <strong>{technologies.slice(0, 4).join(', ')}</strong>
+                    {technologies.length > 4 && ` et ${technologies.length - 4} de plus`}.
+                  </>
+                ) : (
+                  <>
+                    Aucune technologie détectée. Pour en déclarer, ouvre « Personnaliser des thèmes », puis « Technologies et composants ».
+                  </>
+                )}
+              </p>
               {steps.map((step) => {
                 if (step.key === 'q:name') return null;
                 if (step.kind === 'question')

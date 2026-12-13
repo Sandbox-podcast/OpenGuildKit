@@ -315,16 +315,35 @@ describe('the guided setup of a project without a profile', () => {
     expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
-  it('Issue #663: offers detected checks without selecting a command for the person', async () => {
+  it('Issue #721: points to the manual technology field when no manifest is recognised', async () => {
+    const stack = { id: 'stack', type: 'list', default: [], prompt: 'Stack' };
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --questions': () => ({ questions: [...questions, stack], draft: savedDraft, initialized: false }),
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    expect(container.textContent).toContain('Aucune technologie détectée');
+    expect(container.textContent).toContain('« Personnaliser des thèmes », puis « Technologies et composants »');
+    await click(button(container, 'Personnaliser des thèmes'));
+    expect(container.textContent).toContain('Technologies et composants');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issues #663 and #721: distinguishes detected technologies and opt-in commands from tests that ran', async () => {
+    const components = { id: 'components', type: 'components', default: [{ id: 'web', path: 'web', stack: ['React 19'] }] };
     const checks = { id: 'checks', type: 'list', default: [], proposed: [{ command: 'npm test', evidence: 'package.json' }] };
     const api = await fakeApi({
       ...commands,
-      'onboarding --questions': () => ({ questions: [...questions, checks], draft: savedDraft, initialized: false }),
+      'onboarding --questions': () => ({ questions: [...questions, checks, components], draft: savedDraft, initialized: false }),
       'onboarding --preview': () => ({ ...plan, checks: savedDraft.answers.checks, organization_policy: 'a'.repeat(40), guard: 'observe' }),
     });
     const { container } = await mount(<Onboarding />);
     await wait();
     await click(button(container, /Parcours express/));
+    expect(container.textContent).toContain('Technologies détectées : React 19');
+    expect(container.textContent).not.toContain('Aucune technologie détectée');
     const input = container.querySelector<HTMLInputElement>('[data-question="checks-proposed"] input')!;
     expect(input.checked).toBe(false);
     await click(input);
@@ -333,6 +352,7 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, 'Voir le plan'));
     await wait(50);
     expect(container.querySelector('.rule-checks')?.textContent).toContain('npm test');
+    expect(container.querySelector('.rule-checks')?.textContent).toContain('non exécutées à l’installation');
     expect(container.textContent).toContain('Politique de l’organisation · aaaaaaaaaaaa');
     expect(api.sent('onboarding --apply')).toEqual([]);
   });
