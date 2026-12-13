@@ -1,5 +1,5 @@
 /** Chroniques: the history of the project, rebuilt from the task records (openings, consultations, decisions, results). */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Badge, Button, Panel } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { batchJson } from '../api';
@@ -89,13 +89,16 @@ function eventsOf(t: TaskRecord): Event[] {
 /** The history reads the records of this many tasks at once, the most recently opened first: one request to the server. */
 const CHRONICLE_PAGE = 40;
 
+// The query cache survives navigation. Keep its per-record index for the same project generation.
+// Replace the map on refresh so late responses can only populate their original generation.
+let loaded = { generation: -1, records: new Map<string, TaskRecord>() };
+
 export function Chronicles() {
   const tasks = useTasks();
   // task list leaves an abandoned task out of the active lists; the history keeps it (#618).
   const abandoned = useCli<TaskListItem[]>(['task', 'list', '--status', 'abandoned', '--json']);
   const [task, setTask] = useState('');
   const [shown, setShown] = useState(CHRONICLE_PAGE);
-  const loaded = useRef({ generation: -1, records: new Map<string, TaskRecord>() });
   const all = useMemo(
     () =>
       [...(tasks.data ?? []), ...(abandoned.data ?? [])]
@@ -110,8 +113,8 @@ export function Chronicles() {
     tasks.data ? key : null,
     useCallback(async () => {
       const generation = cacheInvalidation();
-      if (loaded.current.generation !== generation) loaded.current = { generation, records: new Map() };
-      const cached = loaded.current.records;
+      if (loaded.generation !== generation) loaded = { generation, records: new Map() };
+      const cached = loaded.records;
       const missing = ids.filter((id) => !cached.has(id));
       // Only the dates and decisions: the consultations and reviews stay on the server.
       const fetched = await batchJson<TaskRecord>(Object.fromEntries(missing.map((id) => [id, ['task', 'show', id, '--json']])), {
@@ -124,7 +127,7 @@ export function Chronicles() {
     }, [key]),
   );
   const events = useMemo(() => (records.data ?? []).flatMap(eventsOf).sort((a, b) => b.at.localeCompare(a.at)), [records.data]);
-  const more = !task && all.length > shown;
+  const remaining = task ? 0 : Math.min(CHRONICLE_PAGE, all.length - shown);
   return (
     <div className="page-grid">
       <div className="toolbar">
@@ -176,9 +179,9 @@ export function Chronicles() {
                 </li>
               ))}
             </ol>
-            {more && (
+            {remaining > 0 && (
               <Button onClick={() => setShown((n) => n + CHRONICLE_PAGE)}>
-                Lire les {Math.min(CHRONICLE_PAGE, all.length - shown)} tâches précédentes
+                {remaining === 1 ? 'Lire la tâche précédente' : `Lire les ${remaining} tâches précédentes`}
               </Button>
             )}
           </Panel>

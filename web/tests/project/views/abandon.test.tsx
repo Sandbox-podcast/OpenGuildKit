@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Chronicles } from '@/project/views/Chronicles';
 import { Quests, QuestSheet } from '@/project/views/Quests';
-import { cleanup, click, fakeApi, mount, wait } from './harness';
+import { act } from 'react';
+import { invalidate } from '@/project/query';
+import { button, cleanup, click, fails, fakeApi, mount, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -53,6 +55,33 @@ it('Issue #637: links a failed criterion to its check, revision and diagnostic o
   await wait(50);
   expect(container.textContent).toContain('Preuve de c1 · command:1 · failed · 0123456789ab');
   expect(container.textContent).toContain('Expected one request');
+});
+
+it('Issue #695: keeps the first page when reopening Chronicles and retries a missing record after refresh', async () => {
+  const rows = Array.from({ length: 41 }, (_, i) => row('page-' + i, 'draft', 'Draft'));
+  const fixtures: Record<string, unknown> = {
+    ...commands,
+    'task list': rows,
+    'task list --status abandoned': [],
+    'task show page-': (argv: string[]) => record(argv[2]!, 'draft', 'Original'),
+    'task show page-40 ': fails('Cannot read this task'),
+  };
+  const api = await fakeApi(fixtures);
+  const first = await mount(<Chronicles />);
+  await wait();
+  expect(first.container.querySelectorAll('.chronicle-item')).toHaveLength(40);
+  await first.unmount();
+  const { container } = await mount(<Chronicles />);
+  await click(button(container, 'Lire la tâche précédente'));
+  await wait();
+  expect(api.sent('task show page-')).toHaveLength(41);
+  expect(container.querySelectorAll('.chronicle-item')).toHaveLength(40);
+  fixtures['task show page-40 '] = record('page-40', 'draft', 'Recovered');
+  await act(async () => invalidate('project'));
+  await wait();
+  expect(container.querySelectorAll('.chronicle-item')).toHaveLength(41);
+  expect(container.textContent).toContain('Recovered');
+  expect(api.sent('task show page-')).toHaveLength(82);
 });
 
 describe('an abandoned quest', () => {
