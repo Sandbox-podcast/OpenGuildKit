@@ -163,6 +163,36 @@ describe('the guided setup of a project without a profile', () => {
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
   });
 
+  it.each([true, false])('Issue #660: clears the imported profile label only after an acknowledged reset (saved: %s)', async (saved) => {
+    vi.useFakeTimers();
+    const source = { name: 'team-profile.json', sha256: 'a'.repeat(64) };
+    const imported = { ...emptyDraft(), revision: 1, step: 'q:name', answers: { host: 'claude-code' }, source };
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --questions': { questions, draft: imported, initialized: false },
+      'onboarding --save': saved ? commands['onboarding --save'] : fails('Draft changed in another session'),
+    });
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, 'Effacer mes réponses'));
+    await click(button(container, 'Annuler'));
+    expect(container.textContent).toContain(source.name);
+    expect(api.sent('onboarding --save')).toEqual([]);
+    await click(button(container, 'Effacer mes réponses'));
+    await click(button(container, 'Confirmer l’effacement'));
+    await wait(250);
+    expect(api.sent('onboarding --save').length).toBeGreaterThan(0);
+    if (!saved) {
+      expect(container.textContent).toContain('Draft changed in another session');
+      expect(container.textContent).toContain(source.name);
+      return;
+    }
+    expect(savedDraft.answers).toEqual({});
+    expect(container.textContent).not.toContain(source.name);
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Retour'));
+    expect(container.textContent).not.toContain(source.name);
+  });
+
   it('Issue #720: explains local solo setup and keeps manual integration available without a team', async () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);

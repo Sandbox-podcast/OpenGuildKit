@@ -141,7 +141,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const [persisting, setPersisting] = useState(false);
   const [savedFile, setSavedFile] = useState('');
   const saveAttempt = useRef(0);
-  const { persist, revision } = useDraftWriter(state.draft);
+  const { persist, revision, source } = useDraftWriter(state.draft);
   const [decider] = useRemembered('decider');
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -387,7 +387,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         }}
         existing={state.existing ?? []}
         provenance={state.provenance ?? []}
-        source={state.draft.source?.name}
+        source={source}
         failure={draftError}
         onImport={(profile) => void importProfile(profile)}
       />
