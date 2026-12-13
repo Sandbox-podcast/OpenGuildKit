@@ -498,3 +498,5 @@ export function parseTemplates(text: string) {
         : { id: line.split(/\s+/)[0]!, title: line, method: '', brains: [] };
     });
 }
+
+export const forgeTaskPath = (id: string) => `/forge/tache/${id}`;

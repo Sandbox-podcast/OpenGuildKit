@@ -136,11 +136,24 @@ def _setup_apply_command(command: Command, approval: str) -> str:
     return shell_command(["openguildkit", "--project", str(command.root), "onboarding", "--apply", approval])
 
 
+def _setup_policy(state: Path, profile: Profile, catalog: Catalog) -> dict:
+    """Check the pinned floor on preview, application and recovery, before writing the project."""
+    from .org_policy import findings, pinned
+
+    policy = pinned(read_lock(state), state)
+    problems = findings(profile, catalog, policy)
+    if problems:
+        detail = " ".join(message for _, message in problems)
+        raise OgkError("OGK-ONBOARDING-035", f"Setup cannot proceed under the organization policy: {detail}")
+    return {"organization_policy": policy["commit"]} if policy else {}
+
+
 def _preview_setup_plan(command: Command, draft: dict, profile: Profile, questions: list[dict], *,
                         require_host: bool = False) -> dict:
     files = _files(command, profile)
     plan = rule_plan(profile, command.catalog)
-    key = canonical_sha256({"profile": profile, "plan": plan, "files": files, "source": draft["source"]})
+    policy = _setup_policy(command.state, profile, command.catalog)
+    key = canonical_sha256({"profile": profile, "plan": plan, "files": files, "source": draft["source"], **policy})
     weakens = plan_weakens(draft, questions, command.catalog, profile)
     host = profile.get("host", "other")
     host_issue = None
@@ -153,7 +166,7 @@ def _preview_setup_plan(command: Command, draft: dict, profile: Profile, questio
             host_issue = str(error)
     terminal = _setup_apply_command(command, key) if weakens else None
     controls = planned_controls(command.root, profile)
-    return {**plan, "confirm": key, "host": host, "guard": profile.get("guard", "off"),
+    return {**plan, **policy, "name": profile["name"], "confirm": key, "host": host, "guard": profile.get("guard", "off"),
             "hook_available": host in _HOST_PATHS and profile.get("guard", "off") != "off",
             "host_issue": host_issue, "source": draft["source"], "weakens": weakens, "needs_terminal": bool(weakens),
             "terminal_command": terminal, "controls": controls,
@@ -195,7 +208,8 @@ def _resumed_profile(command: Command, deploy: dict, live: Catalog) -> Profile:
                        "onboarding --preview.")
     _files(command, profile)
     require_resolved_conflicts(profile, live)
-    if canonical_sha256(rule_plan(profile, live)) != deploy.get("plan_sha256"):
+    policy = _setup_policy(command.state, profile, live)
+    if canonical_sha256({**rule_plan(profile, live), **policy}) != deploy.get("plan_sha256"):
         raise OgkError("OGK-ONBOARDING-027", "The installed catalog changes the approved rules: OpenGuildKit or the project "
                        f"catalog changed since the approval. Restore it and run openguildkit onboarding --apply "
                        f"{deploy['approval']} again, or run openguildkit onboarding --abandon and review a new plan.")
@@ -226,8 +240,9 @@ def _apply_setup_plan(command: Command, draft: dict, questions: list[dict], appr
             require_resolved_conflicts(profile, live)
             if preview["weakens"]:
                 _confirm_weakening(command, approval, preview["weakens"])
+            policy = {key: preview[key] for key in ("organization_policy",) if key in preview}
             deploy = {"approval": approval, "profile_sha256": canonical_sha256(profile), "phase": "applying",
-                      "profile": profile, "plan_sha256": canonical_sha256(rule_plan(profile, live)),
+                      "profile": profile, "plan_sha256": canonical_sha256({**rule_plan(profile, live), **policy}),
                       "files": {item["path"]: item["previous"] for item in _files(command, profile)
                                 if item["path"] in _APPLY_PATHS},
                       "host_files": _host_files(command, profile)}
@@ -437,6 +452,9 @@ def run(command: Command) -> None:
         print_json(result)
     elif args.preview:
         print(f"Review setup for {result['host']} with guard {result['guard']} ({result['rule_count']} rules).")
+        print(f"Project: {result['name']}")
+        if result.get("organization_policy"):
+            print(f"Organization policy: {result['organization_policy']}")
         for item in result["files"]:
             print(f"  {item['action']:9} {item['path']}")
         for text in result["weakens"]:
