@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from openguildkit import decisions
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
@@ -159,6 +160,40 @@ class TraceTests(CapturedCli, unittest.TestCase):
         # A record exported before the fix still names the file.
         write_json(self.root / RECORD, {**record, "files": ["docs/a b.md", '"docs/r\\303\\251sum\\303\\251.md"']})
         self.assertIn(f"{TASK} [", self.trace("docs/résumé.md")[0].splitlines()[0])
+
+    def test_issue_694_reuses_shared_revisions_and_does_not_reread_exports(self):
+        """Issue #694: trace repeatedly read decisions and queried the same Git history."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
+        # Each copy needs its own ID and seal: a renamed file alone does not hold and skips history.
+        for task in [TASK, *(f"copy-{i}" for i in range(9))]:
+            payload = {**record["decision"]["payload"], "task": task}
+            decision = {**record["decision"], "payload": payload, "seal": decisions.seal(payload)}
+            item = {**record, "task": task, "decision": decision, "result": {**record["result"], "revision": "working tree"}}
+            write_json(self.root / f".openguildkit/decisions/{task}.json", {**item, "record_sha256": decisions.export_digest(item)})
+        self.git("add", "-f", ".openguildkit/decisions")
+        self.git("commit", "-q", "-m", "shared decisions")
+        revision = self.git("rev-parse", "HEAD").strip()
+        for target, limit in (("README.md", 12), ("unrelated.md", 0), ("README.md", 1)):
+            if limit == 1:
+                remove_tree(self.root / ".git")
+            with patch.object(decisions, "read_json", wraps=decisions.read_json) as reads, \
+                    patch.object(subprocess, "Popen", wraps=subprocess.Popen) as history:
+                result = json.loads(self.trace(target, "--json")[0])
+            paths = [call.args[0] for call in reads.call_args_list if call.args[0].parent.name == "decisions"]
+            self.assertEqual(len(paths), 10)
+            self.assertEqual(len(set(paths)), 10)
+            self.assertLessEqual(history.call_count, limit)
+            if target == "README.md":
+                self.assertEqual(sum(d["holds"] for d in result["decisions"]), 10)
+                self.assertEqual(sum("rev-parse" in call.args[0] for call in history.call_args_list), 1)
+                if limit == 1:
+                    self.assertIsNone(result["changed_since"])
+                else:
+                    self.assertEqual(result["changed_since"]["since"], revision)
+            else:
+                self.assertEqual(result["decisions"], [])
 
     def test_two_decisions_of_the_same_day_are_ordered_by_their_time(self):
         """Issue #525: two approvals of one day were ordered by task ID, and the commit of the later one was named as a
