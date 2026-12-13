@@ -82,17 +82,24 @@ def raise_sites(root: Path) -> list[dict]:
 def citing_tests(root: Path, codes: set[str]) -> dict[str, list[str]]:
     """For each code, the test files whose text cites it."""
     found: dict[str, list[str]] = {code: [] for code in codes}
+    # Read each file once, regardless of the number of registered codes. Keep even malformed
+    # codes visible in the report so their author can find the tests that mention them.
+    malformed = {code for code in codes if not CODE.fullmatch(code)}
     for path in sorted((root / "tests").rglob("test_*.py")):
         text = path.read_text(encoding="utf-8")
-        for code in codes:
-            if code in text:
-                found[code].append(path.relative_to(root).as_posix())
+        cited = codes.intersection(CODE.findall(text))
+        cited.update(code for code in malformed if code in text)
+        if cited:
+            name = path.relative_to(root).as_posix()
+            for code in cited:
+                found[code].append(name)
     return found
 
 
-def build(root: Path = ROOT) -> list[dict]:
+def build(root: Path = ROOT, *, sites: list[dict] | None = None) -> list[dict]:
     """One entry per code, ordered by code."""
-    sites = raise_sites(root)
+    if sites is None:
+        sites = raise_sites(root)
     tests = citing_tests(root, {site["code"] for site in sites if site["code"]})
     return sorted(({key: site[key] for key in ("code", "module", "function", "message")}
                    | {"tests": tests.get(site["code"], [])} for site in sites), key=lambda entry: str(entry["code"]))
@@ -101,11 +108,16 @@ def build(root: Path = ROOT) -> list[dict]:
 def problems(sites: list[dict], entries: list[dict]) -> list[str]:
     """A code raised from two places, a code no test cites, and a code not written as OGK-AREA-NNN."""
     found = []
-    for code in sorted({site["code"] for site in sites if isinstance(site["code"], str) and CODE.fullmatch(site["code"])}):
-        places = [f"{site['module']}:{site['line']}" for site in sites if site["code"] == code]
+    locations: dict[str, list[str]] = {}
+    cited = {entry["code"] for entry in entries if entry["tests"]}
+    for site in sites:
+        code = site["code"]
+        if isinstance(code, str) and CODE.fullmatch(code):
+            locations.setdefault(code, []).append(f"{site['module']}:{site['line']}")
+    for code, places in sorted(locations.items()):
         if len(places) > 1:
             found.append(f"{code} is raised from {len(places)} places: {', '.join(places)}")
-        if not any(entry["tests"] for entry in entries if entry["code"] == code):
+        if code not in cited:
             found.append(f"{code}: no test cites it")
     found += [f"{site['module']}:{site['line']}: the code must be written as OGK-AREA-NNN" for site in sites
               if not (isinstance(site["code"], str) and CODE.fullmatch(site["code"]))]
@@ -152,8 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write the register of error codes from the code and the tests.")
     parser.add_argument("--check", action="store_true", help="write nothing; name the files that differ and exit 1")
     args = parser.parse_args(argv)
-    entries = build()
-    found = problems(raise_sites(ROOT), entries)
+    sites = raise_sites(ROOT)
+    entries = build(sites=sites)
+    found = problems(sites, entries)
     for line in found:
         print(f"build_errors: {line}")
     wanted = {REGISTER: register_text(entries), PAGE: page_text(entries)}

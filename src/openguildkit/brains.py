@@ -71,22 +71,23 @@ _RELATED_WORDS = {
 }
 
 
-def brain_knowledge(board_id: str, catalog: Catalog, families: dict, active_packs: set[str] | None = None) -> dict:
+def _knowledge_sources(board_id: str, catalog: Catalog, families: dict) -> tuple[list[dict], dict[str, dict], list[dict]]:
+    """One selection for the brain's brief and the checks on its original, unabridged records."""
     methods = [pattern for pattern in catalog["patterns"].values() if board_id in pattern["roles"]]
-    pack_ids = list(dict.fromkeys(pack_id for pattern in methods for pack_id in pattern["packs"]))
+    packs = {key: catalog["packs"][key] for pattern in methods for key in pattern["packs"] if key in catalog["packs"]}
+    references = [record for family in families.values() for record in family["references"]
+                  if board_id in record.get("brains", [])]
+    return methods, packs, references
+
+
+def brain_knowledge(board_id: str, catalog: Catalog, families: dict, active_packs: set[str] | None = None) -> dict:
+    methods, packs, references = _knowledge_sources(board_id, catalog, families)
     active_packs = active_packs or set()
-    references = [
-        reference
-        for family in families.values()
-        for reference in family["references"]
-        if board_id in reference.get("brains", [])
-    ]
     return {
         "methods": [{"id": pattern["id"], "title": pattern["title"]} for pattern in methods],
         "packs": [
-            {"id": pack_id, "title": catalog["packs"][pack_id]["title"], "version": catalog["packs"][pack_id]["version"],
-             "active": pack_id in active_packs}
-            for pack_id in pack_ids if pack_id in catalog["packs"]
+            {"id": key, "title": pack["title"], "version": pack["version"], "active": key in active_packs}
+            for key, pack in packs.items()
         ],
         "references": [
             {key: reference[key] for key in ("id", "title", "kind", "edition") if key in reference}
@@ -96,25 +97,17 @@ def brain_knowledge(board_id: str, catalog: Catalog, families: dict, active_pack
     }
 
 
-def _brain_records(board_id: str, catalog: Catalog, families: dict) -> list[dict]:
-    """The board and the records its knowledge comes from."""
-    methods = [pattern for pattern in catalog["patterns"].values() if board_id in pattern["roles"]]
-    packs = [catalog["packs"][pack_id] for pattern in methods for pack_id in pattern["packs"] if pack_id in catalog["packs"]]
-    references = [record for family in families.values() for record in family["references"]
-                  if board_id in record.get("brains", [])]
-    return [catalog["boards"][board_id], *methods, *packs, *references]
-
-
 def knowledge_gaps(catalog: Catalog, families: dict) -> list[str]:
     """Brains that have no method or no reference attached."""
     gaps = []
     for board_id in catalog["boards"]:
-        knowledge = brain_knowledge(board_id, catalog, families)
-        if not knowledge["methods"]:
+        methods, packs, references = _knowledge_sources(board_id, catalog, families)
+        if not methods:
             gaps.append(f"{board_id} has no method: tag a pattern with this role.")
-        if not knowledge["references"]:
+        if not references:
             gaps.append(f"{board_id} has no reference: tag references with this brain.")
-        if TODO in json.dumps(_brain_records(board_id, catalog, families), ensure_ascii=False):
+        records = [catalog["boards"][board_id], *methods, *packs.values(), *references]
+        if TODO in json.dumps(records, ensure_ascii=False):
             gaps.append(f"{board_id} still has skeleton text: replace each {TODO} in its catalog files.")
     return gaps
 

@@ -70,6 +70,29 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(build_errors.problems(build_errors.raise_sites(REPO), build_errors.build()), [])
         self.assertGreaterEqual(len(build_errors.build()), 13)
 
+    def test_issue_487_one_read_per_module_and_one_citation_per_test_file(self):
+        """Issue #487: generating and validating a register must use the same source snapshot."""
+        with patch.object(build_errors, "raise_sites", wraps=build_errors.raise_sites) as gather:
+            self.assertEqual(build_errors.main(["--check"]), 0)
+            gather.assert_called_once_with(REPO)
+
+    def test_issue_487_citations_match_literal_membership_even_for_bad_codes(self):
+        """Issue #487: repeated, adjacent and malformed citations must remain findable in file order."""
+        codes = [f"OGK-DEMO-{i:03d}" for i in range(3)] + ["broken!"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tests = root / "tests"
+            tests.mkdir()
+            texts = {}
+            for mask in range(1 << len(codes)):
+                text = "".join(code for i, code in enumerate(codes) if mask & (1 << i))
+                path = tests / f"test_{mask}.py"
+                texts[path] = "π" + text + "4\n" + text
+                path.write_text(texts[path], encoding="utf-8")
+            expected = {code: [path.relative_to(root).as_posix() for path in sorted(texts) if code in texts[path]]
+                        for code in codes}
+            self.assertEqual(build_errors.citing_tests(root, set(codes)), expected)
+
     def test_issue_487_a_duplicated_code_a_code_without_test_and_a_bad_code_are_named(self):
         """Issue #487: nothing refused a code raised twice or a code no test cites."""
         with tempfile.TemporaryDirectory() as folder:
