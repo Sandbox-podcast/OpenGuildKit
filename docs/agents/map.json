@@ -216,6 +216,7 @@
     {"path": "scripts/lint-baseline.json", "tests": ["tests/test_lint_ratchet.py"]},
     {"path": "scripts/lint_ratchet.py", "tests": ["tests/test_lint_ratchet.py"]},
     {"path": "scripts/make_sbom.py", "tests": ["tests/test_release_artifacts.py"]},
+    {"path": "scripts/managed_host_evidence.py", "tests": ["tests/test_managed_host_evidence.py"]},
     {"path": "scripts/onboarding_observations.py", "tests": ["tests/e2e/test_onboarding_observations.py"]},
     {"path": "scripts/onboarding_replay.py", "tests": ["tests/e2e/test_onboarding_replay.py"]},
     {"path": "scripts/preview_fleet_policy.py", "tests": ["tests/test_org_policy.py"]},

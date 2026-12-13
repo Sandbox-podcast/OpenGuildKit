@@ -27,6 +27,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Carry the latest verification to the personalised summary and clear earlier successes when a retry fails (#664)
 - Open the first task without connecting an agent, and send an outdated or failed setup check back to diagnostics instead of suggesting an agent request (#664)
 - Keep planned rules and requested controls in reach while answering on mobile and restore keyboard focus across setup paths (#663)
+- Report generated and read-back managed hooks settings separately (#735)
 - Separate the verified project setup from the agent and Skill status, and list integration files for manual review instead of staging entire folders (#664)
 - Guided setup shows repository hints and planned changes before approval, points to missing answers and keeps the first request while verification refreshes (#663)
 - Offer a first local request, link to project checks and direct people to the missing host controls or the decision awaiting them (#664)
