@@ -148,6 +148,10 @@ Notes on what was not run or not read go to standard error.
 A command of a component outside the root runs from its folder, as in `cd apps/web && npm test`.
 `init --questions` lists them under `proposed` in the `checks` question; nothing is kept until the person says yes to each one, and `init` names the commands found but not kept.
 
+A Godot project needs a `project.godot` file. The file format is not an engine version. A `.gd` file in that project indicates GDScript. The scan skips the `.godot` cache and counts scripts of nested projects separately.
+When the scan finds exactly one script with a simple path and `godot` on PATH outside the repository, setup offers a [single-script parse](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html), not an import, a game run or a test of gameplay.
+Before selecting it, review the project, script and local engine and confirm that the engine supports `--headless --check-only --script`. If a command is not proposed, choose a trusted script and enter your own check. Setup does not start Godot.
+
 Every project check is mandatory: the task cannot be done while one fails.
 When a command fails, `task verify` prints its cause (exit code, command not found, a missing dependency or network, a time-out), its last three lines of output, the next step and the path of its log under `.openguildkit/tasks/ID-checks/`; `task complete` repeats it.
 Install the project's dependencies before `task verify` (`npm ci`, `pip install -e .`, ...).

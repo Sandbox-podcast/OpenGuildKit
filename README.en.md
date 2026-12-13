@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.md">Version française</a></p>
 
-OpenGuildKit is an open source framework for teams that build with AI agents. Choose the rules your agents should follow and get reviews from the disciplines affected by a change before you approve it.
+OpenGuildKit is an open source framework for building with AI agents, on your own or in a team. Choose the rules your agents should follow and get reviews from the disciplines affected by a change before you approve it.
 
 It is a command-line tool in Python with no runtime dependency, a catalog of rules and review boards, and a local web interface. It calls no model: your coding agent writes the reviews, with its own tools for the research you authorize. OpenGuildKit selects the boards, checks and records what they return, and waits for a person to approve in a terminal before it gives the agent the implementation brief.
 
@@ -34,13 +34,15 @@ To install the wheel manually with `pipx install` or `uv tool install`, follow t
 
 ### 2. Set up your repository
 
-In the repository where you work with Codex or Claude Code, run:
+**Starting solo?** A local repository is enough, even an empty one. You don’t need a GitHub account, a pull request or a connector. Sharing with a team is optional. By default, you can request a change and approve it in your terminal, unless [project policy requires someone else to approve](docs/workflow/requester-and-approver.md).
+
+In your repository, run:
 
 ```sh
 openguildkit init --web
 ```
 
-Choose **Parcours express** (Express setup), answer the questions about the project, its data and the rules that apply, and select your agent. Review and confirm the plan. The three-step flow then configures and checks the repository and helps you write your first request. Releases that predate this flow still ask you to start the connection and verification yourself. [Setup and resumption](docs/onboarding.md)
+Choose **Parcours express** (Express setup), answer the questions about the project, its data and the rules that apply, and select your agent if you have one. Otherwise, choose manual integration (`other`): the instructions stay in `AGENTS.md` and no agent is connected. Review and confirm the plan. The three-step flow then configures and checks the repository and helps you write your first request. Releases that predate this flow still ask you to start the connection and verification yourself. [Setup and resumption](docs/onboarding.md)
 
 ### 3. Send your first request
 

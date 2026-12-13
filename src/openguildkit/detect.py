@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tomllib
+from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from . import lazy_re
@@ -27,7 +28,7 @@ from .stack_versions import declared_version, version_key
 SKIPPED_DIRECTORIES = frozenset({
     ".git", ".hg", ".svn", ".openguildkit", "node_modules", ".venv", "venv", "env", "__pycache__",
     "dist", "build", "target", "out", ".next", ".nuxt", "vendor", "coverage", ".tox", ".mypy_cache",
-    "storybook-static",
+    "storybook-static", ".godot",
 })
 MAX_DEPTH = 4
 MAX_WORKSPACE_MEMBERS = 500
@@ -600,6 +601,36 @@ def _kustomize_base(relative: str, names: list[str]) -> str:
     return "/".join(parts[:layout]) or "."
 
 
+def godot_scripts(root: Path, listings: Mapping[str, Collection[str]]) -> dict[str, list[str]]:
+    """Each project owns scripts down to the next project.godot, never a sibling's or a nested project's."""
+    marker = re.compile(r"(?m)^[ \t]*(?:config_version[ \t]*=[ \t]*\d+|\[application\])[ \t]*(?:;.*)?$")
+    projects: dict[str, list[str]] = {
+        path: [] for path, names in listings.items() if "project.godot" in names
+        and marker.search(read_manifest_text(root / path / "project.godot") or "")
+    }
+    if not projects:
+        return projects
+    for path, names in listings.items():
+        scripts = sorted(name for name in names if name.endswith(".gd"))
+        if not scripts:
+            continue
+        folder = Path(path)
+        owner = next((p for p in (folder, *folder.parents) if p.as_posix() in projects), None)
+        if owner is not None:
+            projects[owner.as_posix()].extend(Path(*folder.parts[len(owner.parts):], name).as_posix() for name in scripts)
+    return projects
+
+
+def _godot_components(root: Path, listings: dict[str, list[str]], components: dict[str, DetectedComponent]) -> None:
+    for folder, scripts in godot_scripts(root, listings).items():
+        marker = Path(folder) / "project.godot"
+        component = components.setdefault(folder, DetectedComponent(folder))
+        # config_version is the file format, not a version of the engine.
+        component.add("Godot", None, marker.as_posix())
+        if scripts:
+            component.add("GDScript", None, (Path(folder) / min(scripts)).as_posix())
+
+
 def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dict:
     """Return the components found under root, each with its technologies and evidence.
 
@@ -608,6 +639,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
     """
     root = root.resolve()
     components: dict[str, DetectedComponent] = {}
+    godot_files: dict[str, list[str]] = {}
     module_roots: dict[Path, str] = {}
     native_roots: dict[tuple[str, tuple[str, ...]], str] = {}
     # Each file and marker folder, keyed by its path parts below root: read in that order, a folder's entries come
@@ -617,6 +649,8 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         relative = "/".join(parts) or "."
         if listings is not None:
             listings[relative] = set(files)
+        if "project.godot" in files or any(name.endswith(".gd") for name in files):
+            godot_files[relative] = files
         names = files + folders
         if any(name in ("settings.gradle", "settings.gradle.kts") for name in names):
             for module in gradle_modules(directory):
@@ -648,6 +682,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
             component.add("Apache Airflow", None, label)
         else:
             component.add("WordPress", None, label)
+    _godot_components(root, godot_files, components)
     workflows = root / ".github" / "workflows"
     if workflows.is_dir() and any(path.suffix in (".yml", ".yaml") for path in workflows.iterdir()):
         components.setdefault(".", DetectedComponent(".")).add("GitHub Actions", None, ".github/workflows")
