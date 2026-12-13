@@ -16,6 +16,7 @@ from openguildkit import web_requests
 from openguildkit.storage import project_lock
 from openguildkit.web_requests import Refused
 from tests import test_webui
+from tests.support import symlink_or_skip
 
 
 class WebRefusalCodeTests(unittest.TestCase):
@@ -141,11 +142,13 @@ class WebRefusalCodeTests(unittest.TestCase):
                                 ("OGK-WEB-054", "/api/profile/save", {"text": saved}, None, None)])
         finally:
             profile.write_text(saved, encoding="utf-8")
+
+    def test_issue_487_a_linked_preferences_directory_has_its_code(self):
         outside = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, outside, True)
         work = self.root / ".openguildkit" / "work"
         shutil.rmtree(work, ignore_errors=True)
-        work.symlink_to(outside, target_is_directory=True)
+        symlink_or_skip(work, outside)
         self.assertRefused([("OGK-WEB-051", "/api/prefs", {"prefs": {"mode": "focus"}}, None, None)])
 
 

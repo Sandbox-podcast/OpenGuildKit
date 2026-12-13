@@ -25,6 +25,7 @@ from openguildkit.project import load_profile
 from openguildkit.storage import write_json
 from openguildkit.tasks_command import TaskCommand
 from tests import test_deliberation
+from tests.support import symlink_or_skip
 from tests.test_approval_lifecycle import EXAMPLE, ApprovalCase
 
 
@@ -155,12 +156,10 @@ class TaskCodeTests(ApprovalCase):
         ])
 
     def test_issue_487_an_approval_under_other_rules_and_a_bad_record_have_their_code(self):
-        """Issue #487: require_approval, require_current_scope, principals, task_path, start_pass, a retro record."""
+        """Issue #487: require_approval, require_current_scope, principals, start_pass, a retro record."""
         task = self.task("t1")
         consulting = {**task, "status": "consulting"}
         changed = {**self.profile, "checks": [*self.profile["checks"], "make test"]}
-        tasks_folder = self.state / "tasks"
-        (self.root / "elsewhere").mkdir()
         write_json(self.state / "decisions" / "gone.json", {"task": "gone"})
         self.assertCodes([
             ("OGK-TASK-111", lambda: tasks_approval.require_approval(task, changed, self.catalog, self.root)),
@@ -170,9 +169,12 @@ class TaskCodeTests(ApprovalCase):
             ("OGK-TASK-147", lambda: tasks_review.start_pass(consulting, "nobody", "subagent")),
             ("OGK-TASK-148", lambda: tasks_review.start_pass(consulting, "security", "parallel")),
         ])
+
+    def test_issue_487_a_linked_task_folder_has_its_code(self):
+        tasks_folder = self.state / "tasks"
         moved = self.root / "moved"
         tasks_folder.rename(moved)
-        tasks_folder.symlink_to(self.root / "elsewhere")
+        symlink_or_skip(tasks_folder, moved)
         self.assertCodes([("OGK-TASK-110", lambda: task_files.task_path(self.state, "t1"))])
 
 

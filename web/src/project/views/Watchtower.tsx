@@ -7,8 +7,8 @@ import { Icon } from '@/shared/pixel/icons';
 import { batchJson, terminalCommand } from '../api';
 import { syncFixes, useAlerts, useCheck, useGuard, useHost, useTasks } from '../data';
 import { showTerminal, useAction, useQuery } from '../query';
-import { GUARD, SEVERITY, alertLabel, hostControl } from '../labels';
-import { ActionForm, CheckNotice, ExternalLink, FilePick, Q, TableBox, TaskLink, useRemembered } from '../parts';
+import { GUARD, SEVERITY, alertLabel } from '../labels';
+import { ActionForm, CheckNotice, ExternalLink, FilePick, HostControlCards, Q, TableBox, TaskLink, useRemembered } from '../parts';
 import type { Alert, BlockerItem } from '../types';
 
 export function Watchtower({ tab = 'controles' }: { tab?: string }) {
@@ -65,28 +65,7 @@ function Controls() {
           </Button>
         }
       >
-        <Q q={host}>
-          {(list) => (
-            <ul className="plain stack tight">
-              {list.map((c) => {
-                const l = hostControl(c.status);
-                return (
-                  <li key={c.id} className="card">
-                    <span className="row between">
-                      <strong lang="en">{c.title}</strong>
-                      <Badge tone={l.tone} icon={l.icon}>
-                        {l.label}
-                      </Badge>
-                    </span>
-                    <span className="small muted" lang="en">
-                      {c.detail}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Q>
+        <HostControlCards query={host} />
       </Panel>
       <Panel title="Garde-fou des modifications">
         <Q q={guard}>

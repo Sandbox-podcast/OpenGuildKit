@@ -29,6 +29,7 @@ from openguildkit.catalog import CatalogError, load_catalog
 from openguildkit.errors import OgkError, error_line
 from openguildkit.storage import write_json
 from openguildkit.tasks import create_task
+from tests.support import symlink_or_skip
 from tests.test_approval_lifecycle import ApprovalCase
 
 REPO = Path(__file__).resolve().parents[1]
@@ -221,6 +222,13 @@ class CodedRefusals(unittest.TestCase):
 class ProfileErrorTests(CodedRefusals):
     """Issue #487: each field of project.json that is wrong is refused with its own code."""
 
+    def test_issue_487_a_linked_state_directory_has_its_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / "elsewhere").mkdir()
+            symlink_or_skip(root / project.STATE_DIR, root / "elsewhere")
+            self.assertCodes([("OGK-PROJECT-046", lambda: project.state_path(root))])
+
     def test_issue_487_each_wrong_field_of_a_profile_has_its_code(self):
         catalog = load_catalog()
         pack, other = "agent-workflow", "agent-native-engineering"
@@ -233,10 +241,7 @@ class ProfileErrorTests(CodedRefusals):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "file").write_text("", encoding="utf-8")
             root = Path(folder).resolve()
-            (root / "elsewhere").mkdir()
-            (root / project.STATE_DIR).symlink_to(root / "elsewhere")
-            self.assertCodes([("OGK-PROJECT-045", lambda: project.project_root(root / "file")),
-                              ("OGK-PROJECT-046", lambda: project.state_path(root))])
+            self.assertCodes([("OGK-PROJECT-045", lambda: project.project_root(root / "file"))])
         self.assertCodes([
             ("OGK-PROJECT-047", profile(components={})),
             ("OGK-PROJECT-048", profile(components=[{"id": "api"}])),
