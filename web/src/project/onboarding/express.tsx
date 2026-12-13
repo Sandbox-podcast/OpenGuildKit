@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/core';
 import { currentSession, type ApiError } from '../api';
 import { ErrorNotice } from '../parts';
 import { stepCopy, stepTitle } from './copy';
-import { FieldProblem } from './fields';
+import { DraftSaveError, FieldProblem } from './fields';
 import { SetupSteps } from './harness';
 import type { Step } from './journey';
 import { QuestionTip } from './question';
@@ -207,14 +207,7 @@ export function ExpressPage({
               {recommendError && <Button onClick={onRetry}>Réessayer</Button>}
             </>
           )}
-          {draftError && (
-            <p className="onb-problem" role="alert">
-              Impossible d’enregistrer le brouillon. {draftError}{' '}
-              <button type="button" className="linklike" onClick={() => window.location.reload()}>
-                Relire le brouillon du projet
-              </button>
-            </p>
-          )}
+          <DraftSaveError error={draftError} />
           <div className="onb-nav">
             <Button variant="ghost" onClick={onBack}>
               Retour
