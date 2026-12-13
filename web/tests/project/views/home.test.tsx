@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { setFirstSteps, adoptServerPrefs } from '@/project/prefs';
 import { invalidate } from '@/project/query';
+import type { TaskListItem } from '@/project/types';
 import { Home } from '@/project/views/Home';
 import { button, cleanup, click, fails, fakeApi, mount } from './harness';
 
@@ -125,6 +126,40 @@ it('Issue #664: a manual draft opens its questionnaire until a decision takes pr
   expect(step()?.textContent).not.toContain('l’agent te donne');
   expect(api.sent('host apply')).toEqual([]);
   expect(api.sent('task decide')).toEqual([]);
+});
+
+it('Issue #664: manual delivery opens the approved task, then a stale approval sends it back to Council', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  const task: TaskListItem = { id: 'readme', status: 'approved', next: '' };
+  const api = await fakeApi(
+    { ...commands(), 'task list': [task] },
+    { '.openguildkit/project.json': JSON.stringify({ name: 'Portail', host: 'other' }) },
+  );
+  const { container } = await mount(<Home />);
+  const step = () => container.querySelector('.first-step.current');
+  expect(step()?.textContent).not.toContain('L’agent réalise');
+  expect(step()?.textContent).toContain('vérifications');
+  expect(step()?.querySelector('a')?.getAttribute('href')).toBe('#/forge/tache/readme');
+  task.severity = 'error';
+  await act(async () => invalidate());
+  expect(step()?.textContent).toContain('approbation');
+  expect(step()?.querySelector('a')?.getAttribute('href')).toBe('#/conseil/readme');
+  expect(container.querySelector('.first-step.current ~ .first-step.done')).toBeNull();
+  expect(api.sent('task decide')).toEqual([]);
+  expect(api.sent('task complete')).toEqual([]);
+});
+
+it.each([
+  ['reviewed', 'Resolve blockers before approval', '#/conseil/portail#blocages'],
+  ['changes-requested', '', '#/conseil/portail'],
+  ['unreadable', '', '#/quetes/portail'],
+])('Issue #664: direct the first %s task to recovery, not delivery or approval', async (status, next, destination) => {
+  adoptServerPrefs({ mode: 'focus' });
+  await fakeApi({ ...commands(), 'task list': [{ id: 'portail', status, next }] }, files);
+  const { container } = await mount(<Home />);
+  const step = container.querySelector('.first-step.current');
+  expect(step?.querySelector('a')?.getAttribute('href')).toBe(destination);
+  expect(step?.textContent).not.toContain('Toi seul approuves');
 });
 
 it('Issue #664: a connected agent can still be asked to consult the Council on a draft', async () => {
