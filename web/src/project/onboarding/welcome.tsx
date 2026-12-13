@@ -33,6 +33,7 @@ export function Welcome({
   onPersonalise,
   onResume,
   onRestart,
+  busy,
   existing,
   provenance,
   source,
@@ -46,6 +47,7 @@ export function Welcome({
   onPersonalise: () => void;
   onResume: (key: string) => void;
   onRestart: () => void;
+  busy: boolean;
   existing: string[];
   provenance: Provenance[];
   source?: string;
@@ -113,7 +115,10 @@ export function Welcome({
           )}
           {failure && (
             <p className="onb-problem" role="alert">
-              {failure}
+              {failure}{' '}
+              <Button size="small" disabled={busy} onClick={() => window.location.reload()}>
+                Relire le brouillon
+              </Button>
             </p>
           )}
           {resume && (
@@ -123,11 +128,11 @@ export function Welcome({
                 Tu avais commencé le parcours {express ? 'express' : 'personnalisé'}.<br />
                 <strong>{resume.kind === 'review' ? 'Vérifier le plan' : stepTitle(resume)}</strong>
               </span>
-              <Button variant="primary" onClick={() => onResume(resume.key)}>
+              <Button variant="primary" disabled={busy} onClick={() => onResume(resume.key)}>
                 Reprendre
               </Button>
               {!reset ? (
-                <Button size="small" variant="ghost" onClick={() => setReset(true)}>
+                <Button size="small" variant="ghost" disabled={busy} busy={busy} onClick={() => setReset(true)}>
                   Effacer mes réponses
                 </Button>
               ) : (
@@ -136,7 +141,15 @@ export function Welcome({
                   <Button size="small" onClick={() => setReset(false)}>
                     Annuler
                   </Button>
-                  <Button size="small" variant="ghost" onClick={onRestart}>
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setReset(false);
+                      onRestart();
+                    }}
+                  >
                     Confirmer l’effacement
                   </Button>
                 </div>
@@ -145,13 +158,13 @@ export function Welcome({
           )}
           <h2 className="onb-welcome-choose">{resume ? 'Changer de parcours' : 'Choisis ton parcours'}</h2>
           <div className="onb-welcome-paths">
-            <button type="button" className="onb-path" onClick={onExpress}>
+            <button type="button" className="onb-path" disabled={busy} onClick={onExpress}>
               <strong>
                 Parcours express <Recommended />
               </strong>
               <span>Confirme l’essentiel sur un seul écran, puis vérifie le plan.</span>
             </button>
-            <button type="button" className="onb-path" onClick={onPersonalise}>
+            <button type="button" className="onb-path" disabled={busy} onClick={onPersonalise}>
               <strong>Parcours personnalisé</strong>
               <span>Choisis les réglages à affiner et avance étape par étape.</span>
             </button>
@@ -175,6 +188,7 @@ export function Welcome({
             </label>
             <input
               id="onb-team-profile"
+              disabled={busy}
               type="file"
               accept=".json,application/json"
               onChange={(event) => {

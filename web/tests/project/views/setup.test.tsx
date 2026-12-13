@@ -166,7 +166,7 @@ describe('the guided setup of a project without a profile', () => {
   it.each([true, false])('Issue #660: clears the imported profile label only after an acknowledged reset (saved: %s)', async (saved) => {
     vi.useFakeTimers();
     const source = { name: 'team-profile.json', sha256: 'a'.repeat(64) };
-    const imported = { ...emptyDraft(), revision: 1, step: 'q:name', answers: { host: 'claude-code' }, source };
+    const imported = { ...emptyDraft(), revision: 1, step: 'q:name', answers: { name: 'Client', host: 'claude-code' }, source };
     const api = await fakeApi({
       ...commands,
       'onboarding --questions': { questions, draft: imported, initialized: false },
@@ -180,10 +180,14 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, 'Effacer mes réponses'));
     await click(button(container, 'Confirmer l’effacement'));
     await wait(250);
-    expect(api.sent('onboarding --save').length).toBeGreaterThan(0);
+    expect(api.sent('onboarding --save')).toHaveLength(1);
     if (!saved) {
       expect(container.textContent).toContain('Draft changed in another session');
       expect(container.textContent).toContain(source.name);
+      expect(button(container, 'Effacer mes réponses').disabled).toBe(false);
+      expect(button(container, 'Relire le brouillon').disabled).toBe(false);
+      await click(button(container, 'Reprendre'));
+      expect(field(container, 'Nom du projet').value).toBe('Client');
       return;
     }
     expect(savedDraft.answers).toEqual({});
@@ -191,6 +195,49 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, /Parcours express/));
     await click(button(container, 'Retour'));
     expect(container.textContent).not.toContain(source.name);
+  });
+
+  it('Issue #660: double confirmation waits for one reset, preserves the cache on 409 and allows an explicit retry', async () => {
+    vi.useFakeTimers();
+    const cache = 'ogk:onboarding:/tmp/portal';
+    const imported = { ...emptyDraft(), revision: 2, step: 'q:name', answers: { name: 'Client' } };
+    window.localStorage.setItem(cache, JSON.stringify(imported));
+    await fakeApi({ ...commands, 'onboarding --questions': { questions, draft: imported, initialized: false } });
+    const send = globalThis.fetch;
+    let refuse!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => (refuse = resolve));
+    let writes = 0;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.argv?.includes('--save') && ++writes === 1) return pending;
+      return send(input, init);
+    });
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, 'Effacer mes réponses'));
+    const confirm = button(container, 'Confirmer l’effacement');
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+    await wait(250);
+    expect(writes).toBe(1);
+    expect(window.localStorage.getItem(cache)).toBe(JSON.stringify(imported));
+    expect(button(container, 'Reprendre').disabled).toBe(true);
+    expect(button(container, /Parcours express/).disabled).toBe(true);
+    expect(container.querySelector<HTMLInputElement>('#onb-team-profile')?.disabled).toBe(true);
+    await act(async () => refuse(new Response(JSON.stringify({ error: 'Conflict' }), { status: 409 })));
+    await wait(500);
+    expect(writes).toBe(1);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Conflict');
+    expect(window.localStorage.getItem(cache)).toBe(JSON.stringify(imported));
+    expect(button(container, 'Reprendre').disabled).toBe(false);
+    await click(button(container, 'Effacer mes réponses'));
+    await click(button(container, 'Confirmer l’effacement'));
+    await wait(250);
+    expect(writes).toBe(2);
+    expect(window.localStorage.getItem(cache)).toBeNull();
+    expect(container.querySelector('.onb-resume')).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('Issue #720: explains local solo setup and keeps manual integration available without a team', async () => {

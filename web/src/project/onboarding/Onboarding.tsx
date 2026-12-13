@@ -141,6 +141,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const [persisting, setPersisting] = useState(false);
   const [savedFile, setSavedFile] = useState('');
   const saveAttempt = useRef(0);
+  const resetting = useRef(false);
   const { persist, revision, source } = useDraftWriter(state.draft);
   const [decider] = useRemembered('decider');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -236,9 +237,11 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   );
   const prepare = useCallback(() => save(draft), [draft, save]);
   useEffect(() => {
+    // Returning to the welcome screen already saves through go(). Never queue a second save during a reset.
+    if (stepKey === null) return;
     const timer = window.setTimeout(() => void save(draft).catch(() => undefined), 150);
     return () => window.clearTimeout(timer);
-  }, [draft, save]);
+  }, [draft, save, stepKey]);
 
   // A new step takes the focus to its title, so a screen reader announces it and Tab starts from it.
   useEffect(() => {
@@ -375,7 +378,18 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         onExpress={startExpress}
         onPersonalise={() => setPicking(true)}
         onResume={(key) => go(key)}
-        onRestart={() => {
+        busy={persisting}
+        onRestart={async () => {
+          if (resetting.current) return;
+          resetting.current = true;
+          try {
+            await save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, topics: null, step: null });
+          } catch {
+            // save displays the refusal. Keep the current answers available for review.
+            return;
+          } finally {
+            resetting.current = false;
+          }
           setSaved(null);
           setOwn({});
           setNorms({});
@@ -383,7 +397,6 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           setExpress(false);
           setTopics(null);
           saveDraft(root, null);
-          void save({ answers: {}, norms: {}, edits: NO_EDITS, express: false, topics: null, step: null }).catch(() => undefined);
         }}
         existing={state.existing ?? []}
         provenance={state.provenance ?? []}
