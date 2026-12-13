@@ -203,6 +203,26 @@ describe('Issue #660: recovering an installed host when the CLI is off the PATH'
     expect(container.textContent).not.toContain('openguildkit --version');
   });
 
+  /** Issue #660: a same-phase refresh can remove the need to rewrite host settings. */
+  it('uses the refreshed PATH-only retry when Express remains connected', async () => {
+    const settings = { id: 'approval', title: 'Approval', status: 'missing', detail: 'Missing setting', cause: 'settings' };
+    const snapshot = (d: object) => ({ draft: { express: true, deployment: d } });
+    let server = snapshot({ ...connected, controls: [path, settings] });
+    const api = await fakeApi({
+      'onboarding --json': () => server,
+      'onboarding --verify': snapshot({ ...deployment, host: 'codex', host_check_passed: true, controls: [] }),
+    });
+    const { container } = await mount(<Launch />);
+    await wait();
+    expect(container.textContent).toContain('Réessayer la configuration');
+    server = snapshot(connected);
+    await act(async () => invalidate('project'));
+    await wait();
+    await click(button(container, 'Vérifier de nouveau'));
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+  });
+
   it('keeps the settings action when another control also needs it', async () => {
     const controls = [path];
     await fakeApi({ 'onboarding --json': () => ({ draft: { express: false, deployment: { ...connected, controls } } }) });

@@ -58,13 +58,13 @@ function ExpressLaunch({
   source: SetupState['draft']['source'];
   deployed?: SetupState['deployed'];
 }) {
-  // Verification refreshes the project in the background. Update the phase without remounting
-  // a first request the person may already be typing. A different approval, profile or host still starts afresh.
+  // Refresh findings without remounting the first request. An unchanged snapshot must not undo a local retry.
   const [deployment, setDeployment] = useState(initial);
   const retryCheck = deployment.phase === 'connected' && onlyPathMissing(deployment.controls);
-  const [readPhase, setReadPhase] = useState(initial.phase);
-  if (readPhase !== initial.phase) {
-    setReadPhase(initial.phase);
+  const snapshot = JSON.stringify(initial);
+  const [readSnapshot, setReadSnapshot] = useState(snapshot);
+  if (readSnapshot !== snapshot) {
+    setReadSnapshot(snapshot);
     setDeployment(initial);
   }
   const [busy, setBusy] = useState(() => canResumeLaunch(initial));
