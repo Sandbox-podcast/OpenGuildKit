@@ -10,6 +10,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Preview local OpenSpec scenarios and import them into a task draft (#737)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
+- Preserve both generated error documents and report the source location when a code is missing or malformed (#701)
 - Keep benchmark retries within one observation per command, including the interpreter baseline for startup (#538)
 - Fail the coordinator type check on a broken compiler invocation or project configuration (#531)
 - Summarize observed setup sessions by host and scenario without counting a missing milestone as success (#667)

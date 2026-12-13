@@ -5,6 +5,8 @@ import argparse
 import ast
 import importlib.util
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from functools import partial
@@ -108,6 +110,38 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(found, ["OGK-A-001 is raised from 2 places: src/openguildkit/a.py:2, src/openguildkit/a.py:6",
                                  "OGK-A-001: no test cites it",
                                  "src/openguildkit/a.py:10: the code must be written as OGK-AREA-NNN"])
+
+    def test_issue_701_invalid_codes_leave_both_generated_files_untouched(self):
+        """Issue #701: a missing, dynamic or mistyped code must fail cleanly before writing either document."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            script = root / "scripts" / "build_errors.py"
+            script.parent.mkdir()
+            script.write_bytes((REPO / "scripts" / "build_errors.py").read_bytes())
+            source = root / "src" / "openguildkit" / "demo.py"
+            source.parent.mkdir(parents=True)
+            (root / "tests").mkdir()
+            (root / "tests" / "test_demo.py").write_text("OGK-DEMO-701", encoding="utf-8")
+            (root / build_errors.REGISTER).parent.mkdir(parents=True)
+            paths = [root / build_errors.REGISTER, root / build_errors.PAGE]
+
+            def run(*args):
+                return subprocess.run([sys.executable, "-I", str(script), *args], cwd=root,
+                                      text=True, capture_output=True, timeout=30, check=False)
+
+            source.write_text('raise OgkError("OGK-DEMO-701", "Message")', encoding="utf-8")
+            self.assertEqual(run().returncode, 0)
+            before = [path.read_bytes() for path in paths]
+            cases = ("", "message='Missing'", "42, 'Number'", "code, 'Variable'", "'bad', 'Typo'")
+            source.write_text("\n".join(f"raise OgkError({args})" for args in cases), encoding="utf-8")
+            for flags in (["--check"], []):
+                with self.subTest(flags=flags):
+                    result = run(*flags)
+                    self.assertEqual((result.returncode, result.stderr), (1, ""))
+                    for line in range(1, len(cases) + 1):
+                        self.assertIn(f"src/openguildkit/demo.py:{line}: the code must be written as OGK-AREA-NNN",
+                                      result.stdout)
+                    self.assertEqual([path.read_bytes() for path in paths], before)
 
     def test_issue_487_a_coded_module_raises_no_value_error_without_a_code(self):
         """Issue #487: the errors a person read were bare ValueError, their text the only identifier."""

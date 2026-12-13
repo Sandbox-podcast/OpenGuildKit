@@ -7,8 +7,8 @@ class of CODED, which takes its code first): the code, the module, the function
 that raises it, the message as written (a value computed at run time in braces) and the test files that cite the
 code. The JSON file holds one entry per line, so `grep -n OGK-TASK-004 docs/agents/errors.json` prints a whole entry.
 
-It names, and exits 1 on, a code raised from two places, a code no test cites and a code not written OGK-AREA-NNN.
---check writes nothing: it also names each file that differs and exits 1.
+If a code is missing, malformed, raised from two places or not cited by a test, report the problem and exit 1
+without writing either file. For a valid register, --check reports stale files instead of writing them.
 """
 
 import sys
@@ -66,10 +66,11 @@ def raise_sites(root: Path) -> list[dict]:
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 functions.append(node)
-            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED and node.args:
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED:
                 calls.append(node)
         for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
-            code = call.args[0].value if isinstance(call.args[0], ast.Constant) else None
+            first = call.args[0] if call.args else None
+            code = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),
                         key=lambda function: (function.end_lineno or 0) - function.lineno, default=None)
@@ -169,16 +170,18 @@ def main(argv: list[str] | None = None) -> int:
     found = problems(sites, entries)
     for line in found:
         print(f"build_errors: {line}")
+    if found:
+        return 1  # Do not publish a partial register or try to render missing codes as strings.
     wanted = {REGISTER: register_text(entries), PAGE: page_text(entries)}
     differ = [path for path, text in wanted.items()
               if not (ROOT / path).is_file() or (ROOT / path).read_text(encoding="utf-8") != text]
     if args.check:
         for path in differ:
             print(f"build_errors: {path.as_posix()} differs: run python scripts/build_errors.py")
-        return 1 if differ or found else 0
+        return 1 if differ else 0
     for path in differ:
         (ROOT / path).write_text(wanted[path], encoding="utf-8")
-    return 1 if found else 0
+    return 0
 
 
 if __name__ == "__main__":
