@@ -107,13 +107,14 @@ function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T) {
   const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
   const confirmed = edit?.submitted !== undefined && profileContent(edit.submitted) === profileContent(current);
   const changedSinceSave = edit?.submitted !== undefined && edit.value !== edit.submitted;
-  if (edit && JSON.stringify(edit.value) === version) {
+  // Until the save is visible, returning to the previous version is a new edit.
+  if (edit && !awaitingRefresh && JSON.stringify(edit.value) === version) {
     setEdit(null);
   } else if (edit?.submitted !== undefined && !awaitingRefresh) {
     setEdit(changedSinceSave ? { value: confirmed ? rebaseHistory(edit.value) : edit.value, base: confirmed ? version : edit.base } : null);
   }
   const value = edit ? edit.value : current;
-  const dirty = (!awaitingRefresh || changedSinceSave) && JSON.stringify(value) !== version;
+  const dirty = awaitingRefresh ? changedSinceSave : JSON.stringify(value) !== version;
   return {
     value,
     dirty,

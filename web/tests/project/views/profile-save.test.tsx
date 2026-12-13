@@ -50,7 +50,7 @@ describe('profile saved from Blueprint', () => {
   });
 
   /** Issue #689: a second edit before the save refresh does not conflict with its own save. */
-  it('rebases edits made while the saved profile is being refreshed', async () => {
+  it.each(['Modification suivante', 'Portail support'])('keeps %s after the save refresh', async (nextName) => {
     const path = '.openguildkit/project.json';
     const projectFiles = { ...files };
     const api = await fakeApi(commands, projectFiles);
@@ -61,16 +61,17 @@ describe('profile saved from Blueprint', () => {
     await type(field(container, 'Raison du changement'), 'Save the first edit');
     await click(button(container, SAVE));
     await wait();
-    await type(field(container, 'Nom du projet'), 'Modification suivante');
+    await type(field(container, 'Nom du projet'), nextName);
+    expect(container.textContent).toContain('Modifications non enregistrées');
     const changes = [{ on: '2026-12-12', change: 'Name', by: 'CM', reason: 'Save the first edit' }];
     projectFiles[path] = JSON.stringify({ ...JSON.parse(api.profiles[0]!.text), changes });
     invalidate();
     await wait();
-    expect(field(container, 'Nom du projet').value).toBe('Modification suivante');
+    expect(field(container, 'Nom du projet').value).toBe(nextName);
     expect(container.textContent).not.toContain('Le profil a changé depuis le début de la saisie');
     await type(field(container, 'Raison du changement'), 'Save the next edit');
     await click(button(container, SAVE));
-    expect(JSON.parse(api.profiles[1]!.text)).toMatchObject({ name: 'Modification suivante', changes });
+    expect(JSON.parse(api.profiles[1]!.text)).toMatchObject({ name: nextName, changes });
   });
 
   /** Issue #614: the raw project.json tab saves with who and why too. */
