@@ -34,6 +34,8 @@ Use a disposable local repository with a small status command and a failing regr
 
 The launch page offers a smaller exercise on an empty test repository. Choose « Essayer avec le README » and give the message to the agent. Record the time when the participant sees both the README change and the verdict of `openguildkit check`. Ask them to identify a checked rule, open the contract in Quêtes and find the test settings without documentation. Count an unanswered decision or a failed check as a stop. Creating a draft alone does not count.
 
+A verified manual setup opens the first task from the launch page without first choosing an agent; after submitting a brief, it opens the Conseil questionnaire. A failed or outdated setup check takes the launch page back to verification or diagnostics before offering an agent request. The manual path creates a draft, not an implemented result.
+
 The Royaume now puts the first task ahead of optional sharing. A missing host control opens Intendance. A reviewed task waiting for the person opens its Conseil even if a different task was delivered. Help and settings remain available in « Premiers pas ».
 
 ## Finding a setting after setup (#665)
