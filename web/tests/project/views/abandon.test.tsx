@@ -147,3 +147,73 @@ describe('an abandoned quest', () => {
     expect(gone.container.textContent).toContain('Ouverte deux fois par erreur');
   });
 });
+it('Issue #695: reads exactly one batch per page and reuses a selected record', async () => {
+  const rows = Array.from({ length: 120 }, (_, i) => row('bulk-' + i, 'draft', 'Draft'));
+  const api = await fakeApi({
+    ...commands,
+    'task list': rows,
+    'task list --status abandoned': [],
+    'task show bulk-': (argv: string[]) =>
+      record(argv[2]!, 'draft', 'Record', {
+        created_at: new Date(1700000000000 + Number(argv[2]!.slice(5)) * 1000).toISOString(),
+      }),
+  });
+  const upstream = globalThis.fetch;
+  const batches: number[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (body.batch && !body.batch.tasks) batches.push(Object.keys(body.batch).length);
+    return upstream(input, init);
+  });
+  const { container } = await mount(<Chronicles />);
+  await wait();
+  for (const n of [40, 80, 120]) {
+    if (n !== 40) await click(button(container, 'Lire les 40 tâches précédentes'));
+    await wait();
+    expect(api.sent('task show bulk-')).toHaveLength(n);
+    expect(container.querySelectorAll('.chronicle-item')).toHaveLength(n);
+    expect(container.querySelector('.chronicle-item a')?.textContent).toBe('bulk-' + (n - 1));
+  }
+  const select = container.querySelector('select')!;
+  for (const id of ['bulk-80', '']) {
+    await act(async () => {
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await wait();
+    expect(container.querySelectorAll('.chronicle-item')).toHaveLength(id ? 1 : 120);
+  }
+  expect(batches).toEqual([40, 40, 40]);
+  expect(new Set(api.sent('task show bulk-')).size).toBe(120);
+});
+
+it('Issue #695: selecting an in-flight record does not fetch it twice', async () => {
+  const api = await fakeApi({
+    ...commands,
+    'task list': [row('busy-a', 'draft', 'Draft'), row('busy-b', 'draft', 'Draft')],
+    'task list --status abandoned': [],
+    'task show busy-': (argv: string[]) => record(argv[2]!, 'draft', 'Record'),
+  });
+  const upstream = globalThis.fetch;
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (body.batch && Object.keys(body.batch).length === 2) await delayed;
+    return upstream(input, init);
+  });
+  const { container } = await mount(<Chronicles />);
+  await wait();
+  const select = container.querySelector('select')!;
+  await act(async () => {
+    select.value = 'busy-b';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await wait();
+  release();
+  await wait();
+  expect(container.querySelector('.chronicle-item a')?.textContent).toBe('busy-b');
+  expect(api.sent('task show busy-')).toHaveLength(2);
+});

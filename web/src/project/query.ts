@@ -64,6 +64,8 @@ export interface Query<T> {
   data: T | undefined;
   error: ApiError | undefined;
   loading: boolean;
+  /** Includes background refreshes that still display earlier data. */
+  refreshing?: boolean;
   reload: () => void;
 }
 
@@ -82,6 +84,7 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>, opts:
   return {
     data: entry?.data as T | undefined,
     error: entry?.error,
+    refreshing: !!key && (!entry || entry.loading || entry.stale),
     loading: !!key && (!entry || entry.loading || entry.stale) && entry?.data === undefined,
     reload,
   };

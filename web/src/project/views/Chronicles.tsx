@@ -91,7 +91,7 @@ const CHRONICLE_PAGE = 40;
 
 // The query cache survives navigation. Keep its per-record index for the same project generation.
 // Replace the map on refresh so late responses can only populate their original generation.
-let loaded = { generation: -1, records: new Map<string, TaskRecord>() };
+let loaded = { generation: -1, records: new Map<string, Promise<TaskRecord | null>>() };
 
 export function Chronicles() {
   const tasks = useTasks();
@@ -110,20 +110,37 @@ export function Chronicles() {
   const ids = task ? [task] : all.slice(0, shown);
   const key = `chronicles:${ids.join(',')}`;
   const records = useQuery<TaskRecord[]>(
-    tasks.data && !abandoned.loading ? key : null,
+    // Await both refreshed lists, not a combination of old and new task IDs.
+    tasks.data && !tasks.refreshing && !abandoned.refreshing ? key : null,
     useCallback(async () => {
       const generation = cacheInvalidation();
       if (loaded.generation !== generation) loaded = { generation, records: new Map() };
       const cached = loaded.records;
       const missing = ids.filter((id) => !cached.has(id));
-      // Only the dates and decisions: the consultations and reviews stay on the server.
-      const fetched = await batchJson<TaskRecord>(Object.fromEntries(missing.map((id) => [id, ['task', 'show', id, '--json']])), {
-        omit: ['consultation', 'review', 'answers', 'scope'],
-      });
-      for (const [id, record] of Object.entries(fetched)) {
-        if (record) cached.set(id, record);
+      if (missing.length) {
+        // Share in-flight reads with a selection or another page. Drop failures so a later lookup can retry.
+        const batch = batchJson<TaskRecord>(Object.fromEntries(missing.map((id) => [id, ['task', 'show', id, '--json']])), {
+          omit: ['consultation', 'review', 'answers', 'scope'],
+        });
+        for (const id of missing) {
+          cached.set(
+            id,
+            batch.then(
+              (records) => {
+                const record = records[id] ?? null;
+                if (!record) cached.delete(id);
+                return record;
+              },
+              (error) => {
+                cached.delete(id);
+                throw error;
+              },
+            ),
+          );
+        }
       }
-      return ids.map((id) => cached.get(id)).filter((r): r is TaskRecord => !!r);
+      const records = await Promise.all(ids.map((id) => cached.get(id)));
+      return records.filter((r): r is TaskRecord => !!r);
     }, [key]),
   );
   const events = useMemo(() => (records.data ?? []).flatMap(eventsOf).sort((a, b) => b.at.localeCompare(a.at)), [records.data]);
