@@ -578,7 +578,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
               {step.kind === 'norm' && (
                 <>
                   <p className="onb-detail">
-                    Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
+                    Ton profil suggère ces règles. Choisis les consignes utiles à l’équipe, sans présumer des obligations du projet.
                   </p>
                   {normStep(step)}
                 </>

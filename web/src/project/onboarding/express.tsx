@@ -9,6 +9,7 @@ import { currentSession, type ApiError } from '../api';
 import { ErrorNotice } from '../parts';
 import { stepCopy, stepTitle } from './copy';
 import { FieldProblem } from './fields';
+import { SetupSteps } from './harness';
 import type { Step } from './journey';
 import { QuestionTip } from './question';
 
@@ -104,6 +105,7 @@ export function ExpressPage({
             onSubmit();
           }}
         >
+          <SetupSteps step={confirming ? 2 : 1} />
           <div className="row between onb-progress-info">
             <span className="onb-counter tiny">Étape {confirming ? 2 : 1} sur 3</span>
             <span className="tiny muted" role="status">
@@ -111,7 +113,7 @@ export function ExpressPage({
             </span>
           </div>
           <h1 className="onb-title" tabIndex={-1} ref={heading}>
-            {confirming ? 'Confirmer l’installation' : 'Répondre aux questions'}
+            {confirming ? 'Confirmer l’installation' : 'Configurer le harnais'}
           </h1>
           {confirming ? (
             review
@@ -151,12 +153,12 @@ export function ExpressPage({
                       <div className="onb-laws-head">
                         <h2 className="onb-section-title">Réglementations à examiner</h2>
                         <p className="small muted">
-                          Confirme chaque proposition. Pour en écarter une, indique qui décide et pourquoi. Il faudra valider dans ton
-                          terminal.
+                          Tu choisis les consignes de l’agent, pas les lois qui s’appliquent. Si tu écartes des règles, indique qui décide
+                          et pourquoi, puis confirme dans ton terminal.
                         </p>
                         {laws.length > 1 && pendingNorms > 0 && (
                           <Button size="small" icon="shield" onClick={onAcceptNorms}>
-                            Accepter les {pendingNorms} lois sans réponse
+                            Inclure toutes les propositions en attente ({pendingNorms})
                           </Button>
                         )}
                       </div>
@@ -217,7 +219,15 @@ export function ExpressPage({
                 ))}
             </span>
             {confirming && !waiting && !recommendError && (
-              <Button size="small" variant="ghost" onClick={() => document.getElementById('onb-files')?.focus()}>
+              <Button
+                size="small"
+                variant="ghost"
+                onClick={() => {
+                  const files = document.getElementById('onb-files');
+                  files?.focus({ preventScroll: true });
+                  files?.scrollIntoView({ block: 'start' });
+                }}
+              >
                 Fichiers et contrôles
               </Button>
             )}

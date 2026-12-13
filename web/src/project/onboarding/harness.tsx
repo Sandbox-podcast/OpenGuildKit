@@ -9,11 +9,24 @@ import { hostControl, NORM_FR } from '../labels';
 import { CommandLine, En } from '../parts';
 import type { CheckFinding, HostControl, Provenance } from './draft';
 
+/** The express screens share the same three positions. These are milestones, not links. */
+export function SetupSteps({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <ol className="plain onb-steps" aria-label="Installation express">
+      {['Configuration', 'Plan', 'Mise en route'].map((label, i) => (
+        <li key={label} aria-current={i + 1 === step ? 'step' : undefined} className={i + 1 < step ? 'done' : ''}>
+          <span aria-hidden>{i + 1 < step ? '✓' : i + 1}</span> {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const RELIES_ON: Record<string, 'host' | 'ci' | 'person'> = { enforced: 'host', missing: 'host', instruction: 'ci', human: 'person' };
 const GROUPS: { id: 'host' | 'ci' | 'person'; title: (host: string) => string }[] = [
-  { id: 'host', title: (host) => `Tenu par ${host}` },
-  { id: 'ci', title: () => 'Tenu par la consigne et la CI (guard --ci)' },
-  { id: 'person', title: () => 'Tenu par une personne' },
+  { id: 'host', title: (host) => `Réglages · ${host}` },
+  { id: 'ci', title: () => 'Consignes et CI à configurer (guard --ci)' },
+  { id: 'person', title: () => 'Décision humaine' },
 ];
 
 /** The controls of `host check`, by what holds each one. */
@@ -30,7 +43,11 @@ export function ControlGroups({ controls, host, compact }: { controls: HostContr
               return (
                 <li key={c.id} className={`onb-control tone-${label.tone}`} data-control={c.id}>
                   <Badge tone={label.tone} icon={label.icon as PixelIconName}>
-                    {label.label}
+                    {compact && c.status === 'enforced'
+                      ? 'Contrôle prévu via l’hôte'
+                      : compact && c.status === 'partial'
+                        ? 'Couverture partielle prévue'
+                        : label.label}
                   </Badge>
                   <strong lang="en">{c.title}</strong>
                   <En className="tiny muted block">{c.detail}</En>
@@ -68,7 +85,7 @@ const ACTIONS: Record<string, string> = {
 };
 
 /** The steps the person takes themself: a plan to apply at the terminal, openguildkit on the PATH, trust in Codex. */
-export function HumanActions({ actions }: { actions: { id: string; text: string }[] }) {
+export function HumanActions({ actions, manual }: { actions: { id: string; text: string }[]; manual: boolean }) {
   if (!actions.length) return null;
   return (
     <section aria-labelledby="onb-human">
@@ -78,7 +95,9 @@ export function HumanActions({ actions }: { actions: { id: string; text: string 
       <ul className="stack tight onb-human">
         {actions.map((a) => (
           <li key={a.id} data-action={a.id}>
-            {ACTIONS[a.id] ?? <En>{a.text}</En>}
+            {manual && a.id === 'new-session'
+              ? 'Si tu utilises un autre agent, vérifie comment il charge AGENTS.md et la Skill.'
+              : (ACTIONS[a.id] ?? <En>{a.text}</En>)}
           </li>
         ))}
       </ul>
@@ -125,7 +144,7 @@ export function WeakeningNotice({ weakens, command, onApplied }: { weakens: stri
       <ul className="plain stack tight">
         {weakens.map((w) => {
           const law = /^regulation (\S+) no longer active$/.exec(w)?.[1];
-          return <li key={w}>{law ? `Loi refusée : ${NORM_FR[law] ?? law}` : <En>{w}</En>}</li>;
+          return <li key={w}>{law ? `Règles écartées : ${NORM_FR[law] ?? law}` : <En>{w}</En>}</li>;
         })}
       </ul>
       <p>Ni l’agent ni cette page ne l’appliquent. Tape cette commande dans ton propre terminal, puis reviens ici.</p>

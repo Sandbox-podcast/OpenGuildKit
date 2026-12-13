@@ -58,6 +58,44 @@ describe('the launch after the guided setup (#622)', () => {
     expect(api.sent('onboarding --verify')).toHaveLength(1);
   });
 
+  it('Issue #664: separates a verified harness from a missing agent and lists Git changes without staging commands', async () => {
+    const installed = {
+      ...deployment,
+      host: 'other',
+      phase: 'verified',
+      probe: undefined,
+      host_check_passed: true,
+      written: ['.agents/skills/openguildkit/SKILL.md: installed', 'Wrote .agents/skills/openguildkit/references/onboarding.md'],
+    };
+    const api = await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: installed } } });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    expect(container.textContent).toContain('Configuration du projet vérifiée');
+    expect(container.textContent).toContain('Agent non configuré');
+    expect(container.textContent).toContain('Skill installée');
+    expect(container.textContent).toContain('Aucun test du projet n’a été lancé');
+    expect(container.querySelector('.onb-manual a')?.getAttribute('href')).toBe('#/blueprint/reglages/host');
+    expect(container.querySelector('#onb-request')).toBeNull();
+    expect(container.textContent).not.toMatch(/Vérifier la Skill|Ouvre une nouvelle session|Un autre agent, ou aucun/);
+    expect(container.querySelector('.onb-files')?.textContent).toContain('.agents/skills/openguildkit/references/onboarding.md');
+    expect(container.textContent).not.toMatch(/git add|git commit|C’est fait/);
+    expect(api.sent('onboarding --apply')).toEqual([]);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+    expect(api.sent('onboarding --verify')).toEqual([]);
+  });
+
+  it('Issue #664: does not infer a written Skill or an active hook from an OpenCode selection', async () => {
+    await fakeApi({
+      'onboarding --json': { draft: { express: true, deployment: { ...deployment, probe: undefined, phase: 'verified', written: [] } } },
+    });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    expect(container.textContent).toContain('Aucun hook d’édition intégré');
+    expect(container.textContent).not.toMatch(/Skill installée|Réglages de l’hôte vérifiés/);
+    expect(container.querySelector('#onb-request')).toBeTruthy();
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Mise en route');
+  });
+
   it('Issue #664: identifies the file that failed before suggesting a first task', async () => {
     const check = { passes: false, message: 'Drift', findings: [{ level: 'error', path: 'AGENTS.md', message: 'Drift' }] };
     await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: { ...deployment, phase: 'connected', check } } } });

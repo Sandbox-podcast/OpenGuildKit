@@ -44,14 +44,14 @@ export function NormStep({
     <div className="stack" data-norm={norm.id}>
       <div className="onb-norm-head">
         <Badge tone="warning" icon="shield">
-          Proposée à cause de : {why || 'ton profil'}
+          Suggestion liée à : {why || 'ton profil'}
         </Badge>
         {rules !== undefined && <Badge>{rules} règle(s)</Badge>}
         <span className="mono tiny muted">{norm.id}</span>
       </div>
       {norm.help && (
         <details className="onb-more">
-          <summary>Quand elle s’applique</summary>
+          <summary>Portée de la référence</summary>
           <En block>{norm.help}</En>
         </details>
       )}
@@ -65,7 +65,7 @@ export function NormStep({
         </ul>
       )}
       <OptionCards
-        legend="Cette loi s’applique-t-elle ?"
+        legend="Inclure les règles proposées ?"
         name={`norm-${norm.id}`}
         invalid={!draft}
         value={draft?.answer}
@@ -75,23 +75,23 @@ export function NormStep({
         options={[
           {
             id: 'yes',
-            title: 'Oui, elle s’applique',
-            text: 'Ses règles s’ajoutent aux tâches qu’elle concerne.',
+            title: 'Inclure les règles proposées',
+            text: 'Elles guideront l’agent sur les tâches concernées.',
             badge: <Recommended />,
-            tip: 'La réponse protectrice. Si tu hésites, garde oui : l’équipe pourra la refuser plus tard en notant qui décide et pourquoi.',
+            tip: 'Ce réglage ajoute des consignes. Il ne détermine pas les obligations du projet.',
           },
           {
             id: 'no',
-            title: 'Non',
-            text: 'Tu notes qui décide et pourquoi. Elle ne sera plus proposée.',
-            tip: 'Refuser une loi retire une protection : l’installation se confirmera alors dans ton propre terminal, pas sur cette page.',
+            title: 'Ne pas les inclure',
+            text: 'Indique qui décide et pourquoi, puis confirme au terminal.',
+            tip: 'Écarter ces règles réduit la protection. Le profil garde la trace de cette décision.',
           },
         ]}
       />
       {draft?.answer === 'no' && (
         <div className="grid-2 onb-decline">
           <div className="field">
-            <label htmlFor={`by-${norm.id}`}>Personne qui refuse</label>
+            <label htmlFor={`by-${norm.id}`}>Responsable de la décision</label>
             <input
               id={`by-${norm.id}`}
               value={draft.by ?? ''}
@@ -99,7 +99,7 @@ export function NormStep({
               autoComplete="off"
               {...byProblem}
             />
-            <p className="hint">Tes initiales ou ton équipe : ce nom est commité avec le profil.</p>
+            <p className="hint">Tes initiales ou le nom de l’équipe seront inscrits dans le profil.</p>
           </div>
           <div className="field">
             <label htmlFor={`why-${norm.id}`}>Pourquoi</label>
@@ -169,13 +169,13 @@ export function LivePanel({
   const accepted = proposed.filter((id) => decided[id]?.answer === 'yes');
   const declined = proposed.filter((id) => decided[id]?.answer === 'no');
   const pending = proposed.filter((id) => !decided[id]);
-  const host = HOST_CARDS[String(answers.host ?? 'other')]?.title ?? String(answers.host ?? '');
+  const host = answers.host === 'other' ? 'Intégration manuelle' : (HOST_CARDS[String(answers.host)]?.title ?? 'À choisir');
   const guard = GUARD_CARDS[String(answers.guard ?? 'observe')]?.title ?? GUARD[String(answers.guard)] ?? '';
   const title = (id: string) => NORM_FR[id] ?? catalogNorms.find((n) => n.id === id)?.title ?? id;
   return (
-    <aside className="onb-live" aria-label="Ta guilde prend forme">
+    <aside className="onb-live" aria-label="Aperçu du harnais">
       <div className="onb-live-art" style={{ backgroundImage: `url(${roomImage('forge')})` }} aria-hidden />
-      <h2 className="onb-live-title pixel-font">Ta guilde prend forme</h2>
+      <h2 className="onb-live-title pixel-font">Aperçu du harnais</h2>
       <div className="onb-live-count" aria-live="polite">
         <span className="onb-live-number">{ruleCount ?? '—'}</span>
         <Delta value={ruleCount} />
@@ -190,9 +190,9 @@ export function LivePanel({
             <>
               {ruleCount === 1 ? 'règle prévue' : 'règles prévues'}
               {pending.length === 1
-                ? ' si tu acceptes la proposition en attente'
+                ? ' si tu inclus la proposition en attente'
                 : pending.length > 1
-                  ? ` si tu acceptes les ${pending.length} propositions en attente`
+                  ? ` si tu inclus les ${pending.length} propositions en attente`
                   : ''}
             </>
           )}
@@ -205,7 +205,7 @@ export function LivePanel({
         <dd>{Array.isArray(answers.checks) && answers.checks.length ? answers.checks.length : 'Aucun choisi'}</dd>
         <dt>Modèles</dt>
         <dd>{patternsKept ?? '…'}</dd>
-        <dt>Lois</dt>
+        <dt>Références</dt>
         <dd>
           {proposed.length === 0 ? (
             <span className="muted">aucune proposée</span>
@@ -235,7 +235,7 @@ export function LivePanel({
         <dd>{guard}</dd>
       </dl>
       <p className="tiny muted onb-live-foot">
-        <Icon name="lock" size={12} /> Aperçu uniquement. Vérifie les contrôles de ton agent dans le plan.
+        <Icon name="lock" size={12} /> Le plan détaille les fichiers et les contrôles disponibles.
       </p>
     </aside>
   );

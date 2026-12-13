@@ -918,8 +918,8 @@ const settingUp = async (page: Page, origin: string, folder: string) => {
   await watch(page);
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(/#\/installation/);
-  await expect(page.getByRole('heading', { name: 'Bienvenue dans la guilde' })).toBeVisible();
-  await expect(page.getByText(`Tu vas installer le harnais de ${folder}`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurer le harnais' })).toBeVisible();
+  await expect(page.locator('.onb-deposit').getByText(folder, { exact: true })).toBeVisible();
 };
 const savedProfile = async (page: Page) =>
   JSON.parse((await api<{ text: string }>(page, './api/files/read', { path: '.openguildkit/project.json' })).body.text);
@@ -981,10 +981,10 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await page.keyboard.press('Enter');
   await proceed(page);
   await expect(stepTitle(page)).toHaveText('RGPD : traitement de données personnelles');
-  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Proposée à cause de : données personnelles');
+  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Suggestion liée à : données personnelles');
   await proceed(page);
   await expect(page.getByRole('alert')).toContainText('décision d’une personne');
-  await page.getByText('Oui, elle s’applique').click();
+  await page.getByText('Inclure les règles proposées', { exact: true }).click();
   await expect(page.locator('.onb-live')).toContainText('RGPD : traitement de données personnelles');
 
   // The seal shows the plan; a refusal of the plan reads once and keeps the install off.
@@ -1002,7 +1002,7 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await page.getByLabel('Nom du projet').fill('Nouveau portail');
   await page.locator('.onb-rail').getByRole('button', { name: 'Le sceau' }).click();
   await expect(page.locator('.onb-recap')).toContainText('Nouveau portail');
-  await expect(page.locator('.onb-review')).toContainText('Lois acceptées');
+  await expect(page.locator('.onb-review')).toContainText('Références incluses');
   await expect(install).toBeEnabled();
   // The install sets #/accueil, then reloads the page: wait for that load before reading through the page (#605).
   const reloaded = page.waitForEvent('load');
@@ -1011,7 +1011,7 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
 
   // The launch follows: the agent, the check, the files to commit, the first request.
   await expect(page).toHaveURL(/#\/accueil/);
-  await expect(page.getByText('La guilde est installée.')).toBeVisible();
+  await expect(page.getByText('Harnais installé', { exact: true })).toBeVisible();
   const profile = await savedProfile(page);
   expect(profile.name).toBe('Nouveau portail');
   expect(patternIds(profile)).toContain('gdpr-personal-data');
@@ -1069,13 +1069,13 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await gdpr.locator('[data-choice="no"]').click();
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByRole('alert')).toContainText('qui décide');
-  await gdpr.getByLabel('Personne qui refuse').fill('CM');
+  await gdpr.getByLabel('Responsable de la décision').fill('CM');
   await gdpr.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
   await pci.locator('[data-choice="yes"]').click();
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByText('Ce plan affaiblit une protection')).toBeVisible();
   await expect(page.getByRole('button', { name: /Confirmer et installer|Installer la guilde/ })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Tenu par Claude Code' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Réglages · Claude Code' })).toBeVisible();
   const command = (await page.getByLabel('Commande à taper dans ton terminal').textContent()) ?? '';
   const approval = /--apply (\S+)/.exec(command)![1]!;
   const project = await projectRoot(page);
@@ -1159,7 +1159,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await expect(page.getByRole('link', { name: 'Voir les vérifications du projet' })).toHaveAttribute('href', '#/blueprint/reglages/checks');
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
-  await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
+  await expect(stepTitle(page)).toHaveText('Préparer ma première demande');
   await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).press('Enter');
   const firstTask = page.locator('.first-steps .current').getByRole('link', { name: 'Nouvelle tâche' });
   await expect(firstTask).toBeVisible();
@@ -1186,6 +1186,18 @@ async function openFirstRequest(page: Page, host: string) {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const jump = page.getByRole('button', { name: 'Fichiers et contrôles', exact: true });
+    await jump.press('Enter');
+    await expect(page.locator('#onb-files')).toBeFocused();
+    await expect(page.locator('#onb-files')).toBeInViewport({ ratio: 1 });
+    const install = page.getByRole('button', { name: 'Confirmer et installer' });
+    await tabTo(page, install);
+    await expect(install).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        install.evaluate((node) => node.getBoundingClientRect().bottom <= document.querySelector('.onb-nav')!.getBoundingClientRect().top),
+      )
+      .toBe(true);
   }
   await files.press('Enter');
   await page.setViewportSize({ width: 1366, height: 900 });

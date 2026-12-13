@@ -47,7 +47,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'donnees',
     title: 'Données et lois',
-    lead: 'Les données que traite le logiciel décident des lois proposées. Tu acceptes ou refuses chacune.',
+    lead: 'Tu choisis les consignes de l’agent, pas les lois qui s’appliquent.',
     room: 'bibliotheque',
   },
   { id: 'regles', title: 'Les règles', lead: 'Les modèles de travail et les packs de règles que l’agent suivra.', room: 'forge' },
@@ -169,7 +169,7 @@ export function buildSteps(
 export function blocker(step: Step, answers: Answers, norms: Record<string, NormDraft>): string | null {
   if (step.kind === 'norm') {
     const draft = norms[step.norm!];
-    if (!draft) return 'Réponds oui ou non : une loi proposée attend la décision d’une personne.';
+    if (!draft) return 'Indique si tu inclus ces règles : il faut une décision d’une personne.';
     if (draft.answer === 'no' && (!draft.by?.trim() || !draft.reason?.trim())) return 'Un refus nomme la personne qui décide, et pourquoi.';
     return null;
   }

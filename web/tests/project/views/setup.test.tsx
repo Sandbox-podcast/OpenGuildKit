@@ -157,10 +157,31 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    expect(title(container)).toBe('Bienvenue dans la guilde');
+    expect(title(container)).toBe('Configurer le harnais');
     expect(container.textContent).toContain('quels fichiers de configuration seront modifiés après ton accord');
     expect(button(container, /Parcours express/).textContent).toContain('Recommandé');
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
+  });
+
+  it.each([
+    ['codex', 'off', 'Tu as désactivé le contrôle automatique', 'Aucun contrôle d’édition intégré'],
+    ['opencode', 'observe', 'Aucun contrôle d’édition intégré', 'Tu as désactivé'],
+    ['other', 'observe', 'Sans intégration d’agent', 'nouvelle session'],
+  ])('Issue #663: distinguishes %s / %s on the preview without applying a plan', async (host, guard, expected, unexpected) => {
+    vi.useFakeTimers();
+    const api = await fakeApi({ ...commands, 'onboarding --preview': { ...plan, host, guard, hook_available: false, controls: [] } });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Configuration');
+    await choose(container, 'personal_data', 'no');
+    await wait(450);
+    await click(button(container, 'Voir le plan'));
+    await wait(50);
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Plan');
+    expect(container.querySelector('.onb-impact')?.textContent).toContain(expected);
+    expect(container.querySelector('.onb-review')?.textContent).not.toContain(unexpected);
+    expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
   it('Issue #663: focuses the invalid express field, then preserves edits across Back and a cancelled reset', async () => {
@@ -216,7 +237,7 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, 'Voir le plan'));
     await wait(50);
     expect(Array.from(container.querySelectorAll('.onb-impact dd'), (node) => node.textContent)).toEqual(['3', '1', '2', '0']);
-    expect(container.querySelector('.onb-impact')?.textContent).toContain('sans bloquer');
+    expect(container.querySelector('.onb-impact')?.textContent).toContain('sans blocage');
     expect(Array.from(container.querySelectorAll('.onb-touched code'), (node) => node.textContent)).toEqual(['AGENTS.md', 'policy.json']);
     expect(container.querySelectorAll('.onb-seal details .onb-files li')).toHaveLength(3);
     expect(container.textContent).toContain('La commande manque');
@@ -253,7 +274,7 @@ describe('the guided setup of a project without a profile', () => {
     const { container } = await mount(<Onboarding />);
     await wait();
     await click(button(container, /Parcours express/));
-    expect(title(container)).toBe('Répondre aux questions');
+    expect(title(container)).toBe('Configurer le harnais');
     const preview = () => click(button(container, 'Voir le plan'));
     expect(container.textContent).toContain('Nom du projet · portal');
     expect(container.textContent).toContain('3 questions à choix');
@@ -271,14 +292,16 @@ describe('the guided setup of a project without a profile', () => {
 
     // The GDPR, proposed by the answer, waits for a decision; a no names who and why.
     expect(container.textContent).toContain('RGPD : traitement de données personnelles');
-    expect(container.textContent).toContain('Proposée à cause de : données personnelles');
+    expect(container.textContent).toContain('Suggestion liée à : données personnelles');
     await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('décision d’une personne');
+    expect(container.textContent).toContain('Inclure les règles proposées');
+    expect(container.textContent).toContain('Ne pas les inclure');
     await choose(container, 'norm-gdpr-personal-data', 'no');
     await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('qui décide');
-    expect(document.activeElement).toBe(field(container, 'Personne qui refuse'));
-    await type(field(container, 'Personne qui refuse'), 'CM');
+    expect(document.activeElement).toBe(field(container, 'Responsable de la décision'));
+    await type(field(container, 'Responsable de la décision'), 'CM');
     await type(field(container, 'Pourquoi'), 'The pilot stores company accounts only');
     await preview();
 
@@ -288,7 +311,7 @@ describe('the guided setup of a project without a profile', () => {
     await wait(50);
     expect(container.textContent).toContain('Core rules');
     expect(container.textContent).toContain('Aucune commande de test choisie');
-    expect(container.textContent).toContain('refusée (CM)');
+    expect(container.textContent).toContain('règles écartées (CM)');
     // A plan with many rules says so in the CLI's words.
     expect(container.textContent).toContain('Beaucoup de règles : 120 rules in force.');
     await click(button(container, 'Confirmer et installer'));
@@ -382,15 +405,17 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, 'Reprendre'));
     await wait(50);
     expect(container.textContent).toContain('Ce plan affaiblit une protection');
-    expect(container.textContent).toContain('Loi refusée : RGPD');
+    expect(container.textContent).toContain('Règles écartées : RGPD');
     expect(container.querySelector('.command-line code')?.textContent).toContain('onboarding --apply confirmed-preview');
     expect(
       [...container.querySelectorAll('button')].some((b) =>
         ['Installer la guilde', 'Confirmer et installer'].includes(b.textContent ?? ''),
       ),
     ).toBe(false);
-    expect(container.textContent).toContain('Tenu par Claude Code');
-    expect(container.textContent).toContain('Tenu par une personne');
+    expect(container.textContent).toContain('Réglages · Claude Code');
+    expect(container.textContent).toContain('Contrôle prévu via l’hôte');
+    expect(container.textContent).not.toContain('Appliquée par l’hôte');
+    expect(container.textContent).toContain('Décision humaine');
     expect(container.textContent).toContain('Ce qui demande ton intervention');
     expect(api.sent('onboarding --apply')).toEqual([]);
   });

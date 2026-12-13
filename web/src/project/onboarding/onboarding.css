@@ -1,6 +1,6 @@
 /* Guided setup and launch (#559). Same tokens as the rest of the interface; the Pro style rounds the corners. */
 
-.onb { min-height: 100vh; display: flex; flex-direction: column; background: radial-gradient(1200px 600px at 50% -10%, rgba(110, 247, 196, 0.06), transparent 70%), var(--bg); }
+.onb { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); }
 
 /* ------------------------------------------------------------------ top bar and progress */
 .onb-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 10px clamp(16px, 3vw, 32px); background: var(--bg-deep); border-bottom: 2px solid var(--border); }
@@ -8,7 +8,7 @@
 .onb-top-project { color: var(--text-2); font-size: var(--fs-small); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onb-top-project strong { color: var(--text); }
 .onb-progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: transparent; }
-.onb-progress span { display: block; height: 100%; background: var(--accent); box-shadow: 0 0 12px rgba(110, 247, 196, 0.45); transition: width var(--t-med) steps(6); }
+.onb-progress span { display: block; height: 100%; background: var(--accent); transition: width var(--t-med) steps(6); }
 
 /* The RPG / Pro picker of the bare shell sits in the top bar. */
 .bare .onb-top { padding-right: calc(clamp(16px, 3vw, 32px) + 128px); }
@@ -17,7 +17,7 @@
 /* ------------------------------------------------------------------ layout */
 .onb-body { display: grid; grid-template-columns: 232px minmax(0, 760px) 290px; gap: 24px; justify-content: center; align-items: start; padding: 24px clamp(16px, 3vw, 32px) 64px; }
 .onb-stage { min-width: 0; display: flex; flex-direction: column; }
-.onb-express-stage { width: min(100%, 840px); margin-inline: auto; padding: 24px clamp(4px, 3vw, 24px) 48px; }
+.onb-express-stage { width: min(100%, 1160px); margin-inline: auto; padding: 24px clamp(4px, 3vw, 24px) 48px; }
 .onb-express-stage .onb-card { padding-top: 24px; }
 .onb-express-stage .onb-name { margin-top: 12px; }
 .onb-banner { --edge: var(--border); position: relative; height: 128px; margin: var(--px); background-size: cover; background-position: center 40%; image-rendering: pixelated;
@@ -77,7 +77,7 @@
 .onb-components { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .onb-component { background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: inset 0 0 0 1px var(--border); }
 .onb-scroll { max-height: 320px; overflow: auto; padding: 2px 6px 2px 2px; }
-.onb-more > summary { cursor: pointer; color: var(--data); font-size: var(--fs-small); padding: 6px 0; }
+.onb-more > summary { cursor: pointer; color: var(--data); font-size: var(--fs-small); padding: 10px 0; line-height: 1.5; }
 .onb-more[open] > summary { margin-bottom: 6px; }
 .onb-more > div[lang='en'] { font-size: var(--fs-small); color: var(--text-2); background: var(--bg-deep); padding: 10px 12px; }
 .onb-norm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -175,7 +175,7 @@
 
 /* ------------------------------------------------------------------ express */
 /* In Express, keep the full sector catalogue in a keyboard-native select and show the selected impact. */
-.onb-questions { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 24px; align-items: start; width: min(1160px, 100%); }
+.onb-questions { display: grid; grid-template-columns: minmax(0, 1fr) 306px; gap: 24px; align-items: start; }
 .onb-questions .onb-card, .onb-confirm .onb-card { min-width: 0; gap: 10px; }
 .onb-questions .onb-card > :is(p, h1), .onb-questions .onb-live-title { margin: 0; }
 .onb-questions .onb-card > section { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
@@ -209,43 +209,41 @@
 .onb-welcome-lead { color: var(--text-2); max-width: 58ch; margin: 0 auto 20px; }
 /* The first decision and a saved draft precede the documentation, including on mobile. */
 .onb-entry { display: grid; grid-template-columns: minmax(0, 0.53fr) minmax(0, 1fr); width: min(1020px, 100%); padding: 0; text-align: left; }
-.onb-entry-cover { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 32px;
-  position: relative; isolation: isolate; background-position: center; background-size: cover; image-rendering: pixelated; padding: 32px 24px; }
+.onb-entry-cover { display: flex; flex-direction: column; align-items: start; gap: 42px; color: #f3fcf8;
+  position: relative; isolation: isolate; background-position: center; background-size: cover; image-rendering: pixelated; padding: 36px; }
 .onb-entry-cover::before { content: ''; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, rgba(6, 14, 17, 0.77) 0%, transparent 38%, rgba(6, 14, 17, 0.95) 88%); }
-.onb-entry-route { align-self: stretch; margin: 0; padding: 0; display: grid; gap: 10px; list-style: none; font-weight: 600; }
-.onb-entry-route li, .onb-signals { display: flex; gap: 10px; align-items: center; }
-.onb-entry-route .px-icon, .onb-signals .px-icon, .onb-progress-info .onb-counter { color: var(--accent); }
-.onb-entry-content { padding: clamp(20px, 3.2vw, 40px); overflow-wrap: anywhere; min-width: 0; }
-.onb-entry-content .onb-welcome-title { margin: 0 0 6px; text-wrap: balance; }
-.onb-entry-content .onb-welcome-lead { margin: 0 0 14px; }
-.onb-signals { margin: 0 0 18px; color: var(--text-2); }
+  background: linear-gradient(180deg, #081916ad, #09191277 27%, #081916f5 64%); }
+.onb-entry-cover .brand-hero { width: 184px; }
+.onb-deposit { margin-block: auto; min-width: 0; }
+.onb-label, .onb-express-stage .onb-counter { font-size: .73rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+.onb-deposit strong { display: block; font-size: clamp(1.25rem,2vw,1.7rem); margin-block: 4px 12px; }
+.onb-signals { display: flex; flex-wrap: wrap; gap: 6px; }
+.onb-signals span { padding: 3px 8px; border: 1px solid #fff5; }
+.onb-entry-route { width: 100%; margin: 0; padding: 22px 0 0; border-top: 1px solid #fff4; display: grid; gap: 24px; list-style: none; }
+.onb-entry-route li { position: relative; display: flex; align-items: center; gap: 14px; }
+.onb-entry-route li + li::before { content: ''; position: absolute; left: 18px; bottom: calc(50% + 17px); height: calc(100% - 10px); width: 1px; background: #83f0ca85; }
+.onb-entry-route .px-icon { flex: none; padding: 8px; width: 36px; height: 36px; border: 1px solid #83f0ca85; }
+.onb-entry-route li:first-child .px-icon { background: #83f0ca; color: #103c34; }
+.onb-entry-route span { display: block; font-size: var(--fs-small); color: #d3ebe4; }
+.onb-label, .onb-entry-route .px-icon { color: #83f0ca; }
+.onb-entry-content { padding: clamp(20px, 3.2vw, 46px); min-width: 0; }
+.onb-entry-content .onb-welcome-title { margin: 0 0 8px; text-wrap: balance; letter-spacing: -.03em; }
+.onb-entry-content .onb-welcome-lead { margin: 0 0 22px; }
 .onb-entry-content .onb-welcome-later { margin: 16px 0; }
-.onb-entry .onb-more { margin: 0; border-top: 1px solid var(--border); }
-.onb-entry .onb-more > summary, .onb-review .onb-more > summary { padding: 10px 0; line-height: 1.5; }
+.onb-entry .onb-more, .onb-finish .onb-more { margin: 0; border-top: 1px solid var(--border); }
 .onb-entry input[type='file'] { max-width: 100%; }
 .onb-entry .onb-resume .grow { flex-basis: 185px; }
-.onb-entry .onb-resume + .onb-welcome-choose { margin-top: 20px; }
-.onb-entry:has(.onb-resume) .onb-path:first-child { --edge: var(--border-strong); background: var(--surface-3); }
-.onb-entry:has(.onb-resume) .onb-path:first-child :is(strong, span) { color: var(--text); }
-.onb-entry:has(.onb-resume) .onb-path:first-child:hover { background: var(--surface-2); }
-.mode-focus .onb-entry-cover { border-radius: 12px 0 0 12px; }
-.onb-welcome-paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.onb-path { --edge: var(--border-strong); display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; margin: var(--px); background: var(--surface-3); color: var(--text); border: 0; text-align: left; font: inherit; cursor: pointer;
-  transition: background var(--t-fast), transform var(--t-fast);
-  box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--edge), 0 var(--px) 0 0 var(--edge), calc(-1 * var(--px)) 0 0 0 var(--edge), var(--px) 0 0 0 var(--edge); }
-.onb-path strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1.05rem; }
-.onb-path span { font-size: var(--fs-small); color: var(--text-2); }
-.onb-path:first-child { --edge: #5bb69c; background: var(--accent); }
-.onb-path:first-child strong, .onb-path:first-child span { color: var(--accent-ink); }
-.onb-path:first-child .recommended { background: var(--accent-ink); color: var(--accent); font-size: var(--fs-tiny); }
-.onb-path:hover { transform: translateY(-1px); }
-.onb-path:first-child:hover { background: var(--accent-strong); }
-.onb-path:not(:first-child):hover { background: var(--surface-2); }
+.onb-welcome-paths { display: grid; gap: 12px; }
+.onb-path { --edge: var(--border-strong); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 16px; padding: 18px 22px;
+  background: var(--surface); color: var(--text); border: 2px solid var(--edge); text-align: left; font: inherit; cursor: pointer; }
+.onb-path strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 1.05rem; }
+.onb-path::after { content: '→'; grid-area: 1/2/3; align-self: center; color: var(--accent); font-size: 1.5rem; }
+.onb-path > span { font-size: var(--fs-small); color: var(--text-2); }
+.onb-entry:not(:has(.onb-resume)) .onb-path:first-child, .onb-path:hover { --edge: var(--accent); background: var(--tint-success); }
+.onb-path:hover::after { translate: 3px; }
 .onb-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 12px; background: var(--tint-data); text-align: left; }
 .onb-terminal { margin-top: 18px; text-align: left; }
 .onb-welcome-choose { font-size: 1.1rem; margin: 4px 0 12px; }
-.onb-welcome-later { margin: 12px 0 0; }
 
 /* The themes of a personalised setup: cards read from the left, and the buttons stay at the bottom of the card. */
 .onb-topics { text-align: left; }
@@ -255,9 +253,8 @@
 .onb-topics-nav { margin: 12px 0 0; padding: 12px 0; flex-wrap: wrap; justify-content: space-between; }
 .onb-topics-nav [role='status'] { flex: 1 1 230px; text-align: center; text-wrap: balance; }
 .onb-topics .onb-option { scroll-margin-block: 145px; }
-.onb-review #onb-files { scroll-margin-block-start: 120px; }
+.onb-review :is(#onb-files, button, summary, input, a) { scroll-margin-block: 120px; }
 .onb-questions .onb-status-short { display: none; }
-.mode-focus .onb-banner-tag { background: var(--surface); color: var(--text); text-shadow: none; padding: 4px 8px; border-radius: 6px; }
 
 /* ------------------------------------------------------------------ launch */
 .onb-launch-body { display: grid; grid-template-columns: 240px minmax(0, 820px); gap: 24px; justify-content: center; align-items: start; padding: 24px clamp(16px, 3vw, 32px) 64px; }
@@ -278,11 +275,45 @@
 .onb-message p:last-of-type { font-size: 1.02rem; }
 
 /* ------------------------------------------------------------------ Pro style */
-.mode-focus .onb-option, .mode-focus .onb-card, .mode-focus .onb-live, .mode-focus .onb-path, .mode-focus .onb-welcome-card { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--edge); }
-.mode-focus .onb-banner { border-radius: 12px 12px 0 0; box-shadow: none; }
-.mode-focus .onb-card { border-radius: 0 0 12px 12px; }
-.mode-focus .onb-option-mark, .mode-focus .onb-rail-dot { border-radius: 999px; }
-.mode-focus .onb-option.on { box-shadow: inset 0 0 0 2px var(--edge); }
+.mode-focus :is(.onb-option, .onb-card, .onb-live, .onb-welcome-card) { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--border); }
+.mode-focus :is(.onb-entry, .onb-report, .onb-path, .onb-seal, .onb-message, .onb-resume) { border-radius: 12px; }
+.mode-focus .onb-signals span, .mode-focus .onb-control, .mode-focus .onb-touched { border-radius: 6px; }
+.mode-focus :is(.onb-banner,.onb-welcome-art,.onb-questions .onb-live-art) { display: none; }
+.mode-focus .onb-entry-cover { background: #103c34 !important; border-radius: 12px 0 0 12px; }
+.mode-focus .onb-entry-cover::before { display: none; }
+.mode-focus .onb-entry-cover .brand { width: 134px; }
+.mode-focus .onb-questions .onb-live { padding-top: 22px; border-top: 4px solid var(--accent); }
+.mode-focus .onb-card { padding-top: 24px; }
+.mode-focus .onb-title { letter-spacing: -.025em; }
+.mode-focus :is(.onb-option-mark,.onb-rail-dot,.onb-steps span, .onb-entry-route .px-icon) { border-radius: 50%; }
+.mode-focus .onb-option { background: var(--surface); }
+.mode-focus .onb-option:hover { background: var(--surface-2); }
+.mode-focus .onb-option.on { background: var(--tint-success); box-shadow: inset 0 0 0 2px var(--edge); }
+.mode-focus .onb-live-number { font: 600 2.8rem/1 var(--font-body); }
+.mode-focus .onb-live-title { font: 650 1.1rem/1.3 var(--font-body); }
+.onb .onb-steps { display: flex; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.onb-steps li { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: var(--fs-small); }
+.onb-steps li:not(:last-child) { flex: 1; }
+.onb-steps li:not(:last-child)::after { content: ''; flex: 1; height: 1px; background: var(--border-strong); }
+.onb-steps span { display: grid; place-items: center; width: 26px; height: 26px; background: var(--surface-3); font-weight: 700; }
+.onb-steps .done span { background: var(--tint-success); color: var(--success); }
+.onb-steps [aria-current] span { background: var(--accent); color: var(--accent-ink); }
+.onb-steps [aria-current], .onb-express-stage .onb-counter { font-weight: 700; color: var(--accent); }
+.onb-report { padding: 22px; background: var(--surface-2); align-self: start; border-top: 3px solid var(--accent); }
+.onb-report > div { border-top: 1px solid var(--border-strong); padding-top: 12px; }
+.onb-report p { margin: 4px 0; color: var(--text-2); }
+.onb-finish { display: grid; gap: 24px; overflow-wrap: anywhere; }
+.onb-finish .field .btn { align-self: start; }
+.onb-finish .stack { min-width: 0; }
+.onb-finish > .stack { align-self: start; }
+.onb-report code, .onb-finish code { white-space: normal; }
+@media (min-width: 861px) {
+  .onb-finish, .onb-confirm .onb-review:has(.onb-impact) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(265px,32%); column-gap: 32px; }
+  .onb-confirm .onb-impact { grid-area: 1/2/5; align-self: start; position: sticky; top: 84px; padding: 22px; }
+  .onb-confirm .onb-impact dl { grid-template-columns: 1fr 1fr; gap: 20px; margin-block: 22px; }
+  .onb-confirm .onb-impact .row { flex-direction: column; align-items: start; }
+  .onb-confirm .onb-impact .row strong { font-size: 1.25rem; }
+}
 
 /* ------------------------------------------------------------------ narrow screens */
 @media (max-width: 1240px) {
@@ -292,8 +323,11 @@
 @media (max-width: 860px) {
   .onb-body, .onb-launch-body, .onb-body.onb-reviewing, .onb-questions { grid-template-columns: minmax(0, 1fr); padding-top: 12px; }
   .onb-entry { grid-template-columns: minmax(0, 1fr); width: min(640px, 100%); }
-  .onb-entry-cover { min-height: 100px; padding: 16px; background-position: center 45%; }
-  .onb-entry-cover .brand-hero { width: 180px; }
+  .onb-entry-cover { gap: 14px; padding: 18px; background-position: center 45%; }
+  .onb-deposit strong { margin: 0; }
+  .onb-deposit .onb-label { display: none; }
+  .onb-entry .onb-entry-cover .brand { width: 100px; }
+  .onb-signals { margin-top: 6px; font-size: .75rem; }
   .onb-entry-route, .onb-questions .onb-live-art { display: none; }
   .onb-questions .onb-live { grid-column: 1; position: static; padding: 16px; }
   .mode-focus .onb-entry-cover { border-radius: 12px 12px 0 0; }
@@ -321,9 +355,13 @@
   .onb-top:has(+ .onb-body) .btn, .onb-top:has(+ .onb-express-stage) .btn { flex: 1 1 auto; font-size: 0.82rem; padding-inline: 8px; }
   .onb-review .onb-recap-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .onb-entry-content { padding: 18px 16px; }
-  .onb-entry-cover { min-height: 76px; padding: 8px; }
+  .onb-entry-cover { padding: 14px 16px; gap: 6px; }
+  .onb .onb-steps { gap: 2px; padding-bottom: 10px; margin-bottom: 4px; display: grid; grid-template-columns: 1.2fr .8fr 1.2fr; }
+  .onb-steps li { flex-direction: column; text-align: center; font-size: .76rem; gap: 4px; }
+  .onb-steps li::after { display: none; }
+  .onb-report { padding: 14px; }
   .onb-entry-content .onb-welcome-title { font-size: 1.4rem; }
-  .onb-entry .onb-path { padding: 12px 14px; }
+  .onb-entry .onb-path { padding: 10px 12px; column-gap: 8px; }
   .onb-entry .onb-path strong { font-size: 1rem; }
   .onb-entry .onb-signals, .onb-entry .onb-welcome-lead { margin-bottom: 10px; }
   .onb-questions .onb-status-detail { display: none; }

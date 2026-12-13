@@ -2,7 +2,7 @@
  * The seal of the guided setup: every answer by chapter, with a way back to change it, the plan `preview` computes from
  * them (patterns and why, laws, packs, conflicts), the files `init` will write, and the button that writes them.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Checkbox, Notice, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { run, type ApiError } from '../api';
@@ -112,6 +112,10 @@ export function Review({
     }, [prepare]),
     { transient: true },
   );
+  // A fast keyboard jump can precede the asynchronous preview; keep its heading in sight when the plan fills in.
+  useEffect(() => {
+    if (document.activeElement?.id === 'onb-files') document.activeElement.scrollIntoView({ block: 'start' });
+  }, [plan.data]);
   const resolutions = Array.isArray(answers.resolutions) ? (answers.resolutions as Conflict['resolution'][]) : [];
   const conflicted = !!plan.data && openConflicts(plan.data).length > 0;
   const approvedPlan = blocked || plan.error || conflicted || plan.data?.host_issue ? null : plan.data;
@@ -139,7 +143,7 @@ export function Review({
         </h2>
         {blocked ? (
           <Notice tone="warn" title="Il reste une réponse.">
-            Le plan se calcule quand chaque question obligatoire et chaque loi proposée ont leur réponse.{' '}
+            Le plan se calcule quand chaque question obligatoire et chaque proposition ont leur réponse.{' '}
             <button type="button" className="linklike" onClick={() => onGo(blocked.key)}>
               Y aller
             </button>
@@ -182,8 +186,12 @@ export function Review({
         )}
         {plan.data && !plan.error && (
           <>
-            <ControlGroups compact controls={plan.data.controls ?? []} host={HOST_CARDS[plan.data.host]?.title ?? plan.data.host} />
-            <HumanActions actions={plan.data.human_actions ?? []} />
+            <ControlGroups
+              compact
+              controls={plan.data.controls ?? []}
+              host={plan.data.host === 'other' ? 'Intégration manuelle' : (HOST_CARDS[plan.data.host]?.title ?? plan.data.host)}
+            />
+            <HumanActions actions={plan.data.human_actions ?? []} manual={plan.data.host === 'other'} />
           </>
         )}
         <ErrorNotice error={error} title="Installation refusée" />
@@ -220,9 +228,11 @@ export function Review({
               {express ? 'Confirmer et installer' : 'Installer la guilde'}
             </Button>
             <span className="tiny muted">
-              {express
-                ? 'OpenGuildKit configure l’agent et vérifie le projet automatiquement.'
-                : 'Ensuite : brancher ton agent et lancer ta première quête.'}
+              {plan.data?.host === 'other'
+                ? 'Les consignes et la Skill restent dans le dépôt. Aucun agent configuré.'
+                : express
+                  ? 'Ensuite : vérification de la configuration, sans lancer les tests du projet.'
+                  : 'Ensuite : intégrer ton agent et vérifier la configuration.'}
             </span>
           </div>
         )}
@@ -235,7 +245,7 @@ const modified = (f: Plan['files'][number]) => f.action === 'replace' || f.actio
 
 /** Only the server plan describes the files and host controls that this particular setup proposes. */
 function Impact({ plan }: { plan: Plan }) {
-  const agent = HOST_CARDS[plan.host]?.title ?? plan.host;
+  const agent = plan.host === 'other' ? 'Sans intégration d’agent' : (HOST_CARDS[plan.host]?.title ?? plan.host);
   const rules = plan.rule_count ?? plan.packs.reduce((n, p) => n + p.rules.length, 0);
   return (
     <section className="onb-impact" aria-label="Impact du plan">
@@ -268,13 +278,15 @@ function Impact({ plan }: { plan: Plan }) {
       )}
       <p className="small">
         {plan.guard && <strong>Garde-fou · {GUARD_CARDS[plan.guard]?.title ?? plan.guard}. </strong>}
-        {!plan.hook_available
-          ? 'Pas de hook pour cet agent. Prévois le contrôle des changements dans la CI.'
-          : plan.guard === 'observe'
-            ? 'Le mode Observation signale les écarts sans bloquer les modifications.'
-            : plan.guard === 'off'
-              ? 'Le contrôle des modifications par l’agent est désactivé.'
-              : 'La portée des contrôles dépend de l’agent et des réglages vérifiés après installation.'}
+        {plan.guard === 'off'
+          ? 'Tu as désactivé le contrôle automatique des modifications.'
+          : !plan.hook_available
+            ? 'Aucun contrôle d’édition intégré. Configure le contrôle de CI séparément.'
+            : plan.guard === 'observe'
+              ? 'Une modification sans tâche approuvée déclenche un rappel, sans blocage.'
+              : plan.guard === 'enforce'
+                ? 'Sans tâche approuvée, les outils d’édition couverts refusent la modification.'
+                : 'Vérifie les contrôles de ton agent après installation.'}
       </p>
     </section>
   );
@@ -347,9 +359,9 @@ function RecapCard({
               <dt>{NORM_FR[s.norm!] ?? s.norm}</dt>
               <dd>
                 {norms[s.norm!]?.answer === 'yes'
-                  ? 'acceptée'
+                  ? 'règles incluses'
                   : norms[s.norm!]?.answer === 'no'
-                    ? `refusée (${norms[s.norm!]?.by})`
+                    ? `règles écartées (${norms[s.norm!]?.by})`
                     : 'sans réponse'}
               </dd>
             </div>
@@ -461,7 +473,7 @@ function PlanSummary({ plan, onPatterns }: { plan: Plan; onPatterns?: () => void
       )}
       {!!plan.regulations?.length && (
         <details className="onb-more">
-          <summary>Lois acceptées ({plan.regulations.length})</summary>
+          <summary>Références incluses ({plan.regulations.length})</summary>
           <ul className="plain stack tight">
             {plan.regulations.map((r) => (
               <li key={r.id} className="onb-plan-row">
@@ -486,7 +498,7 @@ function PlanSummary({ plan, onPatterns }: { plan: Plan; onPatterns?: () => void
       )}
       {!!plan.declined?.length && (
         <p className="small">
-          <strong>Refusées :</strong>{' '}
+          <strong>Règles écartées :</strong>{' '}
           {plan.declined.map((d) => `${NORM_FR[d.id] ?? d.id}${d.by ? ` (${d.by} : ${d.reason})` : ''}`).join(' · ')}
         </p>
       )}

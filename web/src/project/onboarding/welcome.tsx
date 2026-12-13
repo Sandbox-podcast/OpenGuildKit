@@ -56,34 +56,50 @@ export function Welcome({
       <main className="onb-welcome-card onb-entry" id="main">
         <header className="onb-entry-cover" style={{ backgroundImage: `url(${roomImage('royaume')})` }}>
           <Brand size="hero" />
-          <ol className="onb-entry-route">
+          <div className="onb-deposit">
+            <span className="onb-label">Dépôt local</span>
+            <strong>{name}</strong>
+            {(tech.length > 0 || checks > 0) && (
+              <div className="onb-signals small">
+                {tech.slice(0, 4).map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+                {tech.length > 4 && <span>+ {tech.length - 4}</span>}
+                {checks > 0 && (
+                  <span>
+                    {checks} commande{checks > 1 ? 's' : ''} à examiner
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          <ol className="onb-entry-route" aria-label="Du dépôt à l’agent">
             <li>
-              <Icon name="question" size={18} /> Choisir les règles
+              <Icon name="eye" size={18} />
+              <div>
+                <strong>Dépôt</strong>
+                <span>Projet ouvert localement</span>
+              </div>
             </li>
             <li>
-              <Icon name="scroll" size={18} /> Vérifier le plan
+              <Icon name="scroll" size={18} />
+              <div>
+                <strong>Règles</strong>
+                <span>{resume ? 'Brouillon à reprendre' : 'À choisir selon le projet'}</span>
+              </div>
             </li>
             <li>
-              <Icon name="crown" size={18} /> Brancher l’agent
+              <Icon name="tower" size={18} />
+              <div>
+                <strong>Agent</strong>
+                <span>Intégration après validation</span>
+              </div>
             </li>
           </ol>
         </header>
         <div className="onb-entry-content">
-          <h1 className="onb-welcome-title">Bienvenue dans la guilde</h1>
-          <p className="onb-welcome-lead">
-            Tu vas installer le harnais de <strong>{name}</strong>.
-          </p>
-          {(tech.length > 0 || checks > 0) && (
-            <p className="onb-signals small">
-              <Icon name="eye" size={16} />
-              <span>
-                Détecté dans le dépôt : {tech.slice(0, 4).join(' · ')}
-                {tech.length > 4 && ` + ${tech.length - 4}`}
-                {tech.length > 0 && checks > 0 && ' · '}
-                {checks > 0 && `${checks} commande${checks > 1 ? 's' : ''} à examiner`}
-              </span>
-            </p>
-          )}
+          <h1 className="onb-welcome-title">Configurer le harnais</h1>
+          <p className="onb-welcome-lead">Définis les consignes de ton agent, ses outils et les contrôles à prévoir pour ce projet.</p>
           {source && (
             <p className="small">
               Le brouillon reprend le profil d’équipe <strong>{source}</strong>.
@@ -121,21 +137,21 @@ export function Welcome({
               )}
             </div>
           )}
-          <h2 className="onb-welcome-choose">{resume ? 'Changer de parcours' : 'Comment veux-tu installer ?'}</h2>
+          <h2 className="onb-welcome-choose">{resume ? 'Changer de parcours' : 'Choisis ton parcours'}</h2>
           <div className="onb-welcome-paths">
             <button type="button" className="onb-path" onClick={onExpress}>
               <strong>
                 Parcours express <Recommended />
               </strong>
-              <span>Sur un seul écran, confirme ton secteur, les données traitées et ton agent.</span>
+              <span>Confirme l’essentiel sur un seul écran, puis vérifie le plan.</span>
             </button>
             <button type="button" className="onb-path" onClick={onPersonalise}>
               <strong>Parcours personnalisé</strong>
-              <span>Choisis aussi les métiers, les outils ou le niveau de contrôle, thème par thème.</span>
+              <span>Choisis les réglages à affiner et avance étape par étape.</span>
             </button>
           </div>
           <p className="small muted onb-welcome-later">
-            Seul ton brouillon est enregistré. Le plan indique quels fichiers de configuration seront modifiés après ton accord.
+            Changer de parcours conserve tes réponses. Le plan indique quels fichiers de configuration seront modifiés après ton accord.
           </p>
           {provenance.length > 0 ? (
             <ProvenanceList items={provenance} />
@@ -216,7 +232,7 @@ export function TopicPicker({
         <p className="onb-counter tiny muted">Parcours personnalisé</p>
         <h1 className="onb-welcome-title">Que veux-tu régler toi-même ?</h1>
         <p className="onb-welcome-lead">
-          Tu valideras le projet, les données, les lois proposées et ton agent. Coche seulement les options à affiner. Tu pourras revoir
+          Tu valideras le projet, les données, les règles proposées et ton agent. Coche seulement les options à affiner. Tu pourras revoir
           chaque choix dans le plan.
         </p>
         <ToggleCards legend="Thèmes à régler" name="topics" options={options} value={chosen} onChange={setChosen} />

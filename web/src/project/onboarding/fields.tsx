@@ -193,7 +193,7 @@ export function SectorField({ q, value, onChange, norms, compact }: FieldProps &
       badge: c.id === q.default ? <span className="onb-default">Si aucun ne correspond</span> : undefined,
       text: laws.length
         ? `Propose : ${laws.map((id) => NORM_FR[id] ?? norms.find((n) => n.id === id)?.title ?? id).join(' · ')}`
-        : 'Aucune loi propre au secteur.',
+        : 'Aucune suggestion liée à ce secteur.',
     };
   });
   if (compact) {

@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Separate the verified project setup from the agent and Skill status, and list integration files for manual review instead of staging entire folders (#664)
 - Guided setup shows repository hints and planned changes before approval, points to missing answers and keeps the first request while verification refreshes (#663)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
 - Offer a first local request, link to project checks and direct people to the missing host controls or the decision awaiting them (#664)
