@@ -15,7 +15,7 @@ from openguildkit.patterns import recommend_patterns, technology_version
 from openguildkit.stack_versions import version_key
 from openguildkit.storage import write_json
 from openguildkit.storybook import dependency_conflicts
-from tests.support import CapturedCli, run_cli
+from tests.support import CapturedCli, run_cli, symlink_or_skip
 
 
 def write(root: Path, relative: str, content) -> None:
@@ -475,9 +475,12 @@ class DetectedVersionTests(CapturedCli, unittest.TestCase):
         write(self.root, "outside/stolen/Cargo.toml", '[package]\nname = "stolen"\n\n[dependencies]\nrocket = "0.5"\n')
         write(project, "ws/Cargo.toml", '[workspace]\nmembers = ["../../outside/*", "/abs", "link", "*"]\n')
         write(project, "ws/real/Cargo.toml", '[package]\nname = "real"\n\n[dependencies]\naxum = "0.7"\n')
-        (project / "ws" / "link").symlink_to(self.root / "outside" / "stolen", target_is_directory=True)
-        stacks = {component["path"]: component["stack"] for component in detect_stack(project)["components"]}
-        self.assertEqual(stacks, {"ws": ["Axum 0.7", "Rust"]})
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                if linked:
+                    symlink_or_skip(project / "ws" / "link", self.root / "outside" / "stolen")
+                stacks = {component["path"]: component["stack"] for component in detect_stack(project)["components"]}
+                self.assertEqual(stacks, {"ws": ["Axum 0.7", "Rust"]})
 
     def test_the_project_name_comes_from_the_cargo_package_when_there_is_no_package_json(self):
         write(self.root, "Cargo.toml", '[package]\nname = "billing-svc"\nversion = "0.1.0"\n')

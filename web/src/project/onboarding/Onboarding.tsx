@@ -15,7 +15,7 @@ import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered }
 import { useCli, useQuery } from '../query';
 import type { NormDraft } from '../setup';
 import { stepCopy, stepTitle } from './copy';
-import { FieldProblem, SectorField, type Recommendation } from './fields';
+import { DraftSaveError, FieldProblem, SectorField, type Recommendation } from './fields';
 import { ExpressPage } from './express';
 import {
   CHAPTERS,
@@ -593,14 +593,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                   <Icon name="warn" size={14} /> {problem} Corrige le champ signalé, puis appuie sur Entrée ou sur Continuer.
                 </p>
               )}
-              {draftError && (
-                <p className="onb-problem" role="alert">
-                  Impossible d’enregistrer le brouillon. {draftError}{' '}
-                  <button type="button" className="linklike" onClick={() => window.location.reload()}>
-                    Relire le brouillon du projet
-                  </button>
-                </p>
-              )}
+              <DraftSaveError error={draftError} />
               <p className="onb-keys tiny muted" role="status">
                 {draftStatus}
               </p>

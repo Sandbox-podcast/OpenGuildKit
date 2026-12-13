@@ -26,7 +26,7 @@ from openguildkit.catalog import load_catalog
 from openguildkit.errors import OgkError
 from openguildkit.project import load_profile
 from openguildkit.storage import read_json
-from tests.support import run_cli
+from tests.support import run_cli, symlink_or_skip
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -94,26 +94,29 @@ class FunctionCodeTests(CodedCase):
             ("OGK-RULE-028", lambda: project_rules.task_scope_profile(profile, catalog, ["no-such-component"])),
         ])
 
-    def test_issue_487_a_refused_install_lock_or_export_check_has_its_code(self):
-        """Issue #487: check_export, install_agent_files and project_lock."""
+    def test_issue_487_a_refused_install_or_export_check_has_its_code(self):
+        with patch.object(ci, "resolved_profile", return_value={"packs": [ci.EXPORT_EXPIRY_ID]}):
+            self.assertCodes([
+                ("OGK-CI-006", lambda: ci.check_export({}, {"packs": {ci.EXPORT_EXPIRY_ID: {}}}, self.root, "HEAD")),
+                ("OGK-CI-007", lambda: integrations.install_agent_files(self.root, "no-such-host")),
+            ])
+
+    def test_issue_487_a_linked_install_target_or_lock_has_its_code(self):
         target = self.root / next(iter(integrations.HOST_FILES["claude-code"].values()))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.symlink_to(self.root / "elsewhere.md")
+        symlink_or_skip(target, self.root / "elsewhere.md")
         locked = self.root / "locked"
         locked.mkdir()
-        (locked / ".lock").symlink_to(self.root / "elsewhere.lock")
+        symlink_or_skip(locked / ".lock", self.root / "elsewhere.lock")
 
         def lock():
             with storage.project_lock(locked):
                 pass
 
-        with patch.object(ci, "resolved_profile", return_value={"packs": [ci.EXPORT_EXPIRY_ID]}):
-            self.assertCodes([
-                ("OGK-CI-006", lambda: ci.check_export({}, {"packs": {ci.EXPORT_EXPIRY_ID: {}}}, self.root, "HEAD")),
-                ("OGK-CI-007", lambda: integrations.install_agent_files(self.root, "no-such-host")),
-                ("OGK-CI-008", lambda: integrations.install_agent_files(self.root, "claude-code")),
-                ("OGK-CORE-024", lock),
-            ])
+        self.assertCodes([
+            ("OGK-CI-008", lambda: integrations.install_agent_files(self.root, "claude-code")),
+            ("OGK-CORE-024", lock),
+        ])
 
     def test_issue_487_a_refused_feature_profile_edit_or_story_has_its_code(self):
         """Issue #487: _refuse, save_edited of the profile unchanged, and generate with two components of one name."""
