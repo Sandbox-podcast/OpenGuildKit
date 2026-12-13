@@ -134,6 +134,13 @@ class HostRehearsalTests(unittest.TestCase):
             self.assertEqual(compare(context, mismatched).returncode, 1)
             identical = dict(reversed(list(context.items())))
             self.assertEqual(compare(context, identical).returncode, 0)
+            limit = {**context, "resources": {**context["resources"], "seconds": 60}}
+            equivalent = {**context, "resources": {**context["resources"], "seconds": 60.0}}
+            self.assertEqual(compare(limit, equivalent).returncode, 0)
+            different = {**context, "resources": {**context["resources"], "seconds": 61}}
+            self.assertEqual(compare(limit, different).returncode, 1)
+            non_finite = {**context, "resources": {**context["resources"], "seconds": float("inf")}}
+            self.assertEqual(compare(non_finite, non_finite).returncode, 1)
 
     def test_issue_630_comparison_rejects_an_extra_scenario_in_either_batch(self):
         """Issue #630: a failing scenario outside the fixture disappeared from the comparison."""

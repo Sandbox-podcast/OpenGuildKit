@@ -127,7 +127,7 @@ def summarize(runs: list[dict]) -> dict:
     }
 
 
-def controlled_context(context: dict) -> str:
+def controlled_context(context: dict) -> dict:
     """Compare the recorded JSON conditions without equating booleans and numbers."""
     if context.get("mode") == "live":
         for key in ("host", "model", "profile", "fixture"):
@@ -137,13 +137,24 @@ def controlled_context(context: dict) -> str:
         resources = context.get("resources")
         if not isinstance(resources, dict) or not resources:
             raise ValueError("Live comparison requires a recorded context.resources object.")
-    return json.dumps(context, sort_keys=True, allow_nan=False)
+    json.dumps(context, allow_nan=False)
+    return context
+
+
+def same_conditions(first, second) -> bool:
+    if isinstance(first, bool) or isinstance(second, bool):
+        return type(first) is type(second) and first == second
+    if isinstance(first, dict) and isinstance(second, dict):
+        return first.keys() == second.keys() and all(same_conditions(value, second[key]) for key, value in first.items())
+    if isinstance(first, list) and isinstance(second, list):
+        return len(first) == len(second) and all(same_conditions(a, b) for a, b in zip(first, second, strict=True))
+    return first == second
 
 
 def compare_batches(before: dict, after: dict, factor: str) -> dict:
     if before["schema_version"] != 1 or after["schema_version"] != 1:
         raise ValueError("Both reports must use schema version 1.")
-    if controlled_context(before["context"]) != controlled_context(after["context"]):
+    if not same_conditions(controlled_context(before["context"]), controlled_context(after["context"])):
         raise ValueError("Use the same mode, host, model, profile, fixture and resources.")
     if set(before["settings"]) != set(FACTORS) or set(after["settings"]) != set(FACTORS):
         raise ValueError("Record instructions, tools and effort in both reports.")
