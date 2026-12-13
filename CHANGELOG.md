@@ -4,7 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- Preview the impact of two local organization policy revisions across a fleet (#734)
+- Compare recorded skill evaluations offline using named scenario checks (#736)
 - Require recorded live experiment conditions before comparing harness evaluation batches (#637)
 - Lead with a tagged installer while no stable release is available (#660)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
@@ -18,6 +18,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)
+- Preview the impact of two local organization policy revisions across a fleet (#734)
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
 - Help users restore the CLI on the PATH without reinstalling it or rewriting host settings when no other control is missing (#660)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
