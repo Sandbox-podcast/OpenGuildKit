@@ -323,6 +323,9 @@ def _check_project(args, root: Path, state: Path, profile: Profile, catalog: Cat
                         [f"{STATE_DIR}/{LOCK_FILE}"])
     if not failing and not report.active:
         print("OpenGuildKit instructions match the project profile.")
+        # Keep the text contract of scripts that capture check, as well as JSON and SARIF.
+        if sys.stdout.isatty():
+            print(f"Project checks configured: {len(profile['checks'])}. This configuration check ran no project tests.")
     pending = pending_catalog_changes(lock, live, profile, bundled)
     if pending:
         message = (f"the installed catalog changes the rules of {len(pending)} locked "

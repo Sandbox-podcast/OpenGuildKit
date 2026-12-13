@@ -4,7 +4,7 @@
 
 <p align="center"><a href="README.en.md">English version</a></p>
 
-OpenGuildKit est un framework open source pour les équipes qui développent avec des agents IA. Tu choisis les règles que tes agents doivent suivre, et tu fais relire chaque changement par les métiers qu'il concerne avant de le valider.
+OpenGuildKit est un framework open source pour développer avec des agents IA, en solo ou en équipe. Tu choisis les règles que tes agents doivent suivre, et tu fais relire chaque changement par les métiers qu'il concerne avant de le valider.
 
 Tu décris un changement à ton agent de code : Claude Code, Codex, Gemini CLI ou un autre. OpenGuildKit choisit les métiers concernés (par exemple la sécurité, le juridique ou la finance), et l'agent rédige l'avis de chacun. Tu lis ces avis et tu décides dans ton terminal. OpenGuildKit ne remet le brief d'implémentation à l'agent qu'après ton accord.
 
@@ -38,13 +38,15 @@ Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, su
 
 ### 2. Configurer ton dépôt
 
-Dans le dépôt où tu travailles avec Codex ou Claude Code, lance :
+**Tu démarres en solo ?** Un dépôt local suffit, même vide. Pas besoin de compte GitHub, de pull request ni de connecteur. Le partage avec une équipe est facultatif. Par défaut, tu peux demander un changement et l'approuver dans ton terminal, sauf si [la politique du projet impose une autre personne](docs/workflow/requester-and-approver.md).
+
+Dans ton dépôt, lance :
 
 ```sh
 openguildkit init --web
 ```
 
-Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s'appliquent, puis sélectionne ton agent. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l'assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
+Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s'appliquent, puis sélectionne ton agent si tu en as un. Sinon, choisis l'intégration manuelle (`other`) : les consignes restent dans `AGENTS.md`, sans agent connecté. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l'assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
 
 ### 3. Envoyer ta première demande
 

@@ -4,6 +4,9 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
+- Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)
+- Explain how to start solo with a local repository and optional agent in Express and the quick start (#720)
 - Read each decision once and reuse identical Git history queries in trace (#694)
 - Limit export reads to the requested decision in task show and omit unused reads in text commands and report malformed closing data without a traceback (#693)
 - Show reported tokens and current budget stops in the team inventory (#691)
