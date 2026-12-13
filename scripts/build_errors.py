@@ -29,15 +29,25 @@ PAGE = Path("docs", "errors.md")
 CODE = re.compile(r"OGK-[A-Z]+-\d{3}")
 
 
-def _template(node: ast.expr) -> str:
+def _expression(node: ast.expr, lines: list[bytes]) -> str:
+    """Keep the original quotes: ast.unparse renders nested f-strings differently across Python releases."""
+    # AST columns count UTF-8 bytes. Slice only the relevant lines rather than splitting the file for each value.
+    span = lines[node.lineno - 1:node.end_lineno]
+    span[-1] = span[-1][:node.end_col_offset]
+    span[0] = span[0][node.col_offset:]
+    return b"\n".join(span).decode("utf-8")
+
+
+def _template(node: ast.expr, lines: list[bytes]) -> str:
     """The message as the code writes it: literal text, and each value computed at run time as {expression}."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
-        return "".join(part.value if isinstance(part, ast.Constant) else "{" + ast.unparse(part.value)
-                       + ("!" + chr(part.conversion) if part.conversion > 0 else "") + "}"
+        return "".join(part.value if isinstance(part, ast.Constant) else "{" + _expression(part.value, lines)
+                       + ("!" + chr(part.conversion) if part.conversion > 0 else "")
+                       + (":" + _template(part.format_spec, lines) if part.format_spec is not None else "") + "}"
                        for part in node.values if isinstance(part, (ast.Constant, ast.FormattedValue)))
-    return "{" + ast.unparse(node) + "}"
+    return "{" + _expression(node, lines) + "}"
 
 
 # The classes whose first argument is the code: OgkError and the errors of one area that derive from it.
@@ -49,18 +59,23 @@ def raise_sites(root: Path) -> list[dict]:
     order of the files and lines."""
     found = []
     for path in sorted((root / "src" / "openguildkit").glob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        calls = sorted((node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                        and node.func.id in CODED and node.args), key=lambda node: (node.lineno, node.col_offset))
-        for call in calls:
+        source = path.read_text(encoding="utf-8")
+        lines = source.encode("utf-8").split(b"\n")
+        tree = ast.parse(source)
+        functions, calls = [], []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                functions.append(node)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED and node.args:
+                calls.append(node)
+        for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
             code = call.args[0].value if isinstance(call.args[0], ast.Constant) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),
                         key=lambda function: (function.end_lineno or 0) - function.lineno, default=None)
             found.append({"code": code, "module": path.relative_to(root).as_posix(),
                           "function": owner.name if owner else None, "line": call.lineno,
-                          "message": _template(call.args[1]) if len(call.args) > 1 else ""})
+                          "message": _template(call.args[1], lines) if len(call.args) > 1 else ""})
     return found
 
 
