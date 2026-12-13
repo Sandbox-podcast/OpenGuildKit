@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Lead with a tagged installer while no stable release is available (#660)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
 - Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)
