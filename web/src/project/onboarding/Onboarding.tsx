@@ -15,7 +15,7 @@ import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered }
 import { useCli, useQuery } from '../query';
 import type { NormDraft } from '../setup';
 import { stepCopy, stepTitle } from './copy';
-import { FieldProblem, type Recommendation } from './fields';
+import { FieldProblem, SectorField, type Recommendation } from './fields';
 import { ExpressPage } from './express';
 import {
   CHAPTERS,
@@ -138,6 +138,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const [error, setError] = useState<ApiError | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [persisting, setPersisting] = useState(false);
+  const [savedFile, setSavedFile] = useState('');
   const saveAttempt = useRef(0);
   const { persist, revision } = useDraftWriter(state.draft);
   const [decider] = useRemembered('decider');
@@ -183,13 +184,17 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const file = JSON.stringify(draft);
   // The live count is the plan's own: preview with the norms still without an answer counted as accepted, the
   // protective answer, so that each decision, each pattern removed and each answer moves it at once.
+  const decided = useMemo(() => settledNorms(norms), [norms]);
   const counted = useMemo(
-    () => ({ ...Object.fromEntries(proposed.map((id) => [id, { answer: 'yes' as const }])), ...settledNorms(norms) }),
-    [proposed, norms],
+    () => ({ ...Object.fromEntries(proposed.map((id) => [id, { answer: 'yes' as const }])), ...decided }),
+    [proposed, decided],
   );
-  const liveFile = useDebounced(JSON.stringify(answersFile(own, counted, edits, preselected)), 300);
+  const candidate = JSON.stringify(answersFile(own, counted, edits, preselected));
+  const liveFile = useDebounced(candidate, 300);
   const live = useQuery<number | null>(
-    recommendation ? `onboarding-count:${liveFile}` : null,
+    step && step.kind !== 'review' && recommendation && !pending && !recommend.error && liveFile === candidate
+      ? `onboarding-count:${liveFile}`
+      : null,
     useCallback(
       async () =>
         (
@@ -202,8 +207,12 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       [liveFile],
     ),
   );
-  const ruleCount = useKept(live.data ?? recommendation?.rule_count ?? undefined);
-  const unanswered = proposed.filter((id) => !settledNorms(norms)[id]).length;
+  const ruleCount = live.error ? undefined : (live.data ?? undefined);
+  const draftStatus = draftError
+    ? 'Brouillon à synchroniser.'
+    : persisting || savedFile !== file
+      ? 'Enregistrement du brouillon…'
+      : 'Brouillon enregistré dans le projet.';
 
   const save = useCallback(
     async (value: Draft) => {
@@ -211,7 +220,10 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       setPersisting(true);
       try {
         await persist(value);
-        if (attempt === saveAttempt.current) setDraftError(null);
+        if (attempt === saveAttempt.current) {
+          setSavedFile(JSON.stringify(value));
+          setDraftError(null);
+        }
       } catch (error) {
         if (attempt === saveAttempt.current) setDraftError(error instanceof Error ? error.message : String(error));
         throw error;
@@ -229,15 +241,20 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
 
   // A new step takes the focus to its title, so a screen reader announces it and Tab starts from it.
   useEffect(() => {
-    if (stepKey === null) return;
     window.scrollTo({ top: 0 });
+    if (picking || stepKey === null) return;
     const input = document.querySelector<HTMLInputElement>('.onb-stage [data-autofocus]');
     (input ?? heading.current)?.focus();
-  }, [stepKey]);
+  }, [stepKey, picking, express]);
 
+  const focusProblem = () => {
+    const bad = document.querySelector<HTMLElement>('.onb-stage :is(input, select)[aria-invalid="true"]');
+    bad?.focus({ preventScroll: true });
+    bad?.closest('.onb-option, .field, .onb-sector')?.scrollIntoView?.({ block: 'center' });
+  };
   // A step that cannot be left takes the focus to the field to correct, which names the error (aria-describedby).
   useEffect(() => {
-    if (problem) document.querySelector<HTMLElement>('.onb-stage input[aria-invalid="true"]')?.focus();
+    if (problem) focusProblem();
   }, [problem]);
 
   // Enter continues from anywhere on the step, a card or the title included; a text field submits the form itself, and a
@@ -260,7 +277,10 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     setProblem(null);
     setPicking(false);
     setStepKey(key);
-    void save({ ...draft, step: key, ...update }).catch(() => undefined);
+    // Back to the path picker keeps the current draft. Only an explicit reset forgets it.
+    const leaving = { ...draft, step: key ?? draft.step, ...update };
+    if (key === null) setSaved(leaving);
+    void save(leaving).catch(() => undefined);
   };
   const set = (id: string, value: unknown) => {
     setOwn((a) => {
@@ -275,7 +295,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     e?.preventDefault();
     if (!step) return;
     // Enter submits the form even while the button waits: the laws an answer brings must be known before moving on.
-    if (pending && step.question && SHAPING.has(step.question.id)) return;
+    if ((pending || recommend.error) && step.question && SHAPING.has(step.question.id)) return;
     const why = blocker(step, answers, norms);
     if (why) return setProblem(why);
     const following = steps[index + 1];
@@ -342,10 +362,15 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       />
     );
 
-  if (!step)
+  const blocked = firstBlocked(steps, answers, norms);
+  if (!step) {
+    // Express is one form: on resume name the first decision still missing, rather than its first field.
+    const resume = saved?.step ? (steps.find((s) => s.key === saved.step) ?? steps.find((s) => s.key === state.next?.key)) : undefined;
     return (
       <Welcome
-        resume={saved?.step ? (steps.find((s) => s.key === saved.step) ?? steps.find((s) => s.key === state.next?.key)) : undefined}
+        express={express}
+        questions={questions}
+        resume={express && resume && resume.kind !== 'review' && blocked >= 0 ? steps[blocked] : resume}
         onExpress={startExpress}
         onPersonalise={() => setPicking(true)}
         onResume={(key) => go(key)}
@@ -366,44 +391,61 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         onImport={(profile) => void importProfile(profile)}
       />
     );
+  }
 
-  const blocked = firstBlocked(steps, answers, norms);
-  const review = (
-    <Review
-      steps={steps}
-      answers={answers}
-      norms={norms}
-      file={file}
-      prepare={prepare}
-      blocked={blocked >= 0 ? steps[blocked]! : null}
-      summaries={{
-        patterns: !recommendation
-          ? 'la présélection'
-          : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
-        components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
-      }}
-      kept={TOPIC_IDS.filter((id) => topicQuestions(questions, id).length > 0 && (express || (topics !== null && !topics.includes(id))))}
-      onTopic={(id) => startTopics(TOPIC_IDS.filter((t) => t === id || (!express && (topics ?? TOPIC_IDS).includes(t))))}
-      onGo={go}
-      onAnswer={set}
-      onInstall={(confirmation) => void install(confirmation)}
-      busy={busy}
-      error={error}
-      express={express}
-    />
+  const warning = recommend.error && (
+    <>
+      <ErrorNotice error={recommend.error} title="Impossible de déterminer les règles applicables" />
+      <Button onClick={recommend.reload}>Réessayer</Button>
+    </>
   );
-  const field = (item: Step) => (
-    <Field
-      q={item.question!}
-      value={answers[item.question!.id]}
-      onChange={(v) => set(item.question!.id, v)}
-      recommendation={recommendation}
-      catalogNorms={catalogNorms}
-      patternBase={patternBase}
-      edits={edits}
-      onEdits={setEdits}
-    />
-  );
+  const review =
+    warning ||
+    (pending ? (
+      <p role="status">Recherche des règles applicables…</p>
+    ) : (
+      <Review
+        custom={TOPIC_IDS.filter(
+          (id) =>
+            topicQuestions(questions, id).some((q) => q.id in own) || (id === 'regles' && (edits.added.length || edits.removed.length)),
+        )}
+        steps={steps}
+        answers={answers}
+        norms={norms}
+        file={file}
+        prepare={prepare}
+        blocked={blocked >= 0 ? steps[blocked]! : null}
+        summaries={{
+          patterns: !recommendation
+            ? 'la présélection'
+            : `${keptPatterns(patternBase, edits).length} modèle(s)${edits.removed.length ? `, ${edits.removed.length} retiré(s)` : ''}${edits.added.length ? `, ${edits.added.length} ajouté(s)` : ''}`,
+          components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
+        }}
+        kept={TOPIC_IDS.filter((id) => topicQuestions(questions, id).length > 0 && (express || (topics !== null && !topics.includes(id))))}
+        onTopic={(id) => startTopics(TOPIC_IDS.filter((t) => t === id || (!express && (topics ?? TOPIC_IDS).includes(t))))}
+        onGo={go}
+        onAnswer={set}
+        onInstall={(confirmation) => void install(confirmation)}
+        busy={busy}
+        error={error}
+        express={express}
+      />
+    ));
+  const field = (item: Step) =>
+    express && item.key === 'q:sector' ? (
+      <SectorField q={item.question!} value={answers.sector} onChange={(v) => set('sector', v)} norms={catalogNorms} compact />
+    ) : (
+      <Field
+        q={item.question!}
+        value={answers[item.question!.id]}
+        onChange={(v) => set(item.question!.id, v)}
+        recommendation={recommendation}
+        catalogNorms={catalogNorms}
+        patternBase={patternBase}
+        edits={edits}
+        onEdits={setEdits}
+      />
+    );
   const normStep = (item: Step) => {
     const id = item.norm!;
     const rule = recommendation?.matched.find((m) => m.id === id);
@@ -423,12 +465,28 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     );
   };
 
+  const livePanel = (
+    <LivePanel
+      answers={answers}
+      proposed={proposed}
+      ruleCount={ruleCount}
+      pending={pending || live.loading || candidate !== liveFile}
+      unavailable={!!recommend.error || !!live.error}
+      decided={decided}
+      patternsKept={recommendation ? keptPatterns(patternBase, edits).length : undefined}
+      catalogNorms={catalogNorms}
+    />
+  );
+
   if (express) {
     const confirming = step.kind === 'review';
     const checks = questions.find((q) => q.id === 'checks');
     return (
       <ExpressPage
         steps={steps}
+        live={livePanel}
+        draftStatus={draftStatus}
+        missing={steps.filter((s) => blocker(s, answers, norms) !== null)}
         name={String(answers.name ?? '')}
         nameField={field({ kind: 'question', chapter: 'projet', key: 'q:name', question: questions.find((q) => q.id === 'name')! })}
         checks={
@@ -456,7 +514,10 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         draftError={draftError}
         onSubmit={() => {
           if (confirming || pending || recommend.error) return;
-          if (blocked >= 0) return setProblem(`${stepTitle(steps[blocked]!)} ${blocker(steps[blocked]!, answers, norms)}`);
+          if (blocked >= 0) {
+            if (problem) focusProblem();
+            return setProblem(`${stepTitle(steps[blocked]!)} : ${blocker(steps[blocked]!, answers, norms)}`);
+          }
           go('review');
         }}
         onBack={() => go(confirming ? steps[0]!.key : null)}
@@ -468,7 +529,8 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   }
 
   const c = chapter(step.chapter);
-  const chapterNumber = CHAPTERS.findIndex((x) => x.id === c.id) + 1;
+  const active = CHAPTERS.filter((ch) => steps.some((s) => s.chapter === ch.id));
+  const chapterNumber = active.findIndex((x) => x.id === c.id) + 1;
   const q = step.question;
   const copy = q && step.kind === 'question' ? stepCopy(q) : null;
   const title =
@@ -479,8 +541,9 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   return (
     <div className="onb">
       <TopBar topics={topics} onTopics={() => setPicking(true)} onExpress={startExpress} index={index} total={steps.length} />
-      <div className="onb-body">
-        <Rail steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
+      <div className={`onb-body ${step.kind === 'review' ? 'onb-reviewing' : ''}`}>
+        {step.kind !== 'review' && livePanel}
+        <Rail chapters={active} steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
         <main className="onb-stage" id="main">
           <div className="onb-banner" style={{ backgroundImage: `url(${roomImage(c.room)})` }}>
             <span className="onb-banner-tag pixel-font">
@@ -516,13 +579,13 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
               {step.kind === 'norm' && (
                 <>
                   <p className="onb-detail">
-                    Cette loi est proposée par ton profil. Rien n’est actif sans l’accord d’une personne : réponds pour l’équipe.
+                    Ton profil suggère ces règles. Choisis les consignes utiles à l’équipe, sans présumer des obligations du projet.
                   </p>
                   {normStep(step)}
                 </>
               )}
               {step.kind === 'question' && q && field(step)}
-              {step.kind === 'review' && review}
+              {step.kind === 'review' ? review : warning}
               {problem && (
                 <p className="onb-problem" role="alert" id="onb-problem">
                   <Icon name="warn" size={14} /> {problem} Corrige le champ signalé, puis appuie sur Entrée ou sur Continuer.
@@ -537,11 +600,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                 </p>
               )}
               <p className="onb-keys tiny muted" role="status">
-                {persisting
-                  ? 'Enregistrement du brouillon…'
-                  : draftError
-                    ? 'Brouillon à synchroniser.'
-                    : 'Brouillon enregistré dans le projet.'}
+                {draftStatus}
               </p>
               <div className="onb-nav">
                 <Button variant="ghost" icon="chevron" className="onb-back" onClick={back}>
@@ -554,28 +613,19 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
                   </Button>
                 )}
                 {step.kind !== 'review' && (
-                  <Button type="submit" variant="primary" busy={waiting} disabled={waiting || last}>
+                  <Button type="submit" variant="primary" busy={waiting} disabled={waiting || !!recommend.error || last}>
                     Continuer
                   </Button>
                 )}
               </div>
               {step.kind !== 'review' && (
                 <p className="onb-keys tiny muted">
-                  <kbd>Entrée</kbd> pour continuer. Tout se change jusqu’au sceau.
+                  <kbd>Entrée</kbd> pour continuer. Le nombre de questions évolue selon tes réponses.
                 </p>
               )}
             </FieldProblem.Provider>
           </form>
         </main>
-        <LivePanel
-          answers={answers}
-          norms={norms}
-          proposed={proposed}
-          ruleCount={ruleCount}
-          unanswered={unanswered}
-          patternsKept={recommendation ? keptPatterns(preselected, edits).length : undefined}
-          catalogNorms={catalogNorms}
-        />
       </div>
     </div>
   );
@@ -626,12 +676,14 @@ function TopBar({
 
 /** The chapters, the steps of the current one, and a mark on each step done. */
 function Rail({
+  chapters,
   steps,
   current,
   answers,
   norms,
   onGo,
 }: {
+  chapters: typeof CHAPTERS;
   steps: Step[];
   current: Step;
   answers: Answers;
@@ -642,11 +694,12 @@ function Rail({
   return (
     <nav className="onb-rail" aria-label="Chapitres de l’installation">
       <ol className="plain">
-        {CHAPTERS.map((c, i) => {
+        {chapters.map((c, i) => {
           const own = steps.filter((s) => s.chapter === c.id);
           if (!own.length) return null;
           const lastOwn = steps.indexOf(own[own.length - 1]!);
-          const state = current.chapter === c.id ? 'current' : lastOwn < currentIndex ? 'done' : 'todo';
+          const done = lastOwn < currentIndex && firstBlocked(own, answers, norms) < 0;
+          const state = current.chapter === c.id ? 'current' : done ? 'done' : 'todo';
           return (
             <li key={c.id} className={`onb-rail-chapter ${state}`}>
               <button type="button" onClick={() => onGo(own[0]!.key)} aria-current={state === 'current' ? 'step' : undefined}>
