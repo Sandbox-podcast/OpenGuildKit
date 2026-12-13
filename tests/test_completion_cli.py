@@ -1,12 +1,14 @@
 """Shell completion and the reference of the commands, both written from the parser (issue #499)."""
 
 import argparse
+import ntpath
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -32,11 +34,27 @@ def shell_run(executable: str, text: str, *, syntax: bool = False) -> subprocess
 def interpreters(shell: str) -> list[str]:
     """The Windows WSL launcher may exist without a Linux installation. Probe it and Git Bash separately."""
     paths = [shutil.which(shell)]
-    if os.name == "nt" and shell == "bash" and (git := shutil.which("git")):
-        bundled = Path(git).parent.parent / "bin" / "bash.exe"
-        if bundled.is_file():
-            paths.append(str(bundled))
-    return [path for path in dict.fromkeys(paths) if path and shell_run(path, "exit 0\n").returncode == 0]
+    if sys.platform == "win32" and shell == "bash":
+        if root := os.environ.get("SystemRoot"):
+            launcher = Path(root) / "System32" / "bash.exe"
+            if launcher.is_file():
+                paths.append(str(launcher))
+        if git := shutil.which("git"):
+            bundled = Path(git).parent.parent / "bin" / "bash.exe"
+            if bundled.is_file():
+                paths.append(str(bundled))
+    working = []
+    seen = set()
+    for path in paths:
+        if not path or os.path.normcase(path) in seen:
+            continue
+        seen.add(os.path.normcase(path))
+        try:
+            if shell_run(path, "exit 0\n").returncode == 0:
+                working.append(path)
+        except (OSError, subprocess.TimeoutExpired):
+            continue  # Only skip a failed startup probe. Real completion failures must still surface.
+    return working
 
 
 def completed(executable: str, text: str, body: str) -> list[str]:
@@ -66,11 +84,29 @@ class ScriptTests(unittest.TestCase):
 
     def test_issue_697_absent_shell_and_windows_line_endings(self):
         """Issue #697: the shell's input must be UTF-8 bytes with LF, not platform text."""
-        with patch.object(shutil, "which", return_value=None), patch.object(subprocess, "run") as run:
+        with (patch.object(shutil, "which", return_value=None), patch.object(Path, "is_file", return_value=False),
+              patch.object(subprocess, "run") as run):
             self.assertEqual(interpreters("bash"), [])
             run.assert_not_called()
             shell_run("bash", "echo été\r\n")
             self.assertEqual(run.call_args.kwargs["input"], "echo été\n".encode())
+
+    def test_issue_697_probes_each_windows_bash_once_in_either_path_order(self):
+        """Issue #697: one broken launcher must not hide a working Bash, even when Git is first."""
+        wsl = str(Path("Windows") / "System32" / "bash.exe")
+        git = str(Path("Git") / "bin" / "bash.exe")
+        outcomes = (0, 1, OSError("cannot start"), subprocess.TimeoutExpired("bash", 60))
+        for order, first, second in product(((wsl, git), (git, wsl)), outcomes, outcomes):
+            found = {"bash": order[0].removesuffix(".exe") + ".EXE", "git": str(Path("Git") / "cmd" / "git.exe")}
+            results = [subprocess.CompletedProcess([], rc) if isinstance(rc, int) else rc for rc in (first, second)]
+            with (self.subTest(order=order, first=first, second=second), patch.object(sys, "platform", "win32"),
+                  patch.dict(os.environ, SystemRoot="Windows"), patch.object(Path, "is_file", return_value=True),
+                  patch.object(os.path, "normcase", ntpath.normcase), patch.object(shutil, "which", side_effect=found.get),
+                  patch.object(subprocess, "run", side_effect=results) as run):
+                working = interpreters("bash")
+                self.assertEqual([call.args[0][0].lower() for call in run.call_args_list], [p.lower() for p in order])
+                self.assertEqual([p.lower() for p in working],
+                                 [p.lower() for p, rc in zip(order, (first, second)) if rc == 0])
 
     def test_bash_offers_the_actions_options_and_values_of_the_command_typed(self):
         shells = interpreters("bash")
