@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Brand } from '@/shared/Brand';
 import { Button, Notice } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
-import { ApiError, cliMessage, run, type CliResult } from '../api';
+import { ApiError, cliError, cliMessage, run } from '../api';
 import { useProfile } from '../data';
 import { CommandLine, En, ErrorNotice, ExternalLink, Q, copyText } from '../parts';
 import { usePrefs } from '../prefs';
@@ -35,7 +35,7 @@ export function Launch() {
         const source = deployed?.record?.source ?? draft.source;
         const scope = JSON.stringify([
           draft.deployment?.approval,
-          draft.deployment?.profile_sha256,
+          draft.deployment?.profile_sha256 ?? deployed?.profile_sha256,
           // Connecting writes the host for the first time. A late refresh must not reset the next screen.
           draft.deployment?.host ?? draft.answers?.host ?? 'other',
         ]);
@@ -198,10 +198,17 @@ function LaunchJourney({
         : 'agent',
   );
   const [written, setWritten] = useState<string[]>(deployment?.written ?? []);
-  const [checked, setChecked] = useState<Deployment | null>();
+  const [checked, setChecked] = useState<Verification>();
   const requestDraft = useState('');
   // A new check supersedes the last successful receipt, even if the request fails.
-  const report = checked === null && deployment ? { ...deployment, check: undefined, probe: undefined } : (checked ?? deployment);
+  const report = checked && deployment ? (checked.deployment ?? { ...deployment, check: undefined, probe: undefined }) : deployment;
+  const check = async () => {
+    const pending = { busy: true };
+    setChecked(pending);
+    const result = await verifyInstallation(!!deployment);
+    // A settings change or a more recent retry invalidates a late response.
+    setChecked((current) => (current === pending ? result : current));
+  };
   const host = deployment?.host ?? String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
   const index = STAGES.findIndex((s) => s.id === stage);
   const next = () => setStage(STAGES[index + 1]?.id ?? 'quest');
@@ -252,10 +259,18 @@ function LaunchJourney({
                 deployment={deployment}
               />
             )}
-            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} onChecked={setChecked} />}
+            {stage === 'check' && <CheckStage onNext={next} checked={checked} check={check} />}
             {stage === 'share' && <ShareStage written={written} onNext={next} />}
             {stage === 'quest' && (
-              <QuestStage deployment={report} requestDraft={requestDraft} profileHost={host} source={source} deployed={deployed} />
+              <QuestStage
+                deployment={report}
+                checked={checked}
+                requestDraft={requestDraft}
+                profileHost={host}
+                source={source}
+                deployed={deployed}
+                onCheck={() => setStage(report?.host_check_passed === false ? 'agent' : 'check')}
+              />
             )}
           </section>
         </main>
@@ -368,33 +383,33 @@ function AgentStage({
   );
 }
 
-/** openguildkit check: the instructions match the profile, the host settings are in place. */
-function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared: boolean; onChecked: (value: Deployment | null) => void }) {
-  const [result, setResult] = useState<CliResult<{ passes: boolean; findings: CheckFinding[] }> | null>(null);
-  const [deployment, setDeployment] = useState<Deployment | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const check = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      setResult(null);
-      setDeployment(null);
-      if (shared) {
-        onChecked(null);
-        const { json } = await run<SetupState>(['onboarding', '--verify', '--json']);
-        if (!json?.draft.deployment?.check) throw new ApiError('La vérification n’a renvoyé aucun résultat.', 200);
-        setDeployment(json.draft.deployment);
-        onChecked(json.draft.deployment);
-      } else {
-        setResult(await run<{ passes: boolean; findings: CheckFinding[] }>(['check', '--json'], undefined, { allowFailure: true }));
-      }
-    } catch (error) {
-      setError(error as ApiError);
-    } finally {
-      setBusy(false);
+interface Verification {
+  busy?: boolean;
+  deployment?: Deployment;
+  manual?: { passes: boolean; findings: CheckFinding[] };
+  error?: ApiError;
+}
+
+/** A clone may have a profile but no local deployment to verify. Keep its verdict without inventing a receipt. */
+async function verifyInstallation(shared: boolean): Promise<Verification> {
+  try {
+    if (shared) {
+      const { json } = await run<SetupState>(['onboarding', '--verify', '--json']);
+      if (json?.draft.deployment?.check) return { deployment: json.draft.deployment };
+    } else {
+      const result = await run<Verification['manual']>(['check', '--json'], undefined, { allowFailure: true });
+      const manual = result.json;
+      if (typeof manual?.passes === 'boolean' && Array.isArray(manual.findings) && (!manual.passes || result.code === 0)) return { manual };
+      if (result.code !== 0) throw cliError(result);
     }
-  };
+    throw new ApiError('La vérification n’a renvoyé aucun résultat.', 200);
+  } catch (error) {
+    return { error: error as ApiError };
+  }
+}
+
+function CheckStage({ onNext, checked, check }: { onNext: () => void; checked?: Verification; check: () => Promise<void> }) {
+  const { deployment, manual, busy, error } = checked ?? {};
   const verdict = deployment?.check
     ? {
         passes: deployment.check.passes && (deployment.phase === 'verified' || deployment.phase === 'ready'),
@@ -402,7 +417,7 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
           deployment.check.findings ??
           (deployment.check.message ? [{ code: 'check', level: 'error', message: deployment.check.message }] : []),
       }
-    : result?.json;
+    : manual;
   const hostMissing = deployment?.check?.passes && !deployment.host_check_passed;
   return (
     <div className="stack">
@@ -410,8 +425,8 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
       <p className="onb-detail">
         <code>openguildkit check</code> compare les règles d’AGENTS.md et les réglages prévus au profil.
       </p>
-      <Button variant="primary" icon="check" busy={busy} onClick={() => void check()} className="onb-start">
-        {result || deployment ? 'Vérifier de nouveau' : 'Lancer la vérification'}
+      <Button variant="primary" icon="check" disabled={busy} busy={busy} onClick={() => void check()} className="onb-start">
+        {checked ? 'Vérifier de nouveau' : 'Lancer la vérification'}
       </Button>
       <ErrorNotice error={error} title="Le contrôle n’a pas abouti" />
       {verdict?.passes && (
@@ -419,7 +434,12 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
           Les contrôles de configuration ont réussi. Aucun test du projet n’a été lancé.
         </Notice>
       )}
-      {verdict && !verdict.passes && (
+      {manual && !manual.passes && (
+        <Notice tone="warn" title="Corrige les écarts, puis relance la vérification.">
+          <CheckFindings findings={manual.findings} />
+        </Notice>
+      )}
+      {deployment && verdict && !verdict.passes && (
         <Notice tone="warn" title={`${verdict.findings.filter((f) => f.level === 'error').length || 1} point(s) à reprendre :`}>
           <CheckFindings findings={verdict.findings} />
           {hostMissing && !onlyPathMissing(deployment?.controls) && (
@@ -444,11 +464,10 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
           />
         </div>
       )}
-      {result && !verdict && <pre className="code-block pre-wrap">{result.stderr || result.stdout}</pre>}
-      {(result || deployment) && (
+      {verdict && (
         <div className="onb-nav">
           <span className="grow" />
-          <Button variant="primary" onClick={onNext} disabled={shared && !verdict?.passes}>
+          <Button variant="primary" onClick={onNext} disabled={!verdict.passes}>
             Continuer
           </Button>
         </div>
@@ -518,25 +537,25 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
   {
     title: 'Cadrer',
     who: 'L’agent et toi',
-    text: 'L’agent ouvre la tâche et te pose les questions : le genre de travail, les données, ce qui est touché.',
+    text: 'L’agent ouvre la tâche et précise les données et le périmètre.',
     icon: 'question',
   },
   {
     title: 'Consulter',
     who: 'L’agent',
-    text: 'Chaque cerveau concerné relit la tâche à part, puis ils répondent à leurs objections.',
+    text: 'Les cerveaux concernés rendent leurs avis et répondent aux objections.',
     icon: 'council',
   },
   {
     title: 'Décider',
     who: 'Toi, dans ton terminal',
-    text: 'Tu lis les verdicts et tu approuves, ou tu demandes des changements. L’agent ne le fait jamais pour toi.',
+    text: 'Tu approuves les verdicts ou demandes des changements.',
     icon: 'crown',
   },
   {
     title: 'Livrer',
     who: 'L’agent, puis toi',
-    text: 'L’agent code le périmètre approuvé, lance les vérifications et rend le résultat ; tu fermes la tâche.',
+    text: 'L’agent réalise le périmètre approuvé et lance les contrôles. Tu clôtures.',
     icon: 'anvil',
   },
 ];
@@ -544,12 +563,16 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
 /** The four steps of a task, and the first request to give the agent. */
 function QuestStage({
   deployment,
+  checked,
   source,
   deployed,
   express = false,
   profileHost,
   requestDraft,
+  onCheck,
 }: {
+  checked?: Verification;
+  onCheck?: () => void;
   requestDraft?: [string, (value: string) => void];
   profileHost?: string;
   deployment?: Deployment | null;
@@ -567,10 +590,11 @@ function QuestStage({
   const agent = host !== 'other' ? HOST_CARDS[host]?.title : undefined;
   const written = deployment?.written ?? [];
   const skill = writtenFiles(written).find((file) => file.endsWith('/skills/openguildkit/SKILL.md'));
-  const verified =
-    !!deployment?.check?.passes &&
-    deployed?.record?.current !== false &&
-    (!deployed?.profile_sha256 || deployed.profile_sha256 === deployment.profile_sha256);
+  const currentProfile =
+    deployed?.record?.current !== false && (!deployed?.profile_sha256 || deployed.profile_sha256 === deployment?.profile_sha256);
+  const verified = !!deployment?.check?.passes && currentProfile;
+  const needsCheck = deployment ? !verified || deployment.host_check_passed === false : !checked?.manual?.passes;
+  const findings = deployment?.check?.findings ?? checked?.manual?.findings;
   const currentProbe = agent && probe?.host === host ? probe : undefined;
   const recheck = async () => {
     const { json } = await run<SetupState>(['onboarding', '--json'], undefined, { allowFailure: true });
@@ -587,13 +611,28 @@ function QuestStage({
     <div className={express ? 'onb-finish' : 'stack'}>
       <div className="stack">
         <h1 className="onb-title">{agent ? 'Préparer ma première demande' : 'Intégration manuelle'}</h1>
-        {!agent ? (
+        {needsCheck ? (
+          <Notice tone="warn" title="Vérifie la configuration avant ta première tâche">
+            <ErrorNotice error={checked?.error} title="Le contrôle n’a pas abouti" />
+            {findings?.length ? <CheckFindings findings={findings} /> : null}
+            {(!deployment || currentProfile) && onCheck ? (
+              <Button size="small" onClick={onCheck}>
+                Reprendre la vérification
+              </Button>
+            ) : (
+              <a href="#/intendance">Voir le diagnostic</a>
+            )}
+          </Notice>
+        ) : !agent ? (
           <div className="stack onb-manual">
             <p>
               Les consignes sont dans <code>AGENTS.md</code>. Aucun agent n’est configuré pour ce dépôt.
             </p>
-            <p className="onb-detail">Tu peux choisir un agent maintenant ou garder ces fichiers pour une intégration manuelle.</p>
-            <a className="btn primary onb-start" href="#/blueprint/reglages/host">
+            <p className="onb-detail">Tu peux ouvrir une tâche et répondre au questionnaire du Conseil sans connecter d’agent.</p>
+            <a className="btn primary onb-start" href="#/quetes?nouvelle=1">
+              Ouvrir ma première tâche
+            </a>
+            <a className="btn ghost onb-start" href="#/blueprint/reglages/host">
               Choisir un agent
             </a>
           </div>
@@ -603,7 +642,6 @@ function QuestStage({
             {host === 'codex' && (
               <p className="small">Dans Codex, confirme la confiance du dépôt et examine les hooks OpenGuildKit si Codex te le demande.</p>
             )}
-            {!express && <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>}
             {!express && (
               <ol className="plain onb-cycle">
                 {CYCLE.map((s, i) => (
@@ -664,7 +702,7 @@ function QuestStage({
             <ShareFiles written={written} />
           </details>
         )}
-        <a className={agent ? 'btn primary onb-start' : 'btn ghost onb-start'} href="#/royaume">
+        <a className={agent && !needsCheck ? 'btn primary onb-start' : 'btn ghost onb-start'} href="#/royaume">
           {pro ? (
             'Ouvrir l’espace projet'
           ) : (

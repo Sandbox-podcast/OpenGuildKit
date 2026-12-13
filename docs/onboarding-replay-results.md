@@ -182,3 +182,23 @@ Choose one host and scenario per run. Repeat with `claude-code` and `opencode`, 
 3. Count answers and technical decisions as above. Record whether setup worked first time, recovered after an error, failed or never reached an attempt. Ask the person to find the test settings without documentation; use `untested` if not attempted.
 
 Report completions, blocks and abandonments per host separately. A missing milestone is `null`, never zero or a success. Only fresh Express is scored against **<120 s**. First value is **<300 s from opening setup**. Keep observed results apart from automated times.
+
+### Compare observed sessions
+
+Save each observer JSON report separately, including blocked and abandoned sessions. Then combine the local reports
+without running a replay or an agent:
+
+```sh
+python scripts/onboarding_observations.py reports/codex-express-01.json reports/codex-express-02.json
+```
+
+The summary groups by revision, operating-system family, host and version, browser and version, and scenario.
+It reports outcomes, where sessions stopped, question and decision counts, recovery, unaided setting discovery,
+and medians across **measured** milestones only. Each target shows the cohort size, measured hits and misses,
+and sessions without a timing. A session ending before first value is not a measured miss or a success. Report
+its stop separately and show both the measured and cohort counts. Compare these targets only for sessions run in
+an already compatible environment as described above; the script cannot certify that condition or user population.
+Do not compare a median alone across cohorts or machines. The two-minute target does not apply outside fresh
+Express, and exactly 120 or 300 seconds does not meet the respective target. The summary omits input file names,
+free text and device-specific platform details. It rejects scripted replays and inconsistent reports. A report with
+an unknown revision is not evidence about a named release. Keep raw reports local and use test data only.
