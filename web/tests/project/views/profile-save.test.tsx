@@ -64,7 +64,13 @@ describe('profile saved from Blueprint', () => {
     await type(field(container, 'Nom du projet'), nextName);
     expect(container.textContent).toContain('Modifications non enregistrées');
     const changes = [{ on: '2026-12-12', change: 'Name', by: 'CM', reason: 'Save the first edit' }];
+    projectFiles[path] = 'invalid JSON';
+    invalidate();
+    await wait();
+    expect(field(container, 'Nom du projet').value).toBe(nextName);
+    expect(button(container, SAVE).disabled).toBe(true);
     projectFiles[path] = JSON.stringify({ ...JSON.parse(api.profiles[0]!.text), changes });
+    await click(button(container, 'Réessayer la lecture du profil'));
     invalidate();
     await wait();
     expect(field(container, 'Nom du projet').value).toBe(nextName);
@@ -72,6 +78,32 @@ describe('profile saved from Blueprint', () => {
     await type(field(container, 'Raison du changement'), 'Save the next edit');
     await click(button(container, SAVE));
     expect(JSON.parse(api.profiles[1]!.text)).toMatchObject({ name: nextName, changes });
+  });
+
+  /** Issue #689: JSON repaired after a save refresh still gets the updated history. */
+  it('rebases raw history once an incomplete JSON draft becomes valid', async () => {
+    const path = '.openguildkit/project.json';
+    const projectFiles = { ...files };
+    const api = await fakeApi(commands, projectFiles);
+    const { container } = await mount(<Blueprint tab="json" />);
+    await wait();
+    const raw = field(container, 'Profil (JSON)');
+    const profile = JSON.parse(raw.value);
+    await type(raw, JSON.stringify({ ...profile, name: 'Saved' }));
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Save the first edit');
+    await click(button(container, SAVE));
+    await wait();
+    await type(raw, '{');
+    const changes = [{ on: '2026-12-12', change: 'Name', by: 'CM', reason: 'Save the first edit' }];
+    projectFiles[path] = JSON.stringify({ ...profile, name: 'Saved', changes });
+    invalidate();
+    await wait();
+    expect(raw.value).toBe('{');
+    await type(raw, JSON.stringify({ ...profile, name: 'Next edit' }));
+    await type(field(container, 'Raison du changement'), 'Save the next edit');
+    await click(button(container, SAVE));
+    expect(JSON.parse(api.profiles[1]!.text)).toMatchObject({ name: 'Next edit', changes });
   });
 
   /** Issue #614: the raw project.json tab saves with who and why too. */

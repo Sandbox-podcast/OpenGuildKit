@@ -101,7 +101,7 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
 }
 
 /** Keep a draft against the version it started from, even when a refresh returns a new object. */
-function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T) {
+function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T | undefined) {
   const version = JSON.stringify(current);
   const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T } | null>(null);
   const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
@@ -111,7 +111,14 @@ function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T) {
   if (edit && !awaitingRefresh && JSON.stringify(edit.value) === version) {
     setEdit(null);
   } else if (edit?.submitted !== undefined && !awaitingRefresh) {
-    setEdit(changedSinceSave ? { value: confirmed ? rebaseHistory(edit.value) : edit.value, base: confirmed ? version : edit.base } : null);
+    if (!changedSinceSave) {
+      setEdit(null);
+    } else if (!confirmed) {
+      setEdit({ value: edit.value, base: edit.base });
+    } else {
+      const rebased = rebaseHistory(edit.value);
+      if (rebased !== undefined) setEdit({ value: rebased, base: version });
+    }
   }
   const value = edit ? edit.value : current;
   const dirty = awaitingRefresh ? changedSinceSave : JSON.stringify(value) !== version;
@@ -119,10 +126,13 @@ function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T) {
     value,
     dirty,
     awaitingRefresh,
-    conflict: dirty && !!edit && edit.base !== version,
+    conflict: dirty && !!edit && edit.base !== version && !confirmed,
     update: (next: (previous: T) => T) =>
       setEdit({ value: next(value), base: dirty || awaitingRefresh ? edit?.base : version, submitted: edit?.submitted }),
-    keep: () => setEdit({ value: rebaseHistory(value), base: version }),
+    keep: () => {
+      const rebased = rebaseHistory(value);
+      if (rebased !== undefined) setEdit({ value: rebased, base: version });
+    },
     saved: () => setEdit((previous) => ({ value: previous?.value ?? value, base: version, submitted: value })),
     reset: () => setEdit(null),
   };
@@ -145,6 +155,14 @@ function DraftConflict({ keep, reload, invalid = false }: { keep: () => void; re
         </Button>
         <Button onClick={reload}>Recharger le profil</Button>
       </div>
+    </Notice>
+  );
+}
+
+function ProfileReloadError({ reload }: { reload: () => void }) {
+  return (
+    <Notice tone="warn" title="Impossible de relire le profil du projet">
+      <Button onClick={reload}>Réessayer la lecture du profil</Button>
     </Notice>
   );
 }
@@ -322,6 +340,7 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
+      {profile.error && <ProfileReloadError reload={profile.reload} />}
       {edit.conflict && <DraftConflict keep={edit.keep} reload={edit.reset} />}
       {dirty && saver.fields}
       <div className="sticky-actions row">
@@ -438,7 +457,7 @@ function RawProfile() {
       const rebased = withProfileHistory(draft, profile.data);
       return rebased === draft ? value : `${JSON.stringify(rebased, null, 2)}\n`;
     } catch {
-      return value;
+      return undefined;
     }
   });
   const { value: text } = edit;
@@ -465,6 +484,7 @@ function RawProfile() {
         onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
+      {profile.error && <ProfileReloadError reload={profile.reload} />}
       {edit.conflict && <DraftConflict invalid={!!error} keep={edit.keep} reload={edit.reset} />}
       {saver.fields}
       <Button
