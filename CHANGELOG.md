@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Read only new task records when paging through the Chronicles, even after leaving and returning to the view (#695)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
