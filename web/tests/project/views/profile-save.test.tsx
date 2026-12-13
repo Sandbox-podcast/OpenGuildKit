@@ -144,6 +144,40 @@ describe('profile saved from Blueprint', () => {
     expect(JSON.parse(api.profiles[0]!.text)).toMatchObject({ name: 'Brouillon', changes });
   });
 
+  /** Issue #689: restoring the exact old file after an accepted save must not lock later edits. */
+  it.each(['profil', 'json'])('recovers the %s draft after a successful read of the restored original', async (tab) => {
+    const path = '.openguildkit/project.json';
+    const projectFiles = { ...files };
+    const api = await fakeApi(commands, projectFiles, (text) => {
+      projectFiles[path] = text;
+      const accepted = JSON.parse(text);
+      projectFiles[path] = files[path];
+      return accepted;
+    });
+    const { container } = await mount(<Blueprint tab={tab} />);
+    await wait();
+    const label = tab === 'profil' ? 'Nom du projet' : 'Profil (JSON)';
+    const input = field(container, label);
+    const original = input.value;
+    await type(input, original.replace('Portail support', 'Saved'));
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Save the first edit');
+    await click(button(container, SAVE));
+    await wait();
+    const next = original.replace('Portail support', 'Next edit');
+    await type(input, next);
+    invalidate();
+    await wait();
+    expect(input.value).toBe(next);
+    expect(container.textContent).toContain('Le profil a changé depuis le début de la saisie');
+    expect(button(container, SAVE).disabled).toBe(true);
+    await click(button(container, 'Garder mon brouillon'));
+    await type(field(container, 'Raison du changement'), 'Keep the next edit');
+    expect(button(container, SAVE).disabled).toBe(false);
+    await click(button(container, SAVE));
+    expect(JSON.parse(api.profiles[1]!.text).name).toBe('Next edit');
+  });
+
   /** Issue #689: a second edit before the save refresh does not conflict with its own save. */
   it.each(['Modification suivante', 'Portail support'])('keeps %s after the save refresh', async (nextName) => {
     const path = '.openguildkit/project.json';

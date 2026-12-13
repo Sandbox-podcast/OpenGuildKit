@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Badge, Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { profileContent, useBrainTitles, useProfile } from '../data';
-import { useAction, useCli } from '../query';
+import { peek, useAction, useCli } from '../query';
 import { NORM_FR } from '../labels';
 import { save, useSaver } from './profileSave';
 import { Settings } from './Settings';
@@ -106,15 +106,19 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
   const [busy, setBusy] = useState(false);
   const version = JSON.stringify(current);
   const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T; savedProfile?: Profile | null } | null>(null);
-  const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
   const confirmed = edit?.submitted !== undefined && profileContent(edit.savedProfile ?? edit.submitted) === profileContent(current);
+  const awaitingRefresh = edit?.submitted !== undefined && edit.base === version && !confirmed;
+  // The file may have been restored to the exact original after a successful save.
+  // Offer conflict recovery once a fresh read confirms it, never on a pending or failed read.
+  const read = peek('file:profile');
+  const restored = awaitingRefresh && read && !read.stale && !read.loading && !read.error;
   // Raw drafts can contain invalid JSON. Only the form compares structured values.
   const changedSinceSave =
     edit?.submitted !== undefined &&
     (typeof edit.value === 'string' ? edit.value !== edit.submitted : profileContent(edit.value) !== profileContent(edit.submitted));
   const value = edit ? edit.value : current;
   const dirty = awaitingRefresh ? changedSinceSave : JSON.stringify(value) !== version;
-  const conflict = dirty && !!edit && edit.base !== version && !confirmed;
+  const conflict = restored || (dirty && !!edit && edit.base !== version && !confirmed);
   const reset = () => setEdit(null);
   const keep = () => {
     const rebased = rebaseHistory(value);
