@@ -81,16 +81,17 @@ def _budget_field(task: Task, name: str) -> dict:
 
 def budget_view(task: Task) -> dict:
     """What task progress --budget --json prints: each value with its source, null when nobody reported it."""
-    now = clock.now()
+    now = _parsed_moment(task.get("completed_at")) if task["status"] in CLOSED else clock.now()
     started = _parsed_moment(task.get("created_at"))
     deadline = _budget_field(task, "deadline")
     end = _parsed_moment(deadline["value"])
     view: dict = {
         "task": task["id"], "status": task["status"],
         "started_at": {"value": task["created_at"], "source": "task"} if started else dict(UNKNOWN),
-        "elapsed_seconds": {"value": _seconds_since(started), "source": "task"} if started else dict(UNKNOWN),
+        "elapsed_seconds": {"value": max(0, int((now - started).total_seconds())), "source": "task"}
+        if started and now else dict(UNKNOWN),
         "deadline": deadline,
-        "remaining_seconds": {"value": int((end - now).total_seconds()), "source": deadline["source"]} if end
+        "remaining_seconds": {"value": int((end - now).total_seconds()), "source": deadline["source"]} if end and now
         else dict(UNKNOWN),
         "tokens_used": _budget_field(task, "tokens_used"),
         "token_limit": _budget_field(task, "token_limit"),
@@ -131,7 +132,12 @@ def budget_lines(view: dict) -> list[str]:
     deadline = view["deadline"]
     lines = [f"Elapsed: {_span(elapsed)} since the task started at {view['started_at']['value']} (task record)."
              if elapsed is not None else "Elapsed: unknown, the task record has no start time it can read."]
-    if remaining is None:
+    if view["status"] in CLOSED and elapsed is None and view["started_at"]["value"] is not None:
+        lines[0] = "Elapsed: unknown, the task record has no completion time it can read."
+    if remaining is None and deadline["value"] is not None:
+        lines.append(f"Deadline: {deadline['value']}, " + ("time remaining at completion unknown"
+                     if view["status"] in CLOSED else "the reported time could not be read") + ".")
+    elif remaining is None:
         lines.append("Deadline: unknown, no host, pilot or person reported one.")
     else:
         left = f"{_span(remaining)} left" if remaining > 0 else f"passed {_span(-remaining)} ago"
@@ -149,6 +155,8 @@ def _limit_line(view: dict) -> str:
     """What to do at a reached limit: record the stop, or, when a stop already recorded it and nothing was reported
     since, report the budget the work has now."""
     reached, task_id = ", ".join(view["limit_reached"]), view["task"]
+    if view["status"] in CLOSED:
+        return f"Limit reached at completion ({reached})."
     last = view["stops"][-1] if view["stops"] else {}
     reported = [moment for name in ("deadline", "tokens_used", "token_limit", "budget_status")
                 if (moment := _parsed_moment(view[name].get("at")))]
