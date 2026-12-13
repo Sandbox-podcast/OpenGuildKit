@@ -134,7 +134,7 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
       }),
     details: (invalid = false) => (
       <>
-        {conflict && <DraftConflict invalid={invalid} keep={keep} reload={reset} />}
+        {conflict && <DraftConflict invalid={invalid} busy={busy} keep={keep} reload={reset} />}
         {(dirty || typeof value === 'string') && saver.fields}
       </>
     ),
@@ -157,7 +157,7 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
         >
           Enregistrer et synchroniser
         </Button>
-        <Button disabled={!dirty} onClick={reset}>
+        <Button disabled={busy || !dirty} onClick={reset}>
           Annuler les modifications
         </Button>
       </>
@@ -165,15 +165,27 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
   };
 }
 
-function DraftConflict({ keep, reload, invalid = false }: { keep: () => void; reload: () => void; invalid?: boolean }) {
+function DraftConflict({
+  keep,
+  reload,
+  invalid = false,
+  busy,
+}: {
+  keep: () => void;
+  reload: () => void;
+  invalid?: boolean;
+  busy: boolean;
+}) {
   return (
     <Notice tone="warn" title="Le profil a changé depuis le début de la saisie">
       <p>Garde ton brouillon ou recharge la version du projet.</p>
       <div className="row wrap">
-        <Button disabled={invalid} onClick={keep}>
+        <Button disabled={busy || invalid} onClick={keep}>
           Garder mon brouillon
         </Button>
-        <Button onClick={reload}>Recharger le profil</Button>
+        <Button disabled={busy} onClick={reload}>
+          Recharger le profil
+        </Button>
       </div>
     </Notice>
   );

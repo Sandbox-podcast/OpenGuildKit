@@ -284,6 +284,7 @@ describe('profile saved from Blueprint', () => {
     await click(button(container, SAVE));
     await type(field(container, label), original);
     expect(button(container, SAVE).disabled).toBe(true);
+    expect(button(container, 'Annuler les modifications').disabled).toBe(true);
     expect(api.profiles).toHaveLength(1);
     finish();
     await wait();
