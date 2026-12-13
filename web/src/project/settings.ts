@@ -132,7 +132,7 @@ const SPECS: Spec[] = [
     category: 'agent',
     label: 'Gel du projet',
     keys: ['freeze', 'frozen'],
-    effects: 'Pendant un incident, les modifications de l’agent sont refusées jusqu’à la levée du gel.',
+    effects: 'En cas de gel, le hook actif refuse les modifications qu’il reçoit. Le contrôle guard --ci vérifie aussi le gel.',
     command: `openguildkit profile set freeze on|off ${PERSON}`,
   },
   {
@@ -140,7 +140,7 @@ const SPECS: Spec[] = [
     category: 'agent',
     label: 'Chemins fermés à l’agent',
     keys: ['restricted-paths', 'restricted_paths'],
-    effects: 'Le hook refuse toute modification de ces chemins, et `host apply` écrit des règles de refus.',
+    effects: 'Le hook actif signale ces modifications en observation et les refuse en mode bloquant.',
     command: `openguildkit profile set restricted-paths CHEMIN ${PERSON}`,
   },
   {
@@ -294,7 +294,7 @@ function read(id: string, p: Profile): Reading {
     case 'guard': {
       const guard = p.guard ?? 'off';
       return guard === 'off'
-        ? { state: 'disabled', value: GUARD_LABEL.off!, note: 'Aucune modification n’est vérifiée.' }
+        ? { state: 'disabled', value: GUARD_LABEL.off!, note: 'Le garde-fou local ne vérifie pas les modifications.' }
         : text(guard, RECOMMENDED.guard!, GUARD_LABEL);
     }
     case 'frozen': {
@@ -394,7 +394,7 @@ function allowed(spec: Spec, policy: OrgPolicy | null): Choice[] | undefined {
 
 /** An edit hook is not part of the setup plan on these hosts (see hosts.py). */
 function hookless(p: Profile): boolean {
-  return !p.host || p.host === 'other' || p.host === 'opencode';
+  return !['claude-code', 'codex', 'gemini-cli'].includes(p.host ?? '');
 }
 
 export function settingRows(profile: Profile, policy: OrgPolicy | null): SettingRow[] {
@@ -420,7 +420,17 @@ export function settingRows(profile: Profile, policy: OrgPolicy | null): Setting
       link: spec.link,
       history,
     };
-    if (spec.id === 'guard' && hookless(profile)) {
+    const noHook = hookless(profile);
+    if ((spec.id === 'frozen' || spec.id === 'restricted_paths') && (noHook || (profile.guard ?? 'off') === 'off')) {
+      row.effects =
+        spec.id === 'frozen'
+          ? 'Sans hook actif, le gel ne bloque pas les modifications locales. Vérifie que guard --ci est configuré avant fusion.'
+          : 'Sans hook actif, le garde-fou local ne contrôle pas les modifications de ces chemins.';
+    }
+    if (spec.id === 'restricted_paths' && profile.host === 'claude-code') {
+      row.effects += ' Avec Claude Code, host apply ajoute aussi des règles de refus aux outils de fichiers.';
+    }
+    if (spec.id === 'guard' && noHook) {
       row.effects = 'Sans hook local, ce réglage ne déclenche ni rappel ni refus lors de la modification d’un fichier.';
       if ((profile.guard ?? 'off') !== 'off') {
         row.state = 'action';

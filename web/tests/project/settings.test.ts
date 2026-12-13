@@ -53,6 +53,20 @@ describe('the settings of a repository (#665)', () => {
     }
   });
 
+  it('only describes local effects for an enabled guard on a supported host', () => {
+    for (const host of ['claude-code', 'codex', 'gemini-cli', 'opencode', 'other', 'unknown', undefined]) {
+      for (const guard of ['off', 'observe', 'enforce'] as const) {
+        const rows = settingRows({ name: 'P', host, guard }, null);
+        const noHook = guard === 'off' || !['claude-code', 'codex', 'gemini-cli'].includes(host ?? '');
+        for (const id of ['restricted_paths', 'frozen']) {
+          const effects = rows.find((row) => row.id === id)!.effects;
+          expect(effects.includes('Sans hook actif'), String(host) + ':' + guard + ':' + id).toBe(noHook);
+          expect(effects.includes('host apply')).toBe(id === 'restricted_paths' && host === 'claude-code');
+        }
+      }
+    }
+  });
+
   it('keeps the organization decision and its allowed choices on a host without edit hooks', () => {
     const org = policy({ guard: 'enforce' });
     const guard = (mode: 'observe' | 'enforce') =>

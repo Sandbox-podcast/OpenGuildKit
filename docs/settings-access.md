@@ -75,7 +75,7 @@ They are the ids of `SPECS` in `web/src/project/settings.ts`; a recommendation, 
 | Action requise | Something blocks or undercuts it | A profile under the organization's minimum; a guard on with a host that has no hook |
 | Imposé par l'organisation | The organization requires the only available value | Guard enforce under a policy that requires enforce |
 
-On OpenCode and « Un autre agent », the guard row distinguishes the selected mode from what runs locally: setup installs no edit hook. The row points to the repository's CI check without assuming it exists. An organization minimum still takes precedence; a locked mode remains locked. See [host coverage](host-coverage.md).
+On OpenCode and « Un autre agent », the guard row distinguishes the selected mode from what runs locally: setup installs no edit hook. The row points to the repository's CI check without assuming it exists. An organization minimum still takes precedence; a locked mode remains locked. The freeze and restricted paths rows also distinguish a configured policy from a local edit hook. Only Claude Code gets file-tool deny rules from `host apply`. See [host coverage](host-coverage.md).
 
 A guard minimum of « Observation » leaves « Appliqué » available. The row shows the value in the profile and cites the policy separately. Restoring « Observation » from « Appliqué » still requires confirmation at the terminal.
 
