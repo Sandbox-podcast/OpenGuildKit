@@ -184,6 +184,64 @@ describe('the guided setup of a project without a profile', () => {
     expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
+  it('Issue #663: returns focus when switching paths on the same sector question', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Commencer'));
+    await wait(450);
+    await click(button(container, 'Continuer'));
+    expect(title(container)).toContain('secteur');
+    await click(button(container, 'Passer en express'));
+    expect(document.activeElement === container.querySelector('h1')).toBe(true);
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: does not label a missing agent as an unsupported integration', async () => {
+    vi.useFakeTimers();
+    const missingHost = questions.map((q) => (q.id === 'host' ? { ...q, default: null } : q));
+    await fakeApi({ ...commands, 'onboarding --questions': () => ({ questions: missingHost, draft: savedDraft, initialized: false }) });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const panel = container.querySelector('.onb-live')!;
+    expect(panel.textContent).toContain('Agent à choisir');
+    await choose(container, 'host', 'claude-code');
+    expect(panel.textContent).toContain('Observation demandée');
+    await choose(container, 'host', 'other');
+    expect(panel.textContent).toContain('Pas de contrôle intégré');
+    expect(panel.textContent).not.toContain('Observation demandée');
+  });
+
+  it('Issue #663: counts proposed rules without implying an active guard or retaining a stale suggestion', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const panel = container.querySelector('.onb-live')!;
+    await choose(container, 'personal_data', 'yes');
+    await wait(450);
+    await wait(450);
+    expect(panel.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(panel.textContent).toContain('règles estimées');
+    expect(panel.textContent).toContain('À décider');
+    expect(panel.textContent).toContain('Pas de contrôle intégré');
+    await choose(container, 'norm-gdpr-personal-data', 'yes');
+    expect(panel.textContent).toContain('Retenue');
+    await choose(container, 'personal_data', 'no');
+    expect(panel.textContent).toContain('Mise à jour');
+    expect(panel.textContent).not.toContain('RGPD');
+    expect(panel.querySelector('.onb-live-number')).toBeNull();
+    await wait(450);
+    await wait(450);
+    expect(panel.textContent).toContain('règles prévues');
+    expect(panel.textContent).not.toContain('RGPD');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
   it('Issue #663: focuses the invalid express field, then preserves edits across Back and a cancelled reset', async () => {
     vi.useFakeTimers();
     const api = await fakeApi(commands);

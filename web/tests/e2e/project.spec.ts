@@ -1123,6 +1123,55 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
+// Issue #663: a single summary follows both paths without submitting the answers or leaving stale controls behind.
+async function checkHarnessPreview(page: Page) {
+  const panel = page.getByRole('complementary', { name: 'Aperçu du harnais' });
+  const button = panel.getByRole('button', { name: 'Aperçu' });
+  const effects = panel.locator('#onb-effects');
+  await expect(panel.locator('[aria-live]')).toHaveCount(1);
+  await expect(panel.locator('.onb-live-number')).toHaveText(/^\d+$/);
+  for (const theme of ['Pro', 'RPG']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    for (const width of [320, 390, 860, 861, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (width < 861) {
+        const host = page.locator('[data-question="host"] input:checked');
+        await host.focus();
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(effects).toBeHidden();
+        await button.press('Enter');
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+      } else {
+        await expect(button).toBeHidden();
+      }
+      await expect(effects).toBeVisible();
+      await expect(effects).toContainText('Portail Codex');
+      await expect(effects).toContainText('Ce brouillon n’active aucun contrôle');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (width < 861) {
+        await page.keyboard.press('Tab');
+        await expect(effects).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(button).toBeFocused();
+        await expect(effects).toBeHidden();
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Personnaliser des thèmes' }).click();
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await proceed(page);
+  await expect(stepTitle(page)).toContainText('secteur');
+  await button.press('Space');
+  await expect(effects).toContainText('Portail Codex');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Passer en express' }).click();
+  await expect(stepTitle(page)).toBeFocused();
+  await expect(page.locator('[data-question="host"] input:checked')).toHaveValue('codex');
+  await expect(page.locator('[data-question="personal_data"] input:checked')).toHaveValue('no');
+  await expect(effects).toBeHidden();
+}
+
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await settingUp(page, EXPRESS, 'new-portal');
@@ -1143,6 +1192,8 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await page.getByLabel('Nom du projet').fill('Portail Codex');
   await page.locator('[data-question="personal_data"] [data-choice="no"] input').press('Space');
   await page.locator('[data-question="host"] [data-choice="codex"] input').press('Space');
+  await checkHarnessPreview(page);
+  await expect(page.getByText('Brouillon enregistré dans le projet.', { exact: true })).toBeVisible();
   await expect
     .poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host)
     .toBe('codex');

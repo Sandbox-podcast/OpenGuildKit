@@ -6,10 +6,10 @@ import { useState } from 'react';
 import { Badge } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { Recommended } from '@/shared/ui/tip';
-import { GUARD, NORM_FR, reasonLabel } from '../labels';
+import { NORM_FR, reasonLabel } from '../labels';
 import { En, ExternalLink } from '../parts';
 import type { NormDraft } from '../setup';
-import { DECLINE_REASONS, GUARD_CARDS, HOST_CARDS } from './copy';
+import { DECLINE_REASONS, HOST_CARDS, previewGuard, previewLabel } from './copy';
 import { OptionCards, useProblem } from './fields';
 import type { Answers, CatalogNorm } from './journey';
 
@@ -130,23 +130,7 @@ export function NormStep({
   );
 }
 
-/** A number that shows how it moved since the previous value. */
-function Delta({ value }: { value: number | undefined }) {
-  const [previous, setPrevious] = useState(value);
-  const [delta, setDelta] = useState(0);
-  if (value !== previous) {
-    if (value !== undefined && previous !== undefined) setDelta(value - previous);
-    setPrevious(value);
-  }
-  if (!delta) return null;
-  return (
-    <span key={`${value}`} className={`onb-delta ${delta > 0 ? 'up' : 'down'}`}>
-      {delta > 0 ? `+${delta}` : delta}
-    </span>
-  );
-}
-
-/** What the answers already bring: the rules, the patterns, the laws decided, the agent and its guard. */
+/** One live region: the desktop rail becomes a keyboard-accessible disclosure above the form on small screens. */
 export function LivePanel({
   answers,
   proposed,
@@ -166,77 +150,72 @@ export function LivePanel({
   patternsKept: number | undefined;
   catalogNorms: CatalogNorm[];
 }) {
-  const accepted = proposed.filter((id) => decided[id]?.answer === 'yes');
-  const declined = proposed.filter((id) => decided[id]?.answer === 'no');
-  const pending = proposed.filter((id) => !decided[id]);
+  const [open, setOpen] = useState(false);
+  const busy = calculating || unavailable;
+  const count = busy ? undefined : ruleCount;
+  const estimated = proposed.some((id) => !decided[id]);
   const host = answers.host === 'other' ? 'Intégration manuelle' : (HOST_CARDS[String(answers.host)]?.title ?? 'À choisir');
-  const guard = GUARD_CARDS[String(answers.guard ?? 'observe')]?.title ?? GUARD[String(answers.guard)] ?? '';
   const title = (id: string) => NORM_FR[id] ?? catalogNorms.find((n) => n.id === id)?.title ?? id;
   return (
-    <aside className="onb-live" aria-label="Aperçu du harnais">
+    <aside
+      className="onb-live"
+      aria-label="Aperçu du harnais"
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.currentTarget.querySelector('button')?.focus();
+          setOpen(false);
+        }
+      }}
+    >
       <div className="onb-live-art" style={{ backgroundImage: `url(${roomImage('forge')})` }} aria-hidden />
       <h2 className="onb-live-title pixel-font">Aperçu du harnais</h2>
-      <div className="onb-live-count" aria-live="polite">
-        <span className="onb-live-number">{ruleCount ?? '—'}</span>
-        <Delta value={ruleCount} />
-        <span className="small muted">
-          {unavailable ? (
-            'Aperçu indisponible'
-          ) : calculating ? (
-            'Calcul des règles…'
-          ) : ruleCount === undefined ? (
-            'Nombre de règles à confirmer dans le plan.'
-          ) : (
-            <>
-              {ruleCount === 1 ? 'règle prévue' : 'règles prévues'}
-              {pending.length === 1
-                ? ' si tu inclus la proposition en attente'
-                : pending.length > 1
-                  ? ` si tu inclus les ${pending.length} propositions en attente`
-                  : ''}
-            </>
-          )}
-        </span>
+      <button type="button" className="onb-peek" aria-expanded={open} aria-controls="onb-effects" onClick={() => setOpen(!open)}>
+        Aperçu <span aria-hidden>{open ? '−' : '+'}</span>
+      </button>
+      <div className="onb-live-count" aria-live="polite" aria-atomic="true">
+        {count !== undefined && <span className="onb-live-number">{count}</span>}
+        <span className="small">{previewLabel(count, estimated, calculating, unavailable)}</span>
       </div>
-      <dl className="onb-live-list">
-        <dt>Projet</dt>
-        <dd>{String(answers.name ?? '') || '…'}</dd>
-        <dt>Tests du projet</dt>
-        <dd>{Array.isArray(answers.checks) && answers.checks.length ? answers.checks.length : 'Aucun choisi'}</dd>
-        <dt>Modèles</dt>
-        <dd>{patternsKept ?? '…'}</dd>
-        <dt>Références</dt>
-        <dd>
-          {proposed.length === 0 ? (
-            <span className="muted">aucune proposée</span>
-          ) : (
-            <ul className="plain stack tight">
-              {accepted.map((id) => (
-                <li key={id} className="onb-law yes">
-                  <Icon name="check" size={12} /> {title(id)}
-                </li>
-              ))}
-              {declined.map((id) => (
-                <li key={id} className="onb-law no">
-                  <Icon name="cross" size={12} /> {title(id)}
-                </li>
-              ))}
-              {pending.map((id) => (
-                <li key={id} className="onb-law pending">
-                  <Icon name="clock" size={12} /> {title(id)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-        <dt>Agent</dt>
-        <dd>{host}</dd>
-        <dt>Garde-fou demandé</dt>
-        <dd>{guard}</dd>
-      </dl>
-      <p className="tiny muted onb-live-foot">
-        <Icon name="lock" size={12} /> Le plan détaille les fichiers et les contrôles disponibles.
-      </p>
+      <div id="onb-effects" tabIndex={open ? 0 : undefined}>
+        <dl className="onb-live-list">
+          <dt>Projet</dt>
+          <dd>{String(answers.name ?? '') || '…'}</dd>
+          <dt>Agent</dt>
+          <dd>{host}</dd>
+          <dt>Garde-fou</dt>
+          <dd>{previewGuard(answers.host, answers.guard)}</dd>
+          <dt>Tests choisis</dt>
+          <dd>{Array.isArray(answers.checks) ? answers.checks.length : 0}</dd>
+          <dt>Modèles</dt>
+          <dd>{busy ? '—' : (patternsKept ?? '…')}</dd>
+          <dt>Références</dt>
+          <dd>
+            {busy ? (
+              '—'
+            ) : !proposed.length ? (
+              'Aucune proposée'
+            ) : (
+              <ul className="plain stack tight">
+                {proposed.map((id) => (
+                  <li key={id}>
+                    <strong>{decided[id]?.answer === 'yes' ? 'Retenue' : decided[id]?.answer === 'no' ? 'Écartée' : 'À décider'}</strong>
+                    {' · '}
+                    {title(id)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </dd>
+        </dl>
+        <p className="small onb-live-foot">
+          <Icon name="lock" size={12} />
+          {estimated && count !== undefined ? 'Estimation avec les propositions en attente. ' : ''}
+          Ce brouillon n’active aucun contrôle.
+        </p>
+      </div>
     </aside>
   );
 }

@@ -96,6 +96,7 @@ export function ExpressPage({
         )}
       </header>
       <main className={`onb-stage onb-express-stage ${confirming ? 'onb-confirm' : 'onb-questions'}`} id="main">
+        {!confirming && live}
         <form
           ref={form}
           className="onb-card stack"
@@ -238,7 +239,6 @@ export function ExpressPage({
             )}
           </div>
         </form>
-        {!confirming && live}
       </main>
     </div>
   );

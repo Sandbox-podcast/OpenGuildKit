@@ -148,6 +148,22 @@ export const HOST_CARDS: Record<string, { title: string; text: string }> = {
   other: { title: 'Un autre agent, ou aucun', text: 'Consignes et Skill dans le dépôt, sans réglage d’hôte.' },
 };
 
+// The preview is a draft, not proof that the chosen host enforces anything.
+export function previewGuard(host: unknown, guard: unknown) {
+  if (!Object.hasOwn(HOST_CARDS, String(host))) return 'Agent à choisir';
+  if (guard === 'off') return 'Désactivé';
+  if (host === 'other' || host === 'opencode') return 'Pas de contrôle intégré';
+  return guard === 'enforce' ? 'Blocage demandé' : guard === 'observe' ? 'Observation demandée' : 'À confirmer';
+}
+
+export function previewLabel(count: number | undefined, estimated: boolean, busy: boolean, failed: boolean) {
+  if (failed) return 'Aperçu indisponible';
+  if (busy) return 'Mise à jour…';
+  if (count === undefined) return 'À confirmer dans le plan';
+  if (estimated) return count === 1 ? 'règle estimée' : 'règles estimées';
+  return count === 1 ? 'règle prévue' : 'règles prévues';
+}
+
 export const RESEARCH_CARDS: Record<string, { title: string; text: string }> = {
   'local-only': { title: 'Sources du projet', text: 'L’agent travaille avec le dépôt. Une recherche publique se décide tâche par tâche.' },
   'public-sources': {

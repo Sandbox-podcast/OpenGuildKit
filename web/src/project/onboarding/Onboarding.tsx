@@ -245,7 +245,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     if (picking || stepKey === null) return;
     const input = document.querySelector<HTMLInputElement>('.onb-stage [data-autofocus]');
     (input ?? heading.current)?.focus();
-  }, [stepKey, picking]);
+  }, [stepKey, picking, express]);
 
   const focusProblem = () => {
     const bad = document.querySelector<HTMLElement>('.onb-stage :is(input, select)[aria-invalid="true"]');
@@ -542,6 +542,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     <div className="onb">
       <TopBar topics={topics} onTopics={() => setPicking(true)} onExpress={startExpress} index={index} total={steps.length} />
       <div className={`onb-body ${step.kind === 'review' ? 'onb-reviewing' : ''}`}>
+        {step.kind !== 'review' && livePanel}
         <Rail chapters={active} steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
         <main className="onb-stage" id="main">
           <div className="onb-banner" style={{ backgroundImage: `url(${roomImage(c.room)})` }}>
@@ -625,7 +626,6 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
             </FieldProblem.Provider>
           </form>
         </main>
-        {step.kind !== 'review' && livePanel}
       </div>
     </div>
   );
