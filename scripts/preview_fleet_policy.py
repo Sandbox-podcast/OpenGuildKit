@@ -3,17 +3,16 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from openguildkit import org_policy  # noqa: E402 INTENTIONAL(#482): run from a checkout
-from openguildkit.lock import project_catalog  # noqa: E402 INTENTIONAL(#482): run from a checkout
-from openguildkit.project import STATE_DIR, load_profile  # noqa: E402 INTENTIONAL(#482): run from a checkout
 
 
 def _findings(profile, catalog, policy):
+    from openguildkit import org_policy
+
     findings = org_policy.gaps(profile, catalog, policy)
     if freeze := org_policy.frozen_text(policy):
         findings["frozen"] = freeze
@@ -22,6 +21,9 @@ def _findings(profile, catalog, policy):
 
 def compare(projects, current, candidate):
     """Classify each rule by its stable key, keeping the details from each revision."""
+    from openguildkit.lock import project_catalog
+    from openguildkit.project import STATE_DIR, load_profile
+
     rows = []
     for project in sorted({path.resolve() for path in projects}):
         state = project / STATE_DIR
@@ -43,6 +45,8 @@ def compare(projects, current, candidate):
 
 
 def main():
+    from openguildkit import org_policy
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--current", required=True, type=Path, help="Local current policy.json")
     parser.add_argument("--current-revision", required=True)
