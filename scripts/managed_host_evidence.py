@@ -4,8 +4,16 @@ import argparse
 import json
 from pathlib import Path
 
-
 CONTROL = "allowManagedHooksOnly"
+
+
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key] = value
+    return result
 
 
 def inspect(path):
@@ -13,7 +21,7 @@ def inspect(path):
     if path is None:
         return {"status": "not-provided"}
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_keys)
     except FileNotFoundError:
         return {"status": "missing-file"}
     except OSError:
