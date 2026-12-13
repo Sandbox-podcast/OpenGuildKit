@@ -1,8 +1,13 @@
 """Replays the setup scenarios of the measurement helper `scripts/onboarding_replay.py` on test data (#667)."""
 
+import io
+import json
+import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.support import load_script
 
@@ -36,11 +41,66 @@ class OnboardingReplayTests(unittest.TestCase):
         self.assertEqual((recovery["error_code"], recovery["retry_exit"], recovery["verified_after_recovery"]),
                          ("OGK-ONBOARDING-028", 0, True))
 
+    def test_no_connector_stays_disconnected_when_the_cli_is_already_installed(self):
+        """Issue #667: a command on the operator's PATH masked a missing hook dependency."""
+        with tempfile.TemporaryDirectory(prefix="ogk-replay-test-") as folder:
+            root = Path(folder).resolve()
+            installed = REPLAY.Session(root, "installed").environment["PATH"]
+            with patch.dict(os.environ, {"PATH": installed}):
+                result = REPLAY.no_connector(root, "codex")
+            self.assertIs(result["verified"], False, result)
+
     def test_the_report_names_its_conditions_and_holds_no_repository_content(self):
         environment = REPLAY.environment_report()
         for key in ("commit", "os", "python", "node", "claude", "codex", "opencode", "client"):
             self.assertIn(key, environment)
         self.assertNotIn("Team instructions", str(self.replay("interrupted", "opencode")))
+
+
+class ObservedSessionTests(unittest.TestCase):
+    def record(self, inputs, seconds, scenario="fresh-express"):
+        ticks = [1_000_000_000 + int(t * 1_000_000_000) for t in (0, *seconds)]
+        with (patch("builtins.input", side_effect=inputs), patch.object(REPLAY.time, "monotonic_ns", side_effect=ticks),
+              patch.object(REPLAY, "run", side_effect=AssertionError("unexpected simulation")),
+              redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()) as output):
+            self.assertEqual(REPLAY.main(["--observe", "--host", "codex", "--scenario", scenario]), 0)
+        return json.loads(output.getvalue())
+
+    def test_strict_targets_share_one_start_and_ignore_invalid_input(self):
+        """Issue #667: a draft and script time cannot establish either participant target."""
+        for verify, value, hit in ((119.5, 299.5, True), (120, 300, False)):
+            with self.subTest(verify=verify, value=value):
+                row = self.record(["private text", "1.2.3", "chrome", "144.0", "", "", "", "5", "6", "1",
+                                   "first", "yes"], [verify, value])
+                self.assertEqual(row["observed_seconds_to_verified_harness"], verify)
+                self.assertEqual(row["observed_seconds_to_first_value"], value)
+                self.assertIs(row["express_under_120s"], hit)
+                self.assertIs(row["first_value_under_300s"], hit)
+                self.assertTrue(row["first_attempt_success"] and row["setting_found_unaided"])
+                self.assertIsNone(row["recovered_after_error"])
+                self.assertEqual((row["questions_answered"], row["technical_decisions"]), (5, 1))
+                self.assertNotIn("private text", str(row))
+                self.assertEqual(row["environment"]["browser_version"], "144.0")
+
+    def test_stops_have_no_invented_times_and_abandonment_is_not_failure(self):
+        """Issue #667: an unobserved endpoint must not look like a record time or a failed check."""
+        row = self.record(["unknown", "none", "", "abandoned", "2", "0", "unknown", "untested"], [17])
+        self.assertEqual((row["outcome"], row["stopped_before"], row["elapsed_seconds"]),
+                         ("abandoned", "verified_harness", 17))
+        for field in ("observed_seconds_to_verified_harness", "observed_seconds_to_first_value",
+                      "express_under_120s", "first_value_under_300s", "first_attempt_success", "setting_found_unaided"):
+            self.assertIsNone(row[field], field)
+
+    def test_first_value_can_be_blocked_after_setup_recovered(self):
+        """Issue #667: preserve the first milestone and don't score non-Express setup against two minutes."""
+        row = self.record(["2.0", "none", "", "", "blocked", "7", "3", "recovered", "no"], [30, 52], "recoverable-error")
+        self.assertEqual((row["outcome"], row["stopped_before"], row["observed_seconds_to_verified_harness"]),
+                         ("blocked", "first_value", 30))
+        self.assertTrue(row["recovered_after_error"])
+        self.assertIs(row["first_attempt_success"], False)
+        self.assertIs(row["setting_found_unaided"], False)
+        self.assertIsNone(row["express_under_120s"])
+        self.assertIsNone(row["observed_seconds_to_first_value"])
 
 
 if __name__ == "__main__":
