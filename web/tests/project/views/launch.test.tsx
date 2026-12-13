@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { Launch } from '@/project/onboarding/Launch';
-import { cleanup, fakeApi, mount, wait } from './harness';
+import { button, cleanup, click, fakeApi, mount, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -16,6 +16,16 @@ const deployment = {
 };
 
 describe('the launch after the guided setup (#622)', () => {
+  it('Issue #664: identifies the file that failed before suggesting a first task', async () => {
+    const check = { passes: false, message: 'Drift', findings: [{ level: 'error', path: 'AGENTS.md', message: 'Drift' }] };
+    await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: { ...deployment, phase: 'connected', check } } } });
+    const { container } = await mount(<Launch />);
+    await wait();
+    expect(container.textContent).toContain('AGENTS.md');
+    expect(container.textContent).toContain('Réessayer la configuration');
+    expect(container.querySelector('#onb-request')).toBeNull();
+  });
+
   it('shows the profile in force, not the one approved at setup, and says when its record names another', async () => {
     await fakeApi(
       {
@@ -43,5 +53,8 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.textContent).toContain('ne nomme pas le profil en vigueur');
     expect(container.textContent).toContain('l’agent du profil');
     expect(container.textContent).toContain('premier contrôle réussi après 38 s');
+    await click(button(container, 'Essayer avec le README'));
+    expect(container.querySelector('.onb-message')?.textContent).toContain('lance openguildkit check');
+    expect(container.querySelector('a[href="#/blueprint/reglages/checks"]')).toBeTruthy();
   });
 });

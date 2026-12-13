@@ -36,7 +36,7 @@
       "answers": {"name": "Portal", "personal_data": "yes"},
       "norms": {"gdpr-personal-data": {"answer": "no", "by": "LH"}},
       "proposed": ["gdpr-personal-data", "eu-ai-act-system"],
-      "steps": ["q:name", "q:sector", "q:personal_data", "q:people_decisions", "norm:gdpr-personal-data",
+      "steps": ["q:sector", "q:personal_data", "q:people_decisions", "norm:gdpr-personal-data",
                 "norm:eu-ai-act-system", "q:host", "review"],
       "blocked": "norm:gdpr-personal-data"
     },
@@ -70,7 +70,7 @@
       "blocked": null
     },
     {
-      "name": "personalised path without a topic asks what express asks, one per screen",
+      "name": "personalised path without a topic keeps the name question",
       "express": false,
       "topics": [],
       "answers": {"name": "Portal"},
@@ -83,10 +83,10 @@
       "name": "express ignores the topics a personalised path chose before",
       "express": true,
       "topics": ["habitudes"],
-      "answers": {"name": "Portal", "personal_data": "no"},
+      "answers": {"personal_data": "no"},
       "norms": {},
       "proposed": [],
-      "steps": ["q:name", "q:sector", "q:personal_data", "q:host", "review"],
+      "steps": ["q:sector", "q:personal_data", "q:host", "review"],
       "blocked": null
     },
     {

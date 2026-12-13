@@ -327,6 +327,7 @@ The register holds the message of each code as the code writes it and the tests 
 - `_probe`: OGK-ONBOARDING-016, OGK-ONBOARDING-033
 - `_refuse_installed`: OGK-ONBOARDING-020
 - `_resumed_profile`: OGK-ONBOARDING-015, OGK-ONBOARDING-026, OGK-ONBOARDING-027
+- `_setup_policy`: OGK-ONBOARDING-035
 
 ### onboarding_draft.py
 
