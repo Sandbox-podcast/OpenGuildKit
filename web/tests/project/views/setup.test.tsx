@@ -163,6 +163,28 @@ describe('the guided setup of a project without a profile', () => {
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
   });
 
+  it('Issue #663: offers detected checks without selecting a command for the person', async () => {
+    const checks = { id: 'checks', type: 'list', default: [], proposed: [{ command: 'npm test', evidence: 'package.json' }] };
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --questions': () => ({ questions: [...questions, checks], draft: savedDraft, initialized: false }),
+      'onboarding --preview': () => ({ ...plan, checks: savedDraft.answers.checks, organization_policy: 'a'.repeat(40), guard: 'observe' }),
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const input = container.querySelector<HTMLInputElement>('[data-question="checks-proposed"] input')!;
+    expect(input.checked).toBe(false);
+    await click(input);
+    await choose(container, 'personal_data', 'no');
+    await wait(450);
+    await click(button(container, 'Voir le plan'));
+    await wait(50);
+    expect(container.querySelector('.rule-checks')?.textContent).toContain('npm test');
+    expect(container.textContent).toContain('Politique de l’organisation · aaaaaaaaaaaa');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
   it('walks the short path, asks each proposed law, and installs only once the plan is shown', async () => {
     vi.useFakeTimers();
     installed.length = 0;
@@ -172,6 +194,9 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, /Parcours express/));
     expect(title(container)).toBe('Répondre aux questions');
     const preview = () => click(button(container, 'Voir le plan'));
+    expect(container.textContent).toContain('Nom du projet · portal');
+    expect(container.textContent).toContain('3 questions à choix');
+    await click(button(container, 'Modifier le nom'));
     await type(field(container, 'Nom du projet'), 'Portail');
     expect(container.textContent).toContain('Dans quel secteur travaille le projet ?');
 
@@ -196,9 +221,11 @@ describe('the guided setup of a project without a profile', () => {
     await preview();
 
     expect(title(container)).toBe('Confirmer l’installation');
+    expect(container.textContent).toContain('Nom du projet · Portail');
     expect(api.sent('onboarding --apply')).toEqual([]);
     await wait(50);
     expect(container.textContent).toContain('Core rules');
+    expect(container.textContent).toContain('Aucune commande de test choisie');
     expect(container.textContent).toContain('refusée (CM)');
     // A plan with many rules says so in the CLI's words.
     expect(container.textContent).toContain('Beaucoup de règles : 120 rules in force.');
@@ -354,7 +381,7 @@ describe('the guided setup of a project without a profile', () => {
     });
     expect(bubble.hidden).toBe(true);
     // Each express question says why it is asked, in the bubble next to its title.
-    expect(container.querySelector('[aria-label="Pourquoi cette question : Comment s’appelle ton projet ?"]')).toBeTruthy();
+    expect(container.querySelector('[aria-label="Pourquoi cette question : Dans quel secteur travaille le projet ?"]')).toBeTruthy();
   });
 
   it('asks a personalised setup only the themes it chose, and offers the others from the plan', async () => {

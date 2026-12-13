@@ -26,7 +26,7 @@ class OnboardingReplayTests(unittest.TestCase):
         self.assertTrue(result["harness_verified"] and result["first_attempt_success"], result)
         self.assertTrue(result["first_request_recorded"])
         self.assertLess(result["script_seconds_to_verified_harness"], result["script_seconds_to_first_request"])
-        self.assertEqual((result["questions_answered"], result["technical_decisions"]), (5, 1))
+        self.assertEqual((result["questions_answered"], result["technical_decisions"]), (4, 1))
 
     def test_a_weakened_plan_waits_for_a_terminal_and_a_changed_host_file_is_recovered(self):
         approval = self.replay("terminal-approval", "opencode")

@@ -3,7 +3,7 @@
  * changes the project marks the cache stale, and mounted views reload what they show.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ApiError, run, type CliResult, type RunOptions } from './api';
+import { ApiError, UncertainWriteError, run, type CliResult, type RunOptions } from './api';
 import { toast } from '@/shared/ui/toast';
 import { touchedTasks } from './labels';
 import { errorText, warningText } from './refusals';
@@ -99,7 +99,7 @@ export function useCli<T>(argv: string[] | null, opts: Pick<RunOptions, 'omit'> 
   return useQuery<T>(
     key,
     useCallback(async () => {
-      const result = await run<T>(argv!, undefined, { omit: opts.omit });
+      const result = await run<T>(argv!, undefined, { omit: opts.omit, readOnly: true });
       if (result.json === null)
         throw new ApiError(
           `La commande « ${argv!.join(' ')} » n’a pas renvoyé de JSON.${result.stdout ? ` Sortie : ${result.stdout.slice(0, 200)}` : ''}`,
@@ -117,7 +117,7 @@ export function useCliText(argv: string[] | null): Query<string> {
   remember(key, argv);
   return useQuery<string>(
     key,
-    useCallback(async () => (await run(argv!, undefined, { raw: true })).stdout, [key]),
+    useCallback(async () => (await run(argv!, undefined, { raw: true, readOnly: true })).stdout, [key]),
   );
 }
 
@@ -126,7 +126,7 @@ export function useCliResult(argv: string[] | null): Query<CliResult> {
   const key = argv ? resultKey(argv) : null;
   return useQuery<CliResult>(
     key,
-    useCallback(() => run(argv!, undefined, { allowFailure: true, raw: true }), [key]),
+    useCallback(() => run(argv!, undefined, { allowFailure: true, raw: true, readOnly: true }), [key]),
   );
 }
 
@@ -266,7 +266,8 @@ export function useAction() {
     } catch (caught) {
       const failure = caught instanceof ApiError ? caught : new ApiError(String(caught), 0);
       // A refused command can still have recorded something: task submit keeps a failed pass, task verify its checks.
-      if (failure.result) invalidate('project');
+      if (failure instanceof UncertainWriteError) invalidate(changesCatalog(argv) ? 'all' : 'project');
+      else if (failure.result) invalidate('project');
       const shown = errorText(failure);
       if (failure.command)
         showTerminal({
@@ -278,7 +279,12 @@ export function useAction() {
         });
       else {
         setError(failure);
-        toast({ tone: 'danger', title: 'Commande refusée', text: shown.text.slice(0, 240), lang: shown.lang });
+        toast({
+          tone: 'danger',
+          title: failure instanceof UncertainWriteError ? 'Résultat inconnu' : 'Commande refusée',
+          text: shown.text.slice(0, 240),
+          lang: shown.lang,
+        });
       }
       return null;
     } finally {
