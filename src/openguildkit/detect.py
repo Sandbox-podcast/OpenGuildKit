@@ -601,9 +601,13 @@ def _kustomize_base(relative: str, names: list[str]) -> str:
     return "/".join(parts[:layout]) or "."
 
 
-def godot_scripts(listings: Mapping[str, Collection[str]]) -> dict[str, list[str]]:
+def godot_scripts(root: Path, listings: Mapping[str, Collection[str]]) -> dict[str, list[str]]:
     """Each project owns scripts down to the next project.godot, never a sibling's or a nested project's."""
-    projects: dict[str, list[str]] = {path: [] for path, names in listings.items() if "project.godot" in names}
+    marker = re.compile(r"(?m)^[ \t]*(?:config_version[ \t]*=[ \t]*\d+|\[application\])[ \t]*(?:;.*)?$")
+    projects: dict[str, list[str]] = {
+        path: [] for path, names in listings.items() if "project.godot" in names
+        and marker.search(read_manifest_text(root / path / "project.godot") or "")
+    }
     if not projects:
         return projects
     for path, names in listings.items():
@@ -613,16 +617,13 @@ def godot_scripts(listings: Mapping[str, Collection[str]]) -> dict[str, list[str
         folder = Path(path)
         owner = next((p for p in (folder, *folder.parents) if p.as_posix() in projects), None)
         if owner is not None:
-            projects[owner.as_posix()].extend((folder.relative_to(owner) / name).as_posix() for name in scripts)
+            projects[owner.as_posix()].extend(Path(*folder.parts[len(owner.parts):], name).as_posix() for name in scripts)
     return projects
 
 
 def _godot_components(root: Path, listings: dict[str, list[str]], components: dict[str, DetectedComponent]) -> None:
-    for folder, scripts in godot_scripts(listings).items():
+    for folder, scripts in godot_scripts(root, listings).items():
         marker = Path(folder) / "project.godot"
-        text = read_manifest_text(root / marker) or ""
-        if not re.search(r"(?m)^[ \t]*(?:config_version[ \t]*=[ \t]*\d+|\[application\])[ \t]*(?:;.*)?$", text):
-            continue
         component = components.setdefault(folder, DetectedComponent(folder))
         # config_version is the file format, not a version of the engine.
         component.add("Godot", None, marker.as_posix())

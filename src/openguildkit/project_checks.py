@@ -120,7 +120,7 @@ def _godot_checks(root: Path, detected: dict, listings: dict[str, set[str]]) -> 
     if not executable or Path(executable).resolve().is_relative_to(root.resolve()):
         return {}
     checks = {}
-    for folder, scripts in godot_scripts(listings).items():
+    for folder, scripts in godot_scripts(root, listings).items():
         if folder not in projects or len(scripts) != 1:
             continue
         script = scripts[0]

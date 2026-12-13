@@ -63,6 +63,15 @@ class GodotTests(ProjectTests):
         self.write("nested/code/main.gd", "extends Node")
         self.assertEqual(self.stacks(), {".": ["Godot"], "nested": ["GDScript", "Godot"]})
 
+    def test_issue_722_root_project_owns_scripts_below_an_invalid_marker(self):
+        """Issue #722: a folder inside the root project is not a project boundary without a valid marker."""
+        self.write("project.godot", "config_version=5\n")
+        self.write("scripts/project.godot", "; not a project\n")
+        self.write("scripts/player.gd", "extends Node\n")
+        self.assertEqual(self.stacks(), {".": ["GDScript", "Godot"]})
+        with patch("openguildkit.project_checks.shutil.which", return_value=sys.executable):
+            self.assertEqual(self.proposals(), ["godot --headless --check-only --script res://scripts/player.gd"])
+
     def test_assets_and_standalone_scripts_do_not_make_a_game(self):
         """Issue #722: no project marker, no Godot component."""
         self.write("textures/tile.svg", "<svg/>")
