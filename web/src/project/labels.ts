@@ -1,7 +1,25 @@
 /** French labels and tones for the values the CLI prints. Unknown values are shown as they are. */
 import type { Tone } from '@/shared/tone';
 import type { PixelIconName } from '@/shared/pixel/icons';
+import type { PlaceKey } from '@/shared/pixel/buildings';
 import type { TaskStatus } from './types';
+
+/** The line under each place in the RPG navigation of a project; the Pro names are shared (shared/places.ts). */
+export const PROJECT_ROLES: Record<PlaceKey, string> = {
+  royaume: 'Vue du projet',
+  blueprint: 'Profil et règles',
+  guilde: 'Cerveaux métier',
+  conseil: 'Consultation et décision',
+  quetes: 'Tâches du projet',
+  bibliotheque: 'Références et packs',
+  forge: 'Réalisation et outils',
+  tour: 'Contrôles et alertes',
+  observatoire: 'Marché et veille',
+  documentation: 'Export et partages',
+  chroniques: 'Historique',
+  intendance: 'Hôte et catalogue',
+  arsenal: 'Fonctionnalités et MCP',
+};
 
 interface Label {
   label: string;

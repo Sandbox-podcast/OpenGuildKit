@@ -1,7 +1,6 @@
 {
   "longLines": {
     "src/demo/features/forge/Forge.tsx": 1,
-    "src/project/views/Arsenal.tsx": 1,
     "src/project/views/Docs.tsx": 1,
     "src/project/views/Observatory.tsx": 1
   },

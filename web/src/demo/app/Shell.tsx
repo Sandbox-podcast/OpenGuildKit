@@ -3,9 +3,9 @@
  * notifications, quick actions, identity, mode), navigation by place, illustrated or compact
  * place header, demo guide. Switching mode keeps routes, data, drafts and selection.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dispatch, useAppState, useStorageProblem, dismissStorageProblem } from './store';
-import { navigate, useRoute } from '@/shared/router';
+import { navigate, useMobileNavigation, useRoute } from '@/shared/router';
 import { routeOf } from '@/demo/app/routes';
 import { PLACES, PLACE_GROUPS, placeCounts, placeOf, type Place } from './places';
 import { GUIDE } from './guide';
@@ -60,33 +60,12 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
-  const navToggle = useRef<HTMLButtonElement>(null);
+  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route.path, '#org-pick-mobile');
   useTicker();
   useMotionPrefs();
   const place = placeOf(route.path);
   const professional = s.prefs.mode === 'focus';
   const project = route.parts[0] === 'projets' ? list(s, 'project', s.session.orgId).find((p) => p.id === route.parts[1]) : undefined;
-
-  useEffect(() => {
-    setNavOpen(false);
-  }, [route.path]);
-  useEffect(() => {
-    const compact = window.matchMedia('(max-width: 900px)');
-    const closeOnResize = () => {
-      if (!compact.matches) setNavOpen(false);
-    };
-    compact.addEventListener('change', closeOnResize);
-    return () => compact.removeEventListener('change', closeOnResize);
-  }, []);
-  useEffect(() => {
-    if (navOpen) document.getElementById('org-pick-mobile')?.focus({ preventScroll: true });
-  }, [navOpen]);
-
-  const closeNavigation = () => {
-    setNavOpen(false);
-    navToggle.current?.focus();
-  };
 
   useShortcuts({
     openSearch: () => setPaletteOpen(true),
@@ -129,13 +108,8 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
           aria-label={navOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'}
           aria-controls="main-navigation"
           aria-expanded={navOpen}
-          onClick={() => {
-            if (navOpen) closeNavigation();
-            else setNavOpen(true);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') closeNavigation();
-          }}
+          onClick={toggleNavigation}
+          onKeyDown={onEscape}
         >
           <Icon name={navOpen ? 'cross' : 'menu'} />
         </button>
@@ -164,9 +138,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
         id="main-navigation"
         className={`sidebar ${navOpen ? 'open' : ''}`}
         aria-label={professional ? 'Navigation principale' : 'Lieux du royaume'}
-        onKeyDown={(event) => {
-          if (navOpen && event.key === 'Escape') closeNavigation();
-        }}
+        onKeyDown={onEscape}
       >
         <div className="mobile-context">
           <ContextPickers mobile />
@@ -187,7 +159,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
                       aria-current={current ? 'page' : undefined}
                       className="nav-item"
                       title={p.role}
-                      onClick={() => setNavOpen(false)}
+                      onClick={navOpen ? closeNavigation : undefined}
                     >
                       {professional ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
                       <span className="nav-text">
@@ -224,7 +196,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
           aria-label="Parcours de démonstration"
           aria-expanded={s.prefs.guideOpen}
           onClick={() => {
-            setNavOpen(false);
+            if (navOpen) closeNavigation();
             dispatch(cmd.setPreference, { guideOpen: !s.prefs.guideOpen }, { silent: true });
           }}
         >
