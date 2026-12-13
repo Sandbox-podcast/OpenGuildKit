@@ -191,7 +191,7 @@ The settings are in `[tool.coverage.run]` of `pyproject.toml`; the data goes to 
 
 Write a scenario file that maps stable names to explicit checks, such as
 `{"calculate":"total equals 12","format":"header is present"}`.
-Each run records a distinct `variant`, the same `context` object (fixtures, host and setup held fixed)
+Each run records a distinct `variant`, the same non-empty `context` object (fixtures, host and setup held fixed)
 and `trials` with `scenario`, `check`, `verdict` (`pass`, `fail` or `null`),
 `interventions` and `seconds`. Leave unavailable measurements null.
 

@@ -40,3 +40,19 @@ class SkillEvaluationTests(unittest.TestCase):
             candidate["trials"].append({"scenario": "format", "check": "different", "verdict": "pass"})
             right.write_text(json.dumps(candidate), encoding="utf-8")
             self.assertEqual(json.loads(subprocess.check_output(command))["scenarios"][1]["status"], "different-check")
+
+            for first_ctx, second_ctx in (({"fixture": True}, {"fixture": 1}), ({}, {})):
+                with self.subTest(first_ctx=first_ctx, second_ctx=second_ctx):
+                    left.write_text(json.dumps({**baseline, "context": first_ctx}), encoding="utf-8")
+                    right.write_text(json.dumps({**candidate, "context": second_ctx}), encoding="utf-8")
+                    rejected = subprocess.run(command, capture_output=True, check=False)
+                    self.assertEqual(rejected.returncode, 2)
+                    self.assertIn(b"evaluation context", rejected.stderr)
+                    self.assertEqual(rejected.stdout, b"")
+
+            left.write_text(json.dumps(baseline), encoding="utf-8")
+            ambiguous = json.dumps(candidate).replace('"fixture": "synthetic-1"', '"fixture": "other", "fixture": "synthetic-1"')
+            right.write_text(ambiguous, encoding="utf-8")
+            rejected = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn(b"Duplicate JSON field", rejected.stderr)

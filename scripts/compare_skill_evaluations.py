@@ -6,6 +6,20 @@ import math
 from pathlib import Path
 
 
+def _unique(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("Duplicate JSON field.")
+    return value
+
+
+def _context(report):
+    value = report.get("context")
+    if not isinstance(value, dict) or not value:
+        raise ValueError("Each run must record a non-empty evaluation context.")
+    return json.dumps(value, sort_keys=True, allow_nan=False)
+
+
 def trials(report, name):
     """Validate measurements while keeping missing values distinct from measured zero."""
     rows = report["trials"]
@@ -36,7 +50,7 @@ def summary(rows):
 
 def compare(scenarios, first, second):
     """Compare only scenarios sharing the declared check and the recorded context."""
-    if not isinstance(first["context"], dict) or first["context"] != second["context"]:
+    if _context(first) != _context(second):
         raise ValueError("Both runs must record the same evaluation context.")
     if not all(isinstance(report["variant"], str) and report["variant"] for report in (first, second)):
         raise ValueError("Each run must name its variant.")
@@ -65,10 +79,11 @@ def main():
     parser.add_argument("second", type=Path)
     args = parser.parse_args()
     try:
-        result = compare(*(json.loads(path.read_text(encoding="utf-8")) for path in (args.scenarios, args.first, args.second)))
-    except (OSError, ValueError, TypeError, KeyError) as error:
+        result = compare(*(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique) for path in (args.scenarios, args.first, args.second)))
+        output = json.dumps(result, indent=2, allow_nan=False)
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError) as error:
         parser.error(str(error))
-    print(json.dumps(result, indent=2, allow_nan=False))
+    print(output)
 
 
 if __name__ == "__main__":
