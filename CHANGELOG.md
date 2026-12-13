@@ -14,6 +14,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Fail test runs when a test process cannot start or its output cannot be collected (#687)
 - Freeze elapsed time and deadline comparisons when a task closes (#690)
 - A recommendation of the Royaume opens the tools row of Blueprint, Réglages, and the settings list the answered recommendations with « Proposer à nouveau » to bring a dismissed one back (#666)
+- Use `scripts/onboarding_replay.py --observe` to time a participant’s verified setup and first useful result separately, recording stops, recovery and whether they found a setting without help (#667)
 - Record the setup replay after the settings page and the recommendations: same results on five hosts, and the setup still asks the same questions, so the saving expected from recommendations is not shown yet (#667)
 - Keep the error register identical across Python versions by preserving the source of dynamic message values (#696)
 - Fix navigation to deferred settings, editing of default values and the guard choices offered under an organization minimum (#665)
