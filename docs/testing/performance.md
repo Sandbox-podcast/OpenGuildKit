@@ -26,7 +26,9 @@ Python caches the bytecode in the benchmark's temporary folder, as it does for a
 The project of 500 closed tasks holds the records the normal path leaves: one task taken the whole way, then copies of it under other IDs, each sealed for its ID and exported (#534).
 
 The budgets of `tests/test_performance.py` come from the table below (#538): two runs of `python scripts/bench.py --repeat 5 --dependencies 500` on 28 November 2026 (Apple M1 Pro, Python 3.15.2, load average 10 to 15 from other agents, bundled catalog read from its record files), each figure the median of a run's five measures, low to high.
-Each budget is about 2.5 times the highest ratio and at most three times it, so a command twice as slow fails, where the earlier budgets let the start grow fourfold; a run over budget is measured once more before the test fails.
+Each budget is about 2.5 times the highest ratio and at most three times it.
+If a command reaches its ratio limit or the 60-second ceiling, the suite runs once more. Only the commands that missed a limit use the new measurement.
+A command must pass both limits on the same attempt. Each ratio uses the baseline of its own run.
 The edit hook is held to "x python", its time over a bare interpreter start, so that a slower `--version` does not loosen it, and `--version` itself to 4 times a bare start.
 `BudgetTableTests` checks the budgets against this table without a clock.
 The project of closed tasks also holds one reviewed task, whose decision brief (`task challenge`) reads only the record of the last approval (#535), and the hook runs with the payloads of Claude Code, Codex and Gemini CLI.

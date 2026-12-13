@@ -1,12 +1,12 @@
-"""Performance: time budgets that catch a doubling of a command's time.
+"""Performance: compare each command with its measured baseline and time budget.
 
 The measures come from scripts/bench.py: real processes, median of three runs.
 Budgets are ratios to the time of openguildkit --version measured in the same
 run, so a slow CI runner slows the budget down with the commands; the edit hook's
 are ratios to a bare interpreter start, so that a slower --version does not loosen
 them. Each budget is at most three times the ratio docs/testing.md records (#538),
-so a doubling fails, and a run over budget is measured once more before failing,
-so a burst of load passes. The start itself is held to a ratio of a bare
+and a run over budget is measured once more before failing, so a burst of
+load passes. The start itself is held to a ratio of a bare
 interpreter start, and every command to an absolute ceiling against hangs. The bug
 consult runs with a small node_modules here: the walk never enters it, which
 tests/test_project_walk.py checks without a clock.
@@ -40,7 +40,7 @@ bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 # Times openguildkit --version, each about 2.5 times the highest ratio of the table in docs/testing.md and at most
-# three times it (#538): a command twice as slow fails. A run over budget is measured once more before failing.
+# three times it (#538). A run over budget is measured once more before failing.
 BUDGETS = {
     "catalog --json": 31,
     "init": 21,
@@ -76,17 +76,24 @@ class PerformanceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.results = bench.measure(repeat=3, dependencies=DEPENDENCY_FILES)
-        if cls.over_budget(cls.results):
-            # Measure once more before failing: a burst of load rarely lasts two measures, a regression does.
+        # Keep each passing observation. For a miss, use the whole retry, not the smaller
+        # of two unrelated ratios. Both limits must hold in the same attempt.
+        retry = cls.misses(cls.results)
+        if retry:
             again = bench.measure(repeat=3, dependencies=DEPENDENCY_FILES)
-            cls.results = {name: min(item, again[name], key=lambda run: run["x_start"])
-                           for name, item in cls.results.items()}
+            cls.results = cls.results | {name: again[name] for name in retry}
 
     @staticmethod
-    def over_budget(results):
-        start = results["start (--version)"]["median"] / results["python -c pass"]["median"]
-        return start >= START_BUDGET or any(results[name]["x_start"] >= budget for name, budget in BUDGETS.items()) \
-            or any(results[name]["x_python"] >= budget for name, budget in HOOK_BUDGETS.items())
+    def misses(results):
+        retry = set()
+        for budgets, ratio in ((BUDGETS, "x_start"), (HOOK_BUDGETS, "x_python")):
+            for name, limit in budgets.items():
+                if results[name][ratio] >= limit or results[name]["median"] >= CEILING_SECONDS:
+                    retry.add(name)
+        start = results["start (--version)"]
+        if start["x_python"] >= START_BUDGET or start["median"] >= CEILING_SECONDS:
+            retry.update(("start (--version)", "python -c pass"))
+        return retry
 
     def test_every_measured_command_has_a_budget(self):
         self.assertEqual(set(self.results) - {"python -c pass", "start (--version)"}, {*BUDGETS, *HOOK_BUDGETS})
@@ -94,6 +101,7 @@ class PerformanceTests(unittest.TestCase):
     def test_the_cli_starts_quickly(self):
         start = self.results["start (--version)"]["median"]
         floor = self.results["python -c pass"]["median"]
+        self.assertLess(start, CEILING_SECONDS)
         self.assertLess(start / floor, START_BUDGET, f"--version takes {start:.3f} s, a bare start {floor:.3f} s")
 
     def test_each_command_stays_within_its_budget(self):
@@ -111,6 +119,56 @@ class PerformanceTests(unittest.TestCase):
                 self.assertLess(item["median"], CEILING_SECONDS)
                 self.assertLess(item["x_python"], budget, f"{name}: {item['median']:.3f} s, "
                                 f"{item['x_python']:.1f} times a bare interpreter; budget {budget}")
+
+
+class BudgetRetryTests(unittest.TestCase):
+    """Issue #538: a retry must not combine the fast half of one run with the slow half of the other."""
+
+    @staticmethod
+    def sample(floor, start, **commands):
+        medians = dict.fromkeys([*BUDGETS, *HOOK_BUDGETS], floor)
+        medians.update({"python -c pass": floor, "start (--version)": start, **commands})
+        return {name: {"median": seconds, "x_python": seconds / floor, "x_start": seconds / start}
+                for name, seconds in medians.items()}
+
+    @staticmethod
+    def run_pair(first, second):
+        class Timed(PerformanceTests):
+            pass
+
+        with patch.object(bench, "measure", side_effect=[first, second]) as measure:
+            Timed.setUpClass()
+        return Timed.results, measure.call_count
+
+    def test_start_keeps_its_own_interpreter_across_scales_and_budget_boundaries(self):
+        """Issue #538: two starts above budget could pass if the retry supplied the slower denominator."""
+        for a in (2, 4, 5):
+            for b in (2, 4, 6):
+                with self.subTest(first=a, second=b):
+                    first, second = self.sample(0.01, a * 0.01), self.sample(0.1, b * 0.1)
+                    result, calls = self.run_pair(first, second)
+                    self.assertEqual(calls, 1 if a < START_BUDGET else 2)
+                    ratio = result["start (--version)"]["median"] / result["python -c pass"]["median"]
+                    self.assertIn(round(ratio, 5), (a, b))
+                    self.assertEqual(ratio < START_BUDGET, min(a, b) < START_BUDGET)
+
+    def test_hooks_use_bare_python_even_when_their_retry_has_a_worse_x_start(self):
+        hook = "guard --hook pre-edit, guard off"
+        first = self.sample(0.01, 0.03, **{hook: 0.05})
+        second = self.sample(0.01, 0.01, **{hook: 0.03})
+        result, calls = self.run_pair(first, second)
+        self.assertEqual(calls, 2)
+        self.assertEqual(result[hook], second[hook])
+
+    def test_a_single_attempt_must_pass_both_the_ratio_and_the_absolute_ceiling(self):
+        for name in ("init", "guard --hook pre-edit, guard off"):
+            first = self.sample(20, 20, **{name: CEILING_SECONDS})
+            for seconds in (0.02, 0.25):
+                with self.subTest(command=name, seconds=seconds):
+                    second = self.sample(0.01, 0.01, **{name: seconds})
+                    result, calls = self.run_pair(first, second)
+                    self.assertEqual(calls, 2)
+                    self.assertEqual(result[name], second[name])
 
 
 class BudgetTableTests(unittest.TestCase):
