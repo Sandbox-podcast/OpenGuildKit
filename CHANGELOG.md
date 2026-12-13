@@ -5,6 +5,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Preserve Blueprint profile edits on refresh and show when the saved profile changed (#689)
+- Give Forge task sheets a route distinct from the Forge tabs (#692)
+- Leave uncertain web writes for the user to verify and retry transient read failures (#688)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
 - Offer a first local request, link to project checks and direct people to the missing host controls or the decision awaiting them (#664)
 - Keep an acceptance criterion open when its linked command proof is missing, failed or stale and show the recorded verdict in the task contract (#637)

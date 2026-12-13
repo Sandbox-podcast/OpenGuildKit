@@ -65,6 +65,12 @@ export class ApiError extends Error {
   }
 }
 
+export class UncertainWriteError extends ApiError {
+  constructor(status = 0) {
+    super('Résultat inconnu. Actualise le projet et vérifie si l’action a abouti avant de réessayer.', status);
+  }
+}
+
 let session: Session | null = null;
 
 /** Detects the local API. Static hosting (the demo) answers with HTML or 404, never this JSON. */
@@ -83,7 +89,7 @@ export async function detectSession(): Promise<Session | null> {
 
 export const currentSession = () => session;
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body: unknown, readOnly = false): Promise<T> {
   if (!session) throw new ApiError('Aucune session : recharge la page.', 0);
   const send = () =>
     fetch(path, {
@@ -96,6 +102,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   try {
     response = await send();
   } catch {
+    if (!readOnly) throw new UncertainWriteError();
     // One retry: a refused connection during a burst of requests is not a stopped server.
     try {
       await new Promise((resolve) => setTimeout(resolve, 400));
@@ -104,7 +111,10 @@ async function post<T>(path: string, body: unknown): Promise<T> {
       throw new ApiError('Le serveur local ne répond plus. Relance « openguildkit ui » dans ton terminal.', 0);
     }
   }
-  const data = await response.json().catch(() => ({ error: `Réponse illisible (${response.status})` }));
+  const data = await response.json().catch(() => {
+    if (!readOnly) throw new UncertainWriteError(response.status);
+    throw new ApiError(`Réponse illisible (${response.status})`, response.status);
+  });
   if (!response.ok) {
     const refusal = data as { error?: string; command?: string; reason?: string };
     throw new ApiError(String(refusal.error ?? response.statusText), response.status, {
@@ -136,16 +146,21 @@ export interface RunOptions {
   allowFailure?: boolean;
   raw?: boolean;
   omit?: string[];
+  readOnly?: boolean;
 }
 
 export async function run<T = unknown>(argv: string[], uploads?: Record<string, string>, opts: RunOptions = {}): Promise<CliResult<T>> {
-  const result = await post<CliResult<T>>('./api/run', { argv, uploads: uploads ?? {}, raw: opts.raw ?? false, omit: opts.omit });
+  const result = await post<CliResult<T>>(
+    './api/run',
+    { argv, uploads: uploads ?? {}, raw: opts.raw ?? false, omit: opts.omit },
+    opts.readOnly,
+  );
   if (result.code !== 0 && !opts.allowFailure) throw cliError(result);
   return result;
 }
 
 export async function batch(commands: Record<string, string[]>, opts: { omit?: string[] } = {}): Promise<Record<string, CliResult>> {
-  return (await post<{ results: Record<string, CliResult> }>('./api/run', { batch: commands, omit: opts.omit })).results;
+  return (await post<{ results: Record<string, CliResult> }>('./api/run', { batch: commands, omit: opts.omit }, true)).results;
 }
 
 export interface FileEntry {
@@ -154,9 +169,10 @@ export interface FileEntry {
   size: number;
   modified: number;
 }
-export const listFiles = async (path: string) => (await post<{ entries: FileEntry[] }>('./api/files/list', { path })).entries;
+export const listFiles = async (path: string) => (await post<{ entries: FileEntry[] }>('./api/files/list', { path }, true)).entries;
 /** The text of a project file, or null when the project has not created it yet. */
-export const readFile = async (path: string) => (await post<{ path: string; text: string | null }>('./api/files/read', { path })).text;
+export const readFile = async (path: string) =>
+  (await post<{ path: string; text: string | null }>('./api/files/read', { path }, true)).text;
 /** The text of a file that must exist. */
 export async function readText(path: string) {
   const text = await readFile(path);
