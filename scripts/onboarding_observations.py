@@ -75,6 +75,10 @@ def validate(row: dict) -> None:
         raise ValueError("invalid question or decision counts")
     if any(row[key] is not None and type(row[key]) is not bool for key in OBSERVATIONS):
         raise ValueError("invalid observation verdict")
+    # The observer offers first/recovered after verification and failed/unknown before it.
+    attempts = ((True, None), (False, True)) if verified is not None else ((False, False), (None, None))
+    if (row["first_attempt_success"], row["recovered_after_error"]) not in attempts:
+        raise ValueError("setup attempt does not match the verified milestone")
 
 
 def load_files(paths: list[Path]) -> dict[tuple[str, ...], list[dict]]:

@@ -103,6 +103,22 @@ class ObservedOnboardingSummaryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("input 2:", result.stderr)
 
+    def test_attempt_verdicts_match_the_verified_milestone(self):
+        """Issue #667: a blocked setup must not count as a first-time success or a recovery."""
+        blocked = fixture(verified=None, value=None, outcome="blocked", stage="verified_harness")
+        for row, allowed in ((fixture(), {(True, None), (False, True)}), (blocked, {(False, False), (None, None)})):
+            for first in (True, False, None):
+                for recovered in (True, False, None):
+                    with self.subTest(outcome=row["outcome"], first=first, recovered=recovered):
+                        paths = self.reports({**row, "first_attempt_success": first, "recovered_after_error": recovered})
+                        result = run_script("onboarding_observations.py", *paths)
+                        if (first, recovered) in allowed:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                        else:
+                            self.assertEqual(result.returncode, 2, result.stderr)
+                            self.assertIn("input 1:", result.stderr)
+                            self.assertEqual(result.stdout, "")
+
     def test_script_accepts_a_report_from_observer_entry_point(self):
         """Issue #667: round trip the real observer format with synthetic terminal responses."""
         observed = run_script("onboarding_replay.py", "--observe", "--host", "codex",
