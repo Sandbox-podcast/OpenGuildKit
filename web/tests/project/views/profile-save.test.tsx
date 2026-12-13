@@ -11,6 +11,49 @@ const files = { '.openguildkit/project.json': JSON.stringify({ name: 'Portail su
 const SAVE = 'Enregistrer et synchroniser';
 
 describe('profile saved from Blueprint', () => {
+  /** Issue #689: deleting the file must evict the last cached profile. */
+  it.each(['profil', 'json'])('drops the missing profile from %s on refresh', async (tab) => {
+    const path = '.openguildkit/project.json';
+    const projectFiles: Record<string, string> = { ...files };
+    await fakeApi(commands, projectFiles);
+    const { container } = await mount(<Blueprint tab={tab} />);
+    await wait();
+    const label = tab === 'profil' ? 'Nom du projet' : 'Profil (JSON)';
+    expect(field(container, label).value).toContain('Portail support');
+    delete projectFiles[path];
+    invalidate();
+    await wait();
+    expect(container.querySelector('input, textarea')).toBeNull();
+    projectFiles[path] = JSON.stringify({ name: 'Autre projet', boards: [] });
+    invalidate();
+    await wait();
+    expect(field(container, label).value).toContain('Autre projet');
+  });
+
+  /** Issue #689: the server normalizes defaults and key order after saving. */
+  it('clears a reverted edit when the normalized profile arrives', async () => {
+    const path = '.openguildkit/project.json';
+    const projectFiles = { ...files };
+    const saved = { research: 'local-only', boards: [], name: 'Enregistré' };
+    await fakeApi(commands, projectFiles, () => saved);
+    const { container } = await mount(<Blueprint tab="profil" />);
+    await wait();
+    const name = field(container, 'Nom du projet');
+    await type(name, saved.name);
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Rename');
+    await click(button(container, SAVE));
+    await wait();
+    await type(name, 'Autre nom');
+    await type(name, saved.name);
+    projectFiles[path] = JSON.stringify({ ...saved, changes: [] });
+    invalidate();
+    await wait();
+    expect(name.value).toBe(saved.name);
+    expect(container.textContent).not.toContain('Modifications non enregistrées');
+    expect(button(container, SAVE).disabled).toBe(true);
+  });
+
   /** Issue #614: the history of the profile said "web interface" for every change saved from the page. */
   it('asks who decides and why before saving, and sends both with the profile', async () => {
     const api = await fakeApi(commands, files);

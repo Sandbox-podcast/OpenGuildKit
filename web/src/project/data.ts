@@ -79,12 +79,10 @@ export function useProfile() {
   return useQuery<Profile | null>(
     'file:profile',
     useCallback(async () => {
-      const profile = await readJson<Profile>('.openguildkit/project.json').catch((error: unknown) => {
+      return readJson<Profile>('.openguildkit/project.json').catch((error: unknown) => {
         if (peek('file:profile')?.data) throw error;
         return null;
       });
-      if (!profile && peek('file:profile')?.data) throw new Error('Impossible de relire le profil du projet.');
-      return profile;
     }, []),
   );
 }

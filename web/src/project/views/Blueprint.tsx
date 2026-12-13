@@ -108,7 +108,10 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
   const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T; savedProfile?: Profile | null } | null>(null);
   const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
   const confirmed = edit?.submitted !== undefined && profileContent(edit.savedProfile ?? edit.submitted) === profileContent(current);
-  const changedSinceSave = edit?.submitted !== undefined && edit.value !== edit.submitted;
+  // Raw drafts can contain invalid JSON. Only the form compares structured values.
+  const changedSinceSave =
+    edit?.submitted !== undefined &&
+    (typeof edit.value === 'string' ? edit.value !== edit.submitted : profileContent(edit.value) !== profileContent(edit.submitted));
   const value = edit ? edit.value : current;
   const dirty = awaitingRefresh ? changedSinceSave : JSON.stringify(value) !== version;
   const conflict = dirty && !!edit && edit.base !== version && !confirmed;
