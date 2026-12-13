@@ -26,7 +26,7 @@ from openguildkit import storage, task_files, web_requests, webui
 from openguildkit.cli import main
 from openguildkit.storage import project_lock, write_json
 from openguildkit.webui import make_server
-from tests.support import run_cli
+from tests.support import run_cli, symlink_or_skip
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE = REPO / "examples" / "request-status"
@@ -155,7 +155,7 @@ class WebInterfaceTests(unittest.TestCase):
         """Issue #463: a work folder that links out of the project must not let the page write there."""
         outside = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: [p.unlink() for p in outside.iterdir()] and None or outside.rmdir())
-        (self.root / ".openguildkit" / "work").symlink_to(outside, target_is_directory=True)
+        symlink_or_skip(self.root / ".openguildkit" / "work", outside)
         status, _, body = self.request("/api/prefs", {"prefs": {"mode": "focus"}})
         self.assertEqual((status, json.loads(body)["reason"]), (400, "outside-project"))
         self.assertEqual(list(outside.iterdir()), [])

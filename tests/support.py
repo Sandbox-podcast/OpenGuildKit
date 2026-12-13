@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import SkipTest
 from unittest.mock import patch
 
 from openguildkit.cli import main
@@ -18,6 +19,16 @@ from tests import GIT_ENVIRONMENT
 # children of every file do not compile the package again (#451).
 _SHARED_PYCACHE = os.environ.get("OPENGUILDKIT_TEST_PYCACHE")
 _PYCACHE = None if _SHARED_PYCACHE else tempfile.TemporaryDirectory(prefix="ogk-test-pycache-")
+
+
+def symlink_or_skip(link: Path, target: Path) -> None:
+    """Only skip the link fixture if Windows denies the symbolic-link privilege (#701)."""
+    try:
+        link.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:  # ERROR_PRIVILEGE_NOT_HELD
+            raise
+        raise SkipTest("Windows: this account cannot create symbolic links (WinError 1314)") from error
 
 
 def subprocess_environment(overrides=None):
