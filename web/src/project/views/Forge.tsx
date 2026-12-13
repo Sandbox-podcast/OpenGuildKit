@@ -3,7 +3,7 @@
  * deliverables, connect the tools of the stack with their MCP servers or mocks, keep the instructions of each server,
  * and extract a design system.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Dialog } from '@/shared/ui/overlay';
@@ -48,6 +48,7 @@ import {
   useRemembered,
 } from '../parts';
 import { errorText, notRecorded } from '../refusals';
+import type { Connection } from './Arsenal';
 import { McpInstructions } from './McpInstructions';
 import type { BlockerItem, ExpectedCheck, MockListing, ProposalItem, ProposalStatus, StorybookProposals, TaskRecord, Tool } from '../types';
 
@@ -86,7 +87,7 @@ export function Forge({ tab = 'quetes' }: { tab?: string }) {
 function ToBuild() {
   const tasks = useTasks();
   return (
-    <Q q={tasks}>
+    <Q q={tasks} label="Chargement des tâches de la Forge">
       {(list) => {
         const approved = list.filter((t) => t.status === 'approved' && !needsReconsult(t));
         const reconsult = list.filter(needsReconsult);
@@ -134,7 +135,9 @@ function ToBuild() {
               }
             >
               {approved.length === 0 ? (
-                <Empty title="Rien à forger">Une tâche arrive ici quand une personne l’a approuvée dans son terminal.</Empty>
+                <Empty title="Rien à forger">
+                  Une personne doit d’abord valider la tâche dans son terminal. <a href="#/conseil">Voir le Conseil</a>
+                </Empty>
               ) : (
                 <ul className="plain stack tight">
                   {approved.map((t) => (
@@ -205,7 +208,7 @@ function ForgeRecord({ id, reconsult }: { id: string; reconsult: string | null }
   });
   const [handoff, setHandoff] = useState(false);
   return (
-    <Q q={record}>
+    <Q q={record} label="Chargement du dossier de réalisation">
       {(t) => (
         <div className="page-grid">
           <div className="quest-head">
@@ -216,16 +219,18 @@ function ForgeRecord({ id, reconsult }: { id: string; reconsult: string | null }
               <h2 className="h-title clamp-2" data-own>
                 {t.brief.split('\n')[0]}
               </h2>
-              <TaskStatusBadge status={t.status} />
+              <TaskStatusBadge status={t.status} reconsult={reconsult !== null} />
             </div>
-            <div className="row">
-              <Button icon="scroll" variant="primary" onClick={() => setHandoff(true)}>
-                {t.answers?.kind === 'decision' ? 'Relevé de décision' : 'Brief d’implémentation'}
-              </Button>
-            </div>
+            {isDecided(t.status) && reconsult === null && (
+              <div className="row">
+                <Button icon="scroll" variant="primary" onClick={() => setHandoff(true)}>
+                  {t.answers?.kind === 'decision' ? 'Relevé de décision' : 'Brief d’implémentation'}
+                </Button>
+              </div>
+            )}
           </div>
-          <StepRail status={t.status} hasResult={!!t.result} />
-          {reconsult ? (
+          {reconsult === null && <StepRail status={t.status} hasResult={!!t.result} />}
+          {reconsult !== null ? (
             <Notice tone="danger" title="L’approbation ne tient plus :">
               <span lang={nextLang(reconsult)}>{nextLabel(reconsult)}</span> Rien n’est à réaliser avant une nouvelle consultation.{' '}
               <a href={`#/conseil/${t.id}`}>Ouvrir le Conseil</a>
@@ -1196,15 +1201,19 @@ function Tools() {
     tools: { id: string; title: string; named: boolean; signals: string[]; servers: string[]; mock: boolean }[];
     unknown: string[];
   }>(['tools', 'recommend', '--json']);
-  const status = useCli<unknown[]>(['tools', 'status', '--json']);
+  const status = useCli<Connection[]>(['tools', 'status', '--json']);
+  const search = useRef<HTMLInputElement>(null);
+  const target = useRef<HTMLSelectElement>(null);
   const profile = useProfile();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [onlyMocks, setOnlyMocks] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [host, setHost] = useState(profile.data?.host ?? '');
+  const [host, setHost] = useState('');
   const [mock, setMock] = useState(true);
-  const [plan, setPlan] = useState<{ text: string; lang: 'en' | 'fr' } | null>(null);
+  const [plan, setPlan] = useState<{ text: string; lang: 'en' | 'fr'; preview?: string } | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [call, setCall] = useState<string | null>(null);
   const { act, busy } = useAction();
   const categories = [...new Set((tools.data ?? []).map((t) => t.category))].sort();
@@ -1215,8 +1224,19 @@ function Tools() {
       (!q || norm(`${t.id} ${t.title} ${t.vendor} ${t.summary} ${t.brains.join(' ')}`).includes(norm(q))),
   );
   const hostArgs = host ? ['--host', host] : [];
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const toggle = (id: string) => {
+    setPlan(null);
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
   const [applying, setApplying] = useState(false);
+  const locked = applying || planning || busy !== null || profile.loading;
+  const destination = host || profile.data?.host || 'hôte du profil';
+  const reset = () => {
+    setQ('');
+    setCategory('');
+    setOnlyMocks(false);
+    search.current?.focus();
+  };
   // tools apply exits 0 when every tool is connected, 2 when some are and others are not, 1 when none could be.
   const apply = async () => {
     const argv = ['tools', 'apply', ...picked, ...hostArgs, ...(mock ? ['--mock'] : [])];
@@ -1229,6 +1249,7 @@ function Tools() {
       return;
     }
     setApplying(true);
+    setPlan(null);
     try {
       const result = await run(argv, undefined, { allowFailure: true, raw: true });
       const last = (result.stdout.trim().split('\n').at(-1) ?? '').slice(0, 200);
@@ -1246,14 +1267,24 @@ function Tools() {
     }
   };
   const doPlan = async () => {
+    setPlanning(true);
+    setPlan(null);
     try {
       setPlan({
-        text: (await run(['tools', 'plan', ...picked, ...hostArgs, ...(mock ? ['--mock'] : [])], undefined, { raw: true })).stdout,
+        text: (
+          await run(['tools', 'plan', ...picked, ...hostArgs, ...(mock ? ['--mock'] : [])], undefined, {
+            raw: true,
+            readOnly: true,
+          })
+        ).stdout,
+        preview: destination,
         lang: 'en',
       });
     } catch (e) {
       const shown = errorText(e as Error);
       setPlan({ text: shown.text, lang: shown.lang ?? 'fr' });
+    } finally {
+      setPlanning(false);
     }
   };
 
@@ -1261,7 +1292,7 @@ function Tools() {
     <div className="page-grid">
       <div className="grid-2">
         <Panel title="Recommandés pour ce projet">
-          <Q q={recommended}>
+          <Q q={recommended} label="Recherche des outils du projet">
             {(r) =>
               r.tools.length === 0 ? (
                 <p className="muted">Aucun outil reconnu dans le profil ou le dépôt.</p>
@@ -1275,8 +1306,8 @@ function Tools() {
                       </span>
                       <span className="row">
                         {t.mock && <Badge tone="ai">simulable</Badge>}
-                        <Button size="small" onClick={() => toggle(t.id)}>
-                          {picked.includes(t.id) ? 'Retirer' : 'Choisir'}
+                        <Button size="small" disabled={locked} onClick={() => toggle(t.id)}>
+                          {picked.includes(t.id) ? 'Désélectionner' : 'Choisir'} <span className="sr-only">{t.title}</span>
                         </Button>
                       </span>
                     </li>
@@ -1290,12 +1321,30 @@ function Tools() {
           ) : null}
         </Panel>
         <Panel title="Connexions enregistrées">
-          <Q q={status}>
+          <Q q={status} label="Vérification des connexions">
             {(s) =>
               s.length === 0 ? (
                 <p className="muted">Aucune connexion. Choisis des outils, vérifie le plan, puis écris la configuration de l’hôte.</p>
               ) : (
-                <JsonDetails data={s} label={`${s.length} connexion(s)`} />
+                <>
+                  <ul className="plain stack tight">
+                    {s.map((c) => (
+                      <li key={`${c.host}:${c.key}`} className="row between small">
+                        <span>
+                          <strong>{c.key}</strong> · {c.host}
+                        </span>
+                        {c.reason || !c.configured || c.changed ? (
+                          <Badge tone="warning">{c.changed ? 'Modifiée' : 'Non configurée'}</Badge>
+                        ) : c.missing_env.length ? (
+                          <Badge tone="warning">Variables manquantes : {c.missing_env.join(', ')}</Badge>
+                        ) : (
+                          <Badge tone="success">{c.mode === 'mock' ? 'Simulation' : 'Serveur réel'}</Badge>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <JsonDetails data={s} label={`${s.length} connexion(s)`} />
+                </>
               )
             }
           </Q>
@@ -1305,6 +1354,7 @@ function Tools() {
         <div className="toolbar">
           <input
             className="input"
+            ref={search}
             type="search"
             placeholder="Outil, éditeur, cerveau…"
             aria-label="Rechercher un outil"
@@ -1323,105 +1373,182 @@ function Tools() {
             <input type="checkbox" checked={onlyMocks} onChange={(e) => setOnlyMocks(e.target.checked)} /> Avec une simulation
           </label>
         </div>
-        <TableBox label="Registre des outils" tall>
-          <table className="data compact">
-            <thead>
-              <tr>
-                <th>
-                  <span className="sr-only">Choisir</span>
-                </th>
-                <th>Outil</th>
-                <th>Catégorie</th>
-                <th>Serveurs MCP</th>
-                <th>Cerveaux</th>
-                <th>
-                  <span className="sr-only">Essayer et site</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Choisir ${t.title}`}
-                      checked={picked.includes(t.id)}
-                      onChange={() => toggle(t.id)}
-                    />
-                  </td>
-                  <td lang="en">
-                    <strong>{t.title}</strong> <span className="tiny muted">{t.vendor}</span>
-                    <span className="tiny muted block clamp-1">{t.summary}</span>
-                  </td>
-                  <td className="small" lang="en">
-                    {t.category}
-                  </td>
-                  <td className="small">
-                    {t.servers.length || '—'}
-                    {t.mock && (
-                      <>
-                        {' '}
-                        · <Badge tone="ai">simulation</Badge>
-                      </>
-                    )}
-                  </td>
-                  <td className="tiny">{t.brains.join(', ')}</td>
-                  <td>
-                    {t.mock && (
-                      <Button size="small" variant="ghost" onClick={() => setCall(t.id)}>
-                        Essayer
-                      </Button>
-                    )}
-                    {t.homepage && (
-                      <ExternalLink href={t.homepage} className="target-link">
-                        site
-                      </ExternalLink>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableBox>
+        <Q q={tools} label="Chargement du registre">
+          {(list) => (
+            <>
+              <div className="row between">
+                <span className="small muted" role="status">
+                  {shown.length ? `${shown.length} sur ${list.length}` : 'Aucun outil trouvé'} · Sélection : {picked.length}
+                </span>
+                {(q || category || onlyMocks) && (
+                  <Button size="small" onClick={reset}>
+                    Effacer les filtres
+                  </Button>
+                )}
+                {picked.length > 0 && (
+                  <Button size="small" disabled={locked} onClick={() => target.current?.focus()}>
+                    Configurer la sélection
+                  </Button>
+                )}
+              </div>
+              {shown.length > 0 && (
+                <TableBox label="Registre des outils" tall>
+                  <table className="data compact">
+                    <thead>
+                      <tr>
+                        <th>Outil</th>
+                        <th className="num">MCP</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((t) => (
+                        <tr key={t.id} className={picked.includes(t.id) ? 'selected' : undefined}>
+                          <td>
+                            <label className="row">
+                              <input
+                                type="checkbox"
+                                aria-label={`Choisir ${t.title}`}
+                                disabled={locked}
+                                checked={picked.includes(t.id)}
+                                onChange={() => toggle(t.id)}
+                              />
+                              <strong lang="en">{t.title}</strong>
+                            </label>
+                            <span className="tiny muted" lang="en">
+                              {t.vendor} · {t.category}
+                            </span>
+                            <details className="small">
+                              <summary>
+                                Détails<span className="sr-only"> de {t.title}</span>
+                              </summary>
+                              <p lang="en">{t.summary}</p>
+                              <span className="tiny muted">Cerveaux : {t.brains.join(', ') || '—'}</span>
+                            </details>
+                          </td>
+                          <td className="num small">
+                            {t.servers.length}
+                            <span className="sr-only"> serveurs MCP</span>
+                          </td>
+                          <td>
+                            {t.mock && (
+                              <Button size="small" onClick={() => setCall(t.id)}>
+                                Essayer<span className="sr-only"> la simulation {t.title}</span>
+                              </Button>
+                            )}
+                            {t.homepage && (
+                              <ExternalLink href={t.homepage} className="target-link">
+                                Site<span className="sr-only"> de {t.title}</span>
+                              </ExternalLink>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableBox>
+              )}
+            </>
+          )}
+        </Q>
       </Panel>
-      <Panel title={`Connecter ${picked.length} outil(s)`} tone={picked.length ? 'ai' : undefined}>
-        <p className="small">{picked.join(', ') || 'Coche des outils dans le registre.'}</p>
-        <div className="grid-2">
-          <div className="field">
-            <label htmlFor="host">Hôte de l’agent</label>
-            <select id="host" className="input" value={host} onChange={(e) => setHost(e.target.value)}>
-              <option value="">Celui du profil</option>
-              {HOSTS.map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
+      {picked.length > 0 && (
+        <Panel title="Configurer la sélection" tone="ai">
+          <p className="small">{picked.join(', ')}</p>
+          <div className="grid-2">
+            <div className="field">
+              <label htmlFor="host">Hôte de l’agent</label>
+              <select
+                ref={target}
+                id="host"
+                className="input"
+                value={host}
+                disabled={locked}
+                onChange={(e) => {
+                  setHost(e.target.value);
+                  setPlan(null);
+                }}
+              >
+                <option value="">Profil : {profile.data?.host || 'hôte par défaut'}</option>
+                {HOSTS.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <label className="row small">
+              <input
+                type="checkbox"
+                checked={mock}
+                disabled={locked}
+                onChange={(e) => {
+                  setMock(e.target.checked);
+                  setPlan(null);
+                }}
+              />{' '}
+              Simulations locales (données synthétiques, sans réseau ni compte)
+            </label>
           </div>
-          <label className="row small">
-            <input type="checkbox" checked={mock} onChange={(e) => setMock(e.target.checked)} /> Simulations locales (données synthétiques,
-            sans réseau ni compte)
-          </label>
-        </div>
-        <div className="row">
-          <Button disabled={!picked.length} onClick={() => void doPlan()}>
-            Voir le plan
-          </Button>
-          <Button variant="primary" disabled={!picked.length} busy={busy !== null || applying} onClick={() => void apply()}>
-            Écrire la configuration
-          </Button>
-          <Button
-            variant="danger"
-            disabled={!picked.length}
-            busy={busy !== null}
-            onClick={() => void act(['tools', 'remove', ...picked, ...hostArgs], { success: 'Connexions retirées' })}
-          >
-            Retirer
-          </Button>
-        </div>
-        {plan && <Pre text={plan.text} lang={plan.lang} />}
-      </Panel>
+          {!mock && (
+            <Notice tone="warn">
+              Serveurs réels : vérifie les <a href="#/forge/consignes">consignes MCP</a>. La connexion se confirme dans ton terminal.
+            </Notice>
+          )}
+          <div role="status">
+            {plan && (!plan.preview || plan.preview === destination) && <Pre text={plan.text} lang={plan.lang} />}
+            {planning && 'Préparation du plan…'}
+            {applying && 'Écriture de la configuration…'}
+          </div>
+          <div className="row">
+            <Button
+              variant={plan?.preview === destination ? undefined : 'primary'}
+              disabled={locked}
+              busy={planning}
+              onClick={() => void doPlan()}
+            >
+              Voir le plan
+            </Button>
+            {plan?.preview === destination && (
+              <Button variant="primary" disabled={locked} onClick={() => void apply()}>
+                {mock ? 'Écrire la configuration' : 'Voir la commande'}
+              </Button>
+            )}
+            <Button variant="ghost" disabled={locked} busy={busy !== null} onClick={() => setRemoving(true)}>
+              Retirer les connexions
+            </Button>
+          </div>
+        </Panel>
+      )}
+      <Dialog
+        open={removing}
+        title="Retirer les connexions ?"
+        onClose={() => setRemoving(false)}
+        footer={
+          <>
+            <Button onClick={() => setRemoving(false)}>Annuler</Button>
+            <Button
+              variant="danger"
+              disabled={locked}
+              onClick={() => {
+                setRemoving(false);
+                setPlan(null);
+                void act(['tools', 'remove', ...picked, ...hostArgs], { success: 'Connexions retirées' });
+              }}
+            >
+              Confirmer le retrait
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Cette action modifie la configuration de {destination} pour : {picked.join(', ')}.
+        </p>
+        <p>
+          Un serveur partagé peut aussi donner accès à d’autres outils. Pour changer la sélection sans retirer de connexion, décoche les
+          outils dans le registre.
+        </p>
+      </Dialog>
       <MockConsole id={call} onClose={() => setCall(null)} />
     </div>
   );
