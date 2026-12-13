@@ -103,6 +103,28 @@ class HostRehearsalTests(unittest.TestCase):
                         self.assertEqual(feature["after"]["boundary_failures"], [])
                         self.assertEqual(feature["after"]["verified"], 1)
 
+    def test_issue_630_comparison_rejects_an_extra_scenario_in_either_batch(self):
+        """Issue #630: a failing scenario outside the fixture disappeared from the comparison."""
+        run = {"completed": True, "verified": True, "seconds": 1.0, "tokens": None, "human_interventions": 0,
+               "judgment": None, "boundaries": {}}
+        runs = [{**run, "scenario": "request-export", "boundaries": {"nonterminal_clear_refused": True}},
+                {**run, "scenario": "short-status"}]
+        extra = {**run, "scenario": "third-case", "verified": False}
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory) / name for name in ("before.json", "after.json"))
+            for changed in ((before,), (after,), (before, after)):
+                for path, effort in ((before, "medium"), (after, "high")):
+                    batch = {"schema_version": 1, "commit": "0" * 40, "context": {"mode": "scripted"},
+                             "settings": {"instructions": "i", "tools": "t", "effort": effort},
+                             "runs": runs + [extra] if path in changed else runs}
+                    path.write_text(json.dumps(batch), encoding="utf-8")
+                with self.subTest(changed=changed):
+                    result = evaluate("compare", str(before), str(after), "--factor", "effort")
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    side = "before" if before in changed else "after"
+                    self.assertIn(f"Unknown scenario in {side} run 3: 'third-case'", result.stderr)
+
     def test_rehearsal_covers_disagreement_insufficient_evidence_decision_and_results(self):
         rehearsal = load_rehearsal()
         with tempfile.TemporaryDirectory() as directory:

@@ -136,6 +136,11 @@ def compare_batches(before: dict, after: dict, factor: str) -> dict:
         raise ValueError("Record instructions, tools and effort in both reports.")
     if [key for key in FACTORS if before["settings"][key] != after["settings"][key]] != [factor]:
         raise ValueError(f"Change only {factor} between the batches.")
+    for side, batch in (("before", before), ("after", after)):
+        for index, run in enumerate(batch["runs"], 1):
+            if run["scenario"] not in SCENARIOS:
+                raise ValueError(f"Unknown scenario in {side} run {index}: {run['scenario']!r}. "
+                                 f"Expected one of: {', '.join(SCENARIOS)}.")
     scenarios = {}
     for scenario in SCENARIOS:
         a, b = ([run for run in report["runs"] if run["scenario"] == scenario] for report in (before, after))
