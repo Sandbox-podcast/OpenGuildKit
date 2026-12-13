@@ -265,6 +265,40 @@ test('passes each board, records its entry and assembles the review', async ({ p
 
 /* ------------------------------------------------------------------ forge */
 
+test('Issue #692: Forge task links do not collide with its tabs', async ({ page }) => {
+  await open(page, '/forge');
+  const root = join(await projectRoot(page), '.openguildkit', 'tasks');
+  const template = JSON.parse(readFileSync(join(root, 'request-history.json'), 'utf-8'));
+  const completed = JSON.parse(readFileSync(join(root, 'request-status.json'), 'utf-8'));
+  const ids = ['outils', 'livrables', 'consignes', 'storybook', 'forge-example'];
+  const files = ids.map((id) => join(root, id + '.json'));
+  // The cloned records do not carry a decision seal valid for their new IDs.
+  await page.route('**/api/run', async (route) => {
+    if (!route.request().postDataJSON().batch?.tasks) return route.continue();
+    const rows = ids.map((id, i) => ({ id, brief: 'Forge task ' + id, status: i % 2 ? 'done' : 'approved', next: '' }));
+    await route.fulfill({ json: { results: { tasks: { code: 0, stdout: '', stderr: '', json: rows } } } });
+  });
+  try {
+    for (const [i, id] of ids.entries()) {
+      writeFileSync(files[i]!, JSON.stringify({ ...(i % 2 ? completed : template), id, brief: 'Forge task ' + id }));
+    }
+    await page.reload();
+    for (const id of ids) {
+      await page.goto('/#/forge');
+      await page.getByRole('link', { name: new RegExp('Forge task ' + id) }).click();
+      await expect(page).toHaveURL(new RegExp('/forge/tache/' + id + '$'));
+      await expect(page.getByRole('heading', { name: 'Forge task ' + id, exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Forge task ' + id, exact: true })).toBeVisible();
+    }
+  } finally {
+    await page.unroute('**/api/run');
+    for (const file of files) unlinkSync(file);
+  }
+  await page.goto('/#/forge/outils');
+  await expect(page.getByRole('tab', { name: /Outils/ })).toHaveAttribute('aria-selected', 'true');
+});
+
 test('refuses an external action here and hands an allowance to the terminal', async ({ page }) => {
   await open(page, '/forge/request-history');
   const section = page.getByRole('region', { name: 'Actions externes hors périmètre' });
@@ -1031,6 +1065,10 @@ const pythonEnv = (project: string) => ({
   // The agent hosts' own variables: cleared, so that the reference check names the profile's host.
   AI_AGENT: '',
   CLAUDECODE: '',
+  CODEX_THREAD_ID: '',
+  CODEX_SANDBOX: '',
+  GEMINI_CLI: '',
+  OPENCODE: '',
 });
 /** The person at their own terminal: the CLI asks them to type a value, which they type (#622). */
 const atTerminal = (project: string, typed: string, argv: string[]) =>
@@ -1117,6 +1155,9 @@ test('express Claude Code setup applies a declined regulation at the terminal an
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
   await settingUp(page, EXPRESS, 'new-portal');
   await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
+  await expect(page.getByLabel('Nom du projet')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
+  await expect(page.getByLabel('Nom du projet')).toBeFocused();
   await page.getByLabel('Nom du projet').fill('Portail Codex');
   await page.locator('[data-question="personal_data"] [data-choice="no"] input').press('Space');
   await page.locator('[data-question="host"] [data-choice="codex"] input').press('Space');
@@ -1125,9 +1166,15 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
     .toBe('codex');
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre' }).press('Enter');
+  await expect(page.getByText('Nom du projet · Portail Codex')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Portail Codex');
   await openFirstRequest(page, 'Codex');
   await expect(page.getByText('Dans Codex, confirme la confiance du dépôt', { exact: false })).toBeVisible();
+  await page.getByLabel('Que veux-tu changer en premier ?').clear();
+  await page.getByRole('button', { name: 'Essayer avec le README' }).press('Enter');
+  await expect(page.locator('.onb-message')).toContainText('lance openguildkit check');
+  await expect(page.getByRole('link', { name: 'Voir les vérifications du projet' })).toHaveAttribute('href', '#/blueprint/reglages/checks');
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
@@ -1142,6 +1189,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
 async function startExpress(page: Page, name: string) {
   await page.getByRole('button', { name: /Parcours express/ }).click();
   await expect(page.getByText('Étape 1 sur 3')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier le nom' }).click();
   await page.getByLabel('Nom du projet').fill(name);
 }
 

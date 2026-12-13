@@ -125,6 +125,35 @@ class BudgetTests(CapturedCli, unittest.TestCase):
                           "--remaining", "Nothing.", code=1)[1]
         self.assertIn("short-status is done: no work on it is left to stop", refused)
 
+    def test_issue_690_completed_task_budget_is_frozen_at_closure(self):
+        """Issue #690: time spent and time left must not drift after delivery."""
+        brief = "Change the next step on the closed request to Request resolved. Keep open requests unchanged."
+        self.reviewed(0, "short-status", SHORT, brief)
+        self.at(0, "task", "observe", "short-status", "--source", "pilot", "--deadline", "2026-12-08T12:00:00Z")
+        self.approve(HOUR, "short-status")
+        self.deliver("short-status")
+        self.assertEqual(self.close(HOUR, "short-status", SHORT["outcome"]), "done")
+        for when in (HOUR, 3 * HOUR):
+            view = self.budget(when, "short-status")
+            self.assertEqual(view["elapsed_seconds"]["value"], HOUR)
+            self.assertEqual(view["remaining_seconds"]["value"], HOUR)
+            self.assertEqual(view["limit_reached"], [])
+            text = self.at(when, "task", "progress", "short-status", "--budget")[0]
+            self.assertIn("1 h 00 min left", text)
+            self.assertNotIn("task stop", text)
+        task_path = self.root / ".openguildkit/tasks/short-status.json"
+        task = json.loads(task_path.read_text(encoding="utf-8"))
+        task.update(status="done-with-reservations", completed_at="2026-12-08T13:00:00+00:00")
+        write_json(task_path, task)
+        late = self.budget(4 * HOUR, "short-status")
+        self.assertEqual((late["elapsed_seconds"]["value"], late["remaining_seconds"]["value"]), (3 * HOUR, -HOUR))
+        text = self.at(4 * HOUR, "task", "progress", "short-status", "--budget")[0]
+        self.assertIn("Limit reached at completion (deadline)", text)
+        self.assertNotIn("task stop", text)
+        del task["completed_at"]
+        write_json(task_path, task)
+        self.assertEqual(self.budget(4 * HOUR, "short-status")["remaining_seconds"], UNKNOWN)
+
     def test_issue_627_a_long_task_sees_its_deadline_waits_for_the_person_and_stops_at_the_host_limit(self):
         """Issue #627: the agent had no deadline to plan by and nowhere to say why it stopped and what was left."""
         task = json.loads((HOST_VALIDATION / "tasks.json").read_text(encoding="utf-8"))[0]

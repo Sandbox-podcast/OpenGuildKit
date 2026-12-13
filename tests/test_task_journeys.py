@@ -27,6 +27,15 @@ ENFORCED = {(item["before"], item["after"]) for item in [
 class JourneyCase(CapturedCli, unittest.TestCase):
     profile: dict = {}
 
+    def assert_awaiting_proof(self, state, status):
+        """Issue #637: a declared criterion stayed satisfied even with missing, failed or stale proof."""
+        contract = self.contract("export")
+        criterion = next(item for item in contract["obligations"] if item["id"] == "criterion:c1")
+        self.assertEqual(criterion["status"], status)
+        self.assertIn("criterion:c1", contract["remaining"])
+        self.assertIn(f"command:1 proof is {state}", criterion["detail"])
+        self.assertEqual(contract["intent"]["criteria"][0]["status"], criterion["detail"])
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -266,6 +275,8 @@ class ExportTests(unittest.TestCase):
         self.commit("The export")
         self.report("export", [{"criterion": "c1", "status": "met", "evidence": "Test two synthetic accounts.",
                                 "verified_by": "command:1"}])
+        # Issue #637: the contract must not report a criterion as verified on the declaration alone.
+        self.assert_awaiting_proof("missing", "pending")
         self.assertIn("proof is missing", self.run_cli("task", "complete", "export", code=1)[1])
 
         # Simulate a regression of the permitted/denied access check using synthetic data.
@@ -274,8 +285,10 @@ class ExportTests(unittest.TestCase):
         self.report("export")
         output, _ = self.run_cli("task", "verify", "export", code=1)
         self.assertIn("Criterion c1: command:1 proof is failed", output)
+        self.assert_awaiting_proof("failed", "failed")
         self.write("src/export.py", "def history(account, requests):\n    return requests.get(account, [])\n")
         self.commit("Restore account separation")
+        self.assert_awaiting_proof("stale", "pending")
         self.assertIn("proof is stale", self.run_cli("task", "complete", "export", code=1)[1])
         self.run_cli("task", "verify", "export")
         proof, = self.contract("export")["criterion_proofs"]
