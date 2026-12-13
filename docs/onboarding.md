@@ -6,9 +6,9 @@ Open the guided page with `openguildkit init --web`, or ask your coding agent to
 
 ## Express setup in the browser
 
-1. **Answer the questions.** Enter the project name, sector, data and agent. Review each proposed regulation on the same screen. Remaining settings keep their defaults.
-2. **Confirm the plan.** Review the rules and files, resolve any conflicting packs and confirm installation. If the plan weakens a protection, apply it at your terminal using the command shown. After the plan is applied, OpenGuildKit installs the agent settings and runs the project checks. Reopen the setup to resume an interrupted installation or retry after fixing a reported problem.
-3. **Send your first request.** Copy the request into a new agent session at the repository root. In Codex, trust the project and review the hooks if prompted. The project check verifies the installed settings. Checking the skill from the agent and sharing the configuration through Git are available on the last screen.
+1. **Answer the questions.** Confirm sector, personal data and agent. Express shows the name from the manifest or folder, or the one saved in the draft. Use « Modifier le nom » to correct it before review. Review each proposed regulation on the same screen. When the repository suggests commands, expand « Choisir les vérifications du projet » and select only commands you trust. Leaving them unchecked adds no test command. The other settings keep their defaults or saved answers.
+2. **Confirm the plan.** Review the name, guard, project test commands, rules and files. Resolve any conflicting packs and confirm installation. If the repository already pins an organization policy, the plan identifies its commit. A freeze or an unmet minimum stops preview, application and recovery. Correct the setting before reviewing a new plan. If the plan weakens a protection, apply it at your terminal using the command shown. After the plan is applied, OpenGuildKit installs the agent settings and runs the project checks. Reopen the setup to resume an interrupted installation or retry after fixing a reported problem.
+3. **Send your first request.** Copy the request into a new agent session at the repository root. In Codex, trust the project and review the hooks if prompted. For a local example, choose « Essayer avec le README ». After reviewing and approving the task, inspect the README change and the output of `openguildkit check`. The project check verifies the installed settings. It does not run your tests. Open the task in Quêtes to read the criteria and the proof recorded for each linked command. Checking the skill from the agent and sharing the configuration through Git are available on the last screen.
 
 ## Start or resume in an agent
 
@@ -53,7 +53,14 @@ From the source repository, save `openguildkit profile export` as an answers fil
 
 ### Compare two deployments
 
-Run `openguildkit projects repo-a repo-b --team-profile team-profile.json` with the reference file from `openguildkit profile export`. Add `--json` for a report that omits settings values and host configuration details.
+In the reference file from `openguildkit profile export`, add `"inventory_owners": ["CM"]` with the handles of the people responsible before distributing the file. The list stays in the team file. An empty list grants no access. An owner can compare the deployments and then simulate a new version without changing either repository.
+
+```sh
+openguildkit projects repo-a repo-b --team-profile team-profile.json --as CM --json
+openguildkit projects repo-a repo-b --team-profile team-v2.json --as CM --simulate
+```
+
+The report omits settings values and host configuration details. The local CLI checks the supplied handle against the file. It does not authenticate the reader. Keep the team file and repositories in a trusted workspace. For shared deployments, the proposal in #637 is to verify the owner's identity as well. The choice of identity provider remains open.
 
 The team fingerprint is the hash of the supplied answers. The imported fingerprint comes from each repository's onboarding receipt. The deployed project fingerprint records the project profile at onboarding, and the current fingerprint comes from `.openguildkit/project.json`. The two can differ after a local profile change. A missing receipt leaves the imported and deployed fingerprints unknown.
 
