@@ -325,6 +325,26 @@ class CoordinatorTypeCheckTest(unittest.TestCase):
         self.assertTrue(config["compilerOptions"]["checkJs"])
         self.assertEqual(config["include"], ["bin/*.mjs", "lib/*.mjs", "pilot/*.mjs"])
 
+    @unittest.skipIf(os.name == "nt" or not shutil.which("bash"), "The coordinator type check runs on Linux.")
+    def test_a_failed_compiler_cannot_look_like_a_clean_coordinator(self):
+        """Issue #531: a failed tsc invocation with no diagnostics used to look like zero errors."""
+        job = parse(ROOT / ".github" / "workflows" / "ci.yml")["jobs"]["ci-coordinator"]
+        run = next(item["run"] for item in steps(job) if "tsc" in item.get("run", ""))
+        ceiling = int(re.search(r'test "\$count" -le (\d+)', run).group(1))
+        shell = 'npm() { :; }\nnpx() { printf "%s\\n" "$REPORT"; return "$STATUS"; }\n'
+        problem = "bin/openguildkit.mjs(1,2): error TS2322: Wrong type.\n  Continuation.\n"
+        invalid = "error TS5058: Missing project."
+        for status, report, passes in (
+            (0, "", True), (2, problem * ceiling, True), (2, problem * (ceiling + 1), False),
+            (1, "", False), (2, "", False), (127, "", False), (137, problem, False),
+            (2, invalid, False), (2, problem + invalid, False), (2, "jsconfig.json(1,1): error TS5023: Bad option.", False),
+        ):
+            with self.subTest(status=status, first_line=report[:50], length=len(report)):
+                result = subprocess.run(["bash", "-eo", "pipefail", "-c", shell + run],
+                                        env={**os.environ, "REPORT": report, "STATUS": str(status)},
+                                        capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode == 0, passes, result.stdout + result.stderr)
+
 
 class ToolVersionFilesTest(unittest.TestCase):
     """Issue #520: the versions of Python and Node of a workstation and of CI live in .python-version and .nvmrc."""
