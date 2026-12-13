@@ -69,7 +69,7 @@ export async function fakeApi(
       });
     if (input.endsWith('/api/profile/save')) {
       profiles.push(body);
-      return json(ok(savedProfile ? savedProfile(body.text) : null));
+      return json(ok(savedProfile ? await savedProfile(body.text) : null));
     }
     if (body.batch)
       return json({

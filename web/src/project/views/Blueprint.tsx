@@ -102,13 +102,14 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
 
 /** Keep a draft against the version it started from, even when a refresh returns a new object. */
 function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T | undefined) {
+  const [busy, setBusy] = useState(false);
   const version = JSON.stringify(current);
   const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T; savedProfile?: Profile | null } | null>(null);
   const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
   const confirmed = edit?.submitted !== undefined && profileContent(edit.savedProfile ?? edit.submitted) === profileContent(current);
   const changedSinceSave = edit?.submitted !== undefined && edit.value !== edit.submitted;
   // Until the save is visible, returning to the previous version is a new edit.
-  if (edit && !awaitingRefresh && JSON.stringify(edit.value) === version) {
+  if (edit && !busy && !awaitingRefresh && JSON.stringify(edit.value) === version) {
     setEdit(null);
   } else if (edit?.submitted !== undefined && !awaitingRefresh) {
     if (!changedSinceSave) {
@@ -125,6 +126,8 @@ function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T | undefin
   return {
     value,
     dirty,
+    busy,
+    setBusy,
     awaitingRefresh,
     conflict: dirty && !!edit && edit.base !== version && !confirmed,
     update: (next: (previous: T) => T) =>
@@ -177,8 +180,7 @@ function ProfileEditor() {
   const profile = useProfile();
   const brains = useBrainTitles();
   const edit = useProfileDraft(profile.data ?? null, (draft) => draft && withProfileHistory(draft, profile.data));
-  const { value: draft, dirty } = edit;
-  const [busy, setBusy] = useState(false);
+  const { value: draft, dirty, busy, setBusy } = edit;
   const saver = useSaver();
   if (!draft) return <Q q={profile}>{() => null}</Q>;
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
@@ -467,8 +469,7 @@ function RawProfile() {
       return undefined;
     }
   });
-  const { value: text } = edit;
-  const [busy, setBusy] = useState(false);
+  const { value: text, busy, setBusy } = edit;
   const saver = useSaver();
   let error: string | null = null;
   try {

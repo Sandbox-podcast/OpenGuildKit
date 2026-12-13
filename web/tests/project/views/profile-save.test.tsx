@@ -122,6 +122,34 @@ describe('profile saved from Blueprint', () => {
     expect(JSON.parse(field(container, 'Profil (JSON)').value)).toMatchObject({ name: 'Portail support' });
   });
 
+  /** Issue #689: returning to the original value before the save response arrives is a new edit. */
+  it.each(['profil', 'json'])('keeps new %s edits while saving the previous draft', async (tab) => {
+    const path = '.openguildkit/project.json';
+    const projectFiles = { ...files };
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => (finish = resolve));
+    const api = await fakeApi(commands, projectFiles, async (text) => {
+      await pending;
+      projectFiles[path] = text;
+      return JSON.parse(text);
+    });
+    const { container } = await mount(<Blueprint tab={tab} />);
+    await wait();
+    const label = tab === 'profil' ? 'Nom du projet' : 'Profil (JSON)';
+    const original = field(container, label).value;
+    await type(field(container, label), original.replace('Portail support', 'Saved name'));
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Save the first edit');
+    await click(button(container, SAVE));
+    await type(field(container, label), original);
+    finish();
+    await wait();
+    expect(field(container, label).value).toBe(original);
+    await type(field(container, 'Raison du changement'), 'Restore the original name');
+    await click(button(container, SAVE));
+    expect(JSON.parse(api.profiles[1]!.text).name).toBe('Portail support');
+  });
+
   /** Issue #614: the raw project.json tab saves with who and why too. */
   it('asks who decides and why before saving the raw profile', async () => {
     const api = await fakeApi(commands, files);
