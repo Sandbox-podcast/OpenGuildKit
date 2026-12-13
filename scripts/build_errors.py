@@ -29,15 +29,25 @@ PAGE = Path("docs", "errors.md")
 CODE = re.compile(r"OGK-[A-Z]+-\d{3}")
 
 
-def _template(node: ast.expr) -> str:
+def _expression(node: ast.expr, lines: list[bytes]) -> str:
+    """Keep the original quotes: ast.unparse renders nested f-strings differently across Python releases."""
+    # AST columns count UTF-8 bytes. Slice only the relevant lines rather than splitting the file for each value.
+    span = lines[node.lineno - 1:node.end_lineno]
+    span[-1] = span[-1][:node.end_col_offset]
+    span[0] = span[0][node.col_offset:]
+    return b"\n".join(span).decode("utf-8")
+
+
+def _template(node: ast.expr, lines: list[bytes]) -> str:
     """The message as the code writes it: literal text, and each value computed at run time as {expression}."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
-        return "".join(part.value if isinstance(part, ast.Constant) else "{" + ast.unparse(part.value)
-                       + ("!" + chr(part.conversion) if part.conversion > 0 else "") + "}"
+        return "".join(part.value if isinstance(part, ast.Constant) else "{" + _expression(part.value, lines)
+                       + ("!" + chr(part.conversion) if part.conversion > 0 else "")
+                       + (":" + _template(part.format_spec, lines) if part.format_spec is not None else "") + "}"
                        for part in node.values if isinstance(part, (ast.Constant, ast.FormattedValue)))
-    return "{" + ast.unparse(node) + "}"
+    return "{" + _expression(node, lines) + "}"
 
 
 # The classes whose first argument is the code: OgkError and the errors of one area that derive from it.
@@ -49,35 +59,47 @@ def raise_sites(root: Path) -> list[dict]:
     order of the files and lines."""
     found = []
     for path in sorted((root / "src" / "openguildkit").glob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        calls = sorted((node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                        and node.func.id in CODED and node.args), key=lambda node: (node.lineno, node.col_offset))
-        for call in calls:
+        source = path.read_text(encoding="utf-8")
+        lines = source.encode("utf-8").split(b"\n")
+        tree = ast.parse(source)
+        functions, calls = [], []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                functions.append(node)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED and node.args:
+                calls.append(node)
+        for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
             code = call.args[0].value if isinstance(call.args[0], ast.Constant) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),
                         key=lambda function: (function.end_lineno or 0) - function.lineno, default=None)
             found.append({"code": code, "module": path.relative_to(root).as_posix(),
                           "function": owner.name if owner else None, "line": call.lineno,
-                          "message": _template(call.args[1]) if len(call.args) > 1 else ""})
+                          "message": _template(call.args[1], lines) if len(call.args) > 1 else ""})
     return found
 
 
 def citing_tests(root: Path, codes: set[str]) -> dict[str, list[str]]:
     """For each code, the test files whose text cites it."""
     found: dict[str, list[str]] = {code: [] for code in codes}
+    # Read each file once, regardless of the number of registered codes. Keep even malformed
+    # codes visible in the report so their author can find the tests that mention them.
+    malformed = {code for code in codes if not CODE.fullmatch(code)}
     for path in sorted((root / "tests").rglob("test_*.py")):
         text = path.read_text(encoding="utf-8")
-        for code in codes:
-            if code in text:
-                found[code].append(path.relative_to(root).as_posix())
+        cited = codes.intersection(CODE.findall(text))
+        cited.update(code for code in malformed if code in text)
+        if cited:
+            name = path.relative_to(root).as_posix()
+            for code in cited:
+                found[code].append(name)
     return found
 
 
-def build(root: Path = ROOT) -> list[dict]:
+def build(root: Path = ROOT, *, sites: list[dict] | None = None) -> list[dict]:
     """One entry per code, ordered by code."""
-    sites = raise_sites(root)
+    if sites is None:
+        sites = raise_sites(root)
     tests = citing_tests(root, {site["code"] for site in sites if site["code"]})
     return sorted(({key: site[key] for key in ("code", "module", "function", "message")}
                    | {"tests": tests.get(site["code"], [])} for site in sites), key=lambda entry: str(entry["code"]))
@@ -86,11 +108,16 @@ def build(root: Path = ROOT) -> list[dict]:
 def problems(sites: list[dict], entries: list[dict]) -> list[str]:
     """A code raised from two places, a code no test cites, and a code not written as OGK-AREA-NNN."""
     found = []
-    for code in sorted({site["code"] for site in sites if isinstance(site["code"], str) and CODE.fullmatch(site["code"])}):
-        places = [f"{site['module']}:{site['line']}" for site in sites if site["code"] == code]
+    locations: dict[str, list[str]] = {}
+    cited = {entry["code"] for entry in entries if entry["tests"]}
+    for site in sites:
+        code = site["code"]
+        if isinstance(code, str) and CODE.fullmatch(code):
+            locations.setdefault(code, []).append(f"{site['module']}:{site['line']}")
+    for code, places in sorted(locations.items()):
         if len(places) > 1:
             found.append(f"{code} is raised from {len(places)} places: {', '.join(places)}")
-        if not any(entry["tests"] for entry in entries if entry["code"] == code):
+        if code not in cited:
             found.append(f"{code}: no test cites it")
     found += [f"{site['module']}:{site['line']}: the code must be written as OGK-AREA-NNN" for site in sites
               if not (isinstance(site["code"], str) and CODE.fullmatch(site["code"]))]
@@ -137,8 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write the register of error codes from the code and the tests.")
     parser.add_argument("--check", action="store_true", help="write nothing; name the files that differ and exit 1")
     args = parser.parse_args(argv)
-    entries = build()
-    found = problems(raise_sites(ROOT), entries)
+    sites = raise_sites(ROOT)
+    entries = build(sites=sites)
+    found = problems(sites, entries)
     for line in found:
         print(f"build_errors: {line}")
     wanted = {REGISTER: register_text(entries), PAGE: page_text(entries)}
