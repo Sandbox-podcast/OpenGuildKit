@@ -14,6 +14,7 @@ import { batchJson, cliMessage, projectPath, readJson, readText, run, terminalCo
 import { useProfile, useTasks } from '../data';
 import { invalidate, showTerminal, useAction, useCli, useCliResult, useCliText, useQuery } from '../query';
 import {
+  forgeTaskPath,
   CLOSING_GROUP,
   checkLabel,
   checkOutcome,
@@ -138,7 +139,7 @@ function ToBuild() {
                 <ul className="plain stack tight">
                   {approved.map((t) => (
                     <li key={t.id}>
-                      <a className="card" href={`#/forge/${t.id}`}>
+                      <a className="card" href={`#${forgeTaskPath(t.id)}`}>
                         <span className="row between">
                           <span className="mono small">{t.id}</span>
                           {hasFailedCheck(t.next) && (
@@ -168,7 +169,7 @@ function ToBuild() {
                 <ul className="plain stack tight">
                   {done.map((t) => (
                     <li key={t.id}>
-                      <a className="card" href={`#/forge/${t.id}`}>
+                      <a className="card" href={`#${forgeTaskPath(t.id)}`}>
                         <span className="mono small">{t.id}</span>
                         <strong data-own>{t.brief}</strong>
                       </a>
