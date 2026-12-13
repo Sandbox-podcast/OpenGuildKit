@@ -80,3 +80,27 @@ it('Issue #664: a missing host control still has a readable diagnosis', async ()
   expect(container.textContent).toContain('1 réglage(s) d’hôte manquant(s)');
   expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/intendance/hote');
 });
+
+it('Issue #664: an unreadable profile is not an invitation to configure a new agent', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  const copy = { '.openguildkit/project.json': '{' };
+  const api = await fakeApi(commands(), copy);
+  const { container } = await mount(<Home />);
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Profil du projet indisponible');
+  expect(container.querySelector('.first-steps')).toBeNull();
+  expect(container.textContent).not.toContain('Lecture du profil…');
+  copy['.openguildkit/project.json'] = files['.openguildkit/project.json'];
+  await click(button(container, 'Relire le projet'));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/quetes?nouvelle=1');
+  expect(api.sent('host apply')).toEqual([]);
+});
+
+it('Issue #664: a manual setup allows a first task without claiming that an agent is connected', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  await fakeApi(commands(), { '.openguildkit/project.json': JSON.stringify({ name: 'Portail', host: 'other' }) });
+  const { container } = await mount(<Home />);
+  expect(container.querySelector('.first-steps')?.textContent).not.toContain('Brancher ton agent');
+  expect(container.querySelector('.first-steps')?.textContent).toContain('Intégration manuelle');
+  expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/quetes?nouvelle=1');
+});

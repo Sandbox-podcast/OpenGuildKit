@@ -133,7 +133,8 @@ export function Home() {
   const missing =
     overview.error || (!overview.loading && !overview.data)
       ? { title: 'État du projet indisponible', href: '#/intendance' }
-      : overview.data && missingOverview(signals.incomplete);
+      : ((overview.data && missingOverview(signals.incomplete)) ??
+        (p === null || profile.error ? { title: 'Profil du projet indisponible', href: '#/intendance' } : null));
 
   return (
     <div className="page-grid">
@@ -141,14 +142,22 @@ export function Home() {
         <Notice tone="danger" title={missing.title}>
           La prochaine étape reste à vérifier.
           <div className="row wrap">
-            <Button size="small" variant="primary" icon="replace" onClick={overview.reload}>
+            <Button
+              size="small"
+              variant="primary"
+              icon="replace"
+              onClick={() => {
+                overview.reload();
+                if (!p || profile.error) profile.reload();
+              }}
+            >
               Relire le projet
             </Button>
             <a href={missing.href}>Voir le diagnostic</a>
           </div>
         </Notice>
       ) : (
-        overview.data !== undefined && <FirstSteps signals={signals} profile={p ?? null} />
+        overview.data !== undefined && p && <FirstSteps signals={signals} profile={p} />
       )}
       {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
       {mode === 'explorer' && <ProjectMap profile={p ?? null} signals={signals} />}
@@ -160,7 +169,7 @@ export function Home() {
             </>
           }
           actions={
-            !missing && signals.instructionsDrift ? (
+            !missing && p && signals.instructionsDrift ? (
               <Button
                 size="small"
                 variant="primary"
@@ -239,7 +248,7 @@ export function Home() {
               ]}
             />
           ) : (
-            <p className="muted">Lecture du profil…</p>
+            <p className="muted">{profile.loading ? 'Lecture du profil…' : 'Le profil n’a pas pu être lu.'}</p>
           )}
         </Panel>
       </div>
@@ -250,25 +259,30 @@ export function Home() {
           </>
         }
         actions={
-          !missing && (
+          !missing &&
+          p && (
             <a className="btn small primary" href="#/quetes?nouvelle=1">
               <Icon name="plus" size={14} /> Nouvelle {w.task}
             </a>
           )
         }
       >
-        <div className="stats">
-          {byStatus.map(({ status, n }) => (
-            <a key={status} href={`#/quetes?statut=${status}`} className="stat-link">
-              <Stat
-                value={n}
-                label={mode === 'explorer' ? taskStatus(status).rpg : taskStatus(status).label}
-                tone={n ? taskStatus(status).tone : 'muted'}
-              />
-            </a>
-          ))}
-        </div>
-        {signals.tasks.length > 0 && (
+        {overview.error || signals.incomplete === 'tasks' ? (
+          <p className="muted">Tâches à vérifier.</p>
+        ) : (
+          <div className="stats">
+            {byStatus.map(({ status, n }) => (
+              <a key={status} href={`#/quetes?statut=${status}`} className="stat-link">
+                <Stat
+                  value={n}
+                  label={mode === 'explorer' ? taskStatus(status).rpg : taskStatus(status).label}
+                  tone={n ? taskStatus(status).tone : 'muted'}
+                />
+              </a>
+            ))}
+          </div>
+        )}
+        {!overview.error && signals.tasks.length > 0 && (
           <TableBox label="Tâches récentes">
             <table className="data compact">
               <thead>
