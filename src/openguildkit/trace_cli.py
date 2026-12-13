@@ -10,6 +10,8 @@ Tests: tests/test_command_output_budget.py, tests/test_trace.py
 """
 
 import os
+from collections.abc import Callable
+from functools import cache, partial
 from pathlib import Path
 
 from . import git
@@ -67,9 +69,11 @@ def project_file(root: Path, path: Path) -> str:
 def trace(root: Path, state: Path, profile: Profile, catalog: Catalog, relative: str) -> dict:
     """The decisions whose record lists the file, most recent first, the records that cannot be read, and the
     commits on the file after the last decision."""
-    rows = {row["path"]: row for row in exported_decisions(root, state, profile, Fingerprints(profile, catalog))}
+    records = exported_records(state)
+    checked = exported_decisions(root, state, profile, Fingerprints(profile, catalog), records=records)
+    rows = {row["path"]: row for row in checked}
     decisions, unreadable, moments = [], [], {}
-    for path, record in exported_records(state):
+    for path, record in records:
         shown = path.relative_to(root).as_posix()
         row = rows.get(shown) or {"status": "unreadable", "problem": None}
         files = record.get("files") if isinstance(record, dict) else None
@@ -92,7 +96,8 @@ def trace(root: Path, state: Path, profile: Profile, catalog: Catalog, relative:
     if decisions:
         # Changes are counted from the decision that holds and comes latest in the history, whatever its date says.
         holding = [item for item in decisions if item["holds"]] or decisions[:1]
-        found = [_changed_since(root, relative, item) for item in holding]
+        lines = cache(partial(_printed_lines, root))
+        found = [_changed_since(lines, relative, item) for item in holding]
         result["changed_since"], result["note"] = min(found, key=lambda pair: len(pair[0]["commits"]) if pair[0] else 1e9)
         # task show prints the exported record of a task this copy does not hold, so the command fits both.
         result["next"] = f"openguildkit task show {decisions[0]['task']}"
@@ -138,23 +143,23 @@ def _printed_lines(root: Path, *args: str) -> list[str] | None:
     return None if output is None else [line for line in output.splitlines() if line.strip()]
 
 
-def _changed_since(root: Path, relative: str, latest: dict) -> tuple[dict | None, str | None]:
+def _changed_since(lines: Callable[..., list[str] | None], relative: str, latest: dict) -> tuple[dict | None, str | None]:
     """The commits on the file after the latest decision: after its delivered revision when Git has it, otherwise
     after the commit that last wrote its record."""
-    if _printed_lines(root, "rev-parse", "--is-inside-work-tree") != ["true"]:
+    if lines("rev-parse", "--is-inside-work-tree") != ["true"]:
         return None, "The project is not a Git repository: whether the file changed since the decision is not checked."
     revision = latest["revision"] if isinstance(latest["revision"], str) else ""
     since = None
     if 7 <= len(revision) <= 64 and set(revision) <= _COMMIT \
-            and _printed_lines(root, "merge-base", "--is-ancestor", revision, "HEAD") is not None:
+            and lines("merge-base", "--is-ancestor", revision, "HEAD") is not None:
         since = revision
     else:
-        written = _printed_lines(root, "log", "-1", "--format=%H", "--", latest["record"])
+        written = lines("log", "-1", "--format=%H", "--", latest["record"])
         since = written[0] if written else None
     if since is None:
         return None, (f"{latest['record']} is not committed and names no delivered revision in this history: whether "
                       "the file changed since the decision is not checked.")
-    commits = _printed_lines(root, "log", "--format=%H", f"{since}..HEAD", "--", relative) or []
+    commits = lines("log", "--format=%H", f"{since}..HEAD", "--", relative) or []
     return {"since": since, "commit": commits[0] if commits else None, "commits": commits}, None
 
 
