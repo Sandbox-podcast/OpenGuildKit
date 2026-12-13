@@ -78,5 +78,5 @@ it('Issue #664: a missing host control still has a readable diagnosis', async ()
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('li.first-step')).toBeTruthy();
   expect(container.textContent).toContain('1 réglage(s) d’hôte manquant(s)');
-  expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/accueil');
+  expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/intendance/hote');
 });

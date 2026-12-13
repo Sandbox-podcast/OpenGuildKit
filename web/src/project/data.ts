@@ -23,7 +23,9 @@ export const ARGV = {
 function useOverviewPart<T>(name: OverviewPart): Query<T> {
   const overview = useOverview();
   const r = overview.data?.[name];
-  const failed = r && (r.code !== 0 || r.json == null);
+  // host check exits 1 with a usable list when a control is missing.
+  const diagnostic = name === 'host' && r?.code === 1 && Array.isArray(r.json);
+  const failed = r && !diagnostic && (r.code !== 0 || r.json == null);
   return {
     data: r && !failed ? (r.json as T) : undefined,
     error: failed ? cliError(r) : overview.error,
@@ -143,10 +145,8 @@ export function signalsOf(overview: Record<string, CliResult> | undefined): Proj
   // host check exits 1 with a readable list when a control is missing.
   const host = overview?.host;
   const controls =
-    (host?.code === 0 || host?.code === 1) &&
-    Array.isArray(host.json) &&
-    host.json.every((c) => typeof c?.id === 'string' && typeof c.status === 'string')
-      ? (host.json as HostControl[])
+    (host?.code === 0 || host?.code === 1) && Array.isArray(host.json) && host.json.every((c) => typeof c?.status === 'string')
+      ? (host.json as Pick<HostControl, 'status'>[])
       : null;
   const hostMissing = controls?.filter((c) => c.status === 'missing').length ?? 0;
   const hasHost = controls && (host?.code === 0 || hostMissing > 0);

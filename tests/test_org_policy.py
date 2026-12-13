@@ -26,6 +26,26 @@ class OrgPolicyTests(unittest.TestCase):
     def set_profile(self, *arguments):
         return self.cli("profile", "set", *arguments, "--by", "CM", "--reason", "Setup", typed=arguments[1])
 
+    def test_onboarding_checks_a_real_organization_pin_before_installation(self):
+        """Issue #663: a repository with a catalog lock can require a stronger guard at setup."""
+        commit = self.policy(minimum={"guard": "enforce"})
+        self.pin(commit)
+        lock = self.lock()
+        self.root = self.base / "new-project"
+        state = self.root / ".openguildkit"
+        state.mkdir(parents=True)
+        (state / "catalog.lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        self.cli("onboarding", "--answer", "personal_data", "--value", "no", "--revision", "0")
+        failed = self.cli("onboarding", "--preview", code=1)
+        self.assertIn("OGK-ONBOARDING-035", failed.stderr)
+        self.assertIn(commit[:12], failed.stderr)
+        self.assertFalse((state / "project.json").exists())
+        self.cli("onboarding", "--answer", "guard", "--value", "enforce", "--revision", "1")
+        plan = json.loads(self.cli("onboarding", "--preview", "--json").stdout)
+        self.assertEqual(plan["organization_policy"], commit)
+        self.cli("onboarding", "--apply", plan["confirm"])
+        self.assertEqual(self.profile()["guard"], "enforce")
+
     def test_issue_452_check_fails_under_the_minimum_and_cites_the_commit(self):
         """Issue #452: a policy that requires guard enforce left check silent in a project in observe."""
         self.set_profile("guard", "observe")
