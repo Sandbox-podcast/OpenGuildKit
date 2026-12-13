@@ -38,8 +38,7 @@ def scenarios(text):
         if heading:
             level, title = heading.groups()
             title = title.strip()
-            boundary = title.startswith("Scenario:") or (level == "###" and title.startswith("Requirement:"))
-            boundary = boundary or (level == "##" and (title == "Requirements" or title.endswith(" Requirements")))
+            boundary = level in ("##", "###") or title.startswith("Scenario:")
             if scenario and not boundary:
                 scenario["unreadable"] = True
                 continue

@@ -22,6 +22,25 @@ The report SHALL show the total.
 
 
 class OpenSpecImportTests(unittest.TestCase):
+    def test_issue_737_never_inherits_a_requirement_into_an_unsupported_section(self):
+        """Issue #737: headings that end a requirement must also end its scenario."""
+        script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
+        case = SPEC.split("#### Scenario: Unfinished")[0] + (
+            "## Notes\n#### Scenario: Outside the supported section\n"
+            "- WHEN a report arrives\n- THEN it is listed\n"
+            "## Requirements\n### Requirement: New requirement\n"
+            "#### Scenario: Valid again\n- WHEN a report arrives\n- THEN it is listed\n"
+            "### Unrelated subheading\n#### Scenario: No requirement\n"
+            "- WHEN a report arrives\n- THEN it is listed\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "spec.md"
+            spec.write_text(case, encoding="utf-8")
+            report = json.loads(subprocess.check_output([sys.executable, str(script), folder]))
+        self.assertEqual([row["scenario"] for row in report["criteria"]], ["Two rows", "Valid again"])
+        self.assertEqual([row["scenario"] for row in report["clarify"]],
+                         ["Outside the supported section", "No requirement"])
+
     def test_issue_737_nested_heading_cannot_hide_steps(self):
         """Issue #737: extra headings within a scenario must not hide remaining steps."""
         script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
