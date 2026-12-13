@@ -80,7 +80,7 @@ export function useProfile() {
     'file:profile',
     useCallback(async () => {
       return readJson<Profile>('.openguildkit/project.json').catch((error: unknown) => {
-        if (peek('file:profile')?.data) throw error;
+        if (peek('file:profile')?.data !== undefined) throw error;
         return null;
       });
     }, []),

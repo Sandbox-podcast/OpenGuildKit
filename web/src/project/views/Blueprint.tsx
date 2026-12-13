@@ -135,6 +135,7 @@ function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHi
   return {
     value,
     dirty,
+    active: edit !== null,
     update: (next: (previous: T) => T) =>
       setEdit({
         value: next(value),
@@ -368,7 +369,7 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
-      {profile.error && <ProfileReloadError reload={profile.reload} />}
+      {(profile.error || !profile.data) && <ProfileReloadError reload={profile.reload} />}
       {edit.details()}
       <div className="sticky-actions row">
         {edit.actions()}
@@ -477,7 +478,7 @@ function RawProfile() {
   } catch (e) {
     error = (e as Error).message;
   }
-  if (!profile.data && !edit.dirty) return <Q q={profile}>{() => null}</Q>;
+  if (!profile.data && !edit.active) return <Q q={profile}>{() => null}</Q>;
   return (
     <Panel title=".openguildkit/project.json">
       <p className="small muted">
@@ -493,7 +494,7 @@ function RawProfile() {
         onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
-      {profile.error && <ProfileReloadError reload={profile.reload} />}
+      {(profile.error || !profile.data) && <ProfileReloadError reload={profile.reload} />}
       {edit.details(!!error)}
       {edit.actions(!!error)}
     </Panel>

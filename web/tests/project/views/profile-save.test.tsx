@@ -73,6 +73,37 @@ describe('profile saved from Blueprint', () => {
     expect(container.querySelector('input, textarea')).toBeNull();
   });
 
+  /** Issue #689: a saved draft remains visible until the restored profile can be read. */
+  it('retries a failed read after saving a JSON draft over a missing profile', async () => {
+    const path = '.openguildkit/project.json';
+    const projectFiles: Record<string, string> = { ...files };
+    const api = await fakeApi(commands, projectFiles, (text) => {
+      projectFiles[path] = 'invalid JSON';
+      return JSON.parse(text);
+    });
+    const { container } = await mount(<Blueprint tab="json" />);
+    await wait();
+    const label = 'Profil (JSON)';
+    const draft = '{"name":"Local","boards":[]}';
+    await type(field(container, label), draft);
+    delete projectFiles[path];
+    invalidate();
+    await wait();
+    await click(button(container, 'Garder mon brouillon'));
+    await type(field(container, 'Tes initiales'), 'CM');
+    await type(field(container, 'Raison du changement'), 'Restore the profile');
+    await click(button(container, SAVE));
+    await wait();
+    expect(api.profiles).toHaveLength(1);
+    expect(field(container, label).value).toBe(draft);
+    expect(button(container, SAVE).disabled).toBe(true);
+    projectFiles[path] = draft;
+    await click(button(container, 'Réessayer la lecture du profil'));
+    await wait();
+    expect(JSON.parse(field(container, label).value)).toEqual(JSON.parse(draft));
+    expect(container.textContent).not.toContain('Impossible de relire');
+  });
+
   /** Issue #614: the history of the profile said "web interface" for every change saved from the page. */
   it('asks who decides and why before saving, and sends both with the profile', async () => {
     const api = await fakeApi(commands, files);
