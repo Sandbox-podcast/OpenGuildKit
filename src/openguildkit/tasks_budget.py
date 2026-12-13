@@ -54,7 +54,7 @@ def budget_option(parser) -> None:
                              "JSON.")
 
 
-def _parsed_moment(text: object) -> datetime | None:
+def parsed_moment(text: object) -> datetime | None:
     """A time with its zone, or None: a time without a zone cannot be compared with another."""
     try:
         moment = datetime.fromisoformat(text) if isinstance(text, str) else None
@@ -81,10 +81,10 @@ def _budget_field(task: Task, name: str) -> dict:
 
 def budget_view(task: Task) -> dict:
     """What task progress --budget --json prints: each value with its source, null when nobody reported it."""
-    now = _parsed_moment(task.get("completed_at")) if task["status"] in CLOSED else clock.now()
-    started = _parsed_moment(task.get("created_at"))
+    now = parsed_moment(task.get("completed_at")) if task["status"] in CLOSED else clock.now()
+    started = parsed_moment(task.get("created_at"))
     deadline = _budget_field(task, "deadline")
-    end = _parsed_moment(deadline["value"])
+    end = parsed_moment(deadline["value"])
     view: dict = {
         "task": task["id"], "status": task["status"],
         "started_at": {"value": task["created_at"], "source": "task"} if started else dict(UNKNOWN),
@@ -117,7 +117,7 @@ def _seconds_since(moment: datetime) -> int:
 
 def _reported(field: dict) -> str:
     """Who reported a value and how long ago, as in (host, reported 12 min ago)."""
-    at = _parsed_moment(field.get("at"))
+    at = parsed_moment(field.get("at"))
     when = f", reported {_span(_seconds_since(at))} ago" if at else ""
     return f"({field['source']}{when})"
 
@@ -159,8 +159,8 @@ def _limit_line(view: dict) -> str:
         return f"Limit reached at completion ({reached})."
     last = view["stops"][-1] if view["stops"] else {}
     reported = [moment for name in ("deadline", "tokens_used", "token_limit", "budget_status")
-                if (moment := _parsed_moment(view[name].get("at")))]
-    stopped = _parsed_moment(last.get("at")) if last.get("cause") == "budget-exhausted" else None
+                if (moment := parsed_moment(view[name].get("at")))]
+    stopped = parsed_moment(last.get("at")) if last.get("cause") == "budget-exhausted" else None
     if stopped and all(moment <= stopped for moment in reported):
         return (f"Limit reached ({reached}) before the last stop: report the deadline or the budget the work has now "
                 f"with openguildkit task observe {task_id} --source SOURCE, or stop again.")
@@ -175,7 +175,7 @@ def _sentence_end(text: str) -> str:
 def stop_line(stops: list[dict], status: str) -> str:
     """The last stop in one line: its cause, its age, the status and commit it was recorded at, and what remained."""
     last = stops[-1]
-    at = _parsed_moment(last.get("at"))
+    at = parsed_moment(last.get("at"))
     age = f" {_span(_seconds_since(at))} ago" if at else ""
     revision = last.get("revision")
     commit = f", commit {revision['commit'][:12]}{' with uncommitted changes' if revision['dirty'] else ''}" \
@@ -186,7 +186,7 @@ def stop_line(stops: list[dict], status: str) -> str:
 
 
 def _deadline_value(text: str) -> str:
-    moment = _parsed_moment(text.strip())
+    moment = parsed_moment(text.strip())
     if moment is None:
         raise OgkError("OGK-BUDGET-002", f"--deadline {text}: write a date and time with its time zone, as in "
                                          "2026-12-10T18:00:00Z or 2026-12-10T19:00:00+01:00.")
