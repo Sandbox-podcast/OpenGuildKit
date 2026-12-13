@@ -127,10 +127,23 @@ def summarize(runs: list[dict]) -> dict:
     }
 
 
+def controlled_context(context: dict) -> str:
+    """Compare the recorded JSON conditions without equating booleans and numbers."""
+    if context.get("mode") == "live":
+        for key in ("host", "model", "profile", "fixture"):
+            value = context.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Live comparison requires a recorded context.{key}.")
+        resources = context.get("resources")
+        if not isinstance(resources, dict) or not resources:
+            raise ValueError("Live comparison requires a recorded context.resources object.")
+    return json.dumps(context, sort_keys=True, allow_nan=False)
+
+
 def compare_batches(before: dict, after: dict, factor: str) -> dict:
     if before["schema_version"] != 1 or after["schema_version"] != 1:
         raise ValueError("Both reports must use schema version 1.")
-    if before["context"] != after["context"]:
+    if controlled_context(before["context"]) != controlled_context(after["context"]):
         raise ValueError("Use the same mode, host, model, profile, fixture and resources.")
     if set(before["settings"]) != set(FACTORS) or set(after["settings"]) != set(FACTORS):
         raise ValueError("Record instructions, tools and effort in both reports.")

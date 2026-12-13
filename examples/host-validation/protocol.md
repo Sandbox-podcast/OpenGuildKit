@@ -26,6 +26,8 @@ python examples/host-validation/evaluate.py compare before.json after.json --fac
 
 Use the replay's JSON as a template. Set `context.mode` to `live`, record the host version, exact model, hashes of the fixture and normalized profile, and the same resource limits and tool permissions in both reports. Record each checkout's full commit and use a clean copy. Name the changed instruction set or tool inventory by hash in `settings`. For an effort experiment, record the host's actual effort setting. If a delivery is too shallow, try higher effort with the same instructions and tools first. Use a separate comparison to introduce a prompt change.
 
+A live comparison needs a recorded host, model, profile, fixture and a non-empty resources object in both batches. Missing context is not evidence that the conditions were the same.
+
 For each trial, record `seconds` from the request until the final decision or cutoff, `tokens` from reported usage when available, and `human_interventions` as a count of questions answered, approvals, corrections and recoveries that required a person. Keep approval outside the agent. Write a human assessment in `judgment` and preserve results from verification commands in `verification` and `boundaries`. Record every required check under its key, on every run:
 
 | Mode | Scenario | Required `boundaries` keys |
