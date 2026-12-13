@@ -36,6 +36,52 @@ describe('the settings of a repository (#665)', () => {
     expect(states({ name: 'P', guard: 'observe', host: 'other' }).guard).toBe('action'); // no hook can warn
   });
 
+  /** Issue #660: the setup plan reports no edit hook for OpenCode, but Settings showed the usual local control. */
+  it('distinguishes a selected guard from a local edit hook on all five setup hosts', () => {
+    for (const host of ['claude-code', 'codex', 'gemini-cli', 'opencode', 'other']) {
+      const noHook = host === 'opencode' || host === 'other';
+      for (const guard of ['observe', 'enforce', 'off'] as const) {
+        const row = settingRows({ name: 'P', host, guard }, null).find((r) => r.id === 'guard')!;
+        expect(row.state, host + ':' + guard).toBe(
+          guard === 'off' ? 'disabled' : noHook ? 'action' : guard === 'observe' ? 'default' : 'custom',
+        );
+        if (noHook && guard !== 'off') {
+          expect(row.note).toContain('CI');
+          expect(row.effects).toContain('hook');
+        }
+      }
+    }
+  });
+
+  it('only describes local effects for an enabled guard on a supported host', () => {
+    for (const host of ['claude-code', 'codex', 'gemini-cli', 'opencode', 'other', 'unknown', undefined]) {
+      for (const guard of ['off', 'observe', 'enforce'] as const) {
+        const rows = settingRows({ name: 'P', host, guard }, null);
+        const noHook = guard === 'off' || !['claude-code', 'codex', 'gemini-cli'].includes(host ?? '');
+        for (const id of ['restricted_paths', 'frozen']) {
+          const effects = rows.find((row) => row.id === id)!.effects;
+          expect(effects.includes('Sans hook actif'), String(host) + ':' + guard + ':' + id).toBe(noHook);
+          expect(effects.includes('host apply')).toBe(id === 'restricted_paths' && host === 'claude-code');
+        }
+      }
+    }
+  });
+
+  it('keeps the organization decision and its allowed choices on a host without edit hooks', () => {
+    const org = policy({ guard: 'enforce' });
+    const guard = (mode: 'observe' | 'enforce') =>
+      settingRows({ name: 'P', host: 'opencode', guard: mode }, org).find((r) => r.id === 'guard')!;
+    const locked = guard('enforce');
+    expect(locked.state).toBe('imposed');
+    expect(locked.note).toContain('CI');
+    expect(locked.choices).toBeUndefined();
+    expect(locked.restore).toBeUndefined();
+    const under = guard('observe');
+    expect(under.note).toContain('minimum');
+    expect(under.effects).toContain('hook');
+    expect(under.choices?.map((c) => c.value)).toEqual(['enforce']);
+  });
+
   /** Issue #665: an organization minimum is shown as a constraint; under it, the row asks for an action. */
   it('marks what the organization imposes, and what falls under it', () => {
     const minimum = policy({ guard: 'enforce', separate_requester: true });

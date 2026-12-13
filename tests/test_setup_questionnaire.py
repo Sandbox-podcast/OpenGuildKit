@@ -175,6 +175,23 @@ class InitCommandTests(CapturedCli, unittest.TestCase):
         self.init({"name": "X", "stack": ["Python"], "personal_data": "no"})
         self.assertIs(self.profile()["personal_data"], False)
 
+    def test_setup_defaults_match_the_shared_web_questions(self):
+        """Issue #660: both entry points must publish the defaults and conditions the web replays."""
+        path = ROOT / "tests" / "fixtures" / "onboarding" / "journeys.json"
+        reference = json.loads(path.read_text(encoding="utf-8"))["questions"]
+        # The default name comes from the repository directory, not the setup mode.
+        self.root = self.root.parent / "portal"
+        self.root.mkdir()
+
+        def contract(questions):
+            fields = ("id", "type", "default", "required", "when")
+            return [{key: q[key] for key in fields if key in q} for q in questions]
+
+        initial = json.loads(self.run_cli("init", "--questions")[0])
+        guided = json.loads(self.run_cli("onboarding", "--questions", "--json")[0])["questions"]
+        self.assertEqual(contract(initial), contract(reference))
+        self.assertEqual(contract(guided), contract(reference))
+
     def test_empty_answers_take_every_documented_default(self):
         (self.root / "pyproject.toml").write_text(FASTAPI, encoding="utf-8")
         questions = {item["id"]: item for item in json.loads(self.run_cli("init", "--questions")[0])}

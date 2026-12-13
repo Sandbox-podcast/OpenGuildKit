@@ -15,6 +15,7 @@ import tokenize
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ("src", "tests", "scripts", "examples", ".github")
@@ -145,7 +146,19 @@ class FloorMessageTests(unittest.TestCase):
             good = {"python": "3.15", "git": "git version 2.50.0", "node": f"v{node}.1.0", "npm": "11.0.0",
                     "origin/main": "0" * 40}
             (root / "web" / "node_modules").mkdir(parents=True)
+            shutil.copy(ROOT / "web" / "package.json", root / "web")
             self.assertEqual(doctor.problems(good, root), [])
+            # Issue #698: the CI pin must not reject another stable branch supported by web/.
+            for major in range(18, 27):
+                for minor in (0, 1, 11, 12, 13, 20, 99):
+                    version = f"v{major}.{minor}.0"
+                    with self.subTest(version=version):
+                        issues = doctor.problems({**good, "node": version}, root)
+                        self.assertEqual(not issues, major == 24 or (major == 22 and minor >= 12))
+                        if issues:
+                            self.assertIn(f"CI uses Node {node}", issues[0])
+            self.assertFalse(doctor.supports_node("v24.0.0-rc.1", "^24.0.0"))
+            self.assertFalse(doctor.supports_node("v24.0.1", "^24.0.2"))
             missing = doctor.problems({"python": "3.9", "git": "git version 2.50.0", "node": "v18.0.0", "npm": None,
                                        "origin/main": None}, root)
             self.assertEqual([line.split(" ", 1)[0] for line in missing], ["Python", "Node", "npm", "origin/main"])
@@ -155,6 +168,17 @@ class FloorMessageTests(unittest.TestCase):
             self.assertEqual(doctor.problems({**good, "node": None}, root),
                              [f"node is not on PATH: install Node {node} (.nvmrc) for web/ and integrations/ci/.",
                               "web/node_modules is missing: run cd web && npm ci --ignore-scripts."])
+
+    def test_issue_698_doctor_runs_the_resolved_npm_or_reports_it_missing(self):
+        """Issue #698: Windows found npm.CMD but starting the bare name reported npm missing."""
+        from scripts import doctor
+
+        npm = r"C:\Program Files\nodejs\npm.CMD"
+        with patch.object(doctor.shutil, "which", side_effect=[npm, None]), patch.object(doctor.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([npm, "--version"], 0, "11.0.0\n")
+            self.assertEqual(doctor._output(["npm", "--version"], ROOT), "11.0.0")
+            self.assertIsNone(doctor._output(["npm", "--version"], ROOT))
+            run.assert_called_once_with([npm, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=20, check=False)
 
     def test_the_python_with_the_check_still_starts_the_cli(self):
         result = self.run_cli(sys.executable, "-m", "openguildkit", "--version")

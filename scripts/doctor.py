@@ -2,7 +2,7 @@
 
     python scripts/doctor.py
 
-Checks Python against requires-python, Git, Node against .nvmrc, npm, the origin/main revision that
+Checks Python against requires-python, Git, Node against web/package.json, npm, the origin/main revision that
 scripts/check_fast.py compares with, and web/node_modules. Exits 0 when nothing is missing, 1 otherwise.
 """
 
@@ -12,6 +12,7 @@ if sys.version_info < (3, 11):  # noqa: UP036 - INTENTIONAL(#520): the one line 
     raise SystemExit(f"OpenGuildKit needs Python 3.11 or later; this is Python {sys.version_info[0]}.{sys.version_info[1]}. "
                      "Run it with python3.11 or newer.")
 
+import json
 import re
 import shutil
 import subprocess
@@ -23,10 +24,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _output(command: list[str], cwd: Path) -> str | None:
     """What a command prints, or None when it is missing or fails."""
-    if shutil.which(command[0]) is None:
+    executable = shutil.which(command[0])
+    if executable is None:
         return None
     try:
-        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=20, check=False)
+        result = subprocess.run([executable, *command[1:]], cwd=cwd, capture_output=True, text=True,
+                                timeout=20, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout.strip() if result.returncode == 0 else None
@@ -47,6 +50,19 @@ def _numbers(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text))
 
 
+def supports_node(version: str, engines: str) -> bool:
+    """The web manifest lists stable releases as ^major.minor.patch alternatives (positive majors)."""
+    if not re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+", version):
+        return False
+    current = _numbers(version)
+    for branch in engines.split("||"):
+        if re.fullmatch(r"\^[1-9][0-9]*\.[0-9]+\.[0-9]+", branch.strip()):
+            floor = _numbers(branch)
+            if current[0] == floor[0] and current >= floor:
+                return True
+    return False
+
+
 def problems(found: dict, root: Path = ROOT) -> list[str]:
     """One line per missing tool or wrong version."""
     lines = []
@@ -58,8 +74,10 @@ def problems(found: dict, root: Path = ROOT) -> list[str]:
     node = (root / ".nvmrc").read_text(encoding="utf-8").strip()
     if not found["node"]:
         lines.append(f"node is not on PATH: install Node {node} (.nvmrc) for web/ and integrations/ci/.")
-    elif _numbers(found["node"])[:1] != _numbers(node)[:1]:
-        lines.append(f"Node {found['node'].lstrip('v')}: web/ and CI use Node {node} (.nvmrc).")
+    else:
+        engines = json.loads((root / "web" / "package.json").read_text(encoding="utf-8"))["engines"]["node"]
+        if not supports_node(found["node"], engines):
+            lines.append(f"Node {found['node'].lstrip('v')}: web/ needs {engines}. CI uses Node {node} (.nvmrc).")
     if not found["npm"]:
         lines.append("npm is not on PATH: it comes with Node.")
     if found["git"] and not found["origin/main"]:

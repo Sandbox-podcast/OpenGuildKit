@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Replay the setup scenarios of #667 on a disposable fixture and report what a script can measure.
 
-Each scenario runs the real `openguildkit onboarding` commands in separate processes on a temporary repository that
+Each automated scenario runs the real `openguildkit onboarding` commands in separate processes on a temporary repository that
 holds one line of `AGENTS.md` (plus the files the scenario names). Nothing else is read or recorded: no secrets, no
 repository content, only step names, durations, counts and fingerprints.
 
-The durations are the script's, not a person's: they exclude reading, thinking, the host session and the browser.
+The automated durations are the script's, not a person's: they exclude reading, thinking, the host session and the browser.
 `first_request_recorded` is a proxy for the first useful result (the task draft a first request creates); the result
 itself needs a live agent. See docs/onboarding-replay-results.md.
 
 Usage: python scripts/onboarding_replay.py [--json] [--host HOST ...] [--scenario NAME ...]
+For an observer timing a person instead: python scripts/onboarding_replay.py --observe --host codex --scenario fresh-express
 """
 
 import argparse
@@ -17,6 +18,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -61,6 +63,10 @@ class Session:
                                encoding="utf-8")
             command.chmod(0o755)
             environment["PATH"] = str(shim) + os.pathsep + environment["PATH"]
+        else:
+            # An installed CLI would make the missing-hook-dependency case pass on a developer's machine.
+            paths = environment.get("PATH", "").split(os.pathsep)
+            environment["PATH"] = os.pathsep.join(p for p in paths if p and not shutil.which("openguildkit", path=p))
         return environment
 
     def run(self, label: str, *arguments: str, stdin: str = "") -> dict:
@@ -133,8 +139,14 @@ class Session:
                 self.onboarding("probe", "--probe", probe)
         return {"plan": plan, "applied": applied, "connected": connected, "verified": verified, "deployment": deployment}
 
-    def seconds(self, *labels: str) -> float:
-        return round(sum(step["seconds"] for step in self.steps if not labels or step["step"].split()[0] in labels), 3)
+    def seconds(self, *, through: str | None = None) -> float | None:
+        """Include every command from the start up to the milestone, if reached."""
+        elapsed = 0.0
+        for step in self.steps:
+            elapsed += step["seconds"]
+            if step["step"] == through:
+                return round(elapsed, 3)
+        return round(elapsed, 3) if through is None else None
 
 
 def reference_value(project: Path, host: str) -> str:
@@ -159,17 +171,18 @@ def outcome(session: Session, result: dict, host: str) -> dict:
     """The numbers the issue asks for, for one complete installation."""
     deployment = result["deployment"]
     check = deployment.get("check", {})
-    setup = session.seconds("answer", "preview", "apply", "connect", "verify", "probe")
-    value = first_request(session)
+    passed = bool(check.get("passes"))
+    setup = session.seconds(through="verify") if passed else None
+    recorded = passed and first_request(session)["recorded"]
     attempts = [step for step in session.steps if step["step"] in ("apply", "connect", "verify")]
     return {
         "host": host,
-        "harness_verified": bool(check.get("passes")),
-        "first_attempt_success": all(step["exit"] == 0 for step in attempts) and bool(check.get("passes")),
+        "harness_verified": passed,
+        "first_attempt_success": passed and all(step["exit"] == 0 for step in attempts),
         "script_seconds_to_verified_harness": setup,
         "product_seconds_to_first_check": deployment.get("seconds_to_first_check"),
-        "first_request_recorded": value["recorded"],
-        "script_seconds_to_first_request": session.seconds(),
+        "first_request_recorded": recorded,
+        "script_seconds_to_first_request": session.seconds() if recorded else None,
         "questions_answered": session.answers,
         "questions_without_a_sendable_default": session.stalled,
         "technical_decisions": session.technical,
@@ -310,6 +323,11 @@ RUNNERS = {"fresh-express": fresh_express, "expert-personalised": expert_persona
            "no-connector": no_connector, "determinism": determinism}
 
 
+def runtime() -> dict:
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=SRC.parent, check=False)
+    return {"commit": commit.stdout.strip() or "unknown", "os": platform.platform(), "python": platform.python_version()}
+
+
 def environment_report() -> dict:
     def version(command: str) -> str:
         found = shutil.which(command)
@@ -320,9 +338,8 @@ def environment_report() -> dict:
             return (done.stdout or done.stderr).strip().splitlines()[0]
         except (OSError, subprocess.SubprocessError, IndexError):
             return "present, version unreadable"
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=SRC.parent, check=False)
-    return {"commit": commit.stdout.strip() or "unknown", "os": platform.platform(), "python": platform.python_version(),
-            "node": version("node"), "claude": version("claude"), "codex": version("codex"), "opencode": version("opencode"),
+    return {**runtime(), "node": version("node"), "claude": version("claude"), "codex": version("codex"),
+            "opencode": version("opencode"),
             "client": "automated simulation: separate CLI processes, no live agent, no browser"}
 
 
@@ -336,12 +353,72 @@ def run(scenarios: list[str], hosts: list[str]) -> dict:
     return report
 
 
+def ask(prompt: str, pattern: str) -> str:
+    """Only keep bounded choices and numbers, never participants' text. Leave stdout for the report."""
+    while True:
+        print(prompt, file=sys.stderr, flush=True)
+        answer = input().strip().lower()
+        if re.fullmatch(pattern, answer):
+            return answer
+
+
+def observe(scenario: str, host: str) -> dict:
+    """Time one participant from a single start. No agent, browser, installation or replay launched here."""
+    version = r"[0-9]{1,6}(?:\.[0-9]{1,6}){0,4}|unknown"
+    environment = {**runtime(), "client": "observed session", "host": host}
+    environment["host_version"] = ask("Agent version (digits and dots, or unknown):", version)
+    browsers = "chrome|edge|firefox|safari|other|none"
+    environment["browser"] = ask(f"Browser ({browsers}):", browsers)
+    if environment["browser"] != "none":
+        environment["browser_version"] = ask("Browser version (digits and dots, or unknown):", version)
+    ask("With a compatible environment and test data, press Enter as the participant opens setup.", "")
+    start = time.monotonic_ns()
+    times = {"verified_harness": None, "first_value": None}
+    for stage, event in (("verified_harness", "harness verification passes"),
+                         ("first_value", "the participant sees the requested change and a passing check, not a draft")):
+        stop = ask(f"Enter when {event}. If the session ends, type blocked or abandoned.", "(?:blocked|abandoned)?")
+        elapsed = (time.monotonic_ns() - start) // 1_000_000 / 1000
+        if stop:
+            break
+        times[stage] = elapsed
+
+    questions = int(ask("Number of questions answered (0-999):", "[0-9]{1,3}"))
+    while (technical := int(ask(f"Technical decisions among them (0-{questions}):", "[0-9]{1,3}"))) > questions:
+        print("Decisions cannot exceed answers.", file=sys.stderr)
+    verified, value = times["verified_harness"], times["first_value"]
+    attempts = "first|recovered" if verified is not None else "failed|unknown"
+    attempt = ask(f"Setup attempt ({attempts}):", attempts)
+    setting = ask("Setting found unaided: yes, no or untested?", "yes|no|untested")
+    return {
+        "environment": environment, "scenario": scenario, "outcome": stop or "completed",
+        "stopped_before": stage if stop else None, "elapsed_seconds": elapsed,
+        "observed_seconds_to_verified_harness": verified, "observed_seconds_to_first_value": value,
+        "express_under_120s": (verified < TARGET_VERIFIED_SECONDS
+                               if scenario == "fresh-express" and verified is not None else None),
+        "first_value_under_300s": value < TARGET_FIRST_VALUE_SECONDS if value is not None else None,
+        "questions_answered": questions, "technical_decisions": technical,
+        "first_attempt_success": None if attempt == "unknown" else attempt == "first",
+        "recovered_after_error": attempt == "recovered" if attempt in ("recovered", "failed") else None,
+        "setting_found_unaided": None if setting == "untested" else setting == "yes",
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
     parser.add_argument("--host", action="append", choices=HOSTS, help="a host to replay (default: all)")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS, help="a scenario to replay (default: all)")
+    parser.add_argument("--observe", action="store_true", help="time one person instead of simulating setup")
     arguments = parser.parse_args(argv)
+    if arguments.observe:
+        if len(arguments.host or []) != 1 or len(arguments.scenario or []) != 1 or arguments.scenario == ["determinism"]:
+            parser.error("--observe needs one --host and one participant --scenario (not determinism)")
+        try:
+            observation = observe(arguments.scenario[0], arguments.host[0])
+        except EOFError:
+            parser.error("observation interrupted; no report produced")
+        print(json.dumps(observation, indent=2, sort_keys=True))
+        return 0
     report = run(arguments.scenario or list(SCENARIOS), arguments.host or list(HOSTS))
     print(json.dumps(report, indent=2, sort_keys=True))
     unequal = [row for row in report["results"].get("determinism", []) if not (row["same_plan"] and row["same_files"])]

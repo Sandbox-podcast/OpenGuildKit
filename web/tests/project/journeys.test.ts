@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildSteps, defaults, firstBlocked, type Answers, type ChapterId, type SetupQuestion } from '@/project/onboarding/journey';
+import { RECOMMENDED } from '@/project/onboarding/copy';
+import {
+  buildSteps,
+  defaults,
+  firstBlocked,
+  TOPIC_IDS,
+  type Answers,
+  type ChapterId,
+  type SetupQuestion,
+} from '@/project/onboarding/journey';
+import { applyChoice, currentChoice, settingRows } from '@/project/settings';
 import type { NormDraft } from '@/project/setup';
 
 /**
@@ -25,6 +35,31 @@ const journeys = JSON.parse(readFileSync(new URL('../../../tests/fixtures/onboar
 };
 
 describe('the reference drafts shared with the CLI', () => {
+  /** Issue #660: deferring a theme and restoring its recommendation must agree with the CLI. */
+  it('keeps the recommended guard and research modes across Express, custom setup and Settings', () => {
+    const answers = defaults(journeys.questions);
+    const profile = { name: 'portal', host: 'codex' };
+    const rows = settingRows(profile, null);
+    const express = buildSteps(journeys.questions, [], answers, true);
+    for (const [id, topic] of [
+      ['guard', 'agent'],
+      ['research', 'conseil'],
+    ] as const) {
+      const published = journeys.questions.find((q) => q.id === id)!.default;
+      expect(RECOMMENDED[id]).toBe(published);
+      expect(answers[id]).toBe(published);
+      expect(express.some((s) => s.question?.id === id)).toBe(false);
+      for (let mask = 0; mask < 2 ** TOPIC_IDS.length; mask++) {
+        const topics = TOPIC_IDS.filter((_, bit) => mask & (1 << bit));
+        const steps = buildSteps(journeys.questions, [], answers, false, topics);
+        expect(steps.some((s) => s.question?.id === id)).toBe(topics.includes(topic));
+      }
+      const restore = rows.find((row) => row.id === id)!.restore!;
+      expect(restore).toBe(published);
+      expect(currentChoice(applyChoice(profile, id, restore), id)).toBe(published);
+    }
+  });
+
   for (const journey of journeys.cases) {
     it(`finds the steps and the first blocked step of the CLI: ${journey.name}`, () => {
       const questions = journeys.questions.map((q) =>

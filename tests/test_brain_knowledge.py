@@ -54,6 +54,30 @@ class BrainKnowledgeTests(unittest.TestCase):
         self.assertTrue(any(gap.startswith("hr has no reference") for gap in gaps))
         self.assertFalse(any(gap.startswith("finance has no reference") for gap in gaps))
 
+    def test_issue_140_every_selected_source_counts_and_unrelated_placeholders_do_not(self):
+        """Issue #140: the check and the brief must follow the same method and reference tags."""
+        for mask in range(64):
+            method, tagged = bool(mask & 1), bool(mask & 2)
+            fields = ["TODO: finish" if mask & (1 << bit) else "done" for bit in range(2, 6)]
+            board, pattern, pack, citation = fields
+            catalog = {
+                "boards": {"a": {"note": board}},
+                "patterns": {"p": {"id": "p", "title": "P", "note": pattern,
+                                   "roles": ["a" if method else "b"], "packs": ["x", "x", "z"]}},
+                "packs": {"x": {"title": "X", "version": "1", "note": pack}, "z": {"title": "Z", "version": "2"}},
+            }
+            families = families_with(reference("r", ["a" if tagged else "b"]) | {"note": citation})
+            with self.subTest(mask=mask):
+                brief = brain_knowledge("a", catalog, families, {"x"})
+                self.assertEqual([x["id"] for x in brief["methods"]], ["p"] if method else [])
+                self.assertEqual([x["id"] for x in brief["references"]], ["r"] if tagged else [])
+                self.assertEqual([(x["id"], x["active"]) for x in brief["packs"]], [("x", True), ("z", False)] if method else [])
+                gaps = knowledge_gaps(catalog, families)
+                self.assertEqual(any("no method" in text for text in gaps), not method)
+                self.assertEqual(any("no reference" in text for text in gaps), not tagged)
+                unfinished = bool(mask & 4 or (method and mask & 24) or (tagged and mask & 32))
+                self.assertEqual(any("skeleton" in text for text in gaps), unfinished)
+
     def test_the_consultation_carries_each_selected_brains_knowledge(self):
         families = families_with(*[reference(f"r{index}", ["security"]) for index in range(20)])
         knowledge = {"security": brief_knowledge("security", self.catalog, families, set())}
