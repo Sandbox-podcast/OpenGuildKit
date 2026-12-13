@@ -5,10 +5,9 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { setQuery, useRoute } from '@/shared/router';
-import { Badge, Button, Empty, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
+import { Badge, Button, Empty, Notice, Panel, Tabs, TextField } from '@/shared/ui/core';
 import { Dialog } from '@/shared/ui/overlay';
 import { Markdown } from '@/shared/ui/markdown';
-import { norm } from '@/shared/text';
 import { toast } from '@/shared/ui/toast';
 import { batchJson, cliMessage, projectPath, readJson, readText, run, terminalCommand, writeFile, type CliResult } from '../api';
 import { useProfile, useTasks } from '../data';
@@ -34,7 +33,6 @@ import {
   ActionForm,
   CommandLine,
   ErrorNotice,
-  ExternalLink,
   FilePick,
   JsonDetails,
   Pre,
@@ -49,7 +47,8 @@ import {
 } from '../parts';
 import { errorText, notRecorded } from '../refusals';
 import { McpInstructions } from './McpInstructions';
-import type { BlockerItem, ExpectedCheck, MockListing, ProposalItem, ProposalStatus, StorybookProposals, TaskRecord, Tool } from '../types';
+import type { BlockerItem, ExpectedCheck, ProposalItem, ProposalStatus, StorybookProposals, TaskRecord } from '../types';
+import { Tools } from './ForgeTools';
 
 export function Forge({ tab = 'quetes' }: { tab?: string }) {
   return (
@@ -86,7 +85,7 @@ export function Forge({ tab = 'quetes' }: { tab?: string }) {
 function ToBuild() {
   const tasks = useTasks();
   return (
-    <Q q={tasks}>
+    <Q q={tasks} label="Chargement des tâches de la Forge">
       {(list) => {
         const approved = list.filter((t) => t.status === 'approved' && !needsReconsult(t));
         const reconsult = list.filter(needsReconsult);
@@ -134,7 +133,9 @@ function ToBuild() {
               }
             >
               {approved.length === 0 ? (
-                <Empty title="Rien à forger">Une tâche arrive ici quand une personne l’a approuvée dans son terminal.</Empty>
+                <Empty title="Rien à forger">
+                  Une personne doit d’abord valider la tâche dans son terminal. <a href="#/conseil">Voir le Conseil</a>
+                </Empty>
               ) : (
                 <ul className="plain stack tight">
                   {approved.map((t) => (
@@ -205,7 +206,7 @@ function ForgeRecord({ id, reconsult }: { id: string; reconsult: string | null }
   });
   const [handoff, setHandoff] = useState(false);
   return (
-    <Q q={record}>
+    <Q q={record} label="Chargement du dossier de réalisation">
       {(t) => (
         <div className="page-grid">
           <div className="quest-head">
@@ -216,16 +217,18 @@ function ForgeRecord({ id, reconsult }: { id: string; reconsult: string | null }
               <h2 className="h-title clamp-2" data-own>
                 {t.brief.split('\n')[0]}
               </h2>
-              <TaskStatusBadge status={t.status} />
+              <TaskStatusBadge status={t.status} reconsult={reconsult !== null} />
             </div>
-            <div className="row">
-              <Button icon="scroll" variant="primary" onClick={() => setHandoff(true)}>
-                {t.answers?.kind === 'decision' ? 'Relevé de décision' : 'Brief d’implémentation'}
-              </Button>
-            </div>
+            {isDecided(t.status) && reconsult === null && (
+              <div className="row">
+                <Button icon="scroll" variant="primary" onClick={() => setHandoff(true)}>
+                  {t.answers?.kind === 'decision' ? 'Relevé de décision' : 'Brief d’implémentation'}
+                </Button>
+              </div>
+            )}
           </div>
-          <StepRail status={t.status} hasResult={!!t.result} />
-          {reconsult ? (
+          {reconsult === null && <StepRail status={t.status} hasResult={!!t.result} />}
+          {reconsult !== null ? (
             <Notice tone="danger" title="L’approbation ne tient plus :">
               <span lang={nextLang(reconsult)}>{nextLabel(reconsult)}</span> Rien n’est à réaliser avant une nouvelle consultation.{' '}
               <a href={`#/conseil/${t.id}`}>Ouvrir le Conseil</a>
@@ -1182,321 +1185,6 @@ function DraftDialog({ path, onClose }: { path: string | null; onClose: () => vo
         )}
       </Q>
       <p className="tiny muted">Modifie le fichier dans ton éditeur ; rouvre ce brouillon pour revoir les contrôles.</p>
-    </Dialog>
-  );
-}
-
-/* ------------------------------------------------------------------ tools */
-
-const HOSTS = ['claude-code', 'codex'];
-
-function Tools() {
-  const tools = useCli<Tool[]>(['tools', 'list', '--json']);
-  const recommended = useCli<{
-    tools: { id: string; title: string; named: boolean; signals: string[]; servers: string[]; mock: boolean }[];
-    unknown: string[];
-  }>(['tools', 'recommend', '--json']);
-  const status = useCli<unknown[]>(['tools', 'status', '--json']);
-  const profile = useProfile();
-  const [q, setQ] = useState('');
-  const [category, setCategory] = useState('');
-  const [onlyMocks, setOnlyMocks] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [host, setHost] = useState(profile.data?.host ?? '');
-  const [mock, setMock] = useState(true);
-  const [plan, setPlan] = useState<{ text: string; lang: 'en' | 'fr' } | null>(null);
-  const [call, setCall] = useState<string | null>(null);
-  const { act, busy } = useAction();
-  const categories = [...new Set((tools.data ?? []).map((t) => t.category))].sort();
-  const shown = (tools.data ?? []).filter(
-    (t) =>
-      (!category || t.category === category) &&
-      (!onlyMocks || t.mock) &&
-      (!q || norm(`${t.id} ${t.title} ${t.vendor} ${t.summary} ${t.brains.join(' ')}`).includes(norm(q))),
-  );
-  const hostArgs = host ? ['--host', host] : [];
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const [applying, setApplying] = useState(false);
-  // tools apply exits 0 when every tool is connected, 2 when some are and others are not, 1 when none could be.
-  const apply = async () => {
-    const argv = ['tools', 'apply', ...picked, ...hostArgs, ...(mock ? ['--mock'] : [])];
-    if (!mock) {
-      showTerminal({
-        title: 'Serveurs réels : à faire dans ton terminal',
-        why: 'Un serveur MCP réel accède aux données de l’entreprise : la personne relit le plan et répond oui dans son terminal. L’interface n’écrit que des simulations.',
-        command: terminalCommand(argv),
-      });
-      return;
-    }
-    setApplying(true);
-    try {
-      const result = await run(argv, undefined, { allowFailure: true, raw: true });
-      const last = (result.stdout.trim().split('\n').at(-1) ?? '').slice(0, 200);
-      if (result.code === 0) toast({ tone: 'success', title: 'Configuration de l’hôte écrite', text: last || undefined, lang: 'en' });
-      else if (result.code === 2)
-        toast({ tone: 'warning', title: 'Configuration écrite en partie', text: last || cliMessage(result).slice(0, 200), lang: 'en' });
-      else toast({ tone: 'danger', title: 'Rien n’a été connecté', text: (last || cliMessage(result)).slice(0, 240), lang: 'en' });
-      setPlan({ text: result.stdout || cliMessage(result), lang: 'en' });
-    } catch (e) {
-      const shown = errorText(e as Error);
-      toast({ tone: 'danger', title: 'Commande refusée', text: shown.text.slice(0, 240), lang: shown.lang });
-    } finally {
-      setApplying(false);
-      invalidate('project');
-    }
-  };
-  const doPlan = async () => {
-    try {
-      setPlan({
-        text: (await run(['tools', 'plan', ...picked, ...hostArgs, ...(mock ? ['--mock'] : [])], undefined, { raw: true })).stdout,
-        lang: 'en',
-      });
-    } catch (e) {
-      const shown = errorText(e as Error);
-      setPlan({ text: shown.text, lang: shown.lang ?? 'fr' });
-    }
-  };
-
-  return (
-    <div className="page-grid">
-      <div className="grid-2">
-        <Panel title="Recommandés pour ce projet">
-          <Q q={recommended}>
-            {(r) =>
-              r.tools.length === 0 ? (
-                <p className="muted">Aucun outil reconnu dans le profil ou le dépôt.</p>
-              ) : (
-                <ul className="plain stack tight">
-                  {r.tools.map((t) => (
-                    <li key={t.id} className="row between">
-                      <span>
-                        <strong>{t.title}</strong>{' '}
-                        <span className="tiny muted">{t.named ? 'nommé dans le profil' : t.signals.join(', ')}</span>
-                      </span>
-                      <span className="row">
-                        {t.mock && <Badge tone="ai">simulable</Badge>}
-                        <Button size="small" onClick={() => toggle(t.id)}>
-                          {picked.includes(t.id) ? 'Retirer' : 'Choisir'}
-                        </Button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )
-            }
-          </Q>
-          {recommended.data?.unknown.length ? (
-            <p className="tiny muted">Inconnus du registre : {recommended.data.unknown.join(', ')}</p>
-          ) : null}
-        </Panel>
-        <Panel title="Connexions enregistrées">
-          <Q q={status}>
-            {(s) =>
-              s.length === 0 ? (
-                <p className="muted">Aucune connexion. Choisis des outils, vérifie le plan, puis écris la configuration de l’hôte.</p>
-              ) : (
-                <JsonDetails data={s} label={`${s.length} connexion(s)`} />
-              )
-            }
-          </Q>
-        </Panel>
-      </div>
-      <Panel title={`Registre : ${tools.data?.length ?? '…'} outils`}>
-        <div className="toolbar">
-          <input
-            className="input"
-            type="search"
-            placeholder="Outil, éditeur, cerveau…"
-            aria-label="Rechercher un outil"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <select className="input" aria-label="Catégorie" value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">Toutes les catégories</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <label className="row small">
-            <input type="checkbox" checked={onlyMocks} onChange={(e) => setOnlyMocks(e.target.checked)} /> Avec une simulation
-          </label>
-        </div>
-        <TableBox label="Registre des outils" tall>
-          <table className="data compact">
-            <thead>
-              <tr>
-                <th>
-                  <span className="sr-only">Choisir</span>
-                </th>
-                <th>Outil</th>
-                <th>Catégorie</th>
-                <th>Serveurs MCP</th>
-                <th>Cerveaux</th>
-                <th>
-                  <span className="sr-only">Essayer et site</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`Choisir ${t.title}`}
-                      checked={picked.includes(t.id)}
-                      onChange={() => toggle(t.id)}
-                    />
-                  </td>
-                  <td lang="en">
-                    <strong>{t.title}</strong> <span className="tiny muted">{t.vendor}</span>
-                    <span className="tiny muted block clamp-1">{t.summary}</span>
-                  </td>
-                  <td className="small" lang="en">
-                    {t.category}
-                  </td>
-                  <td className="small">
-                    {t.servers.length || '—'}
-                    {t.mock && (
-                      <>
-                        {' '}
-                        · <Badge tone="ai">simulation</Badge>
-                      </>
-                    )}
-                  </td>
-                  <td className="tiny">{t.brains.join(', ')}</td>
-                  <td>
-                    {t.mock && (
-                      <Button size="small" variant="ghost" onClick={() => setCall(t.id)}>
-                        Essayer
-                      </Button>
-                    )}
-                    {t.homepage && (
-                      <ExternalLink href={t.homepage} className="target-link">
-                        site
-                      </ExternalLink>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableBox>
-      </Panel>
-      <Panel title={`Connecter ${picked.length} outil(s)`} tone={picked.length ? 'ai' : undefined}>
-        <p className="small">{picked.join(', ') || 'Coche des outils dans le registre.'}</p>
-        <div className="grid-2">
-          <div className="field">
-            <label htmlFor="host">Hôte de l’agent</label>
-            <select id="host" className="input" value={host} onChange={(e) => setHost(e.target.value)}>
-              <option value="">Celui du profil</option>
-              {HOSTS.map((h) => (
-                <option key={h} value={h}>
-                  {h}
-                </option>
-              ))}
-            </select>
-          </div>
-          <label className="row small">
-            <input type="checkbox" checked={mock} onChange={(e) => setMock(e.target.checked)} /> Simulations locales (données synthétiques,
-            sans réseau ni compte)
-          </label>
-        </div>
-        <div className="row">
-          <Button disabled={!picked.length} onClick={() => void doPlan()}>
-            Voir le plan
-          </Button>
-          <Button variant="primary" disabled={!picked.length} busy={busy !== null || applying} onClick={() => void apply()}>
-            Écrire la configuration
-          </Button>
-          <Button
-            variant="danger"
-            disabled={!picked.length}
-            busy={busy !== null}
-            onClick={() => void act(['tools', 'remove', ...picked, ...hostArgs], { success: 'Connexions retirées' })}
-          >
-            Retirer
-          </Button>
-        </div>
-        {plan && <Pre text={plan.text} lang={plan.lang} />}
-      </Panel>
-      <MockConsole id={call} onClose={() => setCall(null)} />
-    </div>
-  );
-}
-
-/** The console of a mock: its tools come from `tools call ID --json`, each with its arguments and a working example. */
-function MockConsole({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const listing = useCli<MockListing>(id ? ['tools', 'call', id, '--json'] : null);
-  const [name, setName] = useState('');
-  const [args, setArgs] = useState('{}');
-  const [answer, setAnswer] = useState<{ text: string; failed: boolean } | null>(null);
-  useEffect(() => {
-    setName('');
-    setArgs('{}');
-    setAnswer(null);
-  }, [id]);
-  const pick = (tool: string) => {
-    setName(tool);
-    const example = listing.data?.tools.find((t) => t.name === tool)?.example;
-    if (example) setArgs(JSON.stringify(example));
-  };
-  return (
-    <Dialog open={!!id} onClose={onClose} wide title={`Simulation ${id ?? ''}`} footer={<Button onClick={onClose}>Fermer</Button>}>
-      <p className="small muted">
-        La simulation répond avec des données synthétiques : un portail de support fictif, ses tickets, ses alertes. Aucun réseau, aucun
-        compte.
-      </p>
-      <Q q={listing}>
-        {(l) => (
-          <>
-            <p className="small" lang="en">
-              {l.instructions}
-            </p>
-            {l.generic && (
-              <p className="tiny muted">
-                Données d’exemple génériques, pas celles de ton projet : <code>openguildkit tools scenario</code> écrit les tiennes.
-              </p>
-            )}
-            <ul className="small">
-              {l.tools.map((t) => (
-                <li key={t.name}>
-                  <code>{t.name}</code> ({t.read_only ? 'lecture' : 'écriture simulée'}) : <span lang="en">{t.description}</span>{' '}
-                  <span className="tiny muted block mono">{t.arguments}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="grid-2">
-              <div className="field">
-                <label htmlFor="mock-name">Outil de la simulation</label>
-                <select id="mock-name" className="input" value={name} onChange={(e) => pick(e.target.value)}>
-                  <option value="">Choisir…</option>
-                  {l.tools.map((t) => (
-                    <option key={t.name} value={t.name}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <TextArea label="Arguments (JSON)" value={args} onChange={(e) => setArgs(e.target.value)} rows={2} />
-            </div>
-          </>
-        )}
-      </Q>
-      <Button
-        variant="primary"
-        disabled={!name}
-        onClick={() =>
-          void run(['tools', 'call', id!, name, '--args', args], undefined, { raw: true, allowFailure: true })
-            .then((r) => setAnswer({ text: r.code === 0 ? r.stdout : cliMessage(r), failed: r.code !== 0 }))
-            .catch((e: Error) => setAnswer({ text: e.message, failed: true }))
-        }
-      >
-        Appeler
-      </Button>
-      {answer && <Pre text={answer.text} />}
     </Dialog>
   );
 }

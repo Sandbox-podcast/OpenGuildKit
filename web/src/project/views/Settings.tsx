@@ -96,6 +96,11 @@ function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Prof
   const [wasFocused, setWasFocused] = useState(focused);
   const [review, setReview] = useState<'edit' | 'restore' | null>(null);
   const element = useRef<HTMLLIElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  function closeReview() {
+    setReview(null);
+    if (document.activeElement === document.body || element.current?.contains(document.activeElement)) opener.current?.focus();
+  }
   if (focused !== wasFocused) {
     setWasFocused(focused);
     if (focused) setEffects(true);
@@ -121,16 +126,36 @@ function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Prof
       {row.note && <p className="small muted">{row.note}</p>}
       {row.history && <p className="small muted">Raison : {row.history.reason}</p>}
       <div className="row wrap">
-        <Button size="small" onClick={() => setEffects(!effects)} aria-expanded={effects}>
+        <Button size="small" onClick={() => setEffects(!effects)} aria-expanded={effects} aria-label={`Voir les effets : ${row.label}`}>
           Voir les effets
         </Button>
         {row.choices && (
-          <Button size="small" onClick={() => setReview('edit')}>
+          <Button
+            size="small"
+            aria-label={`Modifier : ${row.label}`}
+            aria-expanded={review === 'edit'}
+            disabled={review !== null && review !== 'edit'}
+            onClick={(event) => {
+              opener.current = event.currentTarget;
+              if (review === 'edit') element.current?.querySelector('select')?.focus();
+              else setReview('edit');
+            }}
+          >
             Modifier
           </Button>
         )}
         {restorable && (
-          <Button size="small" onClick={() => setReview('restore')}>
+          <Button
+            size="small"
+            aria-label={`Rétablir le défaut : ${row.label}`}
+            aria-expanded={review === 'restore'}
+            disabled={review !== null && review !== 'restore'}
+            onClick={(event) => {
+              opener.current = event.currentTarget;
+              if (review === 'restore') element.current?.querySelector('fieldset')?.focus();
+              else setReview('restore');
+            }}
+          >
             Rétablir le défaut
           </Button>
         )}
@@ -142,7 +167,7 @@ function SettingItem({ row, profile, focused }: { row: SettingRow; profile: Prof
       </div>
       {effects && <Effects row={row} />}
       {review && (review === 'edit' ? row.choices : restorable) && (
-        <Review key={review} row={row} profile={profile} restoring={review === 'restore'} onClose={() => setReview(null)} />
+        <Review key={review} row={row} profile={profile} restoring={review === 'restore'} onClose={closeReview} />
       )}
     </li>
   );
@@ -170,11 +195,30 @@ function Review({ row, profile, restoring, onClose }: { row: SettingRow; profile
   const before = currentChoice(profile, row.id);
   const [value, setValue] = useState(restoring ? (row.restore ?? before) : before);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const panel = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const group = panel.current;
+    if (group) {
+      group.scrollIntoView?.({ block: 'center' });
+      (group.querySelector('select') ?? group).focus({ preventScroll: true });
+    }
+  }, []);
+  const warning = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (failed && document.activeElement === document.body) warning.current?.focus();
+  }, [failed]);
   const saver = useSaver();
   const options = row.choices ?? [];
   const lowers = weakens(row.id, before, value);
   return (
-    <div className="setting-review" role="group" aria-label={`Revue du changement : ${row.label}`}>
+    <fieldset
+      ref={panel}
+      className="choices setting-review"
+      aria-label={`Revue du changement : ${row.label}`}
+      tabIndex={-1}
+      disabled={busy}
+    >
       {!restoring && (
         <div className="field">
           <label htmlFor={`new-${row.id}`}>Nouveau réglage</label>
@@ -192,7 +236,7 @@ function Review({ row, profile, restoring, onClose }: { row: SettingRow; profile
           </select>
         </div>
       )}
-      <p>
+      <p role="status">
         {row.value} → <strong>{options.find((c) => c.value === value)?.label ?? row.value}</strong>
         {restoring && ' (valeur par défaut)'}
       </p>
@@ -215,19 +259,28 @@ function Review({ row, profile, restoring, onClose }: { row: SettingRow; profile
               busy={busy}
               disabled={value === before || !saver.ready}
               onClick={async () => {
+                setFailed(false);
                 setBusy(true);
                 if (await save(applyChoice(profile, row.id, value), saver.by, saver.reason)) onClose();
-                setBusy(false);
+                else {
+                  setBusy(false);
+                  setFailed(true);
+                }
               }}
             >
-              Enregistrer et synchroniser
+              {busy ? 'Synchronisation en cours…' : 'Enregistrer et synchroniser'}
             </Button>
           </div>
         </>
       )}
+      {failed && (
+        <p ref={warning} tabIndex={-1} role="alert">
+          Enregistrement non confirmé. Vérifie le profil avant de réessayer.
+        </p>
+      )}
       <Button size="small" onClick={onClose}>
-        Fermer sans enregistrer
+        {failed ? 'Fermer' : 'Fermer sans enregistrer'}
       </Button>
-    </div>
+    </fieldset>
   );
 }
