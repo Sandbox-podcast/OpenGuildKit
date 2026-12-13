@@ -85,6 +85,62 @@ test('opens the project with its counters, map and next actions', async ({ page 
   await expect(page.getByRole('navigation').getByRole('link', { name: /^Quêtes Tâches du projet\s*, 1 bloquée$/ })).toBeVisible();
 });
 
+test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, '/quetes');
+  const search = page.getByRole('searchbox', { name: /Rechercher une/ });
+  await search.fill('no-matching-task');
+  await expect(page.getByText(/ne correspond aux filtres/)).toBeVisible();
+  await page.getByRole('button', { name: 'Effacer les filtres' }).press('Enter');
+  await expect(search).toBeFocused();
+  await expect(page.locator('.kanban')).toBeVisible();
+  expect(await page.locator('.kanban').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.goto('/#/arsenal');
+  const feature = page.getByLabel('Rechercher une fonctionnalité ou un outil');
+  await feature.fill('no-matching-feature');
+  await expect(page.getByText('Aucun résultat', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Effacer la recherche' }).press('Enter');
+  await expect(feature).toBeFocused();
+  await feature.fill('jira');
+  await expect(page.getByRole('button', { name: 'Activer Jira' })).toBeVisible();
+
+  await page.goto('/#/forge/outils');
+  const tools = page.getByLabel('Rechercher un outil');
+  await tools.fill('jira');
+  const jira = page.getByLabel('Choisir Jira', { exact: true });
+  await jira.check();
+  await tools.fill('no-matching-tool');
+  await expect(page.getByText(/Aucun outil trouvé/)).toBeVisible();
+  await page.getByRole('button', { name: 'Effacer les filtres' }).press('Enter');
+  await expect(tools).toBeFocused();
+  await expect(jira).toBeChecked();
+  await page.getByRole('button', { name: 'Configurer la sélection' }).press('Enter');
+  const host = page.getByLabel('Hôte de l’agent');
+  await expect(host).toBeFocused();
+  await host.selectOption('claude-code');
+  const preview = page.getByRole('button', { name: 'Voir le plan' });
+  const apply = page.getByRole('button', { name: 'Écrire la configuration' });
+  await preview.click();
+  await expect(apply).toBeVisible();
+  await host.selectOption('codex');
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await expect(apply).toBeVisible();
+  await page.getByLabel(/Simulations locales/).uncheck();
+  await expect(page.locator('main pre')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Voir la commande' })).toHaveCount(0);
+  const remove = page.getByRole('button', { name: 'Retirer les connexions' });
+  await remove.click();
+  const confirm = page.getByRole('dialog', { name: 'Retirer les connexions ?' });
+  await expect(confirm).toContainText('codex');
+  await expect(confirm).toContainText('jira');
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await jira.uncheck();
+  await expect(host).toHaveCount(0);
+});
+
 test('lists every task by state and opens a new one', async ({ page }) => {
   await open(page, '/quetes');
   const board = page.getByRole('list', { name: 'Quêtes par état' });
@@ -353,6 +409,12 @@ test('shows an approval that no longer holds as work for a person, and names the
   await expect(page.getByRole('button', { name: 'Synchroniser' })).toHaveCount(0);
   await page.goto('/#/quetes');
   await expect(page.locator('.task-card', { hasText: 'request-history' })).toContainText('À consulter à nouveau, par une personne');
+  await page.goto('/#/conseil');
+  await expect(page.locator('.card', { hasText: 'request-history' })).toContainText('Approbation à reprendre');
+  await page.goto('/#/forge/request-history');
+  await expect(page.locator('.quest-head')).toContainText('Approbation à reprendre');
+  await expect(page.locator('.step-rail')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Brief d’implémentation' })).toHaveCount(0);
   await page.goto('/#/forge');
   await expect(page.getByRole('region', { name: /Approbation à reprendre/ })).toContainText('request-history');
   await expect(page.getByRole('region', { name: /à réaliser/ }).last()).not.toContainText('request-history');

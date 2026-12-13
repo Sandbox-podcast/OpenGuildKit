@@ -4,17 +4,18 @@
  * Its MCP server is then connected from the Forge, by tools plan and tools apply. Turning it off leaves that
  * connection: the page then names it with the command that removes it, as features disable does.
  */
-import { useState } from 'react';
-import { Notice, Panel } from '@/shared/ui/core';
+import { useRef, useState } from 'react';
+import { norm } from '@/shared/text';
+import { Button, Notice, Panel } from '@/shared/ui/core';
 import { Dialog } from '@/shared/ui/overlay';
 import { FeatureCards, purposeLabel, type Feature, type FeatureOption } from '@/shared/featureCards';
 import { terminalCommand } from '../api';
 import { useProfile } from '../data';
 import { useAction, useCli } from '../query';
-import { ActionForm, CommandLine, Q, useRemembered } from '../parts';
+import { ActionForm, CommandLine, ErrorNotice, Loading, Q, useRemembered } from '../parts';
 
 /** A row of tools status --json; an unconnected request has a reason and no connection. */
-interface Connection {
+export interface Connection {
   key: string;
   host: string;
   mode: string;
@@ -22,9 +23,13 @@ interface Connection {
   configured: boolean;
   changed: boolean;
   reason?: string;
+  missing_env: string[];
 }
 
 export function Arsenal() {
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const filter = norm(query.trim());
   const features = useCli<Feature[]>(['features', 'list', '--json']);
   const [picked, setPicked] = useState<{ option: FeatureOption; feature: Feature } | null>(null);
   const [by, setBy] = useRemembered('decider');
@@ -38,10 +43,11 @@ export function Arsenal() {
   return (
     <div className="page-grid">
       <Notice tone="info">
-        Choisis les outils de l’équipe : chaque fonctionnalité propose un outil de référence et ses trois alternatives les plus connues.
-        Activer un outil l’ajoute au profil du projet, avec qui et pourquoi. Pour brancher son serveur MCP sur l’agent, passe ensuite par la{' '}
+        Activer un outil l’ajoute au profil du projet. Pour connecter son serveur MCP, passe ensuite par la{' '}
         <a href="#/forge/outils">Forge, onglet Outils et MCP</a>.
       </Notice>
+      {status.loading && <Loading label="Vérification des connexions restantes" />}
+      <ErrorNotice error={status.error} title="Impossible de vérifier les connexions restantes." />
       {left &&
         still.map((c) => (
           <Notice key={`${c.host}:${c.key}`} tone="warn" title={`${left.title} reste connecté à l’agent`}>
@@ -55,17 +61,50 @@ export function Arsenal() {
             />
           </Notice>
         ))}
-      <Q q={features}>
-        {(list) => (
-          <>
-            <Panel title={`${list.filter((f) => f.enabled).length} fonctionnalité(s) active(s) sur ${list.length}`}>
-              <p className="small muted">
-                Un outil partagé active toutes les fonctionnalités qui l’utilisent. Le Blueprint garde la liste des outils du profil.
-              </p>
-            </Panel>
-            <FeatureCards features={list} busy={busy !== null} onToggle={(option, feature) => setPicked({ option, feature })} />
-          </>
-        )}
+      <Q q={features} label="Chargement des fonctionnalités">
+        {(list) => {
+          const shown = list.filter(
+            (f) =>
+              !filter ||
+              norm(purposeLabel(f.purpose)).includes(filter) ||
+              f.options.some((o) => norm(`${o.title} ${o.vendor} ${o.tool}`).includes(filter)),
+          );
+          return (
+            <>
+              <Panel title={`${list.filter((f) => f.enabled).length} fonctionnalité(s) active(s) sur ${list.length}`}>
+                <p className="small muted">
+                  Un outil partagé active toutes les fonctionnalités qui l’utilisent. Le Blueprint garde la liste des outils du profil.
+                </p>
+                <div className="toolbar">
+                  <input
+                    ref={search}
+                    type="search"
+                    className="input"
+                    aria-label="Rechercher une fonctionnalité ou un outil"
+                    placeholder="Fonctionnalité, outil, éditeur…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <span className="small muted" role="status">
+                    {filter && (shown.length ? `${shown.length} sur ${list.length}` : 'Aucun résultat')}
+                  </span>
+                  {query && (
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        setQuery('');
+                        search.current?.focus();
+                      }}
+                    >
+                      Effacer la recherche
+                    </Button>
+                  )}
+                </div>
+              </Panel>
+              <FeatureCards features={shown} busy={busy !== null} onToggle={(option, feature) => setPicked({ option, feature })} />
+            </>
+          );
+        }}
       </Q>
       <Dialog
         open={!!picked}

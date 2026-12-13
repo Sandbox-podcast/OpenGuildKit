@@ -2,7 +2,7 @@
  * Hash router: works on any static host, supports direct links, back/forward and reload of a
  * detail page. A dirty-form guard protects unsaved changes when the context changes.
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 
 export interface Route {
   path: string;
@@ -99,4 +99,45 @@ export function useDirtyGuard(key: string, isDirty: boolean) {
       dirty.delete(key);
     };
   }, [key, isDirty]);
+}
+
+/** The sidebar becomes a drawer below 901 px. Never leave the main area inert on a wider screen. */
+export function useMobileNavigation(path: string, entry: string) {
+  const [navOpen, setNavOpen] = useState(false);
+  const navToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setNavOpen(false);
+  }, [path]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const compact = window.matchMedia('(max-width: 900px)');
+    const onResize = () => {
+      if (compact.matches) return;
+      setNavOpen(false);
+      // The demo's context picker and the toggle both disappear on desktop.
+      if (document.activeElement === document.body || document.activeElement?.matches('#org-pick-mobile, .nav-toggle')) {
+        const nav = document.getElementById('main-navigation');
+        (nav?.querySelector<HTMLElement>('[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('.nav-item'))?.focus();
+      }
+    };
+    document.querySelector<HTMLElement>(entry)?.focus();
+    compact.addEventListener('change', onResize);
+    return () => compact.removeEventListener('change', onResize);
+  }, [entry, navOpen]);
+
+  const closeNavigation = () => {
+    setNavOpen(false);
+    // For a new destination the router then focuses main; for the same route the button stays reachable.
+    navToggle.current?.focus();
+  };
+  const onEscape = (event: KeyboardEvent) => {
+    if (navOpen && event.key === 'Escape') closeNavigation();
+  };
+  return {
+    navToggle,
+    navOpen,
+    onEscape,
+    closeNavigation,
+    toggleNavigation: () => (navOpen ? closeNavigation() : setNavOpen(true)),
+  };
 }

@@ -7,8 +7,7 @@ import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { norm } from '@/shared/text';
 import { useCli } from './query';
 import { useBrainTitles, useTasks } from './data';
-import { brainName } from './labels';
-import { PROJECT_PLACES } from './ProjectShell';
+import { brainName, PROJECT_ROLES } from './labels';
 import type { Pattern, Reference } from './types';
 
 interface Hit {
@@ -35,8 +34,9 @@ export function ProjectSearch({ open, onClose }: { open: boolean; onClose: () =>
     };
     const out: Hit[] = [];
     PLACES.forEach((p) => {
-      if (!words.length || match(`${p.name} ${PROJECT_PLACES[p.key].role} ${p.proName}`))
-        out.push({ kind: 'Lieu', icon: p.icon, title: p.name, detail: PROJECT_PLACES[p.key].role, to: p.route });
+      const detail = PROJECT_ROLES[p.key];
+      if (!words.length || match(`${p.name} ${detail} ${p.proName}`))
+        out.push({ kind: 'Lieu', icon: p.icon, title: p.name, detail, to: p.route });
     });
     if (!words.length) return out;
     (tasks.data ?? []).forEach((t) => {
