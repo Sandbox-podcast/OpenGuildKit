@@ -222,7 +222,7 @@ def _has_local_task(state: Path, task_id: str) -> bool:
 
 
 def exported_decisions(root: Path, state: Path, profile: Profile, fingerprint: "str | Fingerprints",
-                       tasks: dict | None = None) -> list[dict]:
+                       tasks: dict | None = None, *, records: list[tuple[Path, dict | None]] | None = None) -> list[dict]:
     """Every exported decision of the repository, teammates' included, and whether it still holds.
 
     The record's twin of approval_check.approval_problem: the same wording, an error for an approval not yet completed
@@ -231,7 +231,7 @@ def exported_decisions(root: Path, state: Path, profile: Profile, fingerprint: "
     """
     rows = []
     policy = approval_policy(profile)
-    for path, record in exported_records(state):
+    for path, record in exported_records(state) if records is None else records:
         relative = path.relative_to(root).as_posix()
         row = {"task": path.stem, "path": relative, "status": "unreadable", "problem": None}
         try:

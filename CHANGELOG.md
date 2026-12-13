@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
