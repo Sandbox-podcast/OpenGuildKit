@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Launch } from '@/project/onboarding/Launch';
 import { invalidate } from '@/project/query';
-import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
+import { button, cleanup, click, fails, fakeApi, field, mount, type, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -137,4 +137,39 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.querySelector('.onb-message')?.textContent).toContain('lance openguildkit check');
     expect(container.querySelector('a[href="#/blueprint/reglages/checks"]')).toBeTruthy();
   });
+});
+
+it('Issue #664: a failed second verification clears the previous success and does not let the user continue', async () => {
+  const snapshot = (d: object) => ({ draft: { express: false, deployment: d } });
+  const commands = {
+    'onboarding --json': snapshot({ ...deployment, phase: 'connected', host_check_passed: true, check: undefined }),
+    'onboarding --verify': snapshot(deployment) as unknown,
+  };
+  await fakeApi(commands);
+  const { container } = await mount(<Launch />);
+  await click(button(container, 'Lancer la vérification'));
+  expect(container.textContent).toContain('Tout est en ordre.');
+  commands['onboarding --verify'] = fails('Check unavailable');
+  await click(button(container, 'Vérifier de nouveau'));
+  expect(container.textContent).toContain('Le contrôle n’a pas abouti');
+  expect(container.textContent).not.toContain('Tout est en ordre.');
+  expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+});
+
+it('Issue #664: the personalised last step shows the check that just passed', async () => {
+  const snapshot = (d: object) => ({ draft: { express: false, deployment: d } });
+  await fakeApi({
+    'onboarding --json': snapshot({ ...deployment, phase: 'connected', host_check_passed: true, check: undefined }),
+    'onboarding --verify': snapshot(deployment),
+  });
+  const { container } = await mount(<Launch />);
+  await click(button(container, 'Lancer la vérification'));
+  await click(button(container, 'Continuer'));
+  await click(button(container, 'Continuer'));
+  expect(container.textContent).toContain('Configuration du projet vérifiée');
+  const request = () => field(container, 'Que veux-tu changer en premier ?');
+  await type(request(), 'Conserver le brouillon de la première demande');
+  await click(button(container, 'Partager avec l’équipe'));
+  await click(button(container, 'Continuer'));
+  expect(request().value).toBe('Conserver le brouillon de la première demande');
 });

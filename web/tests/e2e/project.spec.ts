@@ -1051,6 +1051,21 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   expect(patternIds(profile)).toContain('gdpr-personal-data');
   const agents = await api<{ text: string }>(page, './api/files/read', { path: 'AGENTS.md' });
   expect(agents.body.text).toContain('OpenGuildKit');
+  // Issue #664: show the latest check in the personalised summary and keep actions reachable on mobile.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole('button', { name: /^Installer (la Skill|les réglages de)/ }).press('Enter');
+  const advance = page.getByRole('button', { name: 'Continuer', exact: true });
+  await advance.press('Enter');
+  await page.getByRole('button', { name: 'Lancer la vérification' }).press('Enter');
+  await expect(page.getByText('Tout est en ordre.', { exact: true })).toBeVisible();
+  await advance.press('Enter');
+  await advance.press('Enter');
+  await expect(page.getByText('Configuration du projet vérifiée')).toBeVisible();
+  for (const theme of ['Pro', 'RPG']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await expect(page.locator('.onb-top a')).toBeInViewport({ ratio: 1 });
+  }
   await page.getByRole('link', { name: 'Passer, entrer dans le royaume' }).click();
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });

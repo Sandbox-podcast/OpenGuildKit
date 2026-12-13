@@ -33,15 +33,16 @@ export function Launch() {
     <Q q={setup} label="Lecture de la mise en route">
       {({ draft, deployed }) => {
         const source = deployed?.record?.source ?? draft.source;
+        const scope = JSON.stringify([
+          draft.deployment?.approval,
+          draft.deployment?.profile_sha256,
+          // Connecting writes the host for the first time. A late refresh must not reset the next screen.
+          draft.deployment?.host ?? draft.answers?.host ?? 'other',
+        ]);
         return draft.express && draft.deployment ? (
-          <ExpressLaunch
-            key={JSON.stringify([draft.deployment.approval, draft.deployment.profile_sha256, draft.deployment.host])}
-            initial={draft.deployment}
-            source={source}
-            deployed={deployed}
-          />
+          <ExpressLaunch key={scope} initial={draft.deployment} source={source} deployed={deployed} />
         ) : (
-          <LaunchJourney deployment={draft.deployment} source={source} deployed={deployed} />
+          <LaunchJourney key={scope} deployment={draft.deployment} source={source} deployed={deployed} />
         );
       }}
     </Q>
@@ -180,6 +181,10 @@ function LaunchJourney({
         : 'agent',
   );
   const [written, setWritten] = useState<string[]>(deployment?.written ?? []);
+  const [checked, setChecked] = useState<Deployment | null>();
+  const requestDraft = useState('');
+  // A new check supersedes the last successful receipt, even if the request fails.
+  const report = checked === null && deployment ? { ...deployment, check: undefined, probe: undefined } : (checked ?? deployment);
   const host = deployment?.host ?? String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
   const index = STAGES.findIndex((s) => s.id === stage);
   const next = () => setStage(STAGES[index + 1]?.id ?? 'quest');
@@ -218,10 +223,23 @@ function LaunchJourney({
             </span>
           </div>
           <section className="onb-card">
-            {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} deployment={deployment} />}
-            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} />}
+            {stage === 'agent' && (
+              <AgentStage
+                host={host}
+                written={written}
+                onWritten={(lines) => {
+                  setChecked(undefined);
+                  setWritten(lines);
+                }}
+                onNext={next}
+                deployment={deployment}
+              />
+            )}
+            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} onChecked={setChecked} />}
             {stage === 'share' && <ShareStage written={written} onNext={next} />}
-            {stage === 'quest' && <QuestStage deployment={deployment} profileHost={host} source={source} deployed={deployed} />}
+            {stage === 'quest' && (
+              <QuestStage deployment={report} requestDraft={requestDraft} profileHost={host} source={source} deployed={deployed} />
+            )}
           </section>
         </main>
       </div>
@@ -343,7 +361,7 @@ function AgentStage({
 }
 
 /** openguildkit check: the instructions match the profile, the host settings are in place. */
-function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean }) {
+function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared: boolean; onChecked: (value: Deployment | null) => void }) {
   const [result, setResult] = useState<CliResult<{ passes: boolean; findings: CheckFinding[] }> | null>(null);
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -352,9 +370,14 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
     setBusy(true);
     setError(null);
     try {
+      setResult(null);
+      setDeployment(null);
       if (shared) {
+        onChecked(null);
         const { json } = await run<SetupState>(['onboarding', '--verify', '--json']);
-        setDeployment(json?.draft.deployment ?? null);
+        if (!json?.draft.deployment?.check) throw new ApiError('La vérification n’a renvoyé aucun résultat.', 200);
+        setDeployment(json.draft.deployment);
+        onChecked(json.draft.deployment);
       } else {
         setResult(await run<{ passes: boolean; findings: CheckFinding[] }>(['check', '--json'], undefined, { allowFailure: true }));
       }
@@ -366,7 +389,7 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
   };
   const verdict = deployment?.check
     ? {
-        passes: deployment.phase === 'verified' || deployment.phase === 'ready',
+        passes: deployment.check.passes && (deployment.phase === 'verified' || deployment.phase === 'ready'),
         findings:
           deployment.check.findings ??
           (deployment.check.message ? [{ code: 'check', level: 'error', message: deployment.check.message }] : []),
@@ -514,7 +537,9 @@ function QuestStage({
   deployed,
   express = false,
   profileHost,
+  requestDraft,
 }: {
+  requestDraft?: [string, (value: string) => void];
   profileHost?: string;
   deployment?: Deployment | null;
   source?: SetupState['draft']['source'];
@@ -522,7 +547,8 @@ function QuestStage({
   express?: boolean;
 }) {
   const pro = usePrefs().mode === 'focus';
-  const [request, setRequest] = useState('');
+  const localDraft = useState('');
+  const [request, setRequest] = requestDraft ?? localDraft;
   const [probe, setProbe] = useState(deployment?.probe);
   const probeMessage = 'Charge la skill OpenGuildKit et lance la vérification de référence de l’onboarding dans ce dépôt.';
   const message = `Avec OpenGuildKit, cadre cette demande avec moi, consulte le conseil, puis attends ma décision avant de modifier le code : ${request.trim() || '…'}`;

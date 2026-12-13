@@ -252,6 +252,7 @@
 
 /* ------------------------------------------------------------------ launch */
 .onb-launch-body { display: grid; grid-template-columns: 240px minmax(0, 820px); gap: 24px; justify-content: center; align-items: start; padding: 24px clamp(16px, 3vw, 32px) 64px; }
+.onb-launch-body .onb-card { overflow-wrap: anywhere; }
 .onb-launch-stages { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 2px; }
 .onb-launch-stages button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; background: none; border: 0; color: var(--text-3); font: 600 0.92rem/1.3 var(--font-body); text-align: left; cursor: pointer; }
 .onb-launch-stages button:hover { color: var(--text); background: var(--surface); }
@@ -361,9 +362,9 @@
   .onb-welcome { padding-top: 64px; }
 }
 @media (max-width: 630px) {
-  .bare .onb-top:has(+ .onb-body), .bare .onb-top:has(+ .onb-express-stage) { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
-  .bare .onb-top:has(+ .onb-body) .grow, .bare .onb-top:has(+ .onb-express-stage) .grow { flex: 1 0 calc(100% - 130px); }
-  .onb-top:has(+ .onb-body) .btn, .onb-top:has(+ .onb-express-stage) .btn { flex: 1 1 auto; font-size: 0.82rem; padding-inline: 8px; }
+  .bare .onb-top:has(+ :is(.onb-body, .onb-express-stage, .onb-launch-body)) { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+  .bare .onb-top:has(+ :is(.onb-body, .onb-express-stage, .onb-launch-body)) .grow { flex: 1 0 calc(100% - 130px); }
+  .onb-top:has(+ :is(.onb-body, .onb-express-stage, .onb-launch-body)) .btn { flex: 1 1 auto; font-size: 0.82rem; padding-inline: 8px; }
   .onb-review .onb-recap-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .onb-entry-content { padding: 18px 16px; }
   .onb-entry-cover { padding: 14px 16px; gap: 6px; }
