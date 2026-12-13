@@ -36,5 +36,7 @@ class ManagedHostEvidenceTests(unittest.TestCase):
                     self.assertEqual(local.read_text(encoding="utf-8"), text)
             local.write_text('{"allowManagedHooksOnly":false,"allowManagedHooksOnly":true}', encoding="utf-8")
             self.assertEqual(run()["local_read"], {"status": "invalid"})
+            local.write_text("[" * 10_000 + "0" + "]" * 10_000, encoding="utf-8")
+            self.assertEqual(run()["local_read"], {"status": "invalid"})
             command[3] = "codex"
             self.assertEqual(run()["local_read"], {"status": "outside-scope"})

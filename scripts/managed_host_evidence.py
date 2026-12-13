@@ -26,7 +26,7 @@ def inspect(path):
         return {"status": "missing-file"}
     except OSError:
         return {"status": "unreadable"}
-    except ValueError:
+    except (ValueError, RecursionError):
         return {"status": "invalid"}
     if not isinstance(data, dict):
         return {"status": "invalid"}
