@@ -9,6 +9,7 @@ import { projectPath } from '../api';
 import { useBrainTitles, useProfile, useTasks, boardTitle } from '../data';
 import { useAction, useCli } from '../query';
 import {
+  forgeTaskPath,
   CLOSING_GROUP,
   CONCERNS,
   DATA,
@@ -310,7 +311,7 @@ export function nextPlace(t: { id: string; status: string; severity?: string }) 
     case 'reviewed':
       return { to: `/conseil/${t.id}`, label: 'Ouvrir la salle du Conseil', icon: 'council' as const };
     case 'approved':
-      return { to: `/forge/${t.id}`, label: 'Aller à la Forge', icon: 'anvil' as const };
+      return { to: forgeTaskPath(t.id), label: 'Aller à la Forge', icon: 'anvil' as const };
     case 'abandoned':
       return { to: '/chroniques', label: 'Voir les Chroniques', icon: 'history' as const };
     default:
