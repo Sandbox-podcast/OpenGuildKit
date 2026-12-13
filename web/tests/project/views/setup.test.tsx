@@ -157,10 +157,150 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    expect(title(container)).toBe('Bienvenue dans la guilde');
+    expect(title(container)).toBe('Configurer le harnais');
     expect(container.textContent).toContain('quels fichiers de configuration seront modifiés après ton accord');
     expect(button(container, /Parcours express/).textContent).toContain('Recommandé');
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
+  });
+
+  it.each([
+    ['codex', 'off', 'Tu as désactivé le contrôle automatique', 'Aucun contrôle d’édition intégré'],
+    ['opencode', 'observe', 'Aucun contrôle d’édition intégré', 'Tu as désactivé'],
+    ['other', 'observe', 'Sans intégration d’agent', 'nouvelle session'],
+  ])('Issue #663: distinguishes %s / %s on the preview without applying a plan', async (host, guard, expected, unexpected) => {
+    vi.useFakeTimers();
+    const api = await fakeApi({ ...commands, 'onboarding --preview': { ...plan, host, guard, hook_available: false, controls: [] } });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Configuration');
+    await choose(container, 'personal_data', 'no');
+    await wait(450);
+    await click(button(container, 'Voir le plan'));
+    await wait(50);
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Plan');
+    expect(container.querySelector('.onb-impact')?.textContent).toContain(expected);
+    expect(container.querySelector('.onb-review')?.textContent).not.toContain(unexpected);
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: returns focus when switching paths on the same sector question', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Commencer'));
+    await wait(450);
+    await click(button(container, 'Continuer'));
+    expect(title(container)).toContain('secteur');
+    await click(button(container, 'Passer en express'));
+    expect(document.activeElement === container.querySelector('h1')).toBe(true);
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: does not label a missing agent as an unsupported integration', async () => {
+    vi.useFakeTimers();
+    const missingHost = questions.map((q) => (q.id === 'host' ? { ...q, default: null } : q));
+    await fakeApi({ ...commands, 'onboarding --questions': () => ({ questions: missingHost, draft: savedDraft, initialized: false }) });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const panel = container.querySelector('.onb-live')!;
+    expect(panel.textContent).toContain('Agent à choisir');
+    await choose(container, 'host', 'claude-code');
+    expect(panel.textContent).toContain('Observation demandée');
+    await choose(container, 'host', 'other');
+    expect(panel.textContent).toContain('Pas de contrôle intégré');
+    expect(panel.textContent).not.toContain('Observation demandée');
+  });
+
+  it('Issue #663: counts proposed rules without implying an active guard or retaining a stale suggestion', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    const panel = container.querySelector('.onb-live')!;
+    await choose(container, 'personal_data', 'yes');
+    await wait(450);
+    await wait(450);
+    expect(panel.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(panel.textContent).toContain('règles estimées');
+    expect(panel.textContent).toContain('À décider');
+    expect(panel.textContent).toContain('Pas de contrôle intégré');
+    await choose(container, 'norm-gdpr-personal-data', 'yes');
+    expect(panel.textContent).toContain('Retenue');
+    await choose(container, 'personal_data', 'no');
+    expect(panel.textContent).toContain('Mise à jour');
+    expect(panel.textContent).not.toContain('RGPD');
+    expect(panel.querySelector('.onb-live-number')).toBeNull();
+    await wait(450);
+    await wait(450);
+    expect(panel.textContent).toContain('règles prévues');
+    expect(panel.textContent).not.toContain('RGPD');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: focuses the invalid express field, then preserves edits across Back and a cancelled reset', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Modifier le nom'));
+    const name = field(container, 'Nom du projet');
+    await type(name, '');
+    await click(button(container, 'Voir le plan'));
+    expect(document.activeElement).toBe(name);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toContain('onb-problem');
+    await type(name, 'Portail en cours');
+    expect(name.hasAttribute('aria-invalid')).toBe(false);
+    await wait(450);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Brouillon enregistré');
+    await click(button(container, 'Retour'));
+    expect(container.querySelector('.onb-resume')?.textContent).toContain('données personnelles');
+    await click(button(container, 'Effacer mes réponses'));
+    expect(button(container, 'Confirmer l’effacement')).toBeTruthy();
+    await click(button(container, 'Annuler'));
+    await click(button(container, 'Reprendre'));
+    expect(container.textContent).toContain('Nom du projet · Portail en cours');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: separates changed files from new or kept files and never applies a terminal-only plan in the browser', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --preview': {
+        ...plan,
+        guard: 'observe',
+        needs_terminal: true,
+        terminal_command: null,
+        files: [
+          { path: 'AGENTS.md', action: 'merge' },
+          { path: 'policy.json', action: 'replace' },
+          { path: 'new.json', action: 'create' },
+          { path: 'keep.json', action: 'keep' },
+          { path: 'installed.json', action: 'unchanged' },
+        ],
+      },
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    await choose(container, 'personal_data', 'no');
+    await wait(450);
+    await click(button(container, 'Voir le plan'));
+    await wait(50);
+    expect(Array.from(container.querySelectorAll('.onb-impact dd'), (node) => node.textContent)).toEqual(['3', '1', '2', '0']);
+    expect(container.querySelector('.onb-impact')?.textContent).toContain('sans blocage');
+    expect(Array.from(container.querySelectorAll('.onb-touched code'), (node) => node.textContent)).toEqual(['AGENTS.md', 'policy.json']);
+    expect(container.querySelectorAll('.onb-seal details .onb-files li')).toHaveLength(3);
+    expect(container.textContent).toContain('La commande manque');
+    expect(container.textContent).not.toContain('Confirmer et installer');
+    expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
   it('Issue #663: offers detected checks without selecting a command for the person', async () => {
@@ -192,7 +332,7 @@ describe('the guided setup of a project without a profile', () => {
     const { container } = await mount(<Onboarding />);
     await wait();
     await click(button(container, /Parcours express/));
-    expect(title(container)).toBe('Répondre aux questions');
+    expect(title(container)).toBe('Configurer le harnais');
     const preview = () => click(button(container, 'Voir le plan'));
     expect(container.textContent).toContain('Nom du projet · portal');
     expect(container.textContent).toContain('3 questions à choix');
@@ -210,13 +350,16 @@ describe('the guided setup of a project without a profile', () => {
 
     // The GDPR, proposed by the answer, waits for a decision; a no names who and why.
     expect(container.textContent).toContain('RGPD : traitement de données personnelles');
-    expect(container.textContent).toContain('Proposée à cause de : données personnelles');
+    expect(container.textContent).toContain('Suggestion liée à : données personnelles');
     await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('décision d’une personne');
+    expect(container.textContent).toContain('Inclure les règles proposées');
+    expect(container.textContent).toContain('Ne pas les inclure');
     await choose(container, 'norm-gdpr-personal-data', 'no');
     await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('qui décide');
-    await type(field(container, 'Personne qui refuse'), 'CM');
+    expect(document.activeElement).toBe(field(container, 'Responsable de la décision'));
+    await type(field(container, 'Responsable de la décision'), 'CM');
     await type(field(container, 'Pourquoi'), 'The pilot stores company accounts only');
     await preview();
 
@@ -226,7 +369,7 @@ describe('the guided setup of a project without a profile', () => {
     await wait(50);
     expect(container.textContent).toContain('Core rules');
     expect(container.textContent).toContain('Aucune commande de test choisie');
-    expect(container.textContent).toContain('refusée (CM)');
+    expect(container.textContent).toContain('règles écartées (CM)');
     // A plan with many rules says so in the CLI's words.
     expect(container.textContent).toContain('Beaucoup de règles : 120 rules in force.');
     await click(button(container, 'Confirmer et installer'));
@@ -320,15 +463,17 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, 'Reprendre'));
     await wait(50);
     expect(container.textContent).toContain('Ce plan affaiblit une protection');
-    expect(container.textContent).toContain('Loi refusée : RGPD');
+    expect(container.textContent).toContain('Règles écartées : RGPD');
     expect(container.querySelector('.command-line code')?.textContent).toContain('onboarding --apply confirmed-preview');
     expect(
       [...container.querySelectorAll('button')].some((b) =>
         ['Installer la guilde', 'Confirmer et installer'].includes(b.textContent ?? ''),
       ),
     ).toBe(false);
-    expect(container.textContent).toContain('Tenu par Claude Code');
-    expect(container.textContent).toContain('Tenu par une personne');
+    expect(container.textContent).toContain('Réglages · Claude Code');
+    expect(container.textContent).toContain('Contrôle prévu via l’hôte');
+    expect(container.textContent).not.toContain('Appliquée par l’hôte');
+    expect(container.textContent).toContain('Décision humaine');
     expect(container.textContent).toContain('Ce qui demande ton intervention');
     expect(api.sent('onboarding --apply')).toEqual([]);
   });
@@ -396,9 +541,9 @@ describe('the guided setup of a project without a profile', () => {
       'conseil',
       'agent',
     ]);
-    expect(container.textContent).toContain('4 question(s) en tout');
+    expect(container.textContent).toContain('4 questions prévues à ce stade. Le nombre évolue selon tes réponses.');
     await choose(container, 'topics', 'agent');
-    expect(container.textContent).toContain('5 question(s) en tout');
+    expect(container.textContent).toContain('5 questions prévues à ce stade.');
     await click(button(container, 'Commencer'));
     expect(container.textContent).toContain('parcours personnalisé, 1 thème');
     expect(title(container)).toBe('Comment s’appelle ton projet ?');

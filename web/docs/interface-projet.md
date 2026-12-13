@@ -36,11 +36,11 @@ Dans un projet sans `.openguildkit/project.json`, la page ouvre le parcours d’
 
 Le **parcours express** tient en trois étapes :
 
-1. Répondre aux questions essentielles sur le projet, les données, les règles proposées et l’agent. Les autres paramètres gardent leur valeur par défaut. Chaque refus d’une norme demande qui décide et pourquoi.
-2. Relire le plan, résoudre les conflits éventuels et confirmer l’installation. Si le plan affaiblit une protection, applique-le dans ton terminal avec la commande affichée. OpenGuildKit installe ensuite les réglages de l’agent et vérifie le projet.
-3. Écrire et copier la première demande pour l’agent. La vérification de la Skill depuis l’agent et les commandes Git pour partager la configuration sont proposées sur ce dernier écran.
+1. Confirmer le projet, le secteur, les données et le choix d’agent. Les commandes de test restent facultatives. Les références proposées guident les consignes de l’agent, sans conclure à la conformité. Pour écarter des règles, indiquer qui décide et pourquoi.
+2. Relire le plan, les fichiers à créer ou à modifier et les contrôles prévus. Résoudre les conflits avant de confirmer l’installation. Si le plan affaiblit une protection, le valider depuis le terminal avec la commande affichée.
+3. Vérifier l’état du harnais. L’installation ne lance pas les tests du projet. Avec un agent pris en charge, préparer la première demande et la copier dans une nouvelle session. Sans intégration, retrouver les consignes du dépôt ou choisir un agent dans les réglages. La liste des fichiers écrits lors de l’intégration aide à les relire : la sélection des fichiers et le commit restent manuels.
 
-Le **parcours complet** conserve les sept chapitres, une question par écran et la mise en route guidée étape par étape. [Configurer ou reprendre le projet](../../docs/onboarding.md)
+Le **parcours personnalisé** laisse choisir les thèmes à affiner. Il présente une question à la fois et ajuste le nombre de questions aux réponses. [Configurer ou reprendre le projet](../../docs/onboarding.md)
 
 ## Ce que fait chaque lieu
 
@@ -155,7 +155,7 @@ cd web && npm ci --ignore-scripts && npm run build && npm run bundle   # copie d
 python -m build --wheel
 ```
 
-`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 12 décembre 2026, la compilation avec la première demande et les preuves par critère pèse 1 300 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge). La release (`.github/workflows/release.yml`) et le job CI `package` font ces étapes, et refusent une roue sans `openguildkit/web_dist/index.html`. Le job `package` installe ensuite la roue sur Linux, macOS et Windows (avec `pipx` sous Windows) et vérifie que `openguildkit ui` répond 200 sur `/` avec chaque script de la page (`.github/scripts/check-installed-cli.py`). Dans un dépôt source, le serveur prend la plus récente des deux : `web/dist` ou la copie de `web_dist`.
+`npm run bundle` refuse les images de la démo, les classes CSS inutilisées (hors exceptions de `KEPT_FOR_THE_DEMO`) et les compilations qui dépassent le plafond. Le 13 décembre 2026, la compilation avec le parcours guidé et le plan adapté au mobile pèse 1 308 Ko, soit le plafond fixé par `BUDGET_KB` dans `scripts/bundle.mjs` (0 Ko de marge). La release (`.github/workflows/release.yml`) et le job CI `package` font ces étapes, et refusent une roue sans `openguildkit/web_dist/index.html`. Le job `package` installe ensuite la roue sur Linux, macOS et Windows (avec `pipx` sous Windows) et vérifie que `openguildkit ui` répond 200 sur `/` avec chaque script de la page (`.github/scripts/check-installed-cli.py`). Dans un dépôt source, le serveur prend la plus récente des deux : `web/dist` ou la copie de `web_dist`.
 
 ## Performances
 
