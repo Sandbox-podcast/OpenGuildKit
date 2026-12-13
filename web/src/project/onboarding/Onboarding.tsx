@@ -27,6 +27,7 @@ import {
   chapter,
   defaults,
   detectedComponents,
+  detectedTechnologies,
   firstBlocked,
   keptPatterns,
   loadDraft,
@@ -484,6 +485,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     return (
       <ExpressPage
         steps={steps}
+        technologies={detectedTechnologies(questions)}
         live={livePanel}
         draftStatus={draftStatus}
         missing={steps.filter((s) => blocker(s, answers, norms) !== null)}
