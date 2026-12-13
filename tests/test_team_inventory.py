@@ -181,10 +181,18 @@ class TeamInventoryTests(unittest.TestCase):
         self.assertIn("budget: status (token_limit); tokens: status (10 from host)", text)
         task_path = self.portal / ".openguildkit/tasks/status.json"
         task = json.loads(task_path.read_text(encoding="utf-8"))
-        task["budget"]["tokens_used"].update(value=9, at=task["stops"][-1]["at"])
-        write_json(task_path, task)
-        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
-        self.assertEqual(json.loads(output)["projects"][0]["waits"]["budget"]["value"], [])
+        task["stops"][-1]["at"] = "2026-12-12T12:00:00Z"
+        task["budget"]["token_limit"]["at"] = "2026-12-12T11:00:00Z"
+        for observed_at, expected in (
+            ("2026-12-12T13:59:59+02:00", [{"task": "status", "limits": ["budget-exhausted"]}]),
+            ("2026-12-12T12:00:00+00:00", []),
+            ("2026-12-12T11:00:00.500-01:00", []),
+        ):
+            with self.subTest(observed_at=observed_at):
+                task["budget"]["tokens_used"].update(value=9, at=observed_at)
+                write_json(task_path, task)
+                output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+                self.assertEqual(json.loads(output)["projects"][0]["waits"]["budget"]["value"], expected)
 
     def test_a_failed_check_is_a_check_outcome_not_a_wait_for_a_person(self):
         """Issue #629: an approved task whose result names a failed check is held by the check, not by a person."""

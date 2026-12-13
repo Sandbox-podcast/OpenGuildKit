@@ -15,7 +15,7 @@ from datetime import datetime
 from . import clock
 from .records import Task
 from .tasks_blockers import unresolved_blockers
-from .tasks_budget import budget_view
+from .tasks_budget import budget_view, parsed_moment
 
 CLOSED = frozenset({"done", "done-with-reservations", "abandoned"})
 
@@ -59,7 +59,11 @@ def _budget_wait(view: dict) -> list[str]:
     if reached or last.get("cause") != "budget-exhausted":
         return reached
     fields = ("deadline", "tokens_used", "token_limit", "budget_status")
-    resumed = any((view[field].get("at") or "") >= last["at"] for field in fields)
+    stopped_at = parsed_moment(last.get("at"))
+    resumed = stopped_at is not None and any(
+        observed_at >= stopped_at for field in fields
+        if (observed_at := parsed_moment(view[field].get("at"))) is not None
+    )
     return [] if resumed else ["budget-exhausted"]
 
 
