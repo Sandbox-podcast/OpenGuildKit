@@ -285,6 +285,22 @@ def terminal_approval(root: Path, host: str) -> dict:
             "wrote_the_profile": (session.project / ".openguildkit" / "project.json").exists()}
 
 
+def no_connector_project_check(check: dict, *, expects_missing_cli: bool) -> bool:
+    """Accept only the fixture's exact project error, never a second reported error."""
+    findings = check.get("findings")
+    if not isinstance(findings, list):
+        return False
+    errors = [(finding.get("code"), finding.get("message")) for finding in findings
+              if finding.get("level") == "error"]
+    if not expects_missing_cli:
+        return check.get("passes") is True and not errors
+    # The code is shared with missing host configuration; the exact text distinguishes PATH only.
+    missing_cli = ("openguildkit is not on this workstation's PATH, so the hooks of the host cannot run it: the board is not "
+                   "consulted here. Install it with pipx install or uv tool install, or activate its environment before "
+                   "starting the agent; host apply cannot fix this.")
+    return check.get("passes") is False and errors == [("host-settings-missing", missing_cli)]
+
+
 def no_connector(root: Path, host: str) -> dict:
     """The command the hooks run is not on PATH, and the host is one with no hook (`other`) or a hooked one."""
     session = Session(root, with_command=False)
@@ -297,8 +313,9 @@ def no_connector(root: Path, host: str) -> dict:
     missing = [c.get("cause") for c in deployment.get("controls", []) if c["status"] == "missing"]
     return {**report, "verified": report["harness_verified"], "exit_codes": exits, "seconds": seconds,
             "only_missing_cli": missing == ["path"],
-            "check_reported": isinstance(deployment.get("check", {}).get("passes"), bool)
-                              and isinstance(deployment.get("host_check_passed"), bool)}
+            "project_check_expected": no_connector_project_check(
+                deployment.get("check", {}), expects_missing_cli=host not in ("opencode", "other")),
+            "host_check_expected": deployment.get("host_check_passed") is (host in ("opencode", "other"))}
 
 
 def team_profile(root: Path, host: str) -> dict:
@@ -386,7 +403,8 @@ def expected_result(scenario: str, row: dict) -> bool | None:
                 and row["refusal_names_the_file"] and row["retry_exit"] == 0 and row["verified_after_recovery"]
                 and not row["first_attempt_success"] and row["first_request_recorded"])
     if scenario == "no-connector":
-        return (row["check_reported"] and row["exit_codes"] == {"apply": 0, "connect": 0, "verify": 0}
+        return (row["project_check_expected"] and row["host_check_expected"]
+                and row["exit_codes"] == {"apply": 0, "connect": 0, "verify": 0}
                 and row["only_missing_cli"] == (not no_settings)
                 and row["verified"] == no_settings and row["first_request_recorded"] == no_settings)
     if not (row["first_attempt_success"] and row["first_request_recorded"]):

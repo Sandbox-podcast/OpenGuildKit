@@ -111,8 +111,32 @@ class OnboardingReplayTests(unittest.TestCase):
             self.assertIsNone(result["script_seconds_to_verified_harness"])
             self.assertIsNone(result["script_seconds_to_first_request"])
             self.assertTrue(REPLAY.expected_result("no-connector", result))
-            for key in ("only_missing_cli", "check_reported"):
+            for key in ("only_missing_cli", "project_check_expected", "host_check_expected"):
                 self.assertFalse(REPLAY.expected_result("no-connector", {**result, key: False}))
+
+    def test_no_connector_rejects_an_independent_project_error(self):
+        from openguildkit.hosts import OFF_PATH
+
+        missing_cli = {"code": "host-settings-missing", "level": "error", "message": OFF_PATH}
+        unrelated = {"code": "catalog-lock-stale", "level": "error", "message": "Stale catalog lock"}
+        original = REPLAY.Session.verify
+
+        def verify(session, host):
+            result = original(session, host)
+            result["deployment"]["check"]["findings"].append(unrelated)
+            return result
+
+        for findings in ([], [unrelated], [{**missing_cli, "message": "Host config missing. " + OFF_PATH}],
+                         [missing_cli, unrelated]):
+            with self.subTest(findings=findings):
+                self.assertFalse(REPLAY.no_connector_project_check(
+                    {"passes": False, "findings": findings}, expects_missing_cli=True))
+        self.assertTrue(REPLAY.no_connector_project_check(
+            {"passes": False, "findings": [missing_cli]}, expects_missing_cli=True))
+        with patch.object(REPLAY.Session, "verify", verify):
+            row = self.replay("no-connector", "codex")
+        self.assertTrue(row["only_missing_cli"])
+        self.assertFalse(REPLAY.expected_result("no-connector", row))
 
     def test_replay_exit_distinguishes_a_missing_draft_from_a_skipped_fixture(self):
         """Issue #667: a broken journey used to exit zero unless determinism also failed."""
