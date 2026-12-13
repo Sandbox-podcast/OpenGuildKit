@@ -394,6 +394,16 @@ class InstallDocsTest(unittest.TestCase):
         self.assertIn("OPENGUILDKIT_RELEASES_URL", guide)
         self.assertIn("## Download and verify", guide, "the manual installation stays documented")
 
+    def test_pinned_release_is_the_first_install_path(self):
+        """Issue #660: the latest installer URL fails when only pre-releases are published."""
+        guide = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+        pinned_link = guide.index("/releases/download/v")
+        stable_heading = guide.index("### Install the latest stable release")
+        stable_link = guide.index("/releases/latest/download/")
+        self.assertLess(pinned_link, stable_heading)
+        self.assertLess(stable_heading, stable_link)
+        self.assertIn("only when GitHub shows a stable release", guide[stable_heading:stable_link])
+
 
 if __name__ == "__main__":
     unittest.main()
