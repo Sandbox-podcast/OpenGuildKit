@@ -44,7 +44,8 @@ def _template(node: ast.expr, lines: list[bytes]) -> str:
         return node.value
     if isinstance(node, ast.JoinedStr):
         return "".join(part.value if isinstance(part, ast.Constant) else "{" + _expression(part.value, lines)
-                       + ("!" + chr(part.conversion) if part.conversion > 0 else "") + "}"
+                       + ("!" + chr(part.conversion) if part.conversion > 0 else "")
+                       + (":" + _template(part.format_spec, lines) if part.format_spec is not None else "") + "}"
                        for part in node.values if isinstance(part, (ast.Constant, ast.FormattedValue)))
     return "{" + _expression(node, lines) + "}"
 
@@ -61,10 +62,13 @@ def raise_sites(root: Path) -> list[dict]:
         source = path.read_text(encoding="utf-8")
         lines = source.encode("utf-8").split(b"\n")
         tree = ast.parse(source)
-        functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        calls = sorted((node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                        and node.func.id in CODED and node.args), key=lambda node: (node.lineno, node.col_offset))
-        for call in calls:
+        functions, calls = [], []
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                functions.append(node)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED and node.args:
+                calls.append(node)
+        for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
             code = call.args[0].value if isinstance(call.args[0], ast.Constant) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),

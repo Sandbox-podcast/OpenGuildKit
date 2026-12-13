@@ -102,6 +102,15 @@ class RegisterTests(unittest.TestCase):
                 node = ast.parse(source, mode="eval").body
                 self.assertEqual(build_errors._template(node, source.encode("utf-8").split(b"\n")), message)
 
+    def test_issue_696_dynamic_format_precision_remains_visible(self):
+        """Issue #696: changing a precision or its dynamic field changes the rendered diagnostic."""
+        for spec in (".2f", ".3f", "{width}.{precision}f", ""):
+            with self.subTest(spec=spec):
+                message = "Coût : {price:" + spec + "}"
+                source = 'f"' + message + '"'
+                node = ast.parse(source, mode="eval").body
+                self.assertEqual(build_errors._template(node, [source.encode("utf-8")]), message)
+
     def test_issue_696_nested_f_string_keeps_source_quotes_and_detects_a_changed_message(self):
         """Issue #696: Python 3.12 changed the quotes around a nested f-string with a dictionary lookup."""
         with tempfile.TemporaryDirectory() as folder:
