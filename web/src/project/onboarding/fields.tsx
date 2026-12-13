@@ -701,3 +701,15 @@ export function BoardsField({ q, value, onChange }: FieldProps) {
     </div>
   );
 }
+
+export function DraftSaveError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p className="onb-problem" role="alert">
+      Impossible d’enregistrer le brouillon. {error}{' '}
+      <button type="button" className="linklike" onClick={() => window.location.reload()}>
+        Relire le brouillon du projet
+      </button>
+    </p>
+  );
+}

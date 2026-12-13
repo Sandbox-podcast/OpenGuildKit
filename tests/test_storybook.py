@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from openguildkit.storage import write_json
 from openguildkit.storybook import (
@@ -55,6 +56,30 @@ class StorybookIndexTests(unittest.TestCase):
         self.assertTrue((state / "storybook.json").is_file())
         os.utime(index, (new, new))
         self.assertNotIn("warnings", import_indexes(self.root, state))
+
+    def test_import_checks_each_source_once_but_keeps_all_its_variants(self):
+        story = self.root / "widgets" / "Button.stories.tsx"
+        story.parent.mkdir()
+        story.write_text("export const Sample = {};", encoding="utf-8")
+        index = self.root / "index.json"
+        entries = {}
+        for number in range(120):
+            key = f"button--variant-{number}"
+            entries[key] = {"id": key, "title": "Components/Button", "name": f"Variant {number}",
+                            "importPath": "./widgets/Button.stories.tsx"}
+        write_json(index, {"v": 5, "entries": entries})
+        old, new = 1_700_000_000, 1_700_000_010
+        os.utime(index, (old, old))
+        os.utime(story, (new, new))
+        state = self.root / ".openguildkit"
+        path_is_file = Path.is_file
+        with patch.object(Path, "is_file", autospec=True, side_effect=path_is_file) as check_file:
+            report = import_indexes(self.root, state, index)
+        self.assertEqual(sum(call.args == (story.resolve(),) for call in check_file.call_args_list), 1)
+        self.assertEqual(report["project"]["stories"], 120)
+        self.assertIn("widgets/Button.stories.tsx is newer", report["warnings"][0])
+        os.utime(story, (old, old))
+        self.assertNotIn("warnings", import_indexes(self.root, state, index))
 
     def test_storybook_10_and_7_indexes_are_read_and_older_formats_refused(self):
         # OGK-STORY-001, OGK-STORY-002

@@ -4,14 +4,14 @@
  * (onboarding/Onboarding.tsx) instead.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
+import { Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { useBrainTitles, useProfile } from '../data';
 import { useAction, useCli } from '../query';
 import { NORM_FR } from '../labels';
 import { save, useSaver } from './profileSave';
 import { Settings } from './Settings';
-import { ActionForm, En, JsonDetails, ListEditor, Q, TableBox, useRemembered } from '../parts';
+import { ActionForm, En, JsonDetails, ListEditor, Q, RulePlanPacks, TableBox, useRemembered } from '../parts';
 import type { Profile, Recommendation, RulePlan } from '../types';
 
 function PlanView({ plan }: { plan: RulePlan }) {
@@ -22,22 +22,7 @@ function PlanView({ plan }: { plan: RulePlan }) {
           <En>{plan.rule_warning}</En>
         </Notice>
       )}
-      <ul className="plain stack tight rule-plan">
-        {plan.packs.map((p) => (
-          <li key={p.id} className="row between">
-            <span>
-              <strong lang="en">{p.title}</strong>{' '}
-              <span className="mono tiny">
-                {p.id} {p.version}
-              </span>
-              <span className="tiny muted block" lang="en">
-                {p.provenance.join(' · ')}
-              </span>
-            </span>
-            <Badge>{p.rules.length} règle(s)</Badge>
-          </li>
-        ))}
-      </ul>
+      <RulePlanPacks packs={plan.packs} showVersion />
       {plan.conflicts.length > 0 && (
         <Notice tone="danger" title="Conflits :">
           <pre>{JSON.stringify(plan.conflicts, null, 2)}</pre>

@@ -24,6 +24,46 @@ describe('npm run bundle', () => {
     expect(sizeKb(build({ 'index.html': 700, 'assets/a.js': 4096, 'assets/b.js': 4097 }))).toBe(16);
   });
 
+  it('checks every remainder class of the two-file rounding law', () => {
+    const block = 4096;
+    let excessCases = 0;
+    for (let left = 0; left < block; left += 1) {
+      for (let right = 0; right < block; right += 1) {
+        const split = Math.ceil(left / block) + Math.ceil(right / block);
+        const joined = Math.ceil((left + right) / block);
+        const excess = left > 0 && right > 0 && left + right <= block ? 1 : 0;
+        if (split - joined !== excess) throw new Error(`Rounding differs for residues ${left} and ${right}`);
+        excessCases += excess;
+      }
+    }
+    expect(excessCases).toBe((block * (block - 1)) / 2);
+  });
+
+  it('preserves the sum of per-file blocks across directory layouts and rejects raw-size counting', () => {
+    const block = 4096;
+    const boundaries = [0, 1, block - 1, block, block + 1, 2 * block - 1, 2 * block, 2 * block + 1];
+    // Integer division is an independent oracle for this bounded real-file fixture.
+    const blocks = (bytes) => Number((BigInt(bytes) + 4095n) / 4096n);
+    for (const [index, bytes] of boundaries.entries()) {
+      const other = boundaries.at(-1 - index);
+      const flat = build({ 'index.html': bytes, 'a.js': other });
+      const nested = build({ 'index.html': bytes, 'assets/chunks/a.js': other });
+      const expected = 4 * (blocks(bytes) + blocks(other));
+      expect(sizeKb(flat)).toBe(expected);
+      expect(sizeKb(nested)).toBe(expected);
+    }
+
+    // One byte in index.html and the remaining budget in JavaScript occupy one extra block.
+    const within = build({ 'index.html': block, 'assets/index.js': BUDGET_KB * 1024 - block });
+    const over = build({ 'index.html': 1, 'assets/index.js': BUDGET_KB * 1024 - 1 });
+    expect(sizeKb(within)).toBe(BUDGET_KB);
+    expect(bundleProblems(within)).toEqual([]);
+    expect(sizeKb(over)).toBe(BUDGET_KB + 4);
+    expect(bundleProblems(over)).toEqual([
+      `The build takes ${BUDGET_KB + 4} KB, over its budget of ${BUDGET_KB} KB (BUDGET_KB in web/scripts/bundle.mjs).`,
+    ]);
+  });
+
   it('accepts a product build within the budget, which stays at most 1,500 KB', () => {
     expect(BUDGET_KB).toBeLessThanOrEqual(1500);
     expect(bundleProblems(build({ 'index.html': 700, 'assets/index.js': 400_000 }))).toEqual([]);

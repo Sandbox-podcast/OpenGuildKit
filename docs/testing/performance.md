@@ -3,6 +3,8 @@
 For: a developer who runs the timed tests or changes a timed path.
 A part of the [testing guide](../testing.md).
 
+See also the [13 December measurement pass](measured-improvements.md) for Storybook imports and its scope.
+
 Run the timed tests with `OPENGUILDKIT_PERF=1 PYTHONPATH=src python -m unittest tests.test_performance.PerformanceTests`.
 On Windows PowerShell, set `$env:OPENGUILDKIT_PERF = "1"` before running the test command.
 
