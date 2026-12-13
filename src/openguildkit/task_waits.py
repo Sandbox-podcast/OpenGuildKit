@@ -79,7 +79,11 @@ def task_waits(tasks: Iterable[Task]) -> dict:
                  "tokens": {key: view["tokens_used"][key] for key in ("value", "source")}, "cost_usd": _unknown(),
                  "human_interventions": _unknown()} for task, view in zip(open_tasks, views, strict=True)]
     blocked = [{"task": view["task"], "limits": limits} for view in views if (limits := _budget_wait(view))]
-    observed = any(view[field]["value"] is not None
-                   for view in views for field in ("tokens_used", "token_limit", "deadline", "budget_status"))
-    budget = {"value": blocked, "source": "task budget records"} if blocked or observed else _unknown()
+    # Report known stops, but "none" needs a usable budget observation for every open task.
+    known = bool(views) and all(
+        view["budget_status"]["value"] is not None or view["remaining_seconds"]["value"] is not None
+        or (view["tokens_used"]["value"] is not None and view["token_limit"]["value"] is not None)
+        for view in views
+    )
+    budget = {"value": blocked, "source": "task budget records"} if blocked or known else _unknown()
     return {"human": human, "environment": environment, "checks": checks, "budget": budget, "measures": measures}

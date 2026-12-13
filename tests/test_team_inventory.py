@@ -143,6 +143,28 @@ class TeamInventoryTests(unittest.TestCase):
         self.assertIn("Open tasks, waiting for a person: request-status (", text)
         self.assertIn("environment: request-export (access-refused in framing); failed checks: none; budget: unknown.", text)
 
+    def test_partial_token_observations_do_not_imply_a_budget_verdict(self):
+        """Issue #691: a usage count or a limit alone was enough to report no budget stop."""
+        for root, option, amount in ((self.portal, "--tokens-used", "0"), (self.billing, "--token-limit", "10")):
+            run_cli(root, "task", "new", "Export request status", "--id", "status")
+            run_cli(root, "task", "observe", "status", "--source", "host", option, amount)
+        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+        portal, billing = (row["waits"] for row in json.loads(output)["projects"])
+        self.assertEqual(portal["measures"][0]["tokens"], {"value": 0, "source": "host"})
+        for waits in (portal, billing):
+            self.assertEqual(waits["budget"], {"value": None, "source": None})
+        self.assertIn("budget: unknown; tokens: status (0 from host)", self.projects(self.team_file, "--as", "CM").stdout)
+
+        run_cli(self.portal, "task", "observe", "status", "--source", "host", "--token-limit", "10")
+        run_cli(self.billing, "task", "observe", "status", "--source", "host", "--budget-status", "within")
+        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+        for row in json.loads(output)["projects"]:
+            self.assertEqual(row["waits"]["budget"]["value"], [])
+
+        run_cli(self.portal, "task", "new", "Unmeasured task", "--id", "pending")
+        output = self.projects(self.team_file, "--as", "CM", "--json").stdout
+        self.assertIsNone(json.loads(output)["projects"][0]["waits"]["budget"]["value"])
+
     def test_issue_691_the_inventory_shows_reported_tokens_and_current_budget_stops(self):
         """Issue #691: budget stops and token measurements were shown as unknown."""
         run_cli(self.portal, "task", "new", "Export request status", "--id", "status")
