@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Group each acceptance criterion with its proof and let the task sheet reread the contract after work at the terminal (#637)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
 - Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)

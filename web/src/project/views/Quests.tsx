@@ -5,6 +5,7 @@ import { Badge, Button, Empty, KV, Notice, Panel, TextArea, TextField } from '@/
 import { Dialog } from '@/shared/ui/overlay';
 import { Icon } from '@/shared/pixel/icons';
 import { norm } from '@/shared/text';
+import type { Tone } from '@/shared/tone';
 import { projectPath } from '../api';
 import { useBrainTitles, useProfile, useTasks, boardTitle } from '../data';
 import { useAction, useCli } from '../query';
@@ -28,7 +29,7 @@ import {
   taskStatus,
   verdict,
 } from '../labels';
-import { En, ExternalLink, JsonDetails, Q, StepRail, TaskLink, TaskStatusBadge, UnreadableTask } from '../parts';
+import { En, ErrorNotice, ExternalLink, JsonDetails, Q, StepRail, TaskLink, TaskStatusBadge, UnreadableTask } from '../parts';
 import { usePrefs } from '../prefs';
 import { useWords } from '../words';
 import type { TaskListItem, TaskRecord } from '../types';
@@ -673,13 +674,83 @@ function FeatureAudit({ audit }: { audit: AuditView }) {
   );
 }
 
+interface CriterionProof {
+  criterion: string;
+  check: string;
+  status: string;
+  revision: string | null;
+  message?: string;
+}
+
 interface ContractView {
   audit?: AuditView;
-  criterion_proofs?: { criterion: string; check: string; status: string; revision: string | null; message?: string }[];
+  criterion_proofs?: CriterionProof[];
   intent: { goal: string; rationale?: string; scope: string[]; criteria: { id: string; text: string; status: string }[] };
   obligations: { id: string; reason: string; status: string; detail: string }[];
-  renew: { obligation: string }[];
+  renew: { obligation: string; because?: string }[];
   next: string | null;
+}
+
+const PROOF = new Map<string, { text: string; tone: Tone }>([
+  ['passed', { text: 'Preuve valide', tone: 'success' }],
+  ['failed', { text: 'Contrôle en échec', tone: 'danger' }],
+  ['stale', { text: 'Preuve à renouveler', tone: 'warning' }],
+  ['missing', { text: 'Preuve manquante', tone: 'warning' }],
+  ['inaccessible', { text: 'Contrôle impossible ici', tone: 'warning' }],
+  ['unavailable', { text: 'Contrôle indisponible', tone: 'warning' }],
+]);
+
+function CheckProof({ proof }: { proof: CriterionProof }) {
+  const state = PROOF.get(proof.status);
+  return (
+    <div className="stack tight">
+      <div className="row wrap">
+        <Badge tone={state?.tone}>{state?.text ?? <En>{proof.status}</En>}</Badge>
+        <span>
+          Contrôle <code>{proof.check}</code>
+          {proof.revision && (
+            <>
+              {' '}
+              · Révision <code title={proof.revision}>{proof.revision.slice(0, 12)}</code>
+            </>
+          )}
+        </span>
+      </div>
+      {proof.message && (
+        <pre className="code-block pre-wrap" data-own>
+          {proof.message}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+function Criteria({ intent, proofs }: { intent: ContractView['intent']; proofs?: CriterionProof[] }) {
+  if (!intent.criteria.length) return null;
+  const byCriterion = new Map(proofs?.map((proof) => [proof.criterion, proof]));
+  return (
+    <ul className="plain stack tight" aria-label="Critères et preuves">
+      {intent.criteria.map(({ id, text, status }) => {
+        const proof = byCriterion.get(id);
+        return (
+          <li className="card stack tight" key={id}>
+            <strong data-own>
+              <code>{id}</code> {text}
+            </strong>
+            {proof ? (
+              <CheckProof proof={proof} />
+            ) : status === 'met, declared only' ? (
+              <span className="small muted">Atteint sur déclaration, sans contrôle lié.</span>
+            ) : (
+              <En block className="small muted">
+                {status}
+              </En>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function TaskContract({ id }: { id: string }) {
@@ -690,59 +761,58 @@ function TaskContract({ id }: { id: string }) {
       <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>Consulter le contrat de la tâche</summary>
         {open && (
-          <Q q={view} label="Lecture du contrat">
-            {({ intent, obligations, renew, next, audit, criterion_proofs }) => (
-              <div className="stack">
-                <p className="pre-line" data-own>
-                  {intent.goal}
-                </p>
-                {intent.rationale && <p data-own>{intent.rationale}</p>}
-                {!!intent.scope.length && <p>Périmètre proposé : {intent.scope.join(', ')}</p>}
-                {!!intent.criteria.length && (
+          <div className="stack">
+            <div className="row wrap">
+              <Button size="small" onClick={view.reload} disabled={view.loading}>
+                Actualiser le contrat
+              </Button>
+              <span className="small muted">Après une vérification ou une décision au terminal.</span>
+            </div>
+            {view.data && <ErrorNotice error={view.error} title="Dernière lecture conservée : actualisation en échec" />}
+            <Q q={view} label="Lecture du contrat">
+              {({ intent, obligations, renew, next, audit, criterion_proofs }) => (
+                <>
+                  <p className="pre-line" data-own>
+                    {intent.goal}
+                  </p>
+                  {intent.rationale && <p data-own>{intent.rationale}</p>}
+                  {!!intent.scope.length && <p>Périmètre proposé : {intent.scope.join(', ')}</p>}
+                  <Criteria intent={intent} proofs={criterion_proofs} />
+                  {next && (
+                    <p>
+                      Étape suivante · <En>{next}</En>
+                    </p>
+                  )}
+                  {audit && <FeatureAudit audit={audit} />}
+                  {!!renew.length && (
+                    <ul aria-label="Décisions à renouveler">
+                      {renew.map((item) => (
+                        <li key={item.obligation}>
+                          À renouveler : <code>{item.obligation}</code>
+                          {item.because && (
+                            <>
+                              {' '}
+                              · <En>{item.because}</En>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <ul>
-                    {intent.criteria.map(({ id, text, status }) => (
+                    {obligations.map(({ id, reason, status, detail }) => (
                       <li key={id}>
-                        <code>{id}</code> {text} · <En>{status}</En>
+                        <code>{id}</code> ·{' '}
+                        <En>
+                          {status} — {reason} {detail}
+                        </En>
                       </li>
                     ))}
                   </ul>
-                )}
-                {criterion_proofs?.map((proof) => (
-                  <div key={proof.criterion}>
-                    <strong>Preuve de {proof.criterion}</strong> · <code>{proof.check}</code> · <En>{proof.status}</En>
-                    {proof.revision && (
-                      <>
-                        {' '}
-                        · <code>{proof.revision.slice(0, 12)}</code>
-                      </>
-                    )}
-                    {proof.message && (
-                      <pre className="code-block pre-wrap" data-own>
-                        {proof.message}
-                      </pre>
-                    )}
-                  </div>
-                ))}
-                {next && (
-                  <p>
-                    Étape suivante · <En>{next}</En>
-                  </p>
-                )}
-                {audit && <FeatureAudit audit={audit} />}
-                {!!renew.length && <p>À renouveler : {renew.map((item) => item.obligation).join(', ')}</p>}
-                <ul>
-                  {obligations.map(({ id, reason, status, detail }) => (
-                    <li key={id}>
-                      <code>{id}</code> ·{' '}
-                      <En>
-                        {status} — {reason} {detail}
-                      </En>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Q>
+                </>
+              )}
+            </Q>
+          </div>
         )}
       </details>
     </Panel>
