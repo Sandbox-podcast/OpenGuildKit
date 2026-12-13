@@ -14,6 +14,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Fail the coordinator type check on a broken compiler invocation or project configuration (#531)
 - Summarize observed setup sessions by host and scenario without counting a missing milestone as success (#667)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
+- Reconcile local fleet status reports against all expected repositories (#733)
 - Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)
 - Explain how to start solo with a local repository and optional agent in Express and the quick start (#720)
 - Read each decision once and reuse identical Git history queries in trace (#694)

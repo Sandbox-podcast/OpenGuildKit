@@ -66,16 +66,48 @@ policy. The project copies and their pinned catalogs must already be available l
 
 ## A fleet without clones
 
-[`integrations/github/openguildkit-status.yml`](../../integrations/github/openguildkit-status.yml), copied to `.github/workflows/` of each repository, runs `openguildkit projects . --surfaces --json` on each push to the default branch, with a read-only token, and keeps the result, with the name of the repository and the revision, as the artifact `openguildkit-status` for 90 days.
-A repository without a profile can carry it too: its status says which agent tools work there.
-The security officer then gathers the latest status of each repository with `gh`, without cloning any, and reads them with `jq`:
+Copy [`integrations/github/openguildkit-status.yml`](../../integrations/github/openguildkit-status.yml) to each repository's `.github/workflows/`.
+The template listens for pushes to **`main`**. If the default branch is `trunk`, change `branches: [main]` to `branches: [trunk]` in that copy.
+The job runs `openguildkit projects . --surfaces --json` with a read-only token and keeps the repository name, revision and results in the `openguildkit-status` artifact for 90 days. A folder without a profile can report its agent tools too.
+
+### Collect artifacts with GitHub CLI (online, optional)
+
+Use an empty `fleet/` directory for each snapshot. This loop takes the latest **successful run on each default branch**, which can be older than the branch tip. A missing run or expired download leaves a gap.
 
 ```bash
-for repo in $(gh repo list ORGANIZATION --limit 500 --json nameWithOwner --jq '.[].nameWithOwner'); do
-  run=$(gh run list -R "$repo" --workflow openguildkit-status.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-  [ -n "$run" ] && gh run download "$run" -R "$repo" -n openguildkit-status -D "fleet/$repo"
+gh repo list ORGANIZATION --limit 500 --json nameWithOwner,defaultBranchRef \
+  --jq '.[] | select(.defaultBranchRef != null) | [.nameWithOwner, .defaultBranchRef.name] | @tsv' |
+while IFS=$'\t' read -r repo branch; do
+  run=$(gh run list -R "$repo" --workflow openguildkit-status.yml --branch "$branch" \
+    --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty') || continue
+  if [ -n "$run" ]; then
+    gh run download "$run" -R "$repo" -n openguildkit-status -D "fleet/$repo" || continue
+  fi
 done
-jq -r '.repository as $r | .projects[] | [$r, .state, .guard // "", (.tools // [] | join(";"))] | @csv' fleet/*/*/openguildkit-status.json
 ```
 
-A repository that has not pushed since the template was added, or whose artifact expired, has no status: the loop skips it.
+### Count coverage from local files (offline)
+
+Keep a separate `fleet-inventory.json` with **every expected repository**, including those without a download.
+Record the default branch's full commit SHA at the time of the snapshot, not the last successful run's SHA.
+Use `null` if you do not know the target. For example:
+
+```json
+{"team/portal": "0123456789abcdef0123456789abcdef01234567", "team/api": null}
+```
+
+From an OpenGuildKit checkout, pass the downloaded files to the script. It reads only those files and the inventory.
+
+```bash
+shopt -s nullglob  # no reports: pass just the inventory
+python scripts/reconcile_fleet.py fleet-inventory.json fleet/*/*/openguildkit-status.json
+```
+
+`current` counts exact matches over all `expected` repositories. It measures **freshness**, not whether `check` passed.
+A different SHA is `stale`, an unknown target is `unknown`, and no report is `missing`.
+Identical observations count once. Invalid or conflicting reports earn no credit. Unreadable files and repositories outside the inventory appear separately.
+For the guard and agent tools in the reports, read the artifacts directly:
+
+```bash
+jq -r '.repository as $r | .projects[] | [$r, .state, .guard // "", (.tools // [] | join(";"))] | @csv' fleet/*/*/openguildkit-status.json
+```
