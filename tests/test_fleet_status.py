@@ -63,10 +63,17 @@ class FleetStatusTests(unittest.TestCase):
             self.assertEqual(result["repositories"][0]["state"], "conflicting")
             self.assertEqual(result["current"], 2)
 
+    def test_issue_733_recognizes_an_unreadable_project_status_artifact(self):
+        """Issue #733: the producer can describe an unreadable project in a valid report."""
+        report = self.report("org/a", HEAD, {"path": ".", "state": "unreadable"})
+        result = self.summary({"org/a": HEAD}, report)
+        self.assertEqual(result["repositories"][0]["state"], "unreadable-project")
+        self.assertEqual(result["current"], 0)
+
     def test_issue_733_rejects_malformed_or_contradictory_evidence(self):
         """Issue #733: a matching SHA cannot rescue a malformed report."""
         for bad in (self.report("org/a", "short"), self.report("org/a", HEAD, {"path": ".", "state": "invented"}),
-                    self.report("org/a", HEAD, {"path": ".", "state": "unreadable"}),
+                    self.report("org/a", HEAD, {"path": ".", "state": "unreadable", "check": {"passes": False}}),
                     self.report("org/a", HEAD, {"path": ".", "state": "project"}),
                     self.report("org/a", HEAD, {**PROJECT, "state": "not-a-project"}),
                     self.report("org/a", HEAD, PROJECT, {**PROJECT, "guard": "enforce"}),

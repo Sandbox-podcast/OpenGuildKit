@@ -31,7 +31,7 @@ def _signature(report):
         return None
     rows = {}
     for project in projects:
-        if not isinstance(project, dict) or project.get("state") not in ("project", "not-a-project"):
+        if not isinstance(project, dict) or project.get("state") not in ("project", "not-a-project", "unreadable"):
             return None
         path = project.get("path")
         if not isinstance(path, str) or not path.strip() or path in rows:
@@ -46,7 +46,8 @@ def _signature(report):
                 return None
         rows[path] = project
     encoded = json.dumps(rows, sort_keys=True, allow_nan=False).encode("ascii")
-    return revision.lower(), sha256(encoded).digest()
+    unreadable = any(row["state"] == "unreadable" for row in rows.values())
+    return revision.lower(), sha256(encoded).digest(), unreadable
 
 
 def reconcile(inventory, reports):
@@ -75,7 +76,10 @@ def reconcile(inventory, reports):
             return "conflicting"
         if revision is None:
             return "unknown"
-        return "current" if next(iter(found))[0] == revision.lower() else "stale"
+        actual, _, unreadable = next(iter(found))
+        if unreadable:
+            return "unreadable-project"
+        return "current" if actual == revision.lower() else "stale"
 
     rows = [{"repository": name, "state": state(name, revision)} for name, revision in sorted(inventory.items())]
     return {"current": sum(row["state"] == "current" for row in rows), "expected": len(rows),
