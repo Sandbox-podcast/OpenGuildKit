@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +16,7 @@ function resolveImport(from: string, specifier: string, exists: (path: string) =
       ? resolve(dirname(from), specifier)
       : null;
   if (base === null) return null;
-  const found = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => base + end).find(exists);
+  const found = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => normalize(base + end)).find(exists);
   if (!found) throw new Error(`${relative(WEB, from)} imports ${specifier}, which does not exist`);
   return found;
 }
