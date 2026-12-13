@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { setFirstSteps, adoptServerPrefs } from '@/project/prefs';
+import { invalidate } from '@/project/query';
 import { Home } from '@/project/views/Home';
 import { button, cleanup, click, fails, fakeApi, mount } from './harness';
 
@@ -103,4 +104,33 @@ it('Issue #664: a manual setup allows a first task without claiming that an agen
   expect(container.querySelector('.first-steps')?.textContent).not.toContain('Brancher ton agent');
   expect(container.querySelector('.first-steps')?.textContent).toContain('Intégration manuelle');
   expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/quetes?nouvelle=1');
+});
+
+it('Issue #664: a manual draft opens its questionnaire until a decision takes priority', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  const tasks = [{ id: 'export-csv', status: 'draft', next: '' }];
+  const api = await fakeApi(
+    { ...commands(), 'task list': tasks },
+    { '.openguildkit/project.json': JSON.stringify({ name: 'Portail', host: 'other' }) },
+  );
+  const { container } = await mount(<Home />);
+  const step = () => container.querySelector('.first-step.current');
+  expect(step()?.textContent).not.toContain('Demande à ton agent');
+  expect(step()?.textContent).toContain('questionnaire');
+  expect(step()?.querySelector('a')?.getAttribute('href')).toBe('#/conseil/export-csv');
+
+  tasks.push({ id: 'review', status: 'reviewed', next: '' });
+  await act(async () => invalidate());
+  expect(step()?.querySelector('a')?.getAttribute('href')).toBe('#/conseil/review');
+  expect(step()?.textContent).not.toContain('l’agent te donne');
+  expect(api.sent('host apply')).toEqual([]);
+  expect(api.sent('task decide')).toEqual([]);
+});
+
+it('Issue #664: a connected agent can still be asked to consult the Council on a draft', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  await fakeApi({ ...commands(), 'task list': [{ id: 't1', status: 'draft', next: '' }] }, files);
+  const { container } = await mount(<Home />);
+  expect(container.querySelector('.first-step.current')?.textContent).toContain('Demande à ton agent');
+  expect(container.querySelector('.first-step.current a')?.getAttribute('href')).toBe('#/conseil');
 });

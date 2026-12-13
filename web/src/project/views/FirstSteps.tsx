@@ -30,6 +30,8 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
   const repair = projectCheckFailed || signals.hostMissing > 0;
   const waiting = signals.awaitingDecision[0];
   const manual = profile?.host === 'other';
+  const councilDone = reached(AFTER_COUNCIL);
+  const draft = manual && !councilDone && signals.tasks.find((t) => t.status === 'draft');
   return [
     {
       id: 'agent',
@@ -61,15 +63,19 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       id: 'council',
       icon: 'council',
       title: 'Recevoir les avis du Conseil',
-      why: 'Demande à ton agent de consulter le Conseil : chaque cerveau choisi rend un avis indépendant sur la tâche, avant toute ligne de code.',
-      done: reached(AFTER_COUNCIL),
-      action: { label: 'Voir le Conseil', to: '/conseil' },
+      why: draft
+        ? 'Réponds au questionnaire pour préparer la consultation du Conseil sans agent.'
+        : manual
+          ? 'Retrouve les consultations et les avis dans le Conseil.'
+          : 'Demande à ton agent de consulter le Conseil : chaque cerveau choisi rend un avis indépendant sur la tâche, avant toute ligne de code.',
+      done: councilDone,
+      action: draft ? { label: 'Cadrer la tâche', to: `/conseil/${draft.id}` } : { label: 'Voir le Conseil', to: '/conseil' },
     },
     {
       id: 'decision',
       icon: 'lock',
       title: 'Décider',
-      why: 'Toi seul approuves, dans ton terminal, avec la commande que l’agent te donne. L’interface n’approuve jamais à ta place.',
+      why: 'Toi seul approuves dans ton terminal avec la commande affichée dans le Conseil. L’interface n’approuve jamais à ta place.',
       done: !waiting && reached(DECIDED),
       action: waiting
         ? { label: 'Voir la décision attendue', to: `/conseil/${waiting.id}` }
