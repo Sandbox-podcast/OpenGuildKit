@@ -110,7 +110,7 @@ export function Chronicles() {
   const ids = task ? [task] : all.slice(0, shown);
   const key = `chronicles:${ids.join(',')}`;
   const records = useQuery<TaskRecord[]>(
-    tasks.data ? key : null,
+    tasks.data && !abandoned.loading ? key : null,
     useCallback(async () => {
       const generation = cacheInvalidation();
       if (loaded.generation !== generation) loaded = { generation, records: new Map() };

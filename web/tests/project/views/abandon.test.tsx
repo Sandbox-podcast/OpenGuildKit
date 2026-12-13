@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chronicles } from '@/project/views/Chronicles';
 import { Quests, QuestSheet } from '@/project/views/Quests';
 import { act } from 'react';
-import { invalidate } from '@/project/query';
+import { forget, invalidate, jsonKey } from '@/project/query';
 import { button, cleanup, click, fails, fakeApi, mount, wait } from './harness';
 
 afterEach(cleanup);
@@ -82,6 +82,36 @@ it('Issue #695: keeps the first page when reopening Chronicles and retries a mis
   expect(container.querySelectorAll('.chronicle-item')).toHaveLength(41);
   expect(container.textContent).toContain('Recovered');
   expect(api.sent('task show page-')).toHaveLength(82);
+});
+
+it('Issue #695: waits for both lists before loading the first Chronicle records', async () => {
+  const active = Array.from({ length: 39 }, (_, i) => row('cold-' + i, 'draft', 'Draft'));
+  const api = await fakeApi({
+    ...commands,
+    'task list': active,
+    'task list --status abandoned': [row('cold-39', 'abandoned', 'Abandoned')],
+    'task show cold-': (argv: string[]) => record(argv[2]!, 'draft', 'Record'),
+  });
+  const abandonedArgs = ['task', 'list', '--status', 'abandoned', '--json'];
+  forget(jsonKey(abandonedArgs));
+  const upstream = globalThis.fetch;
+  let release!: () => void;
+  const delayedList = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    if (JSON.stringify(body.argv) === JSON.stringify(abandonedArgs)) await delayedList;
+    return upstream(input, init);
+  });
+  invalidate('project');
+  const { container } = await mount(<Chronicles />);
+  await wait();
+  expect(api.sent('task show cold-')).toHaveLength(0);
+  release();
+  await wait();
+  expect(container.querySelectorAll('.chronicle-item')).toHaveLength(40);
+  expect(api.sent('task show cold-')).toHaveLength(40);
 });
 
 describe('an abandoned quest', () => {
