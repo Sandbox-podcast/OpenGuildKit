@@ -2,9 +2,29 @@
 
 For: maintainers who validate the setup and the first use, and who repeat the replays after each lot of [#660](https://github.com/Sandbox-podcast/OpenGuildKit/issues/660).
 
-This page answers the first reading of issue [#667](https://github.com/Sandbox-podcast/OpenGuildKit/issues/667): what the current version does on eight scenarios, which ones a script can replay, and which need a person. The issue stays open: replay again when [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) to [#666](https://github.com/Sandbox-podcast/OpenGuildKit/issues/666) ship, and add a column here for each run. The [installation audit](installation-parameters.md) lists the parameters the scenarios touch. The protocol and the scenario table come from the [setup and first-use review](onboarding-first-use-review.md).
+[Issue #667](https://github.com/Sandbox-podcast/OpenGuildKit/issues/667) stays open for [observed sessions](#time-one-observed-session). The [installation audit](installation-parameters.md) lists the parameters the scenarios touch. The protocol and the scenario table come from the [setup and first-use review](onboarding-first-use-review.md).
 
-## Conditions of this run
+## After #713 and #717: 13 December 2026
+
+**38 expected results, 2 not applicable.** These are scripted checks, not 38 users or 38 successful installations. On the product at `2ad6419a` with this revision of the replay script, a harness requires both the project and host checks to pass. A first request means a recorded and readable **draft**, not a useful result. Each duration runs from setup start. Ranges include only reached milestones.
+
+| Scenario | Answers / technical decisions | Verified (s) | Draft (s) | What happened |
+|---|---:|---:|---:|---|
+| `fresh-express` | 4 / 1 | 8.67 to 10.21 | 11.38 to 12.99 | All five passed on the first attempt. |
+| `expert-personalised` | 9 / 6 | 13.25 to 13.38 | 16.08 to 16.20 | All five detected the existing test script. |
+| `team-profile` | 1 / 0 | 6.32 to 6.66 | 9.49 to 9.80 | All five kept the source and matched its planned files. |
+| `interrupted` | 4 / 1 | 10.59 to 11.16 | 13.92 to 14.17 | All five kept the answers and resumed at `q:personal_data`. |
+| `recoverable-error` | 4 / 1 | 8.87 to 9.01 | 11.90 to 12.08 | Three refused the edited file, named it and verified on retry. OpenCode and other have no settings file. |
+| `terminal-approval` | 6 / 2 | Not reached | Not reached | All five refused without a terminal and wrote no profile. |
+| `no-connector` | 4 / 1 | 9.76 to 9.83 | 12.61 to 12.72 | Only OpenCode and other reached both milestones. The three hooked hosts reported the missing CLI. |
+| `determinism` | Not scored | Not timed | Not timed | Each host verified twice with matching plan, profile and file hashes. |
+
+- **CLI:** Windows 11 build 26300, Python 3.14.0, Node 24.12.0. Run `python scripts/onboarding_replay.py --json --host HOST` for each of `claude-code`, `codex`, `gemini-cli`, `opencode` and `other`. Five processes ran concurrently with temporary homes and disposable repositories. This run measures the fixtures under load, not a speed change against older runs. The test PATH had no live agent binaries.
+- **Reading the JSON:** `matches_expectation` is `true` for the expected outcome, including a required refusal, `null` for an inapplicable fixture and `false` for a regression. The script exits 1 on any mismatch. An unreached time is `null`. A retry is never a first-attempt success.
+- **Web:** Chrome 158.0.8127.109, Playwright 1.65.2. After building `web/`, `npm run e2e:project -- --grep "setup|deferred"` passed all four cases: guided setup, Claude Code Express with simulated terminal interaction, Codex Express keyboard recovery and a deferred setting. Node resolved the per-run `ogk-<24 hex digits>.localhost` names to loopback locally.
+- **Still unmeasured:** No participant or live agent took part. Neither the two-minute Express target nor five minutes to the first useful change is established. Abandonment, unaided setting discovery, real approval and human recovery remain unknown.
+
+## Original baseline conditions
 
 | Item | Value |
 |---|---|
@@ -105,7 +125,7 @@ The detected name removes one answer. These times include concurrent test activi
 
 The automated replay cannot measure it. An observer can [time an actual session](#time-one-observed-session). "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
 
-## Against the targets
+## Original comparison against the targets
 
 | Target | Script time | Reading |
 |---|---|---|
@@ -123,7 +143,7 @@ The automated replay cannot measure it. An observer can [time an actual session]
 | The three web tests that need `route.fetch` | The host name `*.localhost` does not resolve in Node on this Windows machine. |
 | Web install under Node 22 | npm 10 rejects the lockfile (see above). |
 
-## Notes for the next run
+## Original follow-up notes
 
 - Repeat `python scripts/onboarding_replay.py` and the web journeys after [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) and [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664), which are still open, on the same fixture, and add the result after the ones above.
 - The CLI cannot accept the preselected patterns: `--answer patterns --value null` is refused (`OGK-ONBOARDING-032`) and `[]` means none, which weakens the plan. In the complete path an agent must either send the list or stop at that question. The replay records such a question in `questions_without_a_sendable_default`.
