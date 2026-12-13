@@ -23,6 +23,7 @@ const ROUTES = [
   '/royaume',
   '/blueprint',
   '/blueprint/regles',
+  '/blueprint/reglages',
   '/blueprint/detection',
   '/blueprint/json',
   '/guilde',
@@ -318,4 +319,75 @@ test('the Arsenal shows a header scene that exists, in RPG', async ({ page }) =>
   await expect(scene).toHaveCount(1);
   await expect.poll(() => scene.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThan(0);
   expect(failed).toEqual([]);
+});
+
+test('the mobile drawer and setting review keep keyboard focus across width changes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/royaume');
+  const menu = page.locator('.nav-toggle');
+  const links = page.locator('#main-navigation .nav-item');
+  const main = page.locator('main');
+  await expect(page.locator('.searchbox')).toHaveAccessibleName(/Rechercher/);
+  await menu.press('Enter');
+  await expect(links.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(main).not.toHaveAttribute('inert');
+  await menu.press('Enter');
+  await page.locator('#main-navigation a[href="#/royaume"]').press('Enter');
+  await expect(menu).toBeFocused();
+  await menu.press('Enter');
+  await page.locator('#main-navigation a[href="#/blueprint"]').press('Enter');
+  await expect(page).toHaveURL(/#\/blueprint$/);
+  await expect(main).toBeFocused();
+  await menu.press('Enter');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(main).not.toHaveAttribute('inert');
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(links.first()).not.toBeVisible();
+  await page.goto('/#/blueprint/reglages/guard');
+  const row = page.locator('#reglage-guard');
+  const edit = row.getByRole('button', { name: /Modifier/ });
+  await edit.press('Enter');
+  await expect(row.getByLabel('Nouveau réglage')).toBeFocused();
+  await row.getByRole('button', { name: 'Fermer sans enregistrer' }).press('Enter');
+  await expect(edit).toBeFocused();
+});
+
+test('a pending settings write cannot be edited or submitted twice and a refusal retains the draft', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/#/blueprint/reglages/guard');
+  const row = page.locator('#reglage-guard');
+  await row.getByRole('button', { name: /Modifier/ }).press('Enter');
+  const select = row.getByLabel('Nouveau réglage');
+  await select.selectOption('enforce');
+  await row.getByLabel('Tes initiales').fill('QA');
+  const reason = row.getByLabel('Raison du changement');
+  await reason.fill('Vérification locale');
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  await page.route('**/api/profile/save', async (route) => {
+    writes++;
+    await pending;
+    await route.fulfill({ json: { code: 1, stderr: 'Invalid profile', stdout: '', json: null } });
+  });
+  const save = row.getByRole('button', { name: 'Enregistrer et synchroniser' });
+  await save.press('Enter');
+  try {
+    await expect(select).toBeDisabled();
+    await expect(reason).toBeDisabled();
+    await expect(row.getByRole('button', { name: 'Synchronisation en cours…' })).toBeDisabled();
+    await expect(row.getByRole('button', { name: 'Fermer sans enregistrer' })).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(row.getByRole('alert')).toContainText('Enregistrement non confirmé');
+  await expect(reason).toHaveValue('Vérification locale');
+  await expect(save).toBeEnabled();
+  expect(writes).toBe(1);
 });

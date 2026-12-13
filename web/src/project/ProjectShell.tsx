@@ -2,8 +2,8 @@
  * Shell of the project interface: the same header, places and RPG / Pro styles as the demo, fed by the
  * project the local server opened. Counters come from the CLI; nothing here is simulated.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { navigate, useRoute } from '@/shared/router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { navigate, useMobileNavigation, useRoute } from '@/shared/router';
 import { Brand } from '@/shared/Brand';
 import { NavigationIcon } from '@/shared/NavigationIcon';
 import { PLACES, PLACE_GROUPS, type Place } from '@/shared/places';
@@ -108,15 +108,11 @@ export function ProjectShell({ children }: { children: ReactNode }) {
   const profile = useProfile();
   const signals = useMemo(() => signalsOf(overview.data), [overview.data]);
   const counts = placeCounts(signals);
-  const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const navToggle = useRef<HTMLButtonElement>(null);
+  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route.path, '#main-navigation .nav-item');
   const place = placeOf(route.path);
   useMotion();
 
-  useEffect(() => {
-    setNavOpen(false);
-  }, [route.path]);
   useShortcuts({
     openSearch: () => setSearchOpen(true),
     go: (to) => navigate(to),
@@ -138,10 +134,6 @@ export function ProjectShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, []);
 
-  const closeNavigation = () => {
-    setNavOpen(false);
-    navToggle.current?.focus();
-  };
   return (
     <div className={`app project-app mode-${mode}`}>
       <a
@@ -161,7 +153,8 @@ export function ProjectShell({ children }: { children: ReactNode }) {
           aria-label={navOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'}
           aria-controls="main-navigation"
           aria-expanded={navOpen}
-          onClick={() => (navOpen ? closeNavigation() : setNavOpen(true))}
+          onClick={toggleNavigation}
+          onKeyDown={onEscape}
         >
           <Icon name={navOpen ? 'cross' : 'menu'} />
         </button>
@@ -191,9 +184,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
         id="main-navigation"
         className={`sidebar ${navOpen ? 'open' : ''}`}
         aria-label={pro ? 'Navigation principale' : 'Lieux du royaume'}
-        onKeyDown={(e) => {
-          if (navOpen && e.key === 'Escape') closeNavigation();
-        }}
+        onKeyDown={onEscape}
       >
         {PLACE_GROUPS.map((group) => (
           <div className="nav-group" key={group.name}>
@@ -211,7 +202,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
                       aria-current={place?.key === p.key ? 'page' : undefined}
                       className="nav-item"
                       title={role}
-                      onClick={() => setNavOpen(false)}
+                      onClick={navOpen ? closeNavigation : undefined}
                     >
                       {pro ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
                       <span className="nav-text">
