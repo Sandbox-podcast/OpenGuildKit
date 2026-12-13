@@ -26,7 +26,7 @@ from openguildkit import storage, task_files, web_requests, webui
 from openguildkit.cli import main
 from openguildkit.storage import project_lock, write_json
 from openguildkit.webui import make_server
-from tests.support import run_cli
+from tests.support import run_cli, symlink_or_skip
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLE = REPO / "examples" / "request-status"
@@ -152,10 +152,10 @@ class WebInterfaceTests(unittest.TestCase):
         self.assertEqual(json.loads(self.request("/api/session")[2])["prefs"], {"mode": "focus"})
 
     def test_the_preferences_are_not_written_through_a_linked_folder(self):
-        """Issue #463: a work folder that links out of the project must not let the page write there."""
+        """Issue #463: refuse preferences in a linked work folder."""
         outside = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: [p.unlink() for p in outside.iterdir()] and None or outside.rmdir())
-        (self.root / ".openguildkit" / "work").symlink_to(outside, target_is_directory=True)
+        symlink_or_skip(self.root / ".openguildkit" / "work", outside)
         status, _, body = self.request("/api/prefs", {"prefs": {"mode": "focus"}})
         self.assertEqual((status, json.loads(body)["reason"]), (400, "outside-project"))
         self.assertEqual(list(outside.iterdir()), [])
@@ -880,7 +880,7 @@ class WebInterfaceTests(unittest.TestCase):
         project = self.root / ".openguildkit" / "project.json"
         saved = json.loads(project.read_text(encoding="utf-8"))
         status, _, body = self.request("/api/profile/save", {"text": json.dumps(
-            {**saved, "checks": ["python3 -c \"raise SystemExit(3)\""]})})
+            {**saved, "checks": [f'"{sys.executable}" -c "raise SystemExit(3)"']})})
         self.assertEqual(json.loads(body)["code"], 0, body)
         self.reviewed_task()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \

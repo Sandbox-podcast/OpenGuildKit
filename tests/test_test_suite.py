@@ -34,6 +34,23 @@ def cli_runners() -> list[str]:
     return found
 
 
+class LinkFixtureTests(unittest.TestCase):
+    def test_issue_701_only_a_missing_windows_privilege_skips_a_link(self):
+        """Issue #701: a missing privilege aborted unrelated checks. Other fixture errors must still fail."""
+        denied = OSError("no symbolic-link privilege")
+        denied.winerror = 1314
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder)
+            link = target / "link"
+            with patch.object(Path, "symlink_to", side_effect=[denied, FileExistsError(), None]) as create:
+                with self.assertRaisesRegex(unittest.SkipTest, "1314"):
+                    support.symlink_or_skip(link, target)
+                with self.assertRaises(FileExistsError):
+                    support.symlink_or_skip(link, target)
+                support.symlink_or_skip(link, target)
+                create.assert_called_with(target, target_is_directory=True)
+
+
 class CliRunnerTests(unittest.TestCase):
     def test_tests_run_the_cli_through_the_shared_support(self):
         runners = cli_runners()
