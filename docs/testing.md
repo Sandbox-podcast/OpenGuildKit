@@ -186,3 +186,19 @@ The settings are in `[tool.coverage.run]` of `pyproject.toml`; the data goes to 
 - Performance is measured with up to 500 tasks and 200 packages, not with a project's full history over years.
 - The output budget measures one example per form of a command: another option, or a project much larger than the example, can print more.
 - Upgrade fixtures cover the first and the last release before the catalog lock; releases in between are not kept.
+
+## Compare recorded skill evaluations
+
+Write a scenario file that maps stable names to explicit checks, such as
+`{"calculate":"total equals 12","format":"header is present"}`.
+Each run records a distinct `variant`, the same `context` object (fixtures, host and setup held fixed)
+and `trials` with `scenario`, `check`, `verdict` (`pass`, `fail` or `null`),
+`interventions` and `seconds`. Leave unavailable measurements null.
+
+```sh
+python scripts/compare_skill_evaluations.py scenarios.json baseline.json candidate.json
+```
+
+The report exposes missing scenarios and changed checks alongside the verified rate and denominators
+for each variant. Keep one variable under test. The comparator does not run agents or send traces.
+`tests/test_skill_evaluations.py` covers the two synthetic scenarios.
