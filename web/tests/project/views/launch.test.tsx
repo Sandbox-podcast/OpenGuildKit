@@ -173,3 +173,44 @@ it('Issue #664: the personalised last step shows the check that just passed', as
   await click(button(container, 'Continuer'));
   expect(request().value).toBe('Conserver le brouillon de la première demande');
 });
+
+describe('Issue #660: recovering an installed host when the CLI is off the PATH', () => {
+  const path = { id: 'board', status: 'missing', cause: 'path', title: 'Board', detail: 'Command not found' };
+  const connected = {
+    ...deployment,
+    host: 'codex',
+    phase: 'connected',
+    written: ['Wrote .codex/config.toml'],
+    host_check_passed: false,
+    controls: [path],
+    check: { passes: false, findings: [], message: 'Command not found' },
+  };
+  it.each([true, false])('checks again without reinstalling the kit or rewriting the host (express: %s)', async (express) => {
+    const snapshot = (d: object) => ({ draft: { express, deployment: d } });
+    const api = await fakeApi({
+      'onboarding --json': snapshot(connected),
+      'onboarding --verify': snapshot({ ...deployment, host: 'codex', host_check_passed: true, controls: [] }),
+    });
+    const { container } = await mount(<Launch />);
+    expect(container.querySelector('.command-line code')?.textContent).toBe('openguildkit --version');
+    expect(container.textContent).not.toMatch(/releases\/latest|Installer les réglages/);
+    expect(container.querySelector('a[href*="README.md#1-installer-openguildkit"]')?.getAttribute('rel')).toContain('noreferrer');
+    if (!express) await click(button(container, 'Passer à la vérification'));
+    await click(button(container, express ? 'Vérifier de nouveau' : 'Lancer la vérification'));
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+    expect(api.sent('host apply')).toEqual([]);
+    expect(container.textContent).not.toContain('openguildkit --version');
+  });
+
+  it('keeps the settings action when another control also needs it', async () => {
+    const controls = [path];
+    await fakeApi({ 'onboarding --json': () => ({ draft: { express: false, deployment: { ...connected, controls } } }) });
+    const { container } = await mount(<Launch />);
+    expect(container.textContent).not.toContain('Installer les réglages');
+    controls.push({ id: 'approval', title: 'Approval', status: 'missing', detail: 'Missing setting', cause: 'settings' });
+    await act(async () => invalidate('project'));
+    expect(button(container, /Installer les réglages/).disabled).toBe(false);
+    expect(container.textContent).toContain('openguildkit --version');
+  });
+});

@@ -9,7 +9,7 @@ import { Button, Notice } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { ApiError, cliMessage, run, type CliResult } from '../api';
 import { useProfile } from '../data';
-import { CommandLine, En, ErrorNotice, Q, copyText } from '../parts';
+import { CommandLine, En, ErrorNotice, ExternalLink, Q, copyText } from '../parts';
 import { usePrefs } from '../prefs';
 import { invalidate, useCli } from '../query';
 import { HOST_CARDS } from './copy';
@@ -61,6 +61,7 @@ function ExpressLaunch({
   // Verification refreshes the project in the background. Update the phase without remounting
   // a first request the person may already be typing. A different approval, profile or host still starts afresh.
   const [deployment, setDeployment] = useState(initial);
+  const retryCheck = deployment.phase === 'connected' && onlyPathMissing(deployment.controls);
   const [readPhase, setReadPhase] = useState(initial.phase);
   if (readPhase !== initial.phase) {
     setReadPhase(initial.phase);
@@ -123,8 +124,8 @@ function ExpressLaunch({
                       )}
                     </Notice>
                   )}
-                  <Button variant="primary" onClick={() => void connectAndVerify(true)}>
-                    Réessayer la configuration
+                  <Button variant="primary" onClick={() => void connectAndVerify(!retryCheck)}>
+                    {retryCheck ? 'Vérifier de nouveau' : 'Réessayer la configuration'}
                   </Button>
                 </>
               )}
@@ -141,16 +142,32 @@ function canResumeLaunch(deployment: Deployment) {
   return deployment.phase === 'installed' || (deployment.phase === 'connected' && !deployment.check);
 }
 
+// Connecting again writes the host settings and a new probe, but cannot change the process's PATH.
+function onlyPathMissing(controls?: HostControl[] | null) {
+  const missing = controls?.filter((control) => control.status === 'missing') ?? [];
+  return missing.length > 0 && missing.every((control) => control.cause === 'path');
+}
+
+function PathHelp() {
+  return (
+    <Notice tone="warn" title="Les hooks ne trouvent pas openguildkit.">
+      Dans le terminal qui lance ton agent, vérifie que la commande est accessible :
+      <CommandLine command="openguildkit --version" label="Vérifier la version d’OpenGuildKit" />
+      Si elle est introuvable, active son environnement ou ajoute son dossier au PATH. Au besoin, consulte le{' '}
+      <ExternalLink href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/README.md#1-installer-openguildkit">
+        guide d’installation
+      </ExternalLink>
+      . Relance l’interface et ton agent dans cet environnement, puis vérifie à nouveau.
+    </Notice>
+  );
+}
+
 function SetupControls({ controls }: { controls?: HostControl[] }) {
   const missing = controls?.filter((control) => control.status === 'missing') ?? [];
   if (!missing.length) return null;
   return (
     <div className="stack">
-      {missing.some((control) => control.cause === 'path') && (
-        <p>
-          Ton agent doit pouvoir lancer <code>openguildkit</code>. Ajoute la commande au PATH, puis réessaie.
-        </p>
-      )}
+      {missing.some((control) => control.cause === 'path') && <PathHelp />}
       <ul>
         {missing.map((control) => (
           <li key={control.id}>
@@ -263,7 +280,10 @@ function AgentStage({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [controls, setControls] = useState<HostControl[] | null>(deployment?.controls ?? null);
+  // A fresh deployment can add a missing control even when its phase and profile are unchanged.
+  const [local, setLocal] = useState<{ source?: Deployment | null; controls: HostControl[] } | null>(null);
+  const controls = local && local.source === deployment ? local.controls : deployment?.controls;
+  const setControls = (controls: HostControl[]) => setLocal({ source: deployment, controls });
   const hooks = HOOK_HOSTS.includes(host);
   const name = host === 'other' ? '' : HOST_CARDS[host]?.title;
   // Host settings changed since the preview: the refusal names them and the value that accepts them as they are.
@@ -300,7 +320,7 @@ function AgentStage({
       setBusy(false);
     }
   };
-  const path = controls?.some((c) => c.cause === 'path');
+  const path = controls?.some((c) => c.status === 'missing' && c.cause === 'path');
   return (
     <div className="stack">
       <Notice tone="success" title="Harnais installé">
@@ -312,7 +332,7 @@ function AgentStage({
           ? `Installe la Skill et les réglages de ${name} prévus par le plan. Le niveau de contrôle dépend du garde-fou choisi.`
           : 'La Skill est proposée dans .agents/skills. Aucun hook d’édition intégré. Configure le contrôle de CI séparément.'}
       </p>
-      {(!written.length || !!error || Boolean(controls?.some((control) => control.status === 'missing'))) && (
+      {(!written.length || !!error || controls?.some((control) => control.status === 'missing' && control.cause !== 'path')) && (
         <Button variant="primary" icon="tower" busy={busy} onClick={() => void connect()} className="onb-start">
           {hooks ? `Installer les réglages de ${name}` : 'Installer la Skill'}
         </Button>
@@ -333,26 +353,14 @@ function AgentStage({
         <div>
           <h2 className="onb-section-title">Contrôles du projet</h2>
           <ControlGroups controls={controls} host={name ?? 'Intégration manuelle'} />
-          {path && (
-            <Notice tone="warn" title="Les hooks ne trouvent pas openguildkit.">
-              Installe-le sur ce poste pour que {name} puisse le lancer, avec la ligne de la dernière version publiée :
-              <CommandLine
-                command="curl --proto '=https' --tlsv1.2 -fsSL https://github.com/Sandbox-podcast/OpenGuildKit/releases/latest/download/install.sh | sh"
-                label="Installation de openguildkit"
-              />
-              Puis relance cette vérification.
-              <Button size="small" icon="replace" onClick={() => void connect()} busy={busy}>
-                Vérifier de nouveau
-              </Button>
-            </Notice>
-          )}
+          {path && <PathHelp />}
         </div>
       )}
       {(written.length > 0 || error) && (
         <div className="onb-nav">
           <span className="grow" />
           <Button variant="primary" onClick={onNext}>
-            Continuer
+            {onlyPathMissing(controls) ? 'Passer à la vérification' : 'Continuer'}
           </Button>
         </div>
       )}
@@ -414,12 +422,15 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
       {verdict && !verdict.passes && (
         <Notice tone="warn" title={`${verdict.findings.filter((f) => f.level === 'error').length || 1} point(s) à reprendre :`}>
           <CheckFindings findings={verdict.findings} />
-          {hostMissing && <p>Les réglages de l’agent ne sont pas tous en place : reviens à l’étape précédente pour les brancher.</p>}
+          {hostMissing && !onlyPathMissing(deployment?.controls) && (
+            <p>Les réglages de l’agent ne sont pas tous en place : reviens à l’étape précédente pour les brancher.</p>
+          )}
           Corrige chaque point, puis relance la vérification d’ici ou avec <code>openguildkit onboarding --verify</code> : le parcours
           reprend à cette étape.
         </Notice>
       )}
       {verdict?.passes && verdict.findings.length > 0 && <CheckFindings findings={verdict.findings} />}
+      {onlyPathMissing(deployment?.controls) && <PathHelp />}
       {deployment?.controls && (
         <div>
           <h2 className="onb-section-title">Les contrôles en place</h2>
