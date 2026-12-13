@@ -4,7 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- Reconcile local fleet status reports against all expected repositories (#733)
+- Compare recorded skill evaluations offline using named scenario checks (#736)
 - Require recorded live experiment conditions before comparing harness evaluation batches (#637)
 - Lead with a tagged installer while no stable release is available (#660)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
@@ -13,6 +13,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Fail the coordinator type check on a broken compiler invocation or project configuration (#531)
 - Summarize observed setup sessions by host and scenario without counting a missing milestone as success (#667)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
+- Reconcile local fleet status reports against all expected repositories (#733)
 - Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)
 - Explain how to start solo with a local repository and optional agent in Express and the quick start (#720)
 - Read each decision once and reuse identical Git history queries in trace (#694)

@@ -99,3 +99,5 @@ What is left: an installed wheel reads its packs, boards, sectors and patterns f
 A checkout without it still reads and validates the 289 record files in each process.
 Importing the CLI takes about 53 ms with cached bytecode (22 November 2026, `python -X importtime`): `argparse` on Python 3.15 alone takes 5 ms and imports `shutil`, and the `tools`, `market`, `alerts` and `storybook` modules are imported to build their sub-commands.
 In a Git repository, each approved task also runs `git merge-base` to check that its approved revision is still in the history.
+
+For the separate offline check of recorded skill trials, see [Compare recorded skill evaluations](skill-evaluations.md).
