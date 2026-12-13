@@ -163,6 +163,67 @@ describe('the guided setup of a project without a profile', () => {
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
   });
 
+  it('Issue #663: focuses the invalid express field, then preserves edits across Back and a cancelled reset', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Modifier le nom'));
+    const name = field(container, 'Nom du projet');
+    await type(name, '');
+    await click(button(container, 'Voir le plan'));
+    expect(document.activeElement).toBe(name);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toContain('onb-problem');
+    await type(name, 'Portail en cours');
+    expect(name.hasAttribute('aria-invalid')).toBe(false);
+    await wait(450);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Brouillon enregistré');
+    await click(button(container, 'Retour'));
+    expect(container.querySelector('.onb-resume')?.textContent).toContain('données personnelles');
+    await click(button(container, 'Effacer mes réponses'));
+    expect(button(container, 'Confirmer l’effacement')).toBeTruthy();
+    await click(button(container, 'Annuler'));
+    await click(button(container, 'Reprendre'));
+    expect(container.textContent).toContain('Nom du projet · Portail en cours');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
+  it('Issue #663: separates changed files from new or kept files and never applies a terminal-only plan in the browser', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi({
+      ...commands,
+      'onboarding --preview': {
+        ...plan,
+        guard: 'observe',
+        needs_terminal: true,
+        terminal_command: null,
+        files: [
+          { path: 'AGENTS.md', action: 'merge' },
+          { path: 'policy.json', action: 'replace' },
+          { path: 'new.json', action: 'create' },
+          { path: 'keep.json', action: 'keep' },
+          { path: 'installed.json', action: 'unchanged' },
+        ],
+      },
+    });
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    await choose(container, 'personal_data', 'no');
+    await wait(450);
+    await click(button(container, 'Voir le plan'));
+    await wait(50);
+    expect(Array.from(container.querySelectorAll('.onb-impact dd'), (node) => node.textContent)).toEqual(['3', '1', '2', '0']);
+    expect(container.querySelector('.onb-impact')?.textContent).toContain('sans bloquer');
+    expect(Array.from(container.querySelectorAll('.onb-touched code'), (node) => node.textContent)).toEqual(['AGENTS.md', 'policy.json']);
+    expect(container.querySelectorAll('.onb-seal details .onb-files li')).toHaveLength(3);
+    expect(container.textContent).toContain('La commande manque');
+    expect(container.textContent).not.toContain('Confirmer et installer');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
   it('Issue #663: offers detected checks without selecting a command for the person', async () => {
     const checks = { id: 'checks', type: 'list', default: [], proposed: [{ command: 'npm test', evidence: 'package.json' }] };
     const api = await fakeApi({
@@ -216,6 +277,7 @@ describe('the guided setup of a project without a profile', () => {
     await choose(container, 'norm-gdpr-personal-data', 'no');
     await preview();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('qui décide');
+    expect(document.activeElement).toBe(field(container, 'Personne qui refuse'));
     await type(field(container, 'Personne qui refuse'), 'CM');
     await type(field(container, 'Pourquoi'), 'The pilot stores company accounts only');
     await preview();
@@ -396,9 +458,9 @@ describe('the guided setup of a project without a profile', () => {
       'conseil',
       'agent',
     ]);
-    expect(container.textContent).toContain('4 question(s) en tout');
+    expect(container.textContent).toContain('4 questions prévues à ce stade. Le nombre évolue selon tes réponses.');
     await choose(container, 'topics', 'agent');
-    expect(container.textContent).toContain('5 question(s) en tout');
+    expect(container.textContent).toContain('5 questions prévues à ce stade.');
     await click(button(container, 'Commencer'));
     expect(container.textContent).toContain('parcours personnalisé, 1 thème');
     expect(title(container)).toBe('Comment s’appelle ton projet ?');

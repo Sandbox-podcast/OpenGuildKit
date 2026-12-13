@@ -50,7 +50,7 @@ export function NormStep({
         <span className="mono tiny muted">{norm.id}</span>
       </div>
       {norm.help && (
-        <details className="onb-more" open>
+        <details className="onb-more">
           <summary>Quand elle s’applique</summary>
           <En block>{norm.help}</En>
         </details>
@@ -149,40 +149,60 @@ function Delta({ value }: { value: number | undefined }) {
 /** What the answers already bring: the rules, the patterns, the laws decided, the agent and its guard. */
 export function LivePanel({
   answers,
-  norms,
   proposed,
   ruleCount,
-  unanswered,
+  pending: calculating,
+  unavailable,
+  decided,
   patternsKept,
   catalogNorms,
 }: {
   answers: Answers;
-  norms: Record<string, NormDraft>;
   proposed: string[];
   ruleCount: number | undefined;
-  unanswered: number;
+  pending: boolean;
+  unavailable: boolean;
+  decided: Record<string, NormDraft>;
   patternsKept: number | undefined;
   catalogNorms: CatalogNorm[];
 }) {
-  const accepted = proposed.filter((id) => norms[id]?.answer === 'yes');
-  const declined = proposed.filter((id) => norms[id]?.answer === 'no');
-  const pending = proposed.filter((id) => !norms[id]);
+  const accepted = proposed.filter((id) => decided[id]?.answer === 'yes');
+  const declined = proposed.filter((id) => decided[id]?.answer === 'no');
+  const pending = proposed.filter((id) => !decided[id]);
   const host = HOST_CARDS[String(answers.host ?? 'other')]?.title ?? String(answers.host ?? '');
   const guard = GUARD_CARDS[String(answers.guard ?? 'observe')]?.title ?? GUARD[String(answers.guard)] ?? '';
   const title = (id: string) => NORM_FR[id] ?? catalogNorms.find((n) => n.id === id)?.title ?? id;
   return (
     <aside className="onb-live" aria-label="Ta guilde prend forme">
+      <div className="onb-live-art" style={{ backgroundImage: `url(${roomImage('forge')})` }} aria-hidden />
       <h2 className="onb-live-title pixel-font">Ta guilde prend forme</h2>
       <div className="onb-live-count" aria-live="polite">
-        <span className="onb-live-number">{ruleCount ?? '…'}</span>
+        <span className="onb-live-number">{ruleCount ?? '—'}</span>
         <Delta value={ruleCount} />
         <span className="small muted">
-          règles en vigueur, d’après tes réponses{unanswered ? `, en comptant ${unanswered} loi(s) encore sans réponse` : ''}
+          {unavailable ? (
+            'Aperçu indisponible'
+          ) : calculating ? (
+            'Calcul des règles…'
+          ) : ruleCount === undefined ? (
+            'Nombre de règles à confirmer dans le plan.'
+          ) : (
+            <>
+              {ruleCount === 1 ? 'règle prévue' : 'règles prévues'}
+              {pending.length === 1
+                ? ' si tu acceptes la proposition en attente'
+                : pending.length > 1
+                  ? ` si tu acceptes les ${pending.length} propositions en attente`
+                  : ''}
+            </>
+          )}
         </span>
       </div>
       <dl className="onb-live-list">
         <dt>Projet</dt>
         <dd>{String(answers.name ?? '') || '…'}</dd>
+        <dt>Tests du projet</dt>
+        <dd>{Array.isArray(answers.checks) && answers.checks.length ? answers.checks.length : 'Aucun choisi'}</dd>
         <dt>Modèles</dt>
         <dd>{patternsKept ?? '…'}</dd>
         <dt>Lois</dt>
@@ -211,11 +231,11 @@ export function LivePanel({
         </dd>
         <dt>Agent</dt>
         <dd>{host}</dd>
-        <dt>Garde-fou</dt>
+        <dt>Garde-fou demandé</dt>
         <dd>{guard}</dd>
       </dl>
       <p className="tiny muted onb-live-foot">
-        <Icon name="lock" size={12} /> Rien n’est écrit dans le dépôt avant le sceau.
+        <Icon name="lock" size={12} /> Aperçu uniquement. Vérifie les contrôles de ton agent dans le plan.
       </p>
     </aside>
   );

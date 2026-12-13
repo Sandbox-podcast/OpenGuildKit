@@ -17,35 +17,55 @@ const GROUPS: { id: 'host' | 'ci' | 'person'; title: (host: string) => string }[
 ];
 
 /** The controls of `host check`, by what holds each one. */
-export function ControlGroups({ controls, host }: { controls: HostControl[]; host: string }) {
+export function ControlGroups({ controls, host, compact }: { controls: HostControl[]; host: string; compact?: boolean }) {
   return (
     <div className="stack onb-control-groups">
       {GROUPS.map((group) => {
         const own = controls.filter((c) => (c.relies_on ?? RELIES_ON[c.status] ?? 'ci') === group.id);
         if (!own.length) return null;
+        const list = (
+          <ul className="plain onb-controls">
+            {own.map((c) => {
+              const label = hostControl(c.status);
+              return (
+                <li key={c.id} className={`onb-control tone-${label.tone}`} data-control={c.id}>
+                  <Badge tone={label.tone} icon={label.icon as PixelIconName}>
+                    {label.label}
+                  </Badge>
+                  <strong lang="en">{c.title}</strong>
+                  <En className="tiny muted block">{c.detail}</En>
+                </li>
+              );
+            })}
+          </ul>
+        );
         return (
           <section key={group.id} aria-label={group.title(host)}>
-            <h3 className="onb-group">{group.title(host)}</h3>
-            <ul className="plain onb-controls">
-              {own.map((c) => {
-                const label = hostControl(c.status);
-                return (
-                  <li key={c.id} className={`onb-control tone-${label.tone}`} data-control={c.id}>
-                    <Badge tone={label.tone} icon={label.icon as PixelIconName}>
-                      {label.label}
-                    </Badge>
-                    <strong lang="en">{c.title}</strong>
-                    <En className="tiny muted block">{c.detail}</En>
-                  </li>
-                );
-              })}
-            </ul>
+            {compact ? (
+              <details className="onb-more" open={own.some((c) => c.status === 'missing')}>
+                <summary>
+                  {group.title(host)} ({own.length})
+                </summary>
+                {list}
+              </details>
+            ) : (
+              <>
+                <h3 className="onb-group">{group.title(host)}</h3>
+                {list}
+              </>
+            )}
           </section>
         );
       })}
     </div>
   );
 }
+
+const ACTIONS: Record<string, string> = {
+  'codex-trust': 'Dans Codex, vérifie le dépôt et ses hooks avant de lui accorder ta confiance.',
+  'new-session': 'Après la connexion, ouvre une nouvelle session pour que ton agent recharge ses consignes.',
+  ci: 'Ajoute openguildkit guard --ci aux contrôles de tes pull requests. L’agent ne couvre pas toutes les modifications.',
+};
 
 /** The steps the person takes themself: a plan to apply at the terminal, openguildkit on the PATH, trust in Codex. */
 export function HumanActions({ actions }: { actions: { id: string; text: string }[] }) {
@@ -58,7 +78,7 @@ export function HumanActions({ actions }: { actions: { id: string; text: string 
       <ul className="stack tight onb-human">
         {actions.map((a) => (
           <li key={a.id} data-action={a.id}>
-            <En>{a.text}</En>
+            {ACTIONS[a.id] ?? <En>{a.text}</En>}
           </li>
         ))}
       </ul>
@@ -79,7 +99,7 @@ const KIND: Record<Provenance['kind'], string> = {
 export function ProvenanceList({ items }: { items: Provenance[] }) {
   if (!items.length) return null;
   return (
-    <details className="onb-more" open>
+    <details className="onb-more">
       <summary>Ce que le dépôt contient déjà ({items.length})</summary>
       <ul className="plain stack tight onb-provenance">
         {items.map((item) => (

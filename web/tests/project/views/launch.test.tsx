@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Launch } from '@/project/onboarding/Launch';
-import { button, cleanup, click, fakeApi, mount, wait } from './harness';
+import { invalidate } from '@/project/query';
+import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -16,6 +18,46 @@ const deployment = {
 };
 
 describe('the launch after the guided setup (#622)', () => {
+  it('Issue #664: keeps a first request typed before the verified deployment refresh arrives, only for this approval', async () => {
+    const snapshot = (phase: string, approval = deployment.approval) => ({
+      draft: { express: true, deployment: { ...deployment, host: 'codex', phase, approval } },
+    });
+    let server = snapshot('installed');
+    const api = await fakeApi({
+      'onboarding --json': () => server,
+      'onboarding --connect': snapshot('connected'),
+      'onboarding --verify': snapshot('verified'),
+    });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    const request = () => field(container, 'Que veux-tu changer en premier ?');
+    await type(request(), 'Afficher le statut de la demande');
+    expect(button(container, 'Copier le message').disabled).toBe(false);
+    server = snapshot('verified');
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('Afficher le statut de la demande');
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    server = snapshot('verified', 'another-approval');
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    await type(request(), 'New profile');
+    server.draft.deployment.profile_sha256 = 'f'.repeat(64);
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    await type(request(), 'New host');
+    server.draft.deployment.host = 'claude-code';
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+  });
+
   it('Issue #664: identifies the file that failed before suggesting a first task', async () => {
     const check = { passes: false, message: 'Drift', findings: [{ level: 'error', path: 'AGENTS.md', message: 'Drift' }] };
     await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: { ...deployment, phase: 'connected', check } } } });

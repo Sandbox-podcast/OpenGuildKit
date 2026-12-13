@@ -931,10 +931,15 @@ const pick = (page: Page, question: string, choice: string) =>
 
 test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
+  await page.setViewportSize({ width: 320, height: 740 });
   await page.getByRole('button', { name: /Parcours personnalisé/ }).click();
   await expect(page.getByRole('heading', { name: 'Que veux-tu régler toi-même ?' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Thèmes à régler' })).toBeVisible();
-  await page.getByRole('button', { name: 'Commencer' }).click();
+  // A clipped container can hide the primary action even when the document itself does not overflow.
+  const start = page.getByRole('button', { name: 'Commencer' });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await start.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(stepTitle(page)).toHaveText(/Comment s’appelle ton projet/);
   await page.getByLabel('Nom du projet').fill('Brouillon');
   await page.keyboard.press('Enter');
@@ -1119,9 +1124,20 @@ test('express Claude Code setup applies a declined regulation at the terminal an
 });
 
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await settingUp(page, EXPRESS, 'new-portal');
+  // Issue #663: both choices belong in the initial viewport, even with repository evidence to display.
+  await expect(page.getByRole('button', { name: /Parcours express/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /Parcours personnalisé/ })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveCount(0);
+  const submit = page.getByRole('button', { name: 'Voir le plan' });
+  await expect(submit).toBeEnabled();
+  await submit.press('Enter');
+  const required = page.locator('[data-question="personal_data"] input').first();
+  await expect(required).toBeFocused();
+  await expect(required).toHaveAttribute('aria-invalid', 'true');
+  await expect(required).toHaveAttribute('aria-describedby', /onb-problem/);
   await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toBeFocused();
   await page.getByLabel('Nom du projet').fill('Portail Codex');
@@ -1163,6 +1179,16 @@ async function openFirstRequest(page: Page, host: string) {
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByText('Étape 2 sur 3')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Confirmer l’installation' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Impact du plan' })).toContainText('Plan non appliqué');
+  const files = page.getByText(/^Fichiers créés ou conservés/);
+  await files.press('Enter');
+  await expect(page.locator('.onb-seal details .onb-files')).toBeVisible();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await files.press('Enter');
+  await page.setViewportSize({ width: 1366, height: 900 });
   const draft = await cli<{ initialized: boolean }>(page, ['onboarding', '--json']);
   expect(draft.json.initialized).toBe(false);
   const loaded = page.waitForEvent('load');

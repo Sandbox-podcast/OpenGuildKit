@@ -34,7 +34,7 @@ export function Launch() {
         const source = deployed?.record?.source ?? draft.source;
         return draft.express && draft.deployment ? (
           <ExpressLaunch
-            key={`${draft.deployment.approval}:${draft.deployment.phase}`}
+            key={JSON.stringify([draft.deployment.approval, draft.deployment.profile_sha256, draft.deployment.host])}
             initial={draft.deployment}
             source={source}
             deployed={deployed}
@@ -56,7 +56,14 @@ function ExpressLaunch({
   source: SetupState['draft']['source'];
   deployed?: SetupState['deployed'];
 }) {
+  // Verification refreshes the project in the background. Update the phase without remounting
+  // a first request the person may already be typing. A different approval, profile or host still starts afresh.
   const [deployment, setDeployment] = useState(initial);
+  const [readPhase, setReadPhase] = useState(initial.phase);
+  if (readPhase !== initial.phase) {
+    setReadPhase(initial.phase);
+    setDeployment(initial);
+  }
   const [busy, setBusy] = useState(() => canResumeLaunch(initial));
   const [error, setError] = useState<ApiError | null>(null);
   const started = useRef(false);

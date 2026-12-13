@@ -180,7 +180,8 @@ export function ToggleCards({
 const choiceText = (q: SetupQuestion, c: { id: string; label: string }) => setupChoice(q.id, c, SECTOR_FR);
 
 /** The sector, each card naming the laws it proposes, read from the catalog's norms, and who it is for in its bubble. */
-export function SectorField({ q, value, onChange, norms }: FieldProps & { norms: CatalogNorm[] }) {
+export function SectorField({ q, value, onChange, norms, compact }: FieldProps & { norms: CatalogNorm[]; compact?: boolean }) {
+  const problem = useProblem();
   const options = (q.choices ?? []).map((c): CardOption => {
     const laws = sectorNorms(norms, c.id);
     const text = choiceText(q, c);
@@ -195,6 +196,30 @@ export function SectorField({ q, value, onChange, norms }: FieldProps & { norms:
         : 'Aucune loi propre au secteur.',
     };
   });
+  if (compact) {
+    const current = options.find((o) => o.id === value);
+    return (
+      <div className="onb-sector" data-question="sector">
+        <select
+          aria-label="Secteur"
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          aria-describedby="onb-sector-effect"
+          {...problem}
+        >
+          {!current && <option value="">Choisir un secteur</option>}
+          {options.map((o) => (
+            <option key={o.id} value={o.id} lang={o.lang}>
+              {o.title}
+            </option>
+          ))}
+        </select>
+        <span className="small muted" id="onb-sector-effect">
+          {current?.text}
+        </span>
+      </div>
+    );
+  }
   return <OptionCards legend="Secteur" name="sector" options={options} value={String(value ?? '')} onChange={onChange} />;
 }
 
