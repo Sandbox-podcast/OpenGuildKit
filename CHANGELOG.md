@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)

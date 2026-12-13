@@ -46,7 +46,8 @@ class OnboardingReplayTests(unittest.TestCase):
                 self.assertIsNone(report["script_seconds_to_first_request"])
                 self.assertFalse(report["first_request_recorded"])
                 draft.assert_not_called()
-                report = REPLAY.outcome(session, {"deployment": {"check": {"passes": True}}}, "codex")
+                deployment = {"check": {"passes": True}, "host_check_passed": True}
+                report = REPLAY.outcome(session, {"deployment": deployment}, "codex")
                 self.assertEqual(report["script_seconds_to_verified_harness"], 10)
                 self.assertIsNone(report["script_seconds_to_first_request"])
                 draft.assert_called_once_with(session)
@@ -55,9 +56,49 @@ class OnboardingReplayTests(unittest.TestCase):
         approval = self.replay("terminal-approval", "opencode")
         self.assertTrue(approval["needs_terminal"] and approval["terminal_command_given"], approval)
         self.assertEqual((approval["error_code"], approval["wrote_the_profile"]), ("OGK-ONBOARDING-025", False))
+        self.assertIsNone(approval["script_seconds_to_verified_harness"])
+        self.assertIsNone(approval["script_seconds_to_first_request"])
+        self.assertTrue(REPLAY.expected_result("terminal-approval", approval))
+        self.assertFalse(REPLAY.expected_result("terminal-approval", {**approval, "wrote_the_profile": True}))
         recovery = self.replay("recoverable-error", "claude-code")
         self.assertEqual((recovery["error_code"], recovery["retry_exit"], recovery["verified_after_recovery"]),
                          ("OGK-ONBOARDING-028", 0, True))
+        self.assertFalse(recovery["first_attempt_success"])
+        self.assertTrue(REPLAY.expected_result("recoverable-error", recovery))
+        self.assertLess(recovery["retry_seconds"], recovery["script_seconds_to_verified_harness"])
+        self.assertLess(recovery["script_seconds_to_verified_harness"], recovery["script_seconds_to_first_request"])
+
+    def test_an_unrelated_refusal_does_not_authorise_a_retry(self):
+        """Issue #667: a command hint alone was mistaken for a refusal naming the fixture file."""
+        with (tempfile.TemporaryDirectory() as folder, patch.object(REPLAY.Session, "answer_all"),
+              patch.object(REPLAY.Session, "onboarding") as command):
+            command.side_effect = [
+                {"payload": {"confirm": "plan"}}, {},
+                {"step": {"error": "OGK-ONBOARDING-028"}, "exit": 1,
+                 "stderr": "different.toml changed. Run --connect 000000000000"},
+            ]
+            row = REPLAY.recoverable_error(Path(folder), "codex")
+            self.assertFalse(row["refusal_names_the_file"])
+            self.assertFalse(REPLAY.expected_result("recoverable-error", row))
+            self.assertIsNone(row["retry_exit"])
+            self.assertIsNone(row["retry_seconds"])
+            self.assertEqual(command.call_count, 3)
+
+    def test_setup_needs_the_host_check_as_well_as_the_project_check(self):
+        """Issue #667: a passing project check alone did not establish a working harness."""
+        with tempfile.TemporaryDirectory() as folder:
+            session = REPLAY.Session(Path(folder))
+            for host_verdict in (False, None):
+                deployment = {"check": {"passes": True}, "host_check_passed": host_verdict}
+                response = {"exit": 0, "payload": {"draft": {"deployment": deployment}}}
+                with (patch.object(session, "onboarding", return_value=response) as command,
+                      patch.object(REPLAY, "first_request") as draft):
+                    row = REPLAY.outcome(session, session.verify("codex"), "codex")
+                    self.assertFalse(row["harness_verified"])
+                    self.assertIsNone(row["script_seconds_to_verified_harness"])
+                    self.assertIsNone(row["script_seconds_to_first_request"])
+                    command.assert_called_once_with("verify", "--verify")
+                    draft.assert_not_called()
 
     def test_no_connector_stays_disconnected_when_the_cli_is_already_installed(self):
         """Issue #667: a command on the operator's PATH masked a missing hook dependency."""
@@ -67,6 +108,34 @@ class OnboardingReplayTests(unittest.TestCase):
             with patch.dict(os.environ, {"PATH": installed}):
                 result = REPLAY.no_connector(root, "codex")
             self.assertIs(result["verified"], False, result)
+            self.assertIsNone(result["script_seconds_to_verified_harness"])
+            self.assertIsNone(result["script_seconds_to_first_request"])
+            self.assertTrue(REPLAY.expected_result("no-connector", result))
+            for key in ("only_missing_cli", "check_reported"):
+                self.assertFalse(REPLAY.expected_result("no-connector", {**result, key: False}))
+
+    def test_replay_exit_distinguishes_a_missing_draft_from_a_skipped_fixture(self):
+        """Issue #667: a broken journey used to exit zero unless determinism also failed."""
+        def run(scenario, row):
+            with (patch.dict(REPLAY.RUNNERS, {scenario: lambda _root, _host: row.copy()}),
+                  patch.object(REPLAY, "environment_report", return_value={}),
+                  redirect_stdout(io.StringIO()) as output):
+                code = REPLAY.main(["--scenario", scenario, "--host", row["host"]])
+            return code, json.loads(output.getvalue())["results"][scenario][0]["matches_expectation"]
+
+        self.assertEqual(run("recoverable-error", {"host": "opencode", "applicable": False}), (0, None))
+        self.assertEqual(run("recoverable-error", {"host": "codex", "applicable": False}), (1, False))
+        fresh = {"host": "codex", "first_attempt_success": True, "first_request_recorded": True}
+        self.assertEqual(run("fresh-express", fresh), (0, True))
+        self.assertEqual(run("fresh-express", {**fresh, "first_request_recorded": False}), (1, False))
+        self.assertEqual(run("team-profile", {**fresh, "source_recorded": True, "same_plan_as_source": False}),
+                         (1, False))
+        self.assertEqual(run("interrupted", {**fresh, "draft_kept_by_a_new_process": True, "resumed_at": "review"}),
+                         (1, False))
+        self.assertEqual(run("expert-personalised", {**fresh, "existing_detected": ["AGENTS.md"],
+                                                   "test_script_detected": False}), (1, False))
+        repeat = {"host": "codex", "both_verified": True, "same_plan": True, "same_files": True, "files_compared": []}
+        self.assertEqual(run("determinism", repeat), (1, False))
 
     def test_the_report_names_its_conditions_and_holds_no_repository_content(self):
         environment = REPLAY.environment_report()

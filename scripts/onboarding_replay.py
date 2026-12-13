@@ -36,6 +36,11 @@ TARGET_VERIFIED_SECONDS, TARGET_FIRST_VALUE_SECONDS = 120, 300
 SRC = Path(__file__).resolve().parent.parent / "src"
 
 
+def harness_verified(deployment: dict) -> bool:
+    """Match the two verdicts the installer requires before marking the harness verified."""
+    return deployment.get("check", {}).get("passes") is True and deployment.get("host_check_passed") is True
+
+
 class Session:
     """One temporary repository, the commands run on it and what they cost."""
 
@@ -131,13 +136,18 @@ class Session:
         plan = self.onboarding("preview", "--preview")["payload"]
         applied = self.onboarding("apply", "--apply", plan["confirm"])
         connected = self.onboarding("connect", "--connect")
+        return {"plan": plan, "applied": applied, "connected": connected, **self.verify(host)}
+
+    def verify(self, host: str) -> dict:
         verified = self.onboarding("verify", "--verify")
         deployment = (verified["payload"] or {}).get("draft", {}).get("deployment", {})
-        if deployment.get("check", {}).get("passes"):
+        if verified["exit"] != 0:
+            deployment = {}
+        if harness_verified(deployment):
             probe = reference_value(self.project, host)
             if probe:
                 self.onboarding("probe", "--probe", probe)
-        return {"plan": plan, "applied": applied, "connected": connected, "verified": verified, "deployment": deployment}
+        return {"verified": verified, "deployment": deployment}
 
     def seconds(self, *, through: str | None = None) -> float | None:
         """Include every command from the start up to the milestone, if reached."""
@@ -170,15 +180,14 @@ def first_request(session: Session) -> dict:
 def outcome(session: Session, result: dict, host: str) -> dict:
     """The numbers the issue asks for, for one complete installation."""
     deployment = result["deployment"]
-    check = deployment.get("check", {})
-    passed = bool(check.get("passes"))
+    passed = harness_verified(deployment)
     setup = session.seconds(through="verify") if passed else None
+    first_try = passed and all(step["exit"] == 0 for step in session.steps if step["step"] != "probe")
     recorded = passed and first_request(session)["recorded"]
-    attempts = [step for step in session.steps if step["step"] in ("apply", "connect", "verify")]
     return {
         "host": host,
         "harness_verified": passed,
-        "first_attempt_success": passed and all(step["exit"] == 0 for step in attempts),
+        "first_attempt_success": first_try,
         "script_seconds_to_verified_harness": setup,
         "product_seconds_to_first_check": deployment.get("seconds_to_first_check"),
         "first_request_recorded": recorded,
@@ -213,6 +222,8 @@ def expert_personalised(root: Path, host: str) -> dict:
     result["existing_detected"] = seen["existing"]
     result["next_after_choosing_the_chapters"] = after_topics
     result["provenance_entries"] = len(seen["provenance"])
+    result["test_script_detected"] = any(item["path"] == "package.json" and "scripts.test" in item["keys"]
+                                         for item in seen["provenance"] if item["kind"] == "check")
     return result
 
 
@@ -244,13 +255,19 @@ def recoverable_error(root: Path, host: str) -> dict:
     target.write_text('model = "test-model"\n' if host == "codex" else '{"model": "test-model"}\n', encoding="utf-8")
     refused = session.onboarding("connect refused", "--connect")
     code = refused["step"].get("error", "")
-    named = refused["stderr"].split("--connect ")[-1].split()[0] if "--connect " in refused["stderr"] else ""
-    accepted = session.onboarding("connect accepted", "--connect", named) if named else refused
-    verified = session.onboarding("verify", "--verify")
-    passes = ((verified["payload"] or {}).get("draft", {}).get("deployment", {}).get("check", {}) or {}).get("passes")
-    return {"host": host, "edited_host_file": str(target.relative_to(session.project)).replace("\\", "/"),
-            "first_connect_exit": refused["exit"], "error_code": code, "refusal_names_the_file": bool(named), "retry_exit": accepted["exit"], "retry_error": accepted["step"].get("error", ""),
-            "retry_seconds": accepted["step"]["seconds"], "verified_after_recovery": bool(passes)}
+    path = target.relative_to(session.project).as_posix()
+    named = path in refused["stderr"].replace("\\", "/")
+    confirmation = re.search(r"--connect ([0-9a-f]{12})\b", refused["stderr"])
+    # Only retry the known fixture edit. An unrelated refusal is not a request for confirmation.
+    retry = None
+    if refused["exit"] != 0 and code == "OGK-ONBOARDING-028" and named and confirmation:
+        retry = session.onboarding("connect accepted", "--connect", confirmation.group(1))["step"]
+    verified = session.verify(host) if retry and retry["exit"] == 0 else {"deployment": {}}
+    result = outcome(session, verified, host)
+    return {**result, "edited_host_file": path, "first_connect_exit": refused["exit"], "error_code": code,
+            "refusal_names_the_file": named, "retry_exit": retry["exit"] if retry else None,
+            "retry_error": retry.get("error", "") if retry else None, "retry_seconds": retry["seconds"] if retry else None,
+            "verified_after_recovery": result["harness_verified"]}
 
 
 def terminal_approval(root: Path, host: str) -> dict:
@@ -261,7 +278,8 @@ def terminal_approval(root: Path, host: str) -> dict:
     session.answer("norm:gdpr-personal-data", {"answer": "no", "by": "QA", "reason": "Test data only"})
     plan = session.onboarding("preview", "--preview")["payload"]
     refused = session.onboarding("apply without terminal", "--apply", plan["confirm"])
-    return {"host": host, "weakens": plan["weakens"], "needs_terminal": plan["needs_terminal"],
+    return {**outcome(session, {"deployment": {}}, host),
+            "weakens": plan["weakens"], "needs_terminal": plan["needs_terminal"],
             "terminal_command_given": bool(plan["terminal_command"]), "apply_exit_without_terminal": refused["exit"],
             "error_code": refused["step"].get("error", ""),
             "wrote_the_profile": (session.project / ".openguildkit" / "project.json").exists()}
@@ -272,9 +290,15 @@ def no_connector(root: Path, host: str) -> dict:
     session = Session(root, with_command=False)
     session.answer_all(express_answers(host))
     result = session.deploy(host)
-    check = result["deployment"].get("check", {})
-    return {"host": host, "verified": bool(check.get("passes")), "exit_codes": {s["step"]: s["exit"] for s in session.steps
-            if s["step"] in ("apply", "connect", "verify")}, "seconds": session.seconds()}
+    seconds = session.seconds()  # Keep the original duration before attempting the optional draft.
+    report = outcome(session, result, host)
+    exits = {s["step"]: s["exit"] for s in session.steps if s["step"] in ("apply", "connect", "verify")}
+    deployment = result["deployment"]
+    missing = [c.get("cause") for c in deployment.get("controls", []) if c["status"] == "missing"]
+    return {**report, "verified": report["harness_verified"], "exit_codes": exits, "seconds": seconds,
+            "only_missing_cli": missing == ["path"],
+            "check_reported": isinstance(deployment.get("check", {}).get("passes"), bool)
+                              and isinstance(deployment.get("host_check_passed"), bool)}
 
 
 def team_profile(root: Path, host: str) -> dict:
@@ -308,13 +332,16 @@ def fingerprint(project: Path, plan: dict) -> dict:
 def determinism(root: Path, host: str) -> dict:
     """Same answers, same host, two empty repositories and one browser snapshot: the same plan, profile and files."""
     prints = []
+    passed = []
     for index in range(2):
         (root / f"run{index}").mkdir()
         session = Session(root / f"run{index}")
         session.answer_all(express_answers(host))
         result = session.deploy(host)
+        passed.append(harness_verified(result["deployment"]))
         prints.append(fingerprint(session.project, result["plan"]))
-    return {"host": host, "same_plan": prints[0]["plan"] == prints[1]["plan"], "same_files": prints[0]["files"] == prints[1]["files"],
+    return {"host": host, "both_verified": all(passed), "same_plan": prints[0]["plan"] == prints[1]["plan"],
+            "same_files": prints[0]["files"] == prints[1]["files"],
             "files_compared": sorted(prints[0]["files"]), "plan_fingerprint": prints[0]["plan"][:12]}
 
 
@@ -343,13 +370,45 @@ def environment_report() -> dict:
             "client": "automated simulation: separate CLI processes, no live agent, no browser"}
 
 
+def expected_result(scenario: str, row: dict) -> bool | None:
+    """A refusal can be the expected result. Only the two hosts with no file to edit skip recovery."""
+    no_settings = row["host"] in ("opencode", "other")
+    if scenario == "determinism":
+        return (row["both_verified"] and row["same_plan"] and row["same_files"]
+                and ".openguildkit/project.json" in row["files_compared"])
+    if scenario == "terminal-approval":
+        return (row["needs_terminal"] and row["terminal_command_given"] and row["apply_exit_without_terminal"] != 0
+                and row["error_code"] == "OGK-ONBOARDING-025" and not row["wrote_the_profile"])
+    if scenario == "recoverable-error":
+        if row.get("applicable") is False:
+            return None if no_settings else False
+        return (not no_settings and row["first_connect_exit"] != 0 and row["error_code"] == "OGK-ONBOARDING-028"
+                and row["refusal_names_the_file"] and row["retry_exit"] == 0 and row["verified_after_recovery"]
+                and not row["first_attempt_success"] and row["first_request_recorded"])
+    if scenario == "no-connector":
+        return (row["check_reported"] and row["exit_codes"] == {"apply": 0, "connect": 0, "verify": 0}
+                and row["only_missing_cli"] == (not no_settings)
+                and row["verified"] == no_settings and row["first_request_recorded"] == no_settings)
+    if not (row["first_attempt_success"] and row["first_request_recorded"]):
+        return False
+    if scenario == "expert-personalised":
+        return "AGENTS.md" in row["existing_detected"] and row["test_script_detected"]
+    if scenario == "team-profile":
+        return row["source_recorded"] and row["same_plan_as_source"]
+    if scenario == "interrupted":
+        return row["draft_kept_by_a_new_process"] and row["resumed_at"] == "q:personal_data"
+    return True
+
+
 def run(scenarios: list[str], hosts: list[str]) -> dict:
     report = {"environment": environment_report(), "results": {}}
     for name in scenarios:
         report["results"][name] = []
         for host in hosts:
             with tempfile.TemporaryDirectory(prefix="ogk-replay-") as folder:
-                report["results"][name].append(RUNNERS[name](Path(folder).resolve(), host))
+                row = RUNNERS[name](Path(folder).resolve(), host)
+                row["matches_expectation"] = expected_result(name, row)
+                report["results"][name].append(row)
     return report
 
 
@@ -421,8 +480,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     report = run(arguments.scenario or list(SCENARIOS), arguments.host or list(HOSTS))
     print(json.dumps(report, indent=2, sort_keys=True))
-    unequal = [row for row in report["results"].get("determinism", []) if not (row["same_plan"] and row["same_files"])]
-    return 1 if unequal else 0
+    return int(any(row["matches_expectation"] is False for rows in report["results"].values() for row in rows))
 
 
 if __name__ == "__main__":
