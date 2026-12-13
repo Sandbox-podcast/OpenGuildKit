@@ -7,7 +7,6 @@ import { navigate, useMobileNavigation, useRoute } from '@/shared/router';
 import { Brand } from '@/shared/Brand';
 import { NavigationIcon } from '@/shared/NavigationIcon';
 import { PLACES, PLACE_GROUPS, type Place } from '@/shared/places';
-import type { PlaceKey } from '@/shared/pixel/buildings';
 import { Icon } from '@/shared/pixel/icons';
 import { SceneArt } from '@/shared/pixel/Sprite';
 import { Button, Notice, Segmented } from '@/shared/ui/core';
@@ -18,25 +17,9 @@ import { placeCounts, signalsOf, useOverview, useProfile } from './data';
 import { setPrefs, usePrefs } from './prefs';
 import { Pre, ServerWords, TerminalDialog, TouchedNotice } from './parts';
 import { errorText } from './refusals';
+import { PROJECT_ROLES } from './labels';
 import { ProjectSearch } from './ProjectSearch';
 import { useShortcuts } from '@/shared/shortcuts';
-
-/** The line under each place in the RPG navigation of a project; the Pro names are shared (shared/places.ts). */
-export const PROJECT_PLACES: Record<PlaceKey, { role: string }> = {
-  royaume: { role: 'Vue du projet' },
-  blueprint: { role: 'Profil et règles' },
-  guilde: { role: 'Cerveaux métier' },
-  conseil: { role: 'Consultation et décision' },
-  quetes: { role: 'Tâches du projet' },
-  bibliotheque: { role: 'Références et packs' },
-  forge: { role: 'Réalisation et outils' },
-  tour: { role: 'Contrôles et alertes' },
-  observatoire: { role: 'Marché et veille' },
-  documentation: { role: 'Export et partages' },
-  chroniques: { role: 'Historique' },
-  intendance: { role: 'Hôte et catalogue' },
-  arsenal: { role: 'Fonctionnalités et MCP' },
-};
 
 export const placeName = (p: Place, pro: boolean) => (pro ? p.proName : p.name);
 const placeOf = (path: string) => PLACES.find((p) => path.startsWith(p.route));
@@ -194,7 +177,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
                 const p = PLACES.find((c) => c.key === key)!;
                 const c = counts[p.key];
                 const name = placeName(p, pro);
-                const role = PROJECT_PLACES[p.key].role;
+                const role = PROJECT_ROLES[p.key];
                 return (
                   <li key={p.key}>
                     <a
@@ -273,7 +256,7 @@ function PlaceHeader({ place, pro, compact }: { place: Place; pro: boolean; comp
         {!pro && (
           <p className="place-heading-label">
             <Icon name={place.icon} size={16} />
-            {PROJECT_PLACES[place.key].role}
+            {PROJECT_ROLES[place.key]}
           </p>
         )}
         <h1>{placeName(place, pro)}</h1>
