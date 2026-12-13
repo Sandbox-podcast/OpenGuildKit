@@ -29,16 +29,21 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
   const projectCheckFailed = signals.offPath || signals.instructionsDrift;
   const repair = projectCheckFailed || signals.hostMissing > 0;
   const waiting = signals.awaitingDecision[0];
+  const manual = profile?.host === 'other';
+  const councilDone = reached(AFTER_COUNCIL);
+  const draft = manual && !councilDone && signals.tasks.find((t) => t.status === 'draft');
   return [
     {
       id: 'agent',
       icon: 'tower',
-      title: repair ? 'Vérifier la configuration' : 'Brancher ton agent',
+      title: repair ? 'Vérifier la configuration' : manual ? 'Intégration manuelle' : 'Brancher ton agent',
       why: signals.offPath
         ? 'La commande openguildkit est absente du PATH.'
         : repair
           ? 'Consulte les contrôles du projet et de ton agent dans l’Intendance avant de commencer.'
-          : 'Choisis ton agent pour lui transmettre les règles du projet.',
+          : manual
+            ? 'Tes consignes sont dans AGENTS.md. Aucun agent n’est configuré.'
+            : 'Choisis ton agent pour lui transmettre les règles du projet.',
       done: !!profile?.host && !repair,
       action: repair
         ? { label: 'Voir le diagnostic', to: projectCheckFailed ? '/intendance' : '/intendance/hote' }
@@ -48,7 +53,9 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       id: 'task',
       icon: 'quest',
       title: 'Ouvrir ta première tâche',
-      why: 'Une tâche décrit une demande, par exemple « ajouter l’export CSV ». L’agent la cadre ensuite avec toi par quelques questions.',
+      why: manual
+        ? 'Décris la demande. Pour travailler avec un agent, choisis-le dans les réglages du projet.'
+        : 'Une tâche décrit une demande, par exemple « ajouter l’export CSV ». L’agent la cadre ensuite avec toi par quelques questions.',
       done: signals.tasks.length > 0,
       action: { label: 'Nouvelle tâche', to: '/quetes?nouvelle=1' },
     },
@@ -56,15 +63,19 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       id: 'council',
       icon: 'council',
       title: 'Recevoir les avis du Conseil',
-      why: 'Demande à ton agent de consulter le Conseil : chaque cerveau choisi rend un avis indépendant sur la tâche, avant toute ligne de code.',
-      done: reached(AFTER_COUNCIL),
-      action: { label: 'Voir le Conseil', to: '/conseil' },
+      why: draft
+        ? 'Réponds au questionnaire pour préparer la consultation du Conseil sans agent.'
+        : manual
+          ? 'Retrouve les consultations et les avis dans le Conseil.'
+          : 'Demande à ton agent de consulter le Conseil : chaque cerveau choisi rend un avis indépendant sur la tâche, avant toute ligne de code.',
+      done: councilDone,
+      action: draft ? { label: 'Cadrer la tâche', to: `/conseil/${draft.id}` } : { label: 'Voir le Conseil', to: '/conseil' },
     },
     {
       id: 'decision',
       icon: 'lock',
       title: 'Décider',
-      why: 'Toi seul approuves, dans ton terminal, avec la commande que l’agent te donne. L’interface n’approuve jamais à ta place.',
+      why: 'Toi seul approuves dans ton terminal avec la commande affichée dans le Conseil. L’interface n’approuve jamais à ta place.',
       done: !waiting && reached(DECIDED),
       action: waiting
         ? { label: 'Voir la décision attendue', to: `/conseil/${waiting.id}` }
@@ -82,7 +93,7 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       id: 'share',
       icon: 'guild',
       title: 'Partager avec l’équipe (facultatif)',
-      why: 'Tu peux partager le profil et les règles quand ton équipe en a besoin. Les commandes Git sont sur la page de lancement.',
+      why: 'Tu peux partager le profil et les règles quand ton équipe en a besoin. Relis les fichiers proposés dans l’aide au démarrage.',
       done: shared,
       action: { label: 'C’est fait' },
     },
@@ -110,7 +121,7 @@ export function FirstSteps({ signals, profile }: { signals: ProjectSignals; prof
       }
     >
       <p className="small muted">
-        {done} sur {steps.length} faits. Chaque étape se coche seule quand le projet la constate.
+        {done} sur {steps.length} faits. Seul le partage facultatif est à confirmer à la main.
       </p>
       <p className="small">
         <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages">Réglages</a>

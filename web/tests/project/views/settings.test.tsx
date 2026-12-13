@@ -30,6 +30,26 @@ const choose = (element: HTMLSelectElement, value: string) =>
 const row = (container: HTMLElement, id: string) => container.querySelector(`#reglage-${id}`) as HTMLElement;
 
 describe('the settings list of an existing profile', () => {
+  /** Issue #660: a frozen profile and restricted paths are policy, not proof of local controls. */
+  it('explains the scope of a freeze and restricted paths on OpenCode without losing the incident reason', async () => {
+    const frozen = { by: 'AB', reason: 'Correctif en attente', on: '2026-12-01' };
+    const settings = { ...profile, host: 'opencode', frozen, restricted_paths: [{ paths: ['infra/**'] }] };
+    await fakeApi(commands(), files(settings));
+    const { container } = await mount(<Blueprint tab="reglages" />);
+    await wait();
+    await wait();
+    const freeze = row(container, 'frozen');
+    expect(freeze.textContent).toContain(frozen.reason);
+    await click(button(freeze, 'Voir les effets'));
+    expect(freeze.textContent).toContain('guard --ci');
+    expect(freeze.textContent).toContain('Sans hook');
+    const paths = row(container, 'restricted_paths');
+    expect(paths.textContent).toContain('infra/**');
+    await click(button(paths, 'Voir les effets'));
+    expect(paths.textContent).toContain('Sans hook');
+    expect(paths.textContent).not.toContain('host apply');
+  });
+
   /** Issue #665: a setting the setup left for later is found, changed, reviewed and saved with who and why. */
   it('leads to a deferred setting, shows the change, and saves it through the profile path', async () => {
     const api = await fakeApi(commands(), files(profile));
