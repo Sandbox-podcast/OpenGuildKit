@@ -53,6 +53,18 @@ None of this writes in a project: the folders are read as before, and a policy f
 
 ## A fleet without clones
 
+To count repositories that produced no report, keep a local JSON object mapping every expected repository
+to its expected revision, for example `{"team/portal":"COMMIT_SHA","team/api":"COMMIT_SHA"}`.
+Pass the downloaded artifact files to the checkout script:
+
+```sh
+python scripts/reconcile_fleet.py fleet-inventory.json fleet/*/*/openguildkit-status.json
+```
+
+The JSON counts current reports over all expected repositories. It also names missing, invalid,
+conflicting and different-revision reports, repositories outside the inventory, and unreadable files.
+Identical observations count once. The script works offline and leaves the input files unchanged.
+
 [`integrations/github/openguildkit-status.yml`](../../integrations/github/openguildkit-status.yml), copied to `.github/workflows/` of each repository, runs `openguildkit projects . --surfaces --json` on each push to the default branch, with a read-only token, and keeps the result, with the name of the repository and the revision, as the artifact `openguildkit-status` for 90 days.
 A repository without a profile can carry it too: its status says which agent tools work there.
 The security officer then gathers the latest status of each repository with `gh`, without cloning any, and reads them with `jq`:

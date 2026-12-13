@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Reconcile local fleet status reports against all expected repositories (#733)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Summarize observed setup sessions by host and scenario without counting a missing milestone as success (#667)
