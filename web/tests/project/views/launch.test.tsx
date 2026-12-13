@@ -74,7 +74,8 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.textContent).toContain('Agent non configuré');
     expect(container.textContent).toContain('Skill installée');
     expect(container.textContent).toContain('Aucun test du projet n’a été lancé');
-    expect(container.querySelector('.onb-manual a')?.getAttribute('href')).toBe('#/blueprint/reglages/host');
+    expect(container.querySelector('.onb-manual a.btn.primary')?.getAttribute('href')).toBe('#/quetes?nouvelle=1');
+    expect(container.querySelector('.onb-manual a[href="#/blueprint/reglages/host"]')?.textContent).toContain('Choisir un agent');
     expect(container.querySelector('#onb-request')).toBeNull();
     expect(container.textContent).not.toMatch(/Vérifier la Skill|Ouvre une nouvelle session|Un autre agent, ou aucun/);
     expect(container.querySelector('.onb-files')?.textContent).toContain('.agents/skills/openguildkit/references/onboarding.md');
@@ -133,9 +134,50 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.textContent).toContain('ne nomme pas le profil en vigueur');
     expect(container.textContent).toContain('l’agent du profil');
     expect(container.textContent).toContain('premier contrôle réussi après 38 s');
-    await click(button(container, 'Essayer avec le README'));
-    expect(container.querySelector('.onb-message')?.textContent).toContain('lance openguildkit check');
+    expect(container.querySelector('#onb-request')).toBeNull();
+    expect(container.querySelector('a[href="#/intendance"]')?.textContent).toContain('Voir le diagnostic');
     expect(container.querySelector('a[href="#/blueprint/reglages/checks"]')).toBeTruthy();
+  });
+});
+
+describe('Issue #664: checking a cloned project without a local deployment draft', () => {
+  const drift = { passes: false, findings: [{ level: 'error', path: 'AGENTS.md', message: 'Profile drift' }] };
+  const pass = { passes: true, findings: [] };
+  const task = 'a[href="#/quetes?nouvelle=1"]';
+
+  it.each([
+    ['a failed check', drift, 'Profile drift'],
+    ['a failed read', fails('Check unavailable'), 'Check unavailable'],
+    ['a missing result', null, 'La vérification n’a renvoyé aucun résultat.'],
+  ] as const)('retains %s across steps and offers the first task only after a successful retry', async (_, result, detail) => {
+    const commands = {
+      'onboarding --json': { initialized: true, draft: { deployment: null }, deployed: { profile_sha256: 'a'.repeat(64), record: null } },
+      'check --json': pass as unknown,
+    };
+    const api = await fakeApi(commands, { '.openguildkit/project.json': JSON.stringify({ host: 'other' }) });
+    const { container } = await mount(<Launch />);
+    await click(button(container, 'Vérifier l’installation'));
+    await click(button(container, 'Lancer la vérification'));
+    expect(container.textContent).toContain('Tout est en ordre.');
+    commands['check --json'] = result;
+    await click(button(container, 'Vérifier de nouveau'));
+    expect(container.textContent).toContain(detail);
+    expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+    await click(button(container, 'Ta première quête'));
+    expect(container.querySelector(task)).toBeNull();
+    expect(container.textContent).toContain(detail);
+    await click(button(container, 'Partager avec l’équipe'));
+    await click(button(container, 'Continuer'));
+    expect(container.querySelector(task)).toBeNull();
+    await click(button(container, 'Reprendre la vérification'));
+    commands['check --json'] = pass;
+    await click(button(container, /Lancer la vérification|Vérifier de nouveau/));
+    await click(button(container, 'Continuer'));
+    await click(button(container, 'Continuer'));
+    expect(container.querySelector(task)?.textContent).toBe('Ouvrir ma première tâche');
+    expect(container.textContent).not.toContain(detail);
+    expect(api.sent('check --json')).toHaveLength(3);
+    expect(api.sent('onboarding --verify')).toEqual([]);
   });
 });
 
@@ -154,6 +196,11 @@ it('Issue #664: a failed second verification clears the previous success and doe
   expect(container.textContent).toContain('Le contrôle n’a pas abouti');
   expect(container.textContent).not.toContain('Tout est en ordre.');
   expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+  await click(button(container, 'Ta première quête'));
+  expect(container.querySelector('#onb-request')).toBeNull();
+  expect(container.textContent).not.toContain('Configuration du projet vérifiée');
+  await click(button(container, 'Reprendre la vérification'));
+  expect(container.querySelector('h1')?.textContent).toBe('Vérifier l’installation');
 });
 
 it('Issue #664: the personalised last step shows the check that just passed', async () => {
@@ -172,4 +219,65 @@ it('Issue #664: the personalised last step shows the check that just passed', as
   await click(button(container, 'Partager avec l’équipe'));
   await click(button(container, 'Continuer'));
   expect(request().value).toBe('Conserver le brouillon de la première demande');
+});
+
+describe('Issue #660: recovering an installed host when the CLI is off the PATH', () => {
+  const path = { id: 'board', status: 'missing', cause: 'path', title: 'Board', detail: 'Command not found' };
+  const connected = {
+    ...deployment,
+    host: 'codex',
+    phase: 'connected',
+    written: ['Wrote .codex/config.toml'],
+    host_check_passed: false,
+    controls: [path],
+    check: { passes: false, findings: [], message: 'Command not found' },
+  };
+  it.each([true, false])('checks again without reinstalling the kit or rewriting the host (express: %s)', async (express) => {
+    const snapshot = (d: object) => ({ draft: { express, deployment: d } });
+    const api = await fakeApi({
+      'onboarding --json': snapshot(connected),
+      'onboarding --verify': snapshot({ ...deployment, host: 'codex', host_check_passed: true, controls: [] }),
+    });
+    const { container } = await mount(<Launch />);
+    expect(container.querySelector('.command-line code')?.textContent).toBe('openguildkit --version');
+    expect(container.textContent).not.toMatch(/releases\/latest|Installer les réglages/);
+    expect(container.querySelector('a[href*="README.md#1-installer-openguildkit"]')?.getAttribute('rel')).toContain('noreferrer');
+    if (!express) await click(button(container, 'Passer à la vérification'));
+    await click(button(container, express ? 'Vérifier de nouveau' : 'Lancer la vérification'));
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+    expect(api.sent('host apply')).toEqual([]);
+    expect(container.textContent).not.toContain('openguildkit --version');
+  });
+
+  /** Issue #660: a same-phase refresh can remove the need to rewrite host settings. */
+  it('uses the refreshed PATH-only retry when Express remains connected', async () => {
+    const settings = { id: 'approval', title: 'Approval', status: 'missing', detail: 'Missing setting', cause: 'settings' };
+    const snapshot = (d: object) => ({ draft: { express: true, deployment: d } });
+    let server = snapshot({ ...connected, controls: [path, settings] });
+    const api = await fakeApi({
+      'onboarding --json': () => server,
+      'onboarding --verify': snapshot({ ...deployment, host: 'codex', host_check_passed: true, controls: [] }),
+    });
+    const { container } = await mount(<Launch />);
+    await wait();
+    expect(container.textContent).toContain('Réessayer la configuration');
+    server = snapshot(connected);
+    await act(async () => invalidate('project'));
+    await wait();
+    await click(button(container, 'Vérifier de nouveau'));
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+  });
+
+  it('keeps the settings action when another control also needs it', async () => {
+    const controls = [path];
+    await fakeApi({ 'onboarding --json': () => ({ draft: { express: false, deployment: { ...connected, controls } } }) });
+    const { container } = await mount(<Launch />);
+    expect(container.textContent).not.toContain('Installer les réglages');
+    controls.push({ id: 'approval', title: 'Approval', status: 'missing', detail: 'Missing setting', cause: 'settings' });
+    await act(async () => invalidate('project'));
+    expect(button(container, /Installer les réglages/).disabled).toBe(false);
+    expect(container.textContent).toContain('openguildkit --version');
+  });
 });
