@@ -4,11 +4,12 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- Preserve Blueprint profile edits on refresh and show when the saved profile changed (#689)
+- Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
+- Preserve Blueprint profile edits on refresh and show when the saved profile changed (#689)
 - Carry the latest verification to the personalised summary and clear earlier successes when a retry fails (#664)
 - Keep planned rules and requested controls in reach while answering on mobile and restore keyboard focus across setup paths (#663)
 - Separate the verified project setup from the agent and Skill status, and list integration files for manual review instead of staging entire folders (#664)
