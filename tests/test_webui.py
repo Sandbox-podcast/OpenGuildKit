@@ -636,7 +636,7 @@ class WebInterfaceTests(unittest.TestCase):
         self.assertEqual(json.loads(profile.read_text(encoding="utf-8"))["guard"], "enforce")
 
     def profile_command(self, *arguments, confirm=None):
-        """A profile command typed in a terminal, confirmed by the person when it asks."""
+        """Run a terminal profile command."""
         run_cli(self.root, "profile", *arguments, typed=confirm, stdin="" if confirm is None else None)
 
     def saved_profile(self) -> dict:
