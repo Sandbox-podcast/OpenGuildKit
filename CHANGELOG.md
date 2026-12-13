@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Read each decision once and reuse identical Git history queries in trace (#694)
 - Limit export reads to the requested decision in task show and omit unused reads in text commands and report malformed closing data without a traceback (#693)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)

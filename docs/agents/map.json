@@ -304,7 +304,7 @@
     {"command": "storybook extract", "function": "run", "module": "src/openguildkit/storybook_cli.py", "line": 131},
     {"command": "storybook propose", "function": "run", "module": "src/openguildkit/storybook_cli.py", "line": 137},
     {"command": "storybook generate", "function": "run", "module": "src/openguildkit/storybook_cli.py", "line": 142},
-    {"command": "trace", "function": "run", "module": "src/openguildkit/trace_cli.py", "line": 37},
+    {"command": "trace", "function": "run", "module": "src/openguildkit/trace_cli.py", "line": 39},
     {"command": "projects", "function": "run", "module": "src/openguildkit/projects_cli.py", "line": 106},
     {"command": "org-catalog show", "function": "_show", "module": "src/openguildkit/org_catalog_cli.py", "line": 109},
     {"command": "org-catalog set", "function": "_set", "module": "src/openguildkit/org_catalog_cli.py", "line": 177},
