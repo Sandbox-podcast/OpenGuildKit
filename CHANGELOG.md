@@ -4,6 +4,12 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
+- Offer a first local request, link to project checks and direct people to the missing host controls or the decision awaiting them (#664)
+- Keep an acceptance criterion open when its linked command proof is missing, failed or stale and show the recorded verdict in the task contract (#637)
+- Express keeps a detected name editable and offers detected test commands. Guided setup checks the pinned organization policy before installation and on recovery (#663)
+- Fail test runs when a test process cannot start or its output cannot be collected (#687)
+- Freeze elapsed time and deadline comparisons when a task closes (#690)
 - A recommendation of the Royaume opens the tools row of Blueprint, Réglages, and the settings list the answered recommendations with « Proposer à nouveau » to bring a dismissed one back (#666)
 - Use `scripts/onboarding_replay.py --observe` to time a participant’s verified setup and first useful result separately, recording stops, recovery and whether they found a setting without help (#667)
 - Record the setup replay after the settings page and the recommendations: same results on five hosts, and the setup still asks the same questions, so the saving expected from recommendations is not shown yet (#667)

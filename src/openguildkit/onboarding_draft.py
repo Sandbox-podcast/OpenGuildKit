@@ -204,6 +204,8 @@ def onboarding_steps(draft: dict, questions: list[dict], plan: dict, catalog: Ca
     for chapter, ids in CHAPTERS.items():
         for key in ids:
             question = by_id[key]
+            if key == "name" and draft["express"] and str(draft["answers"].get(key, question.get("default")) or "").strip():
+                continue
             if not _topic_asked(draft, chapter, key):
                 continue
             if (key == "stack" and has_components) or (key == "components" and not has_components):
