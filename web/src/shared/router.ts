@@ -46,6 +46,8 @@ if (typeof window !== 'undefined') {
     lastHash = window.location.hash;
     route = nextRoute;
     listeners.forEach((l) => l());
+    // The destination section owns focus and scrolling for deep links, including when it mounts later.
+    if (nextRoute.anchor) return;
     if (focus?.isConnected) {
       if (pathChanged) window.scrollTo({ top: 0 });
       focus.focus();
