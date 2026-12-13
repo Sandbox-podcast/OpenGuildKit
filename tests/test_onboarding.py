@@ -139,6 +139,40 @@ class OnboardingTests(unittest.TestCase):
         self.rejects("OGK-ONBOARDING-004", "--save", self.upload({"revision": 1, "step": "review"}))
         self.assertEqual(self.cli()["draft"], new["draft"])
 
+    def test_express_plan_names_the_effective_project_and_respects_the_pinned_floor(self):
+        """Issue #663: setup must show the detected name and check the organization floor before writing."""
+        (self.root / "package.json").write_text('{"name":"detected-portal"}', encoding="utf-8")
+        self.save(express=True, answers={"personal_data": "no", "guard": "observe"})
+        plan = self.cli("--preview")
+        self.assertEqual(plan["name"], "detected-portal")
+        policy = {"commit": "a" * 40, "minimum": {"guard": "observe"}, "packs": [], "frozen": None}
+        with patch("openguildkit.org_policy.pinned", return_value=policy):
+            reviewed = self.cli("--preview")
+            self.assertEqual(reviewed["organization_policy"], policy["commit"])
+            self.assertNotEqual(reviewed["confirm"], plan["confirm"])
+            policy["minimum"]["guard"] = "enforce"
+            self.rejects("OGK-ONBOARDING-035", "--preview")
+            self.rejects("OGK-ONBOARDING-035", "--apply", reviewed["confirm"])
+        self.assertFalse((self.root / ".openguildkit/project.json").exists())
+
+    def test_interrupted_setup_rechecks_the_organization_policy(self):
+        """Issue #663: a changed organization minimum must also apply when resuming an interrupted write."""
+        approval = self.interrupted()
+        policy = {"commit": "b" * 40, "minimum": {"guard": "enforce"}, "packs": [], "frozen": None}
+        with patch("openguildkit.org_policy.pinned", return_value=policy):
+            self.rejects("OGK-ONBOARDING-035", "--apply", approval)
+        self.assertFalse((self.root / ".openguildkit/project.json").exists())
+
+    def test_express_name_is_a_correction_not_an_extra_question(self):
+        """Issue #663: Express asked for the name already detected from the manifest."""
+        (self.root / "package.json").write_text('{"name":"detected-portal"}', encoding="utf-8")
+        state = self.cli("--answer", "express", "--value", "true", "--revision", "0")
+        self.assertEqual(state["next"]["key"], "q:sector")
+        self.assertNotIn("name", state["draft"]["answers"])
+        state = self.cli("--answer", "name", "--value", "New portal", "--revision", "1")
+        self.assertEqual(state["next"]["key"], "q:sector")
+        self.assertEqual(state["draft"]["answers"]["name"], "New portal")
+
     def test_issue_622_express_resumes_after_the_saved_step_instead_of_the_first_question(self):
         """Issue #622: turning express on after q:roles sent the agent back to q:name while the draft kept q:roles."""
         self.save(answers={"name": "Portal", "sector": "general"}, step="q:roles")
