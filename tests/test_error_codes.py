@@ -54,6 +54,8 @@ def uncoded_sites(path: Path) -> list[int]:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in PERSON_ERRORS \
                 and (node.args or node.keywords):
             first = node.args[0] if node.args else None
+            if not node.args and node.func.id in build_errors.CODED:
+                first = next((kw.value for kw in node.keywords if kw.arg == "code"), None)
             if not (isinstance(first, ast.Constant) and isinstance(first.value, str) and CODE.fullmatch(first.value)):
                 found.append(node.lineno)
     return found
@@ -132,7 +134,15 @@ class RegisterTests(unittest.TestCase):
             source.write_text('raise OgkError("OGK-DEMO-701", "Message")', encoding="utf-8")
             self.assertEqual(run().returncode, 0)
             before = [path.read_bytes() for path in paths]
-            cases = ("", "message='Missing'", "42, 'Number'", "code, 'Variable'", "'bad', 'Typo'")
+            for call in ('OgkError("OGK-DEMO-701", message="Message")',
+                         'OgkError(code="OGK-DEMO-701", message="Message")',
+                         'TaskStateError(message="Message", code="OGK-DEMO-701")'):
+                with self.subTest(call=call):
+                    source.write_text(f"raise {call}", encoding="utf-8")
+                    self.assertEqual(run("--check").returncode, 0)
+                    self.assertEqual(uncoded_sites(source), [])
+            cases = ("", "message='Missing'", "42, 'Number'", "code, 'Variable'", "'bad', 'Typo'",
+                     "code=code, message='Variable'", "message='Number', code=42")
             source.write_text("\n".join(f"raise OgkError({args})" for args in cases), encoding="utf-8")
             for flags in (["--check"], []):
                 with self.subTest(flags=flags):

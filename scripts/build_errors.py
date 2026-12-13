@@ -69,14 +69,16 @@ def raise_sites(root: Path) -> list[dict]:
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED:
                 calls.append(node)
         for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
-            first = call.args[0] if call.args else None
+            keywords = {kw.arg: kw.value for kw in call.keywords}
+            first = call.args[0] if call.args else keywords.get("code")
+            message = call.args[1] if len(call.args) > 1 else keywords.get("message")
             code = first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),
                         key=lambda function: (function.end_lineno or 0) - function.lineno, default=None)
             found.append({"code": code, "module": path.relative_to(root).as_posix(),
                           "function": owner.name if owner else None, "line": call.lineno,
-                          "message": _template(call.args[1], lines) if len(call.args) > 1 else ""})
+                          "message": _template(message, lines) if message is not None else ""})
     return found
 
 
