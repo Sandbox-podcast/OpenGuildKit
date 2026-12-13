@@ -163,6 +163,18 @@ describe('the guided setup of a project without a profile', () => {
     expect(button(container, /Parcours personnalisé/)).toBeTruthy();
   });
 
+  it('Issue #720: explains local solo setup and keeps manual integration available without a team', async () => {
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await wait();
+    await click(button(container, /Parcours express/));
+    expect(container.textContent).toContain('Ton dépôt local suffit');
+    expect(container.textContent).toContain('Le partage en équipe et les connecteurs sont facultatifs');
+    expect(container.textContent).toContain('sans connexion');
+    expect(container.querySelector<HTMLInputElement>('[data-question="host"] input:checked')?.value).toBe('other');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+  });
+
   it.each([
     ['codex', 'off', 'Tu as désactivé le contrôle automatique', 'Aucun contrôle d’édition intégré'],
     ['opencode', 'observe', 'Aucun contrôle d’édition intégré', 'Tu as désactivé'],

@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Explain how to start solo with a local repository and optional agent in Express and the quick start (#720)
 - Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)

@@ -125,6 +125,10 @@ export function ExpressPage({
                 {laws.length ? `, ${laws.length} ${laws.length > 1 ? 'réglementations' : 'réglementation'} à examiner` : ''}. Le plan reste
                 modifiable avant l’installation.
               </p>
+              <p className="small">
+                <strong>Tu démarres en solo ?</strong> Ton dépôt local suffit. Le partage en équipe et les connecteurs sont facultatifs.
+                Sans agent, choisis « Un autre agent, ou aucun » pour garder les consignes sans connexion.
+              </p>
               {editing ? (
                 field('q:name', nameField)
               ) : (
