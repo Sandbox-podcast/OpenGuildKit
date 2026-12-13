@@ -58,7 +58,8 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
   const waiting = signals.awaitingDecision[0];
   const manual = profile?.host === 'other';
   const approved = signals.toBuild[0];
-  const delivered = signals.tasks.some((t) => isDone(t.status));
+  // An old delivery must not complete a new task. An abandoned task is neither active nor a delivery.
+  const delivered = signals.tasks.some((t) => isDone(t.status)) && signals.tasks.every((t) => isDone(t.status) || t.status === 'abandoned');
   const recovery = waiting ? undefined : recoveryStep(signals);
   const councilDone = !recovery && (!!waiting || !!approved || delivered);
   const draft = manual && !councilDone && signals.tasks.find((t) => t.status === 'draft');
