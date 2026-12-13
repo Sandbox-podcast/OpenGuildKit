@@ -74,7 +74,8 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.textContent).toContain('Agent non configuré');
     expect(container.textContent).toContain('Skill installée');
     expect(container.textContent).toContain('Aucun test du projet n’a été lancé');
-    expect(container.querySelector('.onb-manual a')?.getAttribute('href')).toBe('#/blueprint/reglages/host');
+    expect(container.querySelector('.onb-manual a.btn.primary')?.getAttribute('href')).toBe('#/quetes?nouvelle=1');
+    expect(container.querySelector('.onb-manual a[href="#/blueprint/reglages/host"]')?.textContent).toContain('Choisir un agent');
     expect(container.querySelector('#onb-request')).toBeNull();
     expect(container.textContent).not.toMatch(/Vérifier la Skill|Ouvre une nouvelle session|Un autre agent, ou aucun/);
     expect(container.querySelector('.onb-files')?.textContent).toContain('.agents/skills/openguildkit/references/onboarding.md');
@@ -133,8 +134,8 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.textContent).toContain('ne nomme pas le profil en vigueur');
     expect(container.textContent).toContain('l’agent du profil');
     expect(container.textContent).toContain('premier contrôle réussi après 38 s');
-    await click(button(container, 'Essayer avec le README'));
-    expect(container.querySelector('.onb-message')?.textContent).toContain('lance openguildkit check');
+    expect(container.querySelector('#onb-request')).toBeNull();
+    expect(container.querySelector('a[href="#/intendance"]')?.textContent).toContain('Voir le diagnostic');
     expect(container.querySelector('a[href="#/blueprint/reglages/checks"]')).toBeTruthy();
   });
 });
@@ -154,6 +155,11 @@ it('Issue #664: a failed second verification clears the previous success and doe
   expect(container.textContent).toContain('Le contrôle n’a pas abouti');
   expect(container.textContent).not.toContain('Tout est en ordre.');
   expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+  await click(button(container, 'Ta première quête'));
+  expect(container.querySelector('#onb-request')).toBeNull();
+  expect(container.textContent).not.toContain('Configuration du projet vérifiée');
+  await click(button(container, 'Reprendre la vérification'));
+  expect(container.querySelector('h1')?.textContent).toBe('Vérifier l’installation');
 });
 
 it('Issue #664: the personalised last step shows the check that just passed', async () => {

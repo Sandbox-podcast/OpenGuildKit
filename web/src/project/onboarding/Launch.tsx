@@ -238,7 +238,14 @@ function LaunchJourney({
             {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} onChecked={setChecked} />}
             {stage === 'share' && <ShareStage written={written} onNext={next} />}
             {stage === 'quest' && (
-              <QuestStage deployment={report} requestDraft={requestDraft} profileHost={host} source={source} deployed={deployed} />
+              <QuestStage
+                deployment={report}
+                requestDraft={requestDraft}
+                profileHost={host}
+                source={source}
+                deployed={deployed}
+                onCheck={() => setStage(report?.host_check_passed === false ? 'agent' : 'check')}
+              />
             )}
           </section>
         </main>
@@ -507,25 +514,25 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
   {
     title: 'Cadrer',
     who: 'L’agent et toi',
-    text: 'L’agent ouvre la tâche et te pose les questions : le genre de travail, les données, ce qui est touché.',
+    text: 'L’agent ouvre la tâche et précise les données et le périmètre.',
     icon: 'question',
   },
   {
     title: 'Consulter',
     who: 'L’agent',
-    text: 'Chaque cerveau concerné relit la tâche à part, puis ils répondent à leurs objections.',
+    text: 'Les cerveaux concernés rendent leurs avis et répondent aux objections.',
     icon: 'council',
   },
   {
     title: 'Décider',
     who: 'Toi, dans ton terminal',
-    text: 'Tu lis les verdicts et tu approuves, ou tu demandes des changements. L’agent ne le fait jamais pour toi.',
+    text: 'Tu approuves les verdicts ou demandes des changements.',
     icon: 'crown',
   },
   {
     title: 'Livrer',
     who: 'L’agent, puis toi',
-    text: 'L’agent code le périmètre approuvé, lance les vérifications et rend le résultat ; tu fermes la tâche.',
+    text: 'L’agent réalise le périmètre approuvé et lance les contrôles. Tu clôtures.',
     icon: 'anvil',
   },
 ];
@@ -538,7 +545,9 @@ function QuestStage({
   express = false,
   profileHost,
   requestDraft,
+  onCheck,
 }: {
+  onCheck?: () => void;
   requestDraft?: [string, (value: string) => void];
   profileHost?: string;
   deployment?: Deployment | null;
@@ -556,10 +565,10 @@ function QuestStage({
   const agent = host !== 'other' ? HOST_CARDS[host]?.title : undefined;
   const written = deployment?.written ?? [];
   const skill = writtenFiles(written).find((file) => file.endsWith('/skills/openguildkit/SKILL.md'));
-  const verified =
-    !!deployment?.check?.passes &&
-    deployed?.record?.current !== false &&
-    (!deployed?.profile_sha256 || deployed.profile_sha256 === deployment.profile_sha256);
+  const currentProfile =
+    deployed?.record?.current !== false && (!deployed?.profile_sha256 || deployed.profile_sha256 === deployment?.profile_sha256);
+  const verified = !!deployment?.check?.passes && currentProfile;
+  const needsCheck = !!deployment && (!verified || deployment.host_check_passed === false);
   const currentProbe = agent && probe?.host === host ? probe : undefined;
   const recheck = async () => {
     const { json } = await run<SetupState>(['onboarding', '--json'], undefined, { allowFailure: true });
@@ -576,13 +585,27 @@ function QuestStage({
     <div className={express ? 'onb-finish' : 'stack'}>
       <div className="stack">
         <h1 className="onb-title">{agent ? 'Préparer ma première demande' : 'Intégration manuelle'}</h1>
-        {!agent ? (
+        {needsCheck ? (
+          <Notice tone="warn" title="Vérifie la configuration avant ta première tâche">
+            {deployment?.check?.findings?.length ? <CheckFindings findings={deployment.check.findings} /> : null}
+            {currentProfile && onCheck ? (
+              <Button size="small" onClick={onCheck}>
+                Reprendre la vérification
+              </Button>
+            ) : (
+              <a href="#/intendance">Voir le diagnostic</a>
+            )}
+          </Notice>
+        ) : !agent ? (
           <div className="stack onb-manual">
             <p>
               Les consignes sont dans <code>AGENTS.md</code>. Aucun agent n’est configuré pour ce dépôt.
             </p>
-            <p className="onb-detail">Tu peux choisir un agent maintenant ou garder ces fichiers pour une intégration manuelle.</p>
-            <a className="btn primary onb-start" href="#/blueprint/reglages/host">
+            <p className="onb-detail">Tu peux ouvrir une tâche et répondre au questionnaire du Conseil sans connecter d’agent.</p>
+            <a className="btn primary onb-start" href="#/quetes?nouvelle=1">
+              Ouvrir ma première tâche
+            </a>
+            <a className="btn ghost onb-start" href="#/blueprint/reglages/host">
               Choisir un agent
             </a>
           </div>
@@ -592,7 +615,6 @@ function QuestStage({
             {host === 'codex' && (
               <p className="small">Dans Codex, confirme la confiance du dépôt et examine les hooks OpenGuildKit si Codex te le demande.</p>
             )}
-            {!express && <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>}
             {!express && (
               <ol className="plain onb-cycle">
                 {CYCLE.map((s, i) => (
@@ -653,7 +675,7 @@ function QuestStage({
             <ShareFiles written={written} />
           </details>
         )}
-        <a className={agent ? 'btn primary onb-start' : 'btn ghost onb-start'} href="#/royaume">
+        <a className={agent && !needsCheck ? 'btn primary onb-start' : 'btn ghost onb-start'} href="#/royaume">
           {pro ? (
             'Ouvrir l’espace projet'
           ) : (
