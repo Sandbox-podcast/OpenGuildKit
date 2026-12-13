@@ -43,3 +43,19 @@ For future conversion, label each ledger reference as example, generated, indire
 [Bundle accounting](size-budgets.md#packaged-web-bundle-exact-block-accounting) proves that rounding a single byte total cannot exceed the sum of separately rounded file sizes, and undercounts by at most `n - 1` four-KiB blocks for `n` stable regular files. The test checks all 16,777,216 residue pairs in the finite model. It also reproduces two real file trees with identical raw byte totals for which only one meets the packaging budget.
 
 The proof is for the arithmetic model, not disk allocation, JavaScript at unbounded sizes, filesystem changes or all invariants in the codebase.
+
+## Follow-up: design token proposals
+
+At the first PR head (`e2c661e`), proposal naming scanned the complete list of short names once per token. This follow-up counts all names in one pass and then looks each up. Names that collide still use the same fallback names, unique short names stay short, and the original token order is kept. The property is tested with the colliding names in both input orders.
+
+Run `scripts/bench_storybook_import.py --proposals` with the original PR head and the candidate on the Python path in turn. The fixture writes a fresh proposal file on every iteration; half its names use the color prefix and shorten to an existing short name. The median of seven warm samples on Windows and Python 3.14.0 was:
+
+| Synthetic tokens | Original PR head | Follow-up |
+| ---: | ---: | ---: |
+| 1,000 | 11.47 ms | 5.68 ms |
+| 4,800 | 154.03 ms | 21.78 ms |
+| 12,000 | 877.53 ms | 53.37 ms |
+
+All three output digests matched. The largest fixture ran 16.44x faster for this operation. It is not the import benchmark above or a measure of the whole application.
+
+The follow-up also registers the benchmark in the repository's test map and shortens the testing index to 39,798 bytes, below its unchanged 40,000-byte limit. The benchmark details remain linked from that index.

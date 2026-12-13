@@ -193,6 +193,7 @@
     {"path": "pyproject.toml", "tests": ["tests/test_release.py", "tests/test_workflows.py"]},
     {"path": "scripts/agent_cost.py", "tests": ["tests/test_agent_cost.py"]},
     {"path": "scripts/bench.py", "tests": ["tests/test_performance.py"]},
+    {"path": "scripts/bench_storybook_import.py", "tests": ["tests/test_storybook.py", "tests/test_storybook_extract.py"]},
     {"path": "scripts/build_catalog_bundle.py", "tests": ["tests/test_catalog_bundle.py"]},
     {"path": "scripts/build_compliance.py", "tests": ["tests/test_controls.py"]},
     {"path": "scripts/build_errors.py", "tests": ["tests/test_error_codes.py"]},

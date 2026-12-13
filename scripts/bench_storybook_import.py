@@ -4,6 +4,7 @@ Run with PYTHONPATH set to the checkout's src folder. To compare two revisions, 
 this same file with PYTHONPATH pointing to the baseline and the candidate in turn.
 The report gives seven-run warmed medians in milliseconds and a digest of the result.
 """
+import argparse
 import hashlib
 import json
 import os
@@ -16,7 +17,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from openguildkit.storage import write_json
-from openguildkit.storybook import _newer_story_source, import_indexes, read_index
+from openguildkit.storybook import _newer_story_source, import_indexes, propose, read_index
 
 
 def sample(work: Path, components: int, variants: int) -> tuple[Path, Path]:
@@ -76,7 +77,36 @@ def measure(work: Path, components: int, variants: int) -> dict:
             "report_sha256": hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()}
 
 
+def measure_proposals(work: Path, size: int) -> dict:
+    root = work / str(size)
+    root.mkdir()
+    state = root / ".openguildkit"
+    inventory = root / "inventory.json"
+    tokens = [
+        {"key": f"color:#{i:06x}", "kind": "color", "value": f"#{i:06x}",
+         "name_hint": f"{'color-' if i % 2 else ''}demo-{i // 2:05d}",
+         "confidence": "observed", "occurrences": 1, "origins": []}
+        for i in range(size)
+    ]
+    write_json(inventory, {"schema_version": 1, "components": [], "variants": [], "tokens": tokens})
+    paths = (root / f"proposals-{index}.json" for index in range(8))
+
+    def run():
+        proposals = next(paths)
+        assert propose(root, state, inventory, proposals)["new"] == size
+        return proposals
+
+    median = median_ms(run)
+    output = (root / "proposals-7.json").read_bytes()
+    return {"tokens": size, "proposal_ms_median_7": median, "report_sha256": hashlib.sha256(output).hexdigest()}
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--proposals", action="store_true", help="measure proposal naming rather than index imports")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        results = [measure(Path(folder), components, variants) for components, variants in [(125, 8), (400, 12)]]
-    print(json.dumps({"python": platform.python_version(), "system": platform.system(), "values": results}, indent=2))
+        root = Path(folder)
+        values = ([measure_proposals(root, n) for n in (1000, 4800, 12000)] if args.proposals
+                  else [measure(root, components, variants) for components, variants in [(125, 8), (400, 12)]])
+    print(json.dumps({"python": platform.python_version(), "system": platform.system(), "values": values}, indent=2))

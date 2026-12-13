@@ -14,6 +14,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -637,9 +638,10 @@ def propose(root: Path, state: Path, inventory_path: Path | None = None, proposa
     previous = validate_proposals(read_json(proposals_path)) if proposals_path.exists() else {
         "components": [], "variants": [], "tokens": []}
     short = [_token_name(item) for item in inventory["tokens"]]
-    # Two variables that shorten to the same name keep their whole names, so each token keeps its own.
-    token_names = {item["key"]: name if short.count(name) == 1 else _token_name(item, short=False)
-                   for item, name in zip(inventory["tokens"], short)}
+    collisions = Counter(short)
+    # Two variables that shorten to the same name keep their whole names.
+    token_names = {item["key"]: name if collisions[name] == 1 else _token_name(item, short=False)
+                   for item, name in zip(inventory["tokens"], short, strict=True)}
     fresh = {
         "components": [_proposed_component(item) for item in inventory["components"]],
         "variants": [{
