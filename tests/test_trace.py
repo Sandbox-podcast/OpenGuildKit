@@ -194,6 +194,8 @@ class TraceTests(CapturedCli, unittest.TestCase):
         write_json(self.root / RECORD, {**record, "result": "not an object"})
         _, err = self.run_cli("task", "show", TASK, "--closing", code=1)
         self.assertIn("result must be an object", err)
+        self.assertIn("has no readable closing", err)
+        self.assertNotIn("was not completed", err)
         self.assertNotIn("Traceback", err)
 
     def test_two_decisions_of_the_same_day_are_ordered_by_their_time(self):
