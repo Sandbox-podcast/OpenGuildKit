@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -178,6 +179,35 @@ class StackCheckTests(unittest.TestCase):
             covered.add(pack_id)
         expected = set(stack_packs(self.catalog)) - set(STACK_EXCEPTIONS)
         self.assertEqual(expected - covered, set())
+
+    def test_issue_637_each_check_observes_its_own_witness(self):
+        """Issue #637: a passing check in a pack must not stand in for another rule of that pack."""
+        # Five independent signals, but six verdicts: NIS2 and the CRA share the disclosure policy.
+        signals = (
+            ("docs/SECURITY.md", "Report an issue to team@example.test.", None,
+             ("nis2/publish-vulnerability-handling", "cyber-resilience-act/publish-disclosure-policy")),
+            (".github/dependabot.yml", "version: 2\nupdates: []\n", None, ("iso-27001/annex-a-dependency-updates",)),
+            ("service/gradle.lockfile", "empty=\n", None, ("kotlin-service/lock-resolved-dependency-versions",)),
+            ("lib/shop_web/router.ex", "plug :protect_from_forgery\nplug :put_secure_browser_headers\n",
+             "plug :protect_from_forgery\n", ("phoenix/keep-secure-browser-headers",)),
+            ("config/runtime.exs", 'config :shop, url: System.get_env("SHOP_URL")', "import Config",
+             ("phoenix/load-secrets-at-runtime",)),
+        )
+        checks = {f"{pack_id}/{rule['id']}": rule["check"] for pack_id, pack in self.catalog["packs"].items()
+                  for rule in pack["rules"] if "check" in rule}
+        for enabled in product((False, True), repeat=len(signals)):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as folder:
+                root, expected = Path(folder), {}
+                for active, (path, good, bad, ids) in zip(enabled, signals, strict=True):
+                    content = good if active else bad
+                    if content is not None:
+                        (root / path).parent.mkdir(parents=True, exist_ok=True)
+                        (root / path).write_text(content, encoding="utf-8")
+                    expected.update(dict.fromkeys(ids, "passed" if active else "failed"))
+                for name, status in expected.items():
+                    result = evaluate_check(root, checks[name])
+                    self.assertEqual(result["status"], status, (name, result))
+                    self.assertTrue(result["evidence"], name)
 
     def test_the_kotlin_source_checks_read_the_main_sources_of_every_module_and_skip_the_tests(self):
         checks = {f"{pack_id}/{rule['id']}": rule["check"] for pack_id in ("kotlin-service", "ktor-server")
