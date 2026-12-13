@@ -2,7 +2,7 @@
  * The express path on one screen: the essential questions as numbered choices, each with its help bubble, the laws
  * the answers propose with a way to accept them all, and what the recommended defaults set for the rest.
  */
-import type { ReactNode, RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { currentSession, type ApiError } from '../api';
@@ -18,19 +18,15 @@ const KEPT: [string, ReactNode][] = [
   ['Modèles et packs de règles', 'la présélection recommandée pour ta pile et ton secteur'],
   ['Conseil', 'tous les cerveaux, convoqués seulement quand un changement les concerne'],
   ['Recherche', 'les sources du projet ; une recherche publique se décide tâche par tâche'],
-  ['Garde-fou', 'Observation : avec un agent compatible, le garde-fou signale les écarts sans bloquer les modifications'],
+  ['Garde-fou', 'le plan précise si ton agent peut appliquer les contrôles du projet'],
   ['Outils', 'ceux que le dépôt montre'],
-  [
-    'Vérifications et règles maison',
-    <>
-      l’Express n’ajoute aucun contrôle projet ni règle maison. Tu peux les ajouter après l’installation avec{' '}
-      <code>openguildkit profile add</code>
-    </>,
-  ],
 ];
 
 export function ExpressPage({
   steps,
+  name,
+  nameField,
+  checks,
   review,
   confirming,
   question,
@@ -49,6 +45,9 @@ export function ExpressPage({
   form,
 }: {
   steps: Step[];
+  name: string;
+  nameField: ReactNode;
+  checks?: ReactNode;
   review: ReactNode;
   confirming: boolean;
   question: (step: Step) => ReactNode;
@@ -67,7 +66,8 @@ export function ExpressPage({
   heading: RefObject<HTMLHeadingElement | null>;
   form: RefObject<HTMLFormElement | null>;
 }) {
-  const asked = steps.filter((s) => s.kind === 'question');
+  const [editing, setEditing] = useState(!name.trim());
+  const asked = steps.filter((s) => s.kind === 'question' && s.key !== 'q:name');
   const laws = steps.filter((s) => s.kind === 'norm');
   const firstLaw = laws[0]?.key;
   return (
@@ -106,6 +106,24 @@ export function ExpressPage({
                 {asked.length} questions à choix{laws.length ? `, puis ${laws.length} loi(s) à confirmer` : ''}. Le reste prend les réglages
                 recommandés : tu les verras dans le plan avant d’installer.
               </p>
+              {editing ? (
+                nameField
+              ) : (
+                <div className="row">
+                  <span>
+                    Nom du projet · <strong>{name}</strong>
+                  </span>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setEditing(true);
+                      requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('#onb-name')?.focus());
+                    }}
+                  >
+                    Modifier le nom
+                  </Button>
+                </div>
+              )}
               <details className="onb-more onb-kept">
                 <summary>Ce que l’express règle pour toi</summary>
                 <dl className="onb-live-list">
@@ -118,6 +136,7 @@ export function ExpressPage({
                 </dl>
               </details>
               {steps.map((step) => {
+                if (step.key === 'q:name') return null;
                 if (step.kind === 'question')
                   return <Section key={step.key} step={step} index={asked.indexOf(step) + 1} body={question(step)} />;
                 if (step.kind !== 'norm') return null;
@@ -141,6 +160,15 @@ export function ExpressPage({
                   </div>
                 );
               })}
+              {checks && (
+                <details className="onb-more">
+                  <summary>Choisir les vérifications du projet (facultatif)</summary>
+                  <p className="small">
+                    Vérifie chaque commande avant de la retenir. Seules les commandes choisies seront lancées par <code>task verify</code>.
+                  </p>
+                  {checks}
+                </details>
+              )}
               {waiting && !recommendError && <p role="status">Recherche des règles applicables…</p>}
               <ErrorNotice error={recommendError} title="Impossible de déterminer les règles applicables" />
               {recommendError && <Button onClick={onRetry}>Réessayer</Button>}

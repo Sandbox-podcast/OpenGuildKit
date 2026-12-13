@@ -47,7 +47,7 @@ def parse_ruff(text: str) -> Counter:
 def parse_mypy(text: str) -> list[tuple[str, str]]:
     """Mypy's JSON lines to (file, error code) for each error; notes are left out."""
     rows = [json.loads(line) for line in text.splitlines() if line.strip()]
-    return [(row["file"], row["code"] or "syntax") for row in rows if row["severity"] == "error"]
+    return [(row["file"].replace("\\", "/"), row["code"] or "syntax") for row in rows if row["severity"] == "error"]
 
 
 def launcher(tool: str, pin: str) -> list[str]:
