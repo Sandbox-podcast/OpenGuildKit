@@ -143,7 +143,8 @@ class InstallerRun:
         self.addCleanup(shutil.rmtree, self.temp, True)
         self.bin = self.temp / "bin"
         self.bin.mkdir()
-        for tool in TOOLS:
+        # The Windows PowerShell fixture uses cmdlets, not POSIX helpers.
+        for tool in (() if os.name == 'nt' else TOOLS):
             found = shutil.which(tool)
             if found:
                 (self.bin / tool).symlink_to(found)
