@@ -47,6 +47,7 @@ it('Issue #637: groups each criterion with its own proof and lets the user rerea
           { id: 'c3', text: 'Afficher la description', status: 'command:2 proof is inaccessible' },
           { id: 'c4', text: 'Expliquer le bouton', status: 'command:3 proof is missing' },
           { id: 'c5', text: 'Nommer le projet', status: 'command:4 proof is unavailable' },
+          { id: 'c6', text: 'Exporter en PDF', status: 'not met' },
         ],
       },
       renew: [{ obligation: 'approval', because: 'intent revision 2 changed criteria: tighten the scope' }],
@@ -63,6 +64,7 @@ it('Issue #637: groups each criterion with its own proof and lets the user rerea
         { criterion: 'c3', status: 'inaccessible', revision: null, check: 'command:2' },
         { criterion: 'c4', status: 'missing', revision: null, check: 'command:3' },
         { criterion: 'c5', status: 'unavailable', revision: null, check: 'command:4' },
+        { criterion: 'c6', status: 'passed', revision: 'bbbbbbbbbbbbabcd', check: 'command:5' },
       ],
     }),
   });
@@ -74,7 +76,7 @@ it('Issue #637: groups each criterion with its own proof and lets the user rerea
   await wait(50);
   const rows = () => [...container.querySelectorAll('[aria-label="Critères et preuves"] > li')].map((row) => row.textContent);
   const refresh = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Actualiser le contrat')!;
-  const [failed, declared, inaccessible, missing, unavailable] = rows();
+  const [failed, declared, inaccessible, missing, unavailable, unmet] = rows();
   expect(failed).toContain('Afficher le bon titre');
   expect(failed).toContain('Contrôle en échec');
   expect(failed).toContain('command:1 · Révision 0123456789ab');
@@ -84,6 +86,11 @@ it('Issue #637: groups each criterion with its own proof and lets the user rerea
   expect(inaccessible).toContain('Contrôle impossible ici');
   expect(missing).toContain('Preuve manquante');
   expect(unavailable).toContain('Contrôle indisponible');
+  // Issue #637: even a passing command does not override an explicitly unmet criterion.
+  expect(unmet).toContain('Critère non atteint');
+  expect(unmet).toContain('Contrôle réussi');
+  expect(unmet).toContain('command:5 · Révision bbbbbbbbbbbb');
+  expect(unmet).not.toContain('Preuve valide');
   expect(container.textContent).toContain('À renouveler : approval · intent revision 2 changed criteria: tighten the scope');
   verdict = 'stale';
   await click(refresh);

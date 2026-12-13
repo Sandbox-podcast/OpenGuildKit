@@ -700,12 +700,17 @@ const PROOF = new Map<string, { text: string; tone: Tone }>([
   ['unavailable', { text: 'Contrôle indisponible', tone: 'warning' }],
 ]);
 
-function CheckProof({ proof }: { proof: CriterionProof }) {
+function CheckProof({ proof, unmet }: { proof: CriterionProof; unmet: boolean }) {
   const state = PROOF.get(proof.status);
   return (
     <div className="stack tight">
       <div className="row wrap">
-        <Badge tone={state?.tone}>{state?.text ?? <En>{proof.status}</En>}</Badge>
+        {unmet && <Badge tone="danger">Critère non atteint</Badge>}
+        {unmet && proof.status === 'passed' ? (
+          <span>Contrôle réussi</span>
+        ) : (
+          <Badge tone={state?.tone}>{state?.text ?? <En>{proof.status}</En>}</Badge>
+        )}
         <span>
           Contrôle <code>{proof.check}</code>
           {proof.revision && (
@@ -738,7 +743,7 @@ function Criteria({ intent, proofs }: { intent: ContractView['intent']; proofs?:
               <code>{id}</code> {text}
             </strong>
             {proof ? (
-              <CheckProof proof={proof} />
+              <CheckProof proof={proof} unmet={status === 'not met'} />
             ) : status === 'met, declared only' ? (
               <span className="small muted">Atteint sur déclaration, sans contrôle lié.</span>
             ) : (
