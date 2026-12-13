@@ -4,9 +4,9 @@ import { PLACES } from '@/shared/places';
 import { buildingSprite, cottageSprite } from '@/shared/pixel/buildings';
 import { mapHeight, MAP_W, PLACE_POS, terrainUrl, territoryRect } from '@/shared/pixel/terrain';
 import { Icon } from '@/shared/pixel/icons';
-import { Badge, Button, KV, Panel, Stat } from '@/shared/ui/core';
+import { Badge, Button, KV, Notice, Panel, Stat } from '@/shared/ui/core';
 import { placeCounts, signalsOf, useOverview, useProfile, useProfileRecord, type ProjectSignals } from '../data';
-import { usePrefs } from '../prefs';
+import { useFirstSteps, usePrefs } from '../prefs';
 import { useAction } from '../query';
 import { RESEARCH, isDone, nextLabel, nextLang, statusesOf, taskStatus } from '../labels';
 import { todos } from '../todo';
@@ -110,6 +110,14 @@ function ProjectMap({ profile, signals }: { profile: Profile | null; signals: Pr
   );
 }
 
+/** An unreadable command is not evidence that the project is ready or the task list is empty. */
+function missingOverview(part: ProjectSignals['incomplete']) {
+  if (part === 'check') return { title: 'Contrôle du projet indisponible', href: '#/intendance' };
+  if (part === 'host') return { title: 'Contrôle de l’hôte indisponible', href: '#/intendance/hote' };
+  if (part === 'tasks') return { title: 'Liste des tâches indisponible', href: '#/quetes' };
+  return null;
+}
+
 export function Home() {
   const overview = useOverview();
   const profile = useProfile();
@@ -121,10 +129,36 @@ export function Home() {
   const byStatus = statusesOf(signals.tasks).map((status) => ({ status, n: signals.tasks.filter((t) => t.status === status).length }));
   const p = profile.data;
   const record = useProfileRecord().data;
+  const kept = useFirstSteps();
+  const missing =
+    overview.error || (!overview.loading && !overview.data)
+      ? { title: 'État du projet indisponible', href: '#/intendance' }
+      : ((overview.data && missingOverview(signals.incomplete)) ??
+        (p === null || profile.error ? { title: 'Profil du projet indisponible', href: '#/intendance' } : null));
 
   return (
     <div className="page-grid">
-      {overview.data !== undefined && <FirstSteps signals={signals} profile={p ?? null} />}
+      {missing ? (
+        <Notice tone="danger" title={missing.title}>
+          La prochaine étape reste à vérifier.
+          <div className="row wrap">
+            <Button
+              size="small"
+              variant="primary"
+              icon="replace"
+              onClick={() => {
+                overview.reload();
+                if (!p || profile.error) profile.reload();
+              }}
+            >
+              Relire le projet
+            </Button>
+            <a href={missing.href}>Voir le diagnostic</a>
+          </div>
+        </Notice>
+      ) : (
+        overview.data !== undefined && p && <FirstSteps signals={signals} profile={p} />
+      )}
       {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
       {mode === 'explorer' && <ProjectMap profile={p ?? null} signals={signals} />}
       <div className="grid-2">
@@ -135,7 +169,7 @@ export function Home() {
             </>
           }
           actions={
-            signals.instructionsDrift ? (
+            !missing && p && signals.instructionsDrift ? (
               <Button
                 size="small"
                 variant="primary"
@@ -147,7 +181,9 @@ export function Home() {
             ) : undefined
           }
         >
-          {overview.data === undefined ? (
+          {missing && list.length === 0 ? (
+            <p className="muted">Relis le projet pour vérifier ce qui attend.</p>
+          ) : overview.data === undefined ? (
             <p className="muted">Lecture du projet…</p>
           ) : list.length === 0 ? (
             <p className="muted">Rien n’attend. Ouvre une tâche pour la prochaine demande.</p>
@@ -212,7 +248,7 @@ export function Home() {
               ]}
             />
           ) : (
-            <p className="muted">Lecture du profil…</p>
+            <p className="muted">{profile.loading ? 'Lecture du profil…' : 'Le profil n’a pas pu être lu.'}</p>
           )}
         </Panel>
       </div>
@@ -223,23 +259,30 @@ export function Home() {
           </>
         }
         actions={
-          <a className="btn small primary" href="#/quetes?nouvelle=1">
-            <Icon name="plus" size={14} /> Nouvelle {w.task}
-          </a>
+          !missing &&
+          p && (
+            <a className="btn small primary" href="#/quetes?nouvelle=1">
+              <Icon name="plus" size={14} /> Nouvelle {w.task}
+            </a>
+          )
         }
       >
-        <div className="stats">
-          {byStatus.map(({ status, n }) => (
-            <a key={status} href={`#/quetes?statut=${status}`} className="stat-link">
-              <Stat
-                value={n}
-                label={mode === 'explorer' ? taskStatus(status).rpg : taskStatus(status).label}
-                tone={n ? taskStatus(status).tone : 'muted'}
-              />
-            </a>
-          ))}
-        </div>
-        {signals.tasks.length > 0 && (
+        {overview.error || signals.incomplete === 'tasks' ? (
+          <p className="muted">Tâches à vérifier.</p>
+        ) : (
+          <div className="stats">
+            {byStatus.map(({ status, n }) => (
+              <a key={status} href={`#/quetes?statut=${status}`} className="stat-link">
+                <Stat
+                  value={n}
+                  label={mode === 'explorer' ? taskStatus(status).rpg : taskStatus(status).label}
+                  tone={n ? taskStatus(status).tone : 'muted'}
+                />
+              </a>
+            ))}
+          </div>
+        )}
+        {!overview.error && signals.tasks.length > 0 && (
           <TableBox label="Tâches récentes">
             <table className="data compact">
               <thead>
@@ -280,6 +323,11 @@ export function Home() {
           </>
         }
       >
+        {(kept || missing) && (
+          <p className="small">
+            <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages/checks">Vérifications du projet</a>
+          </p>
+        )}
         <ol className="loop-steps">
           <li>
             <strong>Une tâche</strong> décrit la demande. L’agent la cadre avec toi par le questionnaire.

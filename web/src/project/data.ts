@@ -110,6 +110,8 @@ const count = (n: number, tone: Count['tone'], one: string, many = one): Count |
   n > 0 ? { n, tone, label: n === 1 ? one : many } : null;
 
 export interface ProjectSignals {
+  /** A failed overview command must not pass for an empty list or a completed first step. */
+  incomplete?: 'check' | 'host' | 'tasks';
   tasks: TaskListItem[];
   /** check fails because AGENTS.md, the host settings or the catalog lock drifted from the profile: sync fixes it. */
   instructionsDrift: boolean;
@@ -134,11 +136,27 @@ export interface ProjectSignals {
 export function signalsOf(overview: Record<string, CliResult> | undefined): ProjectSignals {
   const json = <T>(key: string, fallback: T): T =>
     overview?.[key]?.code === 0 && overview[key].json != null ? (overview[key].json as T) : fallback;
-  const tasks = json<TaskListItem[]>('tasks', []);
+  const taskList = overview?.tasks;
+  const hasTasks =
+    taskList?.code === 0 &&
+    Array.isArray(taskList.json) &&
+    taskList.json.every((t) => typeof t?.id === 'string' && typeof t.status === 'string' && typeof t.next === 'string');
+  const tasks = hasTasks ? (taskList.json as TaskListItem[]) : [];
+  // host check exits 1 with a readable list when a control is missing.
+  const host = overview?.host;
+  const controls =
+    (host?.code === 0 || host?.code === 1) && Array.isArray(host.json) && host.json.every((c) => typeof c?.status === 'string')
+      ? (host.json as Pick<HostControl, 'status'>[])
+      : null;
+  const hostMissing = controls?.filter((c) => c.status === 'missing').length ?? 0;
+  const hasHost = controls && (host?.code === 0 || hostMissing > 0);
   const alerts = json<AlertRegister | null>('alerts', null);
   const update = json<Update | null>('update', null);
-  const check = overview?.check;
+  const result = overview?.check;
+  const check =
+    (result?.code === 0 || result?.code === 1) && typeof result.stdout === 'string' && typeof result.stderr === 'string' ? result : null;
   return {
+    incomplete: !check ? 'check' : !hasHost ? 'host' : !hasTasks ? 'tasks' : undefined,
     tasks,
     instructionsDrift: !!check && check.code !== 0 && !onlyTasksFail(check) && !offPath(check),
     offPath: !!check && check.code !== 0 && offPath(check),
@@ -153,9 +171,7 @@ export function signalsOf(overview: Record<string, CliResult> | undefined): Proj
     marketDue: json<MarketDue | null>('due', null)?.due.length ?? 0,
     updates: update?.changes.length ?? 0,
     staleTasks: update?.stale_tasks ?? [],
-    hostMissing: Array.isArray(overview?.host?.json)
-      ? (overview.host.json as HostControl[]).filter((c) => c.status === 'missing').length
-      : 0,
+    hostMissing,
     blocked: tasks.filter((t) => isBlocked(t.next)),
     awaitingDecision: tasks.filter((t) => t.status === 'reviewed' && !isBlocked(t.next)),
     toBuild: tasks.filter((t) => t.status === 'approved' && !needsReconsult(t)),
