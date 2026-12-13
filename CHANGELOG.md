@@ -5,6 +5,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Send blocked, unreadable and stale first tasks to recovery and link manual delivery to the approved task (#664)
+- Open Council links directly at the blockers or decision without treating the section name as part of the task ID (#664)
 - Compare recorded skill evaluations offline using named scenario checks (#736)
 - Require recorded live experiment conditions before comparing harness evaluation batches (#637)
 - Lead with a tagged installer while no stable release is available (#660)

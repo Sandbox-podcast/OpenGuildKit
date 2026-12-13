@@ -5,6 +5,7 @@ import { Dialog } from '@/shared/ui/overlay';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { toast } from '@/shared/ui/toast';
 import { isSafeUrl } from '@/shared/text';
+import { useRoute } from '@/shared/router';
 import { ApiError, CLI_PREFIX, cliMessage, type CliResult } from './api';
 import { errorText } from './refusals';
 import { offPath, onlyTasksFail } from './data';
@@ -604,8 +605,13 @@ export function Section({
   actions?: ReactNode;
   id?: string;
 }) {
+  // A Council section may mount after its task and blockers finish loading.
+  const { anchor } = useRoute();
+  useEffect(() => {
+    if (id && id === anchor) document.getElementById(id)?.focus();
+  }, [id, anchor]);
   return (
-    <section className="panel" id={id} aria-label={typeof title === 'string' ? title : undefined}>
+    <section className="panel" id={id} tabIndex={id ? -1 : undefined} aria-label={typeof title === 'string' ? title : undefined}>
       <header>
         <h2 className="h-panel">
           {icon && <Icon name={icon} size={16} />} {title}
