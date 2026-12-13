@@ -16,6 +16,22 @@ Open an explicit intent with `openguildkit task new "Show the request status" --
 
 Use the current task reader and profile fingerprint as migration boundaries. Read existing tasks with the existing lifecycle and preserve old decision payloads byte for byte. If issue #618 adds an `abandoned` state, preserve it as a terminal outcome with its history and the person's recorded decision. An abandoned task does not count as a successful completion. Preview obligations for a new contract before adoption. When a profile or intent change alters the approved scope or required controls, show which decision needs renewal. Preserve compatible evidence whose inputs still match.
 
+## Start a task from OpenSpec
+
+Preview a local OpenSpec directory before creating a draft. The preview lists each criterion with its
+file and line, alongside scenarios that need clarification. It reads Requirements, ADDED and MODIFIED
+sections with structured GIVEN or WHEN and THEN steps. Review the source revision and copy it to
+`--confirm` only when the proposed criteria are ready.
+
+```sh
+python scripts/import_openspec_task.py openspec/changes/report
+python scripts/import_openspec_task.py openspec/changes/report --project . --id report --goal "Show the report" --confirm SOURCE_REVISION
+```
+
+The draft uses the usual task contract and records the source digest in its rationale. Repeating the
+same import with the same task ID leaves the draft unchanged. A different source revision requires
+explicit task revision. Imported criteria are pending work and carry no execution evidence.
+
 ## One audit per feature
 
 [Issue #624](https://github.com/Sandbox-podcast/OpenGuildKit/issues/624) uses review angles within a single audit. The policy supplies required angles and human approvals. The agent can add relevant skills in the same session and must record what it used. An audit records each finding, its angle, evidence IDs and unresolved objections. One evidence ID can support findings from multiple angles. An absent required angle remains visible and blocks completion under an enforcing policy.
