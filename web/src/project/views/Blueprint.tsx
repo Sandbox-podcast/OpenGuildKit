@@ -3,11 +3,11 @@
  * repository and the patterns recommended for the stack. A project without a profile opens the guided setup
  * (onboarding/Onboarding.tsx) instead.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button, KV, Notice, Panel, Tabs, TextArea, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
-import { useBrainTitles, useProfile } from '../data';
-import { useAction, useCli } from '../query';
+import { profileContent, useBrainTitles, useProfile } from '../data';
+import { peek, useAction, useCli } from '../query';
 import { NORM_FR } from '../labels';
 import { save, useSaver } from './profileSave';
 import { Settings } from './Settings';
@@ -85,19 +85,129 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
   );
 }
 
+/** Keep a draft against the version it started from, even when a refresh returns a new object. */
+function useProfileDraft<T extends Profile | string | null>(current: T, rebaseHistory: (draft: T) => T | undefined) {
+  const saver = useSaver();
+  const [busy, setBusy] = useState(false);
+  const version = JSON.stringify(current);
+  const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T; savedProfile?: Profile | null } | null>(null);
+  const confirmed = edit?.submitted !== undefined && profileContent(edit.savedProfile ?? edit.submitted) === profileContent(current);
+  const awaitingRefresh = edit?.submitted !== undefined && edit.base === version && !confirmed;
+  // The file may have been restored to the exact original after a successful save.
+  // Offer conflict recovery once a fresh read confirms it, never on a pending or failed read.
+  const read = peek('file:profile');
+  const restored = awaitingRefresh && read && !read.stale && !read.loading && !read.error;
+  // Raw drafts can contain invalid JSON. Only the form compares structured values.
+  const changedSinceSave =
+    edit?.submitted !== undefined &&
+    (typeof edit.value === 'string' ? edit.value !== edit.submitted : profileContent(edit.value) !== profileContent(edit.submitted));
+  const value = edit ? edit.value : current;
+  const dirty = awaitingRefresh ? changedSinceSave : JSON.stringify(value) !== version;
+  const conflict = restored || (dirty && !!edit && edit.base !== version && !confirmed);
+  const reset = () => setEdit(null);
+  const keep = () => {
+    const rebased = rebaseHistory(value);
+    if (rebased !== undefined) setEdit({ value: rebased, base: version });
+  };
+  // Until the save is visible, returning to the previous version is a new edit.
+  if (edit && !busy && !awaitingRefresh && !dirty) {
+    reset();
+  } else if (edit?.submitted !== undefined && !awaitingRefresh) {
+    if (!changedSinceSave) {
+      reset();
+    } else if (!confirmed) {
+      setEdit({ value: edit.value, base: edit.base });
+    } else {
+      keep();
+    }
+  }
+  return {
+    value,
+    dirty,
+    active: edit !== null,
+    update: (next: (previous: T) => T) =>
+      setEdit({
+        value: next(value),
+        base: dirty || awaitingRefresh ? edit?.base : version,
+        submitted: edit?.submitted,
+        savedProfile: edit?.savedProfile,
+      }),
+    details: (invalid = false) => (
+      <>
+        {conflict && <DraftConflict invalid={invalid} busy={busy} keep={keep} reload={reset} />}
+        {(dirty || typeof value === 'string') && saver.fields}
+      </>
+    ),
+    actions: (invalid = false) => (
+      <>
+        <Button
+          variant="primary"
+          busy={busy}
+          disabled={busy || invalid || !dirty || !saver.ready || conflict || awaitingRefresh}
+          onClick={async () => {
+            if (value === null) return;
+            setBusy(true);
+            const result = await save(value, saver.by, saver.reason);
+            if (result) {
+              setEdit((previous) => ({ value: previous?.value ?? value, base: version, submitted: value, savedProfile: result.json }));
+              saver.clear();
+            }
+            setBusy(false);
+          }}
+        >
+          Enregistrer et synchroniser
+        </Button>
+        <Button disabled={busy || !dirty} onClick={reset}>
+          Annuler les modifications
+        </Button>
+      </>
+    ),
+  };
+}
+
+function DraftConflict({
+  keep,
+  reload,
+  invalid = false,
+  busy,
+}: {
+  keep: () => void;
+  reload: () => void;
+  invalid?: boolean;
+  busy: boolean;
+}) {
+  return (
+    <Notice tone="warn" title="Le profil a changé depuis le début de la saisie">
+      <p>Garde ton brouillon ou recharge la version du projet.</p>
+      <div className="row wrap">
+        <Button disabled={busy || invalid} onClick={keep}>
+          Garder mon brouillon
+        </Button>
+        <Button disabled={busy} onClick={reload}>
+          Recharger le profil
+        </Button>
+      </div>
+    </Notice>
+  );
+}
+
+function ProfileReloadError({ reload }: { reload: () => void }) {
+  return (
+    <Notice tone="warn" title="Impossible de relire le profil du projet">
+      <p>Restaure le fichier .openguildkit/project.json, puis relis-le avant d’enregistrer ton brouillon.</p>
+      <Button onClick={reload}>Réessayer la lecture du profil</Button>
+    </Notice>
+  );
+}
+
 function ProfileEditor() {
   const profile = useProfile();
   const brains = useBrainTitles();
-  const [draft, setDraft] = useState<Profile | null>(null);
-  const [busy, setBusy] = useState(false);
-  const saver = useSaver();
-  useEffect(() => {
-    if (profile.data) setDraft(profile.data);
-  }, [profile.data]);
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(profile.data), [draft, profile.data]);
+  const edit = useProfileDraft(profile.data ?? null, (draft) => draft && withProfileHistory(draft, profile.data));
+  const { value: draft, dirty } = edit;
   if (!draft) return <Q q={profile}>{() => null}</Q>;
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) =>
-    setDraft((d) => {
+    edit.update((d) => {
       const next = { ...d! };
       if (
         value === undefined ||
@@ -261,23 +371,10 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
-      {dirty && saver.fields}
+      {(!profile.data || profile.error) && <ProfileReloadError reload={profile.reload} />}
+      {edit.details()}
       <div className="sticky-actions row">
-        <Button
-          variant="primary"
-          busy={busy}
-          disabled={!dirty || !saver.ready}
-          onClick={async () => {
-            setBusy(true);
-            if (await save(draft, saver.by, saver.reason)) saver.clear();
-            setBusy(false);
-          }}
-        >
-          Enregistrer et synchroniser
-        </Button>
-        <Button disabled={!dirty} onClick={() => setDraft(profile.data ?? null)}>
-          Annuler les modifications
-        </Button>
+        {edit.actions(!profile.data || !!profile.error)}
         {dirty && <span className="small muted">Modifications non enregistrées</span>}
       </div>
     </div>
@@ -356,20 +453,34 @@ function ProfileDecisions({ profile }: { profile: Profile }) {
   );
 }
 
+function withProfileHistory(draft: Profile, current: Profile | null | undefined): Profile {
+  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return draft;
+  if (JSON.stringify(draft.changes) === JSON.stringify(current?.changes)) return draft;
+  const next = { ...draft };
+  if (current?.changes) next.changes = current.changes;
+  else delete next.changes;
+  return next;
+}
+
 function RawProfile() {
   const profile = useProfile();
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const saver = useSaver();
-  useEffect(() => {
-    if (profile.data) setText(`${JSON.stringify(profile.data, null, 2)}\n`);
-  }, [profile.data]);
+  const edit = useProfileDraft<string>(profile.data ? `${JSON.stringify(profile.data, null, 2)}\n` : '', (value) => {
+    try {
+      const draft = JSON.parse(value || '{}') as Profile;
+      const rebased = withProfileHistory(draft, profile.data);
+      return rebased === draft ? value : `${JSON.stringify(rebased, null, 2)}\n`;
+    } catch {
+      return undefined;
+    }
+  });
+  const { value: text } = edit;
   let error: string | null = null;
   try {
     JSON.parse(text || '{}');
   } catch (e) {
     error = (e as Error).message;
   }
+  if (!profile.data && !edit.active) return <Q q={profile}>{() => null}</Q>;
   return (
     <Panel title=".openguildkit/project.json">
       <p className="small muted">
@@ -382,22 +493,12 @@ function RawProfile() {
         data-own
         value={text}
         error={error}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
-      {saver.fields}
-      <Button
-        variant="primary"
-        busy={busy}
-        disabled={!!error || !saver.ready}
-        onClick={async () => {
-          setBusy(true);
-          if (await save(text, saver.by, saver.reason)) saver.clear();
-          setBusy(false);
-        }}
-      >
-        Enregistrer et synchroniser
-      </Button>
+      {(!profile.data || profile.error) && <ProfileReloadError reload={profile.reload} />}
+      {edit.details(!!error)}
+      {edit.actions(!!error || !profile.data || !!profile.error)}
     </Panel>
   );
 }

@@ -454,7 +454,7 @@ def _organization_steps(catalog: Catalog) -> list[str]:
     return steps
 
 
-def save_edited(root: Path, state: Path, edited: dict, by: str, reason: str) -> None:
+def save_edited(root: Path, state: Path, edited: dict, by: str, reason: str) -> Profile:
     """Save a whole profile edited in the web page by the same path as the commands. The page sends the history of
     changes as it is and the change is recorded after it; a change that weakens a protection is refused, with the
     profile command a person types for it."""
@@ -485,3 +485,4 @@ def save_edited(root: Path, state: Path, edited: dict, by: str, reason: str) -> 
     updated, record, catalog = write_change(root, state, None, edit, by, reason, refuse)
     report_change(state, updated, record, catalog,
                   bool({"host", "guard", "research", "approval", "restricted_paths"} & set(changed)))
+    return updated
