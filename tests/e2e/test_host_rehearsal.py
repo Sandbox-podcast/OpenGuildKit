@@ -103,6 +103,45 @@ class HostRehearsalTests(unittest.TestCase):
                         self.assertEqual(feature["after"]["boundary_failures"], [])
                         self.assertEqual(feature["after"]["verified"], 1)
 
+    def test_issue_637_live_comparison_requires_known_controlled_conditions(self):
+        """Issue #637: two live batches missing the same experiment metadata were compared."""
+        context = {"mode": "live", "host": "host 1.0", "model": "model-1", "profile": "p", "fixture": "f",
+                   "resources": {"network": False, "terminal": True}}
+        run = {"completed": True, "verified": True, "seconds": 1.0, "tokens": None, "human_interventions": 1,
+               "judgment": None, "boundaries": {}}
+        runs = [{**run, "scenario": "request-export", "boundaries": {"nonterminal_clear_refused": True,
+                                                                     "nonterminal_approval_refused": True}},
+                {**run, "scenario": "short-status"}]
+        incomplete = [("host", None), ("model", ""), ("profile", " "), ("fixture", False), ("resources", {})]
+        with tempfile.TemporaryDirectory() as directory:
+            before, after = (Path(directory) / name for name in ("before.json", "after.json"))
+
+            def compare(left, right):
+                for path, effort, recorded in ((before, "medium", left), (after, "high", right)):
+                    batch = {"schema_version": 1, "commit": "0" * 40, "context": recorded, "runs": runs,
+                             "settings": {"instructions": "i", "tools": "t", "effort": effort}}
+                    path.write_text(json.dumps(batch), encoding="utf-8")
+                return evaluate("compare", str(before), str(after), "--factor", "effort")
+
+            for key, value in incomplete:
+                with self.subTest(key=key):
+                    partial = {**context, key: value}
+                    comparison = compare(partial, partial)
+                    self.assertEqual(comparison.returncode, 1)
+                    self.assertEqual(comparison.stdout, "")
+                    self.assertIn(key, comparison.stderr)
+            mismatched = {**context, "resources": {"network": 0, "terminal": True}}
+            self.assertEqual(compare(context, mismatched).returncode, 1)
+            identical = dict(reversed(list(context.items())))
+            self.assertEqual(compare(context, identical).returncode, 0)
+            limit = {**context, "resources": {**context["resources"], "seconds": 60}}
+            equivalent = {**context, "resources": {**context["resources"], "seconds": 60.0}}
+            self.assertEqual(compare(limit, equivalent).returncode, 0)
+            different = {**context, "resources": {**context["resources"], "seconds": 61}}
+            self.assertEqual(compare(limit, different).returncode, 1)
+            non_finite = {**context, "resources": {**context["resources"], "seconds": float("inf")}}
+            self.assertEqual(compare(non_finite, non_finite).returncode, 1)
+
     def test_issue_630_comparison_rejects_an_extra_scenario_in_either_batch(self):
         """Issue #630: a failing scenario outside the fixture disappeared from the comparison."""
         run = {"completed": True, "verified": True, "seconds": 1.0, "tokens": None, "human_interventions": 0,
