@@ -72,6 +72,7 @@ export function CouncilList() {
   return (
     <Q
       q={tasks}
+      label="Chargement des dossiers du Conseil"
       empty={
         <Empty
           title="Le Conseil est vide"
@@ -107,7 +108,7 @@ export function CouncilList() {
                         <a className="card" href={`#/conseil/${t.id}`}>
                           <span className="row between">
                             <span className="mono small">{t.id}</span>
-                            <TaskStatusBadge status={t.status} />
+                            <TaskStatusBadge status={t.status} reconsult={needsReconsult(t)} />
                           </span>
                           <strong className="clamp-2" data-own>
                             {t.brief}
@@ -156,17 +157,17 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
               <h2 className="h-title clamp-2" data-own>
                 {t.brief.split('\n')[0]}
               </h2>
-              <TaskStatusBadge status={t.status} />
+              <TaskStatusBadge status={t.status} reconsult={reconsult !== null} />
             </div>
           </div>
-          <StepRail status={t.status} hasResult={!!t.result} />
-          {reconsult && (
+          {reconsult === null && <StepRail status={t.status} hasResult={!!t.result} />}
+          {reconsult !== null && (
             <Notice tone="danger" title="L’approbation ne tient plus :">
               <span lang={nextLang(reconsult)}>{nextLabel(reconsult)}</span> Réponds au questionnaire et réunis le Conseil à nouveau : la
               consultation précédente et l’approbation restent dans l’historique.
             </Notice>
           )}
-          {(t.status === 'draft' || t.status === 'changes-requested' || !!reconsult) && <Framing task={t} />}
+          {(t.status === 'draft' || t.status === 'changes-requested' || reconsult !== null) && <Framing task={t} />}
           {t.status === 'changes-requested' && t.decision && (
             <Notice tone="warn" title="Renvoyée au Conseil :">
               {t.decision.by} — <span data-own>{t.decision.reason}</span>. Une nouvelle consultation archive le tour précédent, avec son
@@ -187,13 +188,13 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
               <Decide task={t} />
             </>
           )}
-          {isDecided(t.status) && t.decision && !reconsult && (
+          {isDecided(t.status) && t.decision && reconsult === null && (
             <Notice tone="success" title="Décision scellée :">
               {t.decision.by}, le {fmtWhen(t.decision.at)} — <span data-own>{t.decision.reason}</span>.{' '}
               {t.status === 'approved' && <a href={`#${forgeTaskPath(t.id)}`}>Passer à la Forge</a>}
             </Notice>
           )}
-          {t.status === 'approved' && !reconsult && <Revoke task={t} />}
+          {t.status === 'approved' && reconsult === null && <Revoke task={t} />}
         </div>
       )}
     </Q>

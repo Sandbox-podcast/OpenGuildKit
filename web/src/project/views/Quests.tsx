@@ -1,5 +1,5 @@
 /** Tâches: every task of the project by state, a new task, and the sheet of one task with its next step. */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { navigate, setQuery, useRoute } from '@/shared/router';
 import { Badge, Button, Empty, KV, Notice, Panel, TextArea, TextField } from '@/shared/ui/core';
 import { Dialog } from '@/shared/ui/overlay';
@@ -154,22 +154,31 @@ export function Quests() {
   const route = useRoute();
   const { mode } = usePrefs();
   const w = useWords();
+  const search = useRef<HTMLInputElement>(null);
   const q = route.query.get('q') ?? '';
   const status = route.query.get('statut') ?? '';
   const owner = route.query.get('responsable') ?? '';
   const [open, setOpen] = useState(route.query.has('nouvelle'));
+  const filter = norm(q.trim());
+  const filtered = !!(q || owner || status);
   const items = useMemo(
     () =>
       (tasks.data ?? []).filter(
         (t) =>
           (!status || t.status === status) &&
           (!owner || t.owner === owner) &&
-          (!q || norm(`${t.id} ${t.brief} ${t.next}`).includes(norm(q))),
+          (!filter || norm(`${t.id} ${t.brief} ${t.owner ?? ''} ${t.next} ${nextLabel(t.next)}`).includes(filter)),
       ),
-    [tasks.data, q, status, owner],
+    [tasks.data, filter, status, owner],
   );
   const owners = [...new Set((tasks.data ?? []).map((t) => t.owner).filter(Boolean))] as string[];
-  const columns = statusesOf(tasks.data ?? []).filter((s) => !status || s === status);
+  const columns = statusesOf(items)
+    .map((s) => ({ status: s, tasks: items.filter((t) => t.status === s) }))
+    .filter((c) => c.tasks.length);
+  const reset = () => {
+    setQuery({ q: null, statut: null, responsable: null });
+    search.current?.focus();
+  };
 
   return (
     <div className="page-grid">
@@ -177,6 +186,7 @@ export function Quests() {
         <input
           className="input"
           type="search"
+          ref={search}
           placeholder={`Rechercher une ${w.task}…`}
           aria-label={`Rechercher une ${w.task}`}
           value={q}
@@ -186,7 +196,7 @@ export function Quests() {
           <option value="">Tous les états</option>
           {statusesOf(tasks.data ?? []).map((s) => (
             <option key={s} value={s}>
-              {taskStatus(s).label}
+              {mode === 'explorer' ? taskStatus(s).rpg : taskStatus(s).label}
             </option>
           ))}
         </select>
@@ -210,6 +220,7 @@ export function Quests() {
       </div>
       <Q
         q={tasks}
+        label={`Chargement des ${w.tasks}`}
         empty={
           <Empty
             title={`Aucune ${w.task}`}
@@ -223,26 +234,44 @@ export function Quests() {
           </Empty>
         }
       >
-        {() => (
-          <div className="kanban" role="list" aria-label={`${w.Tasks} par état`}>
-            {columns.map((s) => {
-              const col = items.filter((t) => t.status === s);
-              return (
-                <div key={s} className="kanban-col" role="listitem" aria-label={`${taskStatus(s).label} (${col.length})`}>
-                  <header>
-                    <TaskStatusBadge status={s} />
-                    <span className="badge count">{col.length}</span>
-                  </header>
-                  <ul className="plain stack tight">
-                    {col.map((t) => (
-                      <QuestCard key={t.id} t={t} rpg={mode === 'explorer'} />
-                    ))}
-                  </ul>
-                  {col.length === 0 && <p className="tiny muted">—</p>}
-                </div>
-              );
-            })}
-          </div>
+        {(list) => (
+          <>
+            {filtered && (
+              <div className="row between">
+                <span className="small muted" role="status">
+                  {items.length ? `${items.length} sur ${list.length}` : `Aucune ${w.task} ne correspond aux filtres.`}
+                </span>
+                <Button size="small" onClick={reset}>
+                  Effacer les filtres
+                </Button>
+              </div>
+            )}
+            {items.length > 0 && (
+              <div className="kanban" role="list" aria-label={`${w.Tasks} par état`}>
+                {columns.map(({ status: s, tasks: col }) => {
+                  const stale = col.every(needsReconsult);
+                  return (
+                    <div
+                      key={s}
+                      className="kanban-col"
+                      role="listitem"
+                      aria-label={`${stale ? 'Approbation à reprendre' : mode === 'explorer' ? taskStatus(s).rpg : taskStatus(s).label} (${col.length})`}
+                    >
+                      <header>
+                        <TaskStatusBadge status={s} reconsult={stale} />
+                        <span className="badge count">{col.length}</span>
+                      </header>
+                      <ul className="plain stack tight">
+                        {col.map((t) => (
+                          <QuestCard key={t.id} t={t} rpg={mode === 'explorer'} />
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </Q>
       <NewQuestDialog
@@ -344,6 +373,7 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
   return (
     <Q q={record} label="Lecture de la tâche">
       {(t) => {
+        const reconsult = !!item && needsReconsult(item);
         const place = nextPlace({ ...t, severity: item?.severity });
         return (
           <div className="page-grid">
@@ -356,7 +386,7 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                   {t.brief.split('\n')[0]}
                 </h2>
                 <div className="row">
-                  <TaskStatusBadge status={t.status} />
+                  <TaskStatusBadge status={t.status} reconsult={reconsult} />
                   {t.follows && (
                     <Badge tone="info" icon="link">
                       suite de {t.follows.task}
@@ -385,7 +415,7 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                 )}
               </div>
             </div>
-            <StepRail status={t.status} hasResult={!!t.result} />
+            {!reconsult && <StepRail status={t.status} hasResult={!!t.result} />}
             {item && (
               <Notice
                 tone={isBlocked(item.next) || needsReconsult(item) ? 'danger' : 'info'}
@@ -445,7 +475,7 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                           <li key={d} className="row">
                             <TaskLink id={d} />{' '}
                             {dep ? (
-                              <TaskStatusBadge status={dep.status} />
+                              <TaskStatusBadge status={dep.status} reconsult={needsReconsult(dep)} />
                             ) : (
                               <Badge tone="danger" icon="warn">
                                 inconnue
@@ -589,7 +619,7 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                 ))}
                 {children.map((c) => (
                   <p key={c.id} className="small">
-                    Suite : <TaskLink id={c.id} /> <TaskStatusBadge status={c.status} />
+                    Suite : <TaskLink id={c.id} /> <TaskStatusBadge status={c.status} reconsult={needsReconsult(c)} />
                   </p>
                 ))}
               </Panel>
