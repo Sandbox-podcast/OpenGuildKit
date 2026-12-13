@@ -40,6 +40,11 @@ The export carries the patterns, packs, boards, guard and conventions.
 People's names, the history of changes, the signers file, component paths and check commands stay behind, and a setting that names a person or lowers a protection is typed again by a person at a terminal there ([reuse the profile](workflow/following-the-work.md#reuse-the-profile-in-another-repository)).
 `init --answers` needs `norms` when `personal_data` is `yes` ([troubleshooting](troubleshooting.md#setup)).
 
+**To track which version each repository adopted**, add `"inventory_owners": ["CM"]` to `answers.json` before sharing it, using your team's own handles.
+`init --answers` copies the settings but leaves no deployment receipt.
+For a new repository, [import the file during guided setup](onboarding.md#reuse-a-team-profile) instead.
+For an existing repository, preview the changes in step 6 first, then run `openguildkit profile import answers.json --by CM --reason "Team rollout"` in that repository to apply and record the version.
+
 ## 4. Require the check in CI
 
 `openguildkit guard --ci` and `openguildkit check` are the controls of a pull request.
@@ -71,6 +76,11 @@ openguildkit projects ~/code
 
 One line per project: the guard mode, whether approvals are signed, the tasks by status, the approvals that no longer hold and the open points.
 `projects` writes nothing ([several projects at once](workflow.md)).
+
+To [compare deployments](onboarding.md#compare-two-deployments), run `openguildkit projects ~/code --team-profile answers.json --as CM --simulate` from the folder holding the team file.
+The preview shows what the import would change, including any weaker protections, without writing to the repositories.
+Matching settings alone do not prove which version was imported.
+`--as` checks the handle against `inventory_owners` but does not authenticate the reader.
 
 ## 7. Upgrade
 

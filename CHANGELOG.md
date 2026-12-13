@@ -15,6 +15,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
+- Help users restore the CLI on the PATH without reinstalling it or rewriting host settings when no other control is missing (#660)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
 - Carry the latest verification to the personalised summary and clear earlier successes when a retry fails (#664)
 - Open the first task without connecting an agent, and send an outdated or failed setup check back to diagnostics instead of suggesting an agent request (#664)
