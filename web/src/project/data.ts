@@ -1,7 +1,7 @@
 /** Project data every place reads, loaded in one batch and kept in the shared cache. */
 import { useCallback } from 'react';
 import { batch, cliError, readJson, type CliResult } from './api';
-import { useCli, useQuery, type Query } from './query';
+import { peek, useCli, useQuery, type Query } from './query';
 import type { AlertRegister, Brain, Guard, HostControl, MarketDue, Profile, Share, StaleTask, TaskListItem, Update } from './types';
 import type { PlaceKey } from '@/shared/pixel/buildings';
 import type { ProfileRecord } from './onboarding/draft';
@@ -80,11 +80,10 @@ export function useProfile() {
   return useQuery<Profile | null>(
     'file:profile',
     useCallback(async () => {
-      try {
-        return await readJson<Profile>('.openguildkit/project.json');
-      } catch {
+      return readJson<Profile>('.openguildkit/project.json').catch((error: unknown) => {
+        if (peek('file:profile')?.data !== undefined) throw error;
         return null;
-      }
+      });
     }, []),
   );
 }
@@ -203,4 +202,11 @@ export function placeCounts(s: ProjectSignals): Partial<Record<PlaceKey, Count |
     documentation: count(s.sharesExpired, 'danger', 'partage expiré', 'partages expirés'),
     intendance: count(s.updates + s.hostMissing, 'warning', 'réglage à revoir', 'réglages à revoir'),
   };
+}
+
+export function profileContent(value: unknown): string | undefined {
+  const profile = typeof value === 'string' ? (JSON.parse(value || '{}') as unknown) : value;
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return JSON.stringify(profile);
+  const entries = Object.entries(profile).filter(([key]) => key !== 'changes');
+  return JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
 }

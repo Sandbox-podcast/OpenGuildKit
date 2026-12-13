@@ -198,20 +198,20 @@ class CliRunner:
         """Run a function of the CLI's modules as a command runs: under the same lock, with its output captured and
         a stdin that is not a terminal, a refusal printed as the CLI prints it. Returns the result and the refusal."""
         out, err = io.StringIO(), io.StringIO()
-        failure = None
+        failure, data = None, None
         with self.lock:
             saved = sys.stdin
             sys.stdin = io.StringIO("")
             try:
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     try:
-                        function()
+                        data = function()
                     except (OSError, ValueError) as error:
                         failure = error
                         print(error_line(error, str(error)), file=sys.stderr)
             finally:
                 sys.stdin = saved
-        return {"code": 1 if failure else 0, "stdout": out.getvalue(), "stderr": err.getvalue(), "json": None}, failure
+        return {"code": 1 if failure else 0, "stdout": out.getvalue(), "stderr": err.getvalue(), "json": data}, failure
 
     @staticmethod
     def _with_uploads(argv: list[str], uploads: dict[str, str], folder: Path) -> tuple[list[str], set[Path]]:

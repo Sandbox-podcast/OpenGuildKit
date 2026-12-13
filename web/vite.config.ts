@@ -56,6 +56,8 @@ export default defineConfig(({ command, mode }) => {
     preview: { port: 5198 },
     base: './',
     build: {
+      // Older browsers can still import the page; the preload hints only improve its timing.
+      modulePreload: { polyfill: false },
       rolldownOptions: {
         output: {
           codeSplitting: {

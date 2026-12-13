@@ -636,7 +636,7 @@ class WebInterfaceTests(unittest.TestCase):
         self.assertEqual(json.loads(profile.read_text(encoding="utf-8"))["guard"], "enforce")
 
     def profile_command(self, *arguments, confirm=None):
-        """A profile command typed in a terminal, confirmed by the person when it asks."""
+        """Run a terminal profile command."""
         run_cli(self.root, "profile", *arguments, typed=confirm, stdin="" if confirm is None else None)
 
     def saved_profile(self) -> dict:
@@ -652,6 +652,7 @@ class WebInterfaceTests(unittest.TestCase):
                                              by="Camille Martin", reason="Team rule")
         self.assertEqual((status, answer["code"], answer["restored"]), (200, 0, False), answer)
         self.assertIn("Profile changed: edit conventions from the web page, by Camille Martin", answer["stdout"])
+        self.assertEqual(answer["json"], self.saved_profile())
         changes = self.saved_profile()["changes"]
         self.assertEqual([entry["change"] for entry in changes], ["add tool Jira", "edit conventions from the web page"])
         self.assertEqual((changes[-1]["by"], changes[-1]["reason"]), ("Camille Martin", "Team rule"))
