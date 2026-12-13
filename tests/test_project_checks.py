@@ -36,6 +36,88 @@ class ProjectTests(CapturedCli, unittest.TestCase):
         return [item["command"] for item in propose_checks(self.root, detect_stack(self.root))]
 
 
+class GodotTests(ProjectTests):
+    def stacks(self):
+        return {component["path"]: component["stack"] for component in detect_stack(self.root)["components"]}
+
+    def test_godot_and_its_own_scripts_do_not_invent_versions_or_a_language(self):
+        """Issue #722: a Godot game and a separate web app should both appear, with evidence, in detect."""
+        self.write("game/project.godot", '; Engine configuration file.\nconfig_version=5\n[application]\nconfig/name="Demo"\n')
+        self.write("game/scripts/player.gd", "extends Node\n")
+        self.write("web/package.json", '{"dependencies": {"react": "^19.0.0"}}')
+        self.write("assets/example.gd", "extends Resource\n")
+        self.write("assets/project.godot", "; not a project\n")
+        output = json.loads(self.run_cli("detect", "--json")[0])
+        self.assertEqual(self.stacks(), {"game": ["GDScript", "Godot"], "web": ["React ^19.0.0"]})
+        game = output["components"][0]
+        self.assertEqual([(item["name"], item["version"], item["evidence"]) for item in game["evidence"]],
+                         [("GDScript", None, "game/scripts/player.gd"), ("Godot", None, "game/project.godot")])
+
+    def test_godot_ignores_caches_and_keeps_nested_scripts_out_of_the_parent(self):
+        """Issue #722: generated files and a second game's scripts say nothing about the first game's language."""
+        self.write("project.godot", "config_version=5\n")
+        self.write("Main.cs", "class Main {}")
+        self.write(".godot/old.gd", "extends Node")
+        self.write("one/two/three/four/five/beyond.gd", "extends Node")
+        self.write("nested/project.godot", "[application]\n")
+        self.write("nested/code/main.gd", "extends Node")
+        self.assertEqual(self.stacks(), {".": ["Godot"], "nested": ["GDScript", "Godot"]})
+
+    def test_assets_and_standalone_scripts_do_not_make_a_game(self):
+        """Issue #722: no project marker, no Godot component."""
+        self.write("textures/tile.svg", "<svg/>")
+        self.write("scripts/tools.gd", "extends Resource")
+        self.assertEqual(self.stacks(), {})
+
+    def test_godot_detection_skips_symlinked_scripts(self):
+        """Issue #722: a link is not evidence that the project contains a GDScript file."""
+        self.write("project.godot", "config_version=5\n")
+        try:
+            (self.root / "linked.gd").symlink_to(self.root / "project.godot")
+        except OSError as error:
+            self.skipTest(f"Cannot create a symlink: {error}")
+        self.assertEqual(self.stacks(), {".": ["Godot"]})
+
+    def test_godot_suggests_only_a_script_parse_and_only_after_finding_the_engine(self):
+        """Issue #722: an available engine suggests a check, never a game run, import or preselected command."""
+        self.write("game/project.godot", 'config_version=5\n[application]\nconfig/name="Demo"\n')
+        self.write("game/scripts/player.gd", "extends Node\n")
+        self.write("game/.godot/cache.gd", "extends Node\n")
+        self.write("game/package.json", '{"scripts":{"test":"jest"}}')
+        with patch("openguildkit.project_checks.shutil.which", return_value=None):
+            self.assertEqual(self.proposals(), ["cd game && npm test"])
+        with patch("openguildkit.project_checks.shutil.which", return_value=sys.executable), \
+                patch("subprocess.Popen", side_effect=AssertionError("setup must not start Godot")):
+            questions = json.loads(self.run_cli("init", "--questions")[0])
+        checks = next(q for q in questions if q["id"] == "checks")
+        self.assertEqual(checks["default"], [])
+        self.assertEqual([item["command"] for item in checks["proposed"]],
+                         ["cd game && npm test", "cd game && godot --headless --check-only --script res://scripts/player.gd"])
+        self.assertIn("not gameplay", checks["proposed"][1]["evidence"])
+
+    def test_dotnet_solution_does_not_suppress_a_nested_script_parse(self):
+        """Issue #722: a .NET solution does not check the GDScript files of its member project."""
+        self.write("Demo.sln")
+        self.write("game/Game.csproj", "<Project/>")
+        self.write("game/project.godot", "config_version=5")
+        self.write("game/main.gd", "extends Node")
+        with patch("openguildkit.project_checks.shutil.which", return_value=sys.executable):
+            self.assertCountEqual(self.proposals(), ["dotnet test", "cd game && godot --headless --check-only --script res://main.gd"])
+
+    def test_godot_does_not_choose_between_scripts_or_interpolate_untrusted_paths(self):
+        """Issue #722: do not pick a script arbitrarily or use the project's own launcher."""
+        self.write("project.godot", "config_version=5\n")
+        self.write("main.gd", "extends Node")
+        with patch("openguildkit.project_checks.shutil.which", return_value=str(self.root / "bin" / "godot")):
+            self.assertEqual(self.proposals(), [])
+        with patch("openguildkit.project_checks.shutil.which", return_value=sys.executable):
+            self.write("child/project.godot", "config_version=5\n")
+            self.write("child/unsafe&name.gd", "extends Node")
+            self.assertEqual(self.proposals(), ["godot --headless --check-only --script res://main.gd"])
+            self.write("second.gd", "extends Resource")
+            self.assertEqual(self.proposals(), [])
+
+
 class ProposalTests(ProjectTests):
     def test_each_test_runner_the_repository_shows_is_proposed(self):
         cases = {
