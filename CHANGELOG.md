@@ -5,7 +5,6 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Open the first task without connecting an agent, and send an outdated or failed setup check back to diagnostics instead of suggesting an agent request (#664)
-
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Detect Godot projects and their own GDScript files, and offer an optional single-script parse when Godot is available (#722)
 - Show detected technologies and the manual setup route in Express, and distinguish configured checks from test results (#721)
