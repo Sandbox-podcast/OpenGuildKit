@@ -101,22 +101,37 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
 }
 
 /** Keep a draft against the version it started from, even when a refresh returns a new object. */
-function useProfileDraft<T>(current: T) {
+function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T) {
   const version = JSON.stringify(current);
-  const [edit, setEdit] = useState<{ value: T; base: string | undefined; saved?: boolean } | null>(null);
-  const reflected = edit && (JSON.stringify(edit.value) === version || (edit.saved && edit.base !== version));
-  if (reflected) setEdit(null);
-  const value = edit && !reflected ? edit.value : current;
-  const dirty = !edit?.saved && JSON.stringify(value) !== version;
+  const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T } | null>(null);
+  const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
+  const confirmed = edit?.submitted !== undefined && profileContent(edit.submitted) === profileContent(current);
+  const changedSinceSave = edit?.submitted !== undefined && edit.value !== edit.submitted;
+  if (edit && JSON.stringify(edit.value) === version) {
+    setEdit(null);
+  } else if (edit?.submitted !== undefined && !awaitingRefresh) {
+    setEdit(changedSinceSave ? { value: confirmed ? rebaseHistory(edit.value) : edit.value, base: confirmed ? version : edit.base } : null);
+  }
+  const value = edit ? edit.value : current;
+  const dirty = (!awaitingRefresh || changedSinceSave) && JSON.stringify(value) !== version;
   return {
     value,
     dirty,
+    awaitingRefresh,
     conflict: dirty && !!edit && edit.base !== version,
-    update: (next: (previous: T) => T) => setEdit({ value: next(value), base: dirty ? edit?.base : version }),
-    keep: (rebase: (draft: T) => T) => setEdit({ value: rebase(value), base: version }),
-    saved: () => setEdit({ value, base: version, saved: true }),
+    update: (next: (previous: T) => T) =>
+      setEdit({ value: next(value), base: dirty || awaitingRefresh ? edit?.base : version, submitted: edit?.submitted }),
+    keep: () => setEdit({ value: rebaseHistory(value), base: version }),
+    saved: () => setEdit((previous) => ({ value: previous?.value ?? value, base: version, submitted: value })),
     reset: () => setEdit(null),
   };
+}
+
+function profileContent(value: unknown): string | undefined {
+  const profile = typeof value === 'string' ? (JSON.parse(value || '{}') as unknown) : value;
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return JSON.stringify(profile);
+  const entries = Object.entries(profile).filter(([key]) => key !== 'changes');
+  return JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
 }
 
 function DraftConflict({ keep, reload, invalid = false }: { keep: () => void; reload: () => void; invalid?: boolean }) {
@@ -136,7 +151,7 @@ function DraftConflict({ keep, reload, invalid = false }: { keep: () => void; re
 function ProfileEditor() {
   const profile = useProfile();
   const brains = useBrainTitles();
-  const edit = useProfileDraft(profile.data ?? null);
+  const edit = useProfileDraft(profile.data ?? null, (draft) => draft && withProfileHistory(draft, profile.data));
   const { value: draft, dirty } = edit;
   const [busy, setBusy] = useState(false);
   const saver = useSaver();
@@ -306,15 +321,13 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
-      {edit.conflict && (
-        <DraftConflict keep={() => edit.keep((value) => value && withProfileHistory(value, profile.data))} reload={edit.reset} />
-      )}
+      {edit.conflict && <DraftConflict keep={edit.keep} reload={edit.reset} />}
       {dirty && saver.fields}
       <div className="sticky-actions row">
         <Button
           variant="primary"
           busy={busy}
-          disabled={!dirty || !saver.ready || edit.conflict}
+          disabled={!dirty || !saver.ready || edit.conflict || edit.awaitingRefresh}
           onClick={async () => {
             setBusy(true);
             if (await save(draft, saver.by, saver.reason)) {
@@ -418,7 +431,15 @@ function withProfileHistory(draft: Profile, current: Profile | null | undefined)
 
 function RawProfile() {
   const profile = useProfile();
-  const edit = useProfileDraft(profile.data ? `${JSON.stringify(profile.data, null, 2)}\n` : '');
+  const edit = useProfileDraft(profile.data ? `${JSON.stringify(profile.data, null, 2)}\n` : '', (value) => {
+    try {
+      const draft = JSON.parse(value || '{}') as Profile;
+      const rebased = withProfileHistory(draft, profile.data);
+      return rebased === draft ? value : `${JSON.stringify(rebased, null, 2)}\n`;
+    } catch {
+      return value;
+    }
+  });
   const { value: text } = edit;
   const [busy, setBusy] = useState(false);
   const saver = useSaver();
@@ -443,24 +464,12 @@ function RawProfile() {
         onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
-      {edit.conflict && (
-        <DraftConflict
-          invalid={!!error}
-          keep={() =>
-            edit.keep((value) => {
-              const draft = JSON.parse(value || '{}') as Profile;
-              const rebased = withProfileHistory(draft, profile.data);
-              return rebased === draft ? value : `${JSON.stringify(rebased, null, 2)}\n`;
-            })
-          }
-          reload={edit.reset}
-        />
-      )}
+      {edit.conflict && <DraftConflict invalid={!!error} keep={edit.keep} reload={edit.reset} />}
       {saver.fields}
       <Button
         variant="primary"
         busy={busy}
-        disabled={!!error || !saver.ready || !edit.dirty || edit.conflict}
+        disabled={!!error || !saver.ready || !edit.dirty || edit.conflict || edit.awaitingRefresh}
         onClick={async () => {
           setBusy(true);
           if (await save(text, saver.by, saver.reason)) {
