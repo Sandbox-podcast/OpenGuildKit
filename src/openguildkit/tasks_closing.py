@@ -27,7 +27,7 @@ from .results import (
     result_warnings,
     waiting_evidence,
 )
-from .task_intent import criteria_problems, renewed_by, require_full_lane, revised_intent
+from .task_intent import renewed_by, require_full_lane, revised_intent
 from .tasks_approval import decided_message, revoke_command
 from .tasks_blockers import expired_waiver_step, expired_waivers, unresolved_blockers, verification_blocker_problems
 from .tasks_record import timestamp, validate_brief
@@ -151,7 +151,7 @@ def complete_task(task: Task, profile: Profile, root: Path | None = None, releva
     problems = (verification_blocker_problems(task, profile, root)
                 + [f"Blocker {item['id']}: {expired_waiver_step(task, item)}" for item in expired_waivers(blocker_list(task))
                    if item.get("phase") != "verification"]
-                + completion_problems(task, profile, relevance, changed=changed, root=root) + criteria_problems(task))
+                + completion_problems(task, profile, relevance, changed=changed, root=root))
     from .criterion_proof import criterion_proofs, proof_problems
 
     problems += proof_problems(task, profile, root, relevance)

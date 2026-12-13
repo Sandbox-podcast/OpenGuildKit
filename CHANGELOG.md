@@ -8,6 +8,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Require recorded live experiment conditions before comparing harness evaluation batches (#637)
 - Lead with a tagged installer while no stable release is available (#660)
 - Preview local OpenSpec scenarios and import them into a task draft (#737)
+- Name missing acceptance criteria in task result and task verify instead of announcing that a partial report is ready to close (#637)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
 - Keep benchmark retries within one observation per command, including the interpreter baseline for startup (#538)
