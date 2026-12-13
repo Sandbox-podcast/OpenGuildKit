@@ -67,8 +67,14 @@ export function Q<T>({ q, children, label, empty }: { q: Query<T>; children: (da
   return <>{children(q.data)}</>;
 }
 
-export function TaskStatusBadge({ status }: { status: string }) {
+export function TaskStatusBadge({ status, reconsult }: { status: string; reconsult?: boolean }) {
   const rpg = usePrefs().mode === 'explorer';
+  if (reconsult)
+    return (
+      <Badge tone="danger" icon="warn">
+        Approbation à reprendre
+      </Badge>
+    );
   const s = taskStatus(status);
   return (
     <Badge tone={s.tone} icon={s.icon}>

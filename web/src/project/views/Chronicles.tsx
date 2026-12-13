@@ -6,7 +6,7 @@ import { batchJson } from '../api';
 import { useTasks } from '../data';
 import { cacheInvalidation, useCli, useQuery } from '../query';
 import { fmtWhen } from '../labels';
-import { Q } from '../parts';
+import { ErrorNotice, Q } from '../parts';
 import type { TaskListItem, TaskRecord } from '../types';
 
 interface Event {
@@ -131,7 +131,10 @@ export function Chronicles() {
   return (
     <div className="page-grid">
       <div className="toolbar">
-        <select className="input" aria-label="Tâche" value={task} onChange={(e) => setTask(e.target.value)}>
+        <label className="small" htmlFor="history-task">
+          Tâche
+        </label>
+        <select id="history-task" className="input" value={task} onChange={(e) => setTask(e.target.value)}>
           <option value="">Toutes les tâches</option>
           {all.map((id) => (
             <option key={id} value={id}>
@@ -140,12 +143,30 @@ export function Chronicles() {
           ))}
         </select>
         <span className="small muted">
-          Reconstruit à partir des enregistrements locaux des tâches (<code>task show</code>). Les relevés partagés sont dans Documentation.
+          Historique local, du plus récent au plus ancien. <a href="#/documentation/decisions">Voir les relevés de décision</a>
         </span>
       </div>
-      <Q q={records} label="Lecture de l’historique">
+      <ErrorNotice error={abandoned.error} title="Historique incomplet : tâches abandonnées indisponibles." />
+      <Q q={tasks.error ? { ...records, error: tasks.error, data: undefined } : records} label="Lecture de l’historique">
         {() => (
-          <Panel title={`${events.length} événement(s)`}>
+          <Panel
+            title={
+              <span role="status">
+                {events.length} événement{events.length === 1 ? '' : 's'}
+              </span>
+            }
+          >
+            {events.length === 0 && (
+              <p className="small muted">
+                {task ? (
+                  'Aucun événement pour cette tâche.'
+                ) : (
+                  <>
+                    Aucun événement à afficher. <a href="#/quetes">Voir les tâches du projet</a>
+                  </>
+                )}
+              </p>
+            )}
             {!task && all.length > CHRONICLE_PAGE && (
               <p className="small muted">
                 Les {Math.min(shown, all.length)} tâches ouvertes le plus récemment, sur {all.length}. Une tâche plus ancienne se choisit
