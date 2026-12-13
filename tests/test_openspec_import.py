@@ -1,0 +1,55 @@
+"""Run the OpenSpec preview and draft import on a temporary local project."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.support import run_cli
+
+SPEC = """## ADDED Requirements
+### Requirement: Show a total
+The report SHALL show the total.
+#### Scenario: Two rows
+- **WHEN** a report contains two rows
+- **THEN** it shows their sum
+#### Scenario: Unfinished
+- **WHEN** an input is absent
+"""
+
+
+class OpenSpecImportTests(unittest.TestCase):
+    def test_issue_737_previews_without_writing_and_protects_existing_tasks(self):
+        """Issue #737: repeated imports must not duplicate or silently replace acceptance criteria."""
+        script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            specs = root / "specs"
+            specs.mkdir()
+            spec = specs / "spec.md"
+            spec.write_text(SPEC, encoding="utf-8")
+            cmd = [sys.executable, str(script), str(specs), "--project", str(root)]
+            plan = json.loads(subprocess.check_output(cmd))
+            self.assertEqual(len(plan["criteria"]), 1)
+            self.assertEqual(len(plan["clarify"]), 1)
+            self.assertEqual(plan["criteria"][0]["id"], "c1")
+            self.assertFalse((root / ".openguildkit").exists())
+            self.assertEqual(spec.read_text(encoding="utf-8"), SPEC)
+
+            profile = root / "answers.json"
+            profile.write_text('{"name":"Synthetic","personal_data":"no","host":"other"}', encoding="utf-8")
+            run_cli(root, "init", "--answers", profile)
+            args = [*cmd, "--id", "spec-total", "--goal", "Show the total", "--confirm"]
+            self.assertEqual(json.loads(subprocess.check_output([*args, plan["source_revision"]]))["status"], "draft")
+            record = root / ".openguildkit/tasks/spec-total.json"
+            saved = record.read_bytes()
+            self.assertEqual(json.loads(saved)["intent"]["criteria"][0]["text"], plan["criteria"][0]["text"])
+            self.assertEqual(json.loads(subprocess.check_output([*args, plan["source_revision"]]))["status"], "already-imported")
+            spec.write_text(SPEC.replace("shows their sum", "shows the average"), encoding="utf-8")
+            revision = json.loads(subprocess.check_output(cmd))["source_revision"]
+            refused = subprocess.run([*args, revision], capture_output=True, check=False)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn(b"revise the task explicitly", refused.stderr)
+            self.assertEqual(record.read_bytes(), saved)

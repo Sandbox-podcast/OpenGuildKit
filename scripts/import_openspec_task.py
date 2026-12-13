@@ -1,0 +1,118 @@
+"""Preview local OpenSpec scenarios and optionally create an OpenGuildKit draft (#737)."""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+SUPPORTED = {"Requirements", "ADDED Requirements", "MODIFIED Requirements"}
+STEP = re.compile(r"^\s*[-*]\s+(?:\*\*)?(GIVEN|WHEN|THEN|AND)(?:\*\*)?\s+(\S.*)$")
+HEADING = re.compile(r"^(#{2,6})\s+(\S.*)$")
+
+
+def scenarios(text):
+    section = "Requirements"
+    requirement = ""
+    scenario = None
+    for line_no, line in enumerate(text.splitlines(), 1):
+        heading = HEADING.fullmatch(line)
+        if heading:
+            if scenario:
+                yield scenario
+                scenario = None
+            level, title = heading.groups()
+            title = title.strip()
+            if level == "##":
+                section, requirement = title, ""
+            elif level == "###":
+                requirement = title.removeprefix("Requirement:").strip() if title.startswith("Requirement:") else ""
+            elif level == "####" and title.startswith("Scenario:"):
+                scenario = {"line": line_no, "requirement": requirement, "title": title.removeprefix("Scenario:").strip(),
+                            "supported": section in SUPPORTED, "steps": [], "unreadable": False}
+        elif scenario and line.strip():
+            if step := STEP.fullmatch(line):
+                scenario["steps"].append(step.groups())
+            else:
+                scenario["unreadable"] = True
+    if scenario:
+        yield scenario
+
+
+def preview(folder):
+    digest = hashlib.sha256()
+    criteria, clarify = [], []
+    sources = []
+    for path in sorted(folder.rglob("spec.md")):
+        if path.is_symlink() or not path.resolve().is_relative_to(folder):
+            continue
+        name = path.relative_to(folder).as_posix()
+        data = path.read_bytes()
+        digest.update(name.encode() + b"\0" + hashlib.sha256(data).digest())
+        sources.append(name)
+        found = list(scenarios(data.decode("utf-8-sig")))
+        if not found:
+            clarify.append({"file": name, "line": 1, "reason": "No structured scenarios"})
+        for item in found:
+            source = {"file": name, "line": item["line"], "scenario": item["title"]}
+            steps = {kind for kind, _ in item["steps"]}
+            description = " ".join(f"{kind} {value.strip()}" for kind, value in item["steps"])
+            criterion = f'{item["requirement"]} / {item["title"]}: {description}'
+            permitted = item["supported"] and item["title"] and item["requirement"] and not item["unreadable"]
+            if not permitted or not (steps & {"WHEN", "GIVEN"} and "THEN" in steps) or len(criterion) > 500:
+                clarify.append({**source, "reason": "Review the section, headers, steps or length"})
+            elif all(row["text"] != criterion for row in criteria):
+                criteria.append({"id": f"c{len(criteria) + 1}", **source, "text": criterion})
+            else:
+                clarify.append({**source, "reason": "Duplicate criterion"})
+    return {"source_revision": digest.hexdigest(), "sources": sources, "criteria": criteria, "clarify": clarify}
+
+
+def create(args, plan, parser):
+    if args.confirm != plan["source_revision"]:
+        parser.error("The confirmation must match the source revision shown by the current preview.")
+    if not args.id or not args.goal or not 1 <= len(plan["criteria"]) <= 20:
+        parser.error("Creation needs --id, --goal and 1 to 20 importable criteria.")
+    rationale = f'OpenSpec source revision {plan["source_revision"]}'
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(root / "src"), "GIT_NO_LAZY_FETCH": "1"}
+    cli = [sys.executable, "-m", "openguildkit", "--project", str(args.project), "task"]
+    existing = subprocess.run([*cli, "show", args.id, "--json"], env=env, capture_output=True, check=False)
+    if existing.returncode == 0:
+        intent = json.loads(existing.stdout).get("intent") or {}
+        if intent.get("rationale") == rationale:
+            return {"task": args.id, "status": "already-imported"}
+        parser.error("This task ID already exists with a different source. Review and revise the task explicitly.")
+    fields = ["--criterion=" + row["text"] for row in plan["criteria"]]
+    requester = ["--requested-by", args.requested_by] if args.requested_by else []
+    subprocess.run([*cli, "new", "--id", args.id, "--rationale", rationale, *requester, *fields, "--", args.goal],
+                   env=env, check=True, stdout=subprocess.DEVNULL)
+    return {"task": args.id, "status": "draft", "source_revision": plan["source_revision"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="Local OpenSpec specs directory or change directory")
+    parser.add_argument("--project", type=Path, default=Path("."))
+    parser.add_argument("--confirm", metavar="SOURCE_REVISION", help="Create the draft from this exact preview")
+    parser.add_argument("--id", help="Stable task ID for repeat imports")
+    parser.add_argument("--goal", help="Brief of the new draft")
+    parser.add_argument("--requested-by", help="Requester when required by the project")
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+    if not folder.is_dir():
+        parser.error("Expected a local OpenSpec directory.")
+    try:
+        plan = preview(folder)
+        result = create(args, plan, parser) if args.confirm else plan
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
