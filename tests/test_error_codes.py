@@ -7,6 +7,7 @@ import importlib.util
 import re
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -69,6 +70,29 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(build_errors.problems(build_errors.raise_sites(REPO), build_errors.build()), [])
         self.assertGreaterEqual(len(build_errors.build()), 13)
 
+    def test_issue_487_one_read_per_module_and_one_citation_per_test_file(self):
+        """Issue #487: generating and validating a register must use the same source snapshot."""
+        with patch.object(build_errors, "raise_sites", wraps=build_errors.raise_sites) as gather:
+            self.assertEqual(build_errors.main(["--check"]), 0)
+            gather.assert_called_once_with(REPO)
+
+    def test_issue_487_citations_match_literal_membership_even_for_bad_codes(self):
+        """Issue #487: repeated, adjacent and malformed citations must remain findable in file order."""
+        codes = [f"OGK-DEMO-{i:03d}" for i in range(3)] + ["broken!"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            tests = root / "tests"
+            tests.mkdir()
+            texts = {}
+            for mask in range(1 << len(codes)):
+                text = "".join(code for i, code in enumerate(codes) if mask & (1 << i))
+                path = tests / f"test_{mask}.py"
+                texts[path] = "π" + text + "4\n" + text
+                path.write_text(texts[path], encoding="utf-8")
+            expected = {code: [path.relative_to(root).as_posix() for path in sorted(texts) if code in texts[path]]
+                        for code in codes}
+            self.assertEqual(build_errors.citing_tests(root, set(codes)), expected)
+
     def test_issue_487_a_duplicated_code_a_code_without_test_and_a_bad_code_are_named(self):
         """Issue #487: nothing refused a code raised twice or a code no test cites."""
         with tempfile.TemporaryDirectory() as folder:
@@ -91,6 +115,49 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(sum(len(lines) for lines in uncoded.values()), UNCODED_CEILING,
                          f"no error a person reads may be built without a code: give each its code (errors.OgkError), "
                          f"or raise errors.InternalError for a broken invariant of the code: {uncoded}")
+
+    def test_issue_696_formatted_values_keep_utf8_byte_offsets_and_source_quotes(self):
+        """Issue #696: the same field of a formatted message must not change when the Python parser changes."""
+        for field in ("task['id']", 'task["id"]', 'f"Task {task[\'id\']}"', "first or\n    second"):
+            with self.subTest(field=field):
+                message = "État : {" + field + "!r}"
+                source = 'f"""' + message + '"""'
+                node = ast.parse(source, mode="eval").body
+                self.assertEqual(build_errors._template(node, source.encode("utf-8").split(b"\n")), message)
+
+    def test_issue_696_dynamic_format_precision_remains_visible(self):
+        """Issue #696: changing a precision or its dynamic field changes the rendered diagnostic."""
+        for spec in (".2f", ".3f", "{width}.{precision}f", ""):
+            with self.subTest(spec=spec):
+                message = "Coût : {price:" + spec + "}"
+                source = 'f"' + message + '"'
+                node = ast.parse(source, mode="eval").body
+                self.assertEqual(build_errors._template(node, [source.encode("utf-8")]), message)
+
+    def test_issue_696_nested_f_string_keeps_source_quotes_and_detects_a_changed_message(self):
+        """Issue #696: Python 3.12 changed the quotes around a nested f-string with a dictionary lookup."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            module = root / "src" / "openguildkit" / "demo.py"
+            module.parent.mkdir(parents=True)
+            (root / build_errors.REGISTER).parent.mkdir(parents=True)
+            (root / "tests").mkdir()
+            (root / "tests" / "test_demo.py").write_text("OGK-DEMO-696", encoding="utf-8")
+            expression = 'detail or f"Closed: {task[\'id\']!r}"'
+            source = f'raise OgkError("OGK-DEMO-696", {expression})\n'
+            module.write_text(source, encoding="utf-8")
+            self.assertEqual(build_errors.build(root)[0]["message"], "{" + expression + "}")
+            with (
+                patch.object(build_errors, "ROOT", root),
+                patch.object(build_errors, "build", partial(build_errors.build, root)),
+                patch("builtins.print") as report,
+            ):
+                self.assertEqual(build_errors.main([]), 0)
+                self.assertEqual(build_errors.main(["--check"]), 0)
+                module.write_text(source.replace("Closed", "Open"), encoding="utf-8")
+                self.assertEqual(build_errors.main(["--check"]), 1)
+                report.assert_called_once_with(
+                    "build_errors: docs/agents/errors.json differs: run python scripts/build_errors.py")
 
     def test_issue_487_the_line_puts_the_code_before_the_message(self):
         """Issue #487: cli.main printed every error as `OpenGuildKit: message`, without a code."""
