@@ -54,6 +54,25 @@ describe('profile saved from Blueprint', () => {
     expect(button(container, SAVE).disabled).toBe(true);
   });
 
+  /** Issue #689: deleting the file should not hide unsaved edits. */
+  it.each(['profil', 'json'])('keeps the %s draft visible when the profile is deleted', async (tab) => {
+    const path = '.openguildkit/project.json';
+    const projectFiles: Record<string, string> = { ...files };
+    await fakeApi(commands, projectFiles);
+    const { container } = await mount(<Blueprint tab={tab} />);
+    await wait();
+    const label = tab === 'profil' ? 'Nom du projet' : 'Profil (JSON)';
+    const draft = tab === 'profil' ? 'Local' : '{"name":"Local"';
+    await type(field(container, label), draft);
+    delete projectFiles[path];
+    invalidate();
+    await wait();
+    expect(field(container, label).value).toBe(draft);
+    expect(button(container, SAVE).disabled).toBe(true);
+    await click(button(container, 'Annuler les modifications'));
+    expect(container.querySelector('input, textarea')).toBeNull();
+  });
+
   /** Issue #614: the history of the profile said "web interface" for every change saved from the page. */
   it('asks who decides and why before saving, and sends both with the profile', async () => {
     const api = await fakeApi(commands, files);

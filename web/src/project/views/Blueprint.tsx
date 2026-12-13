@@ -477,7 +477,7 @@ function RawProfile() {
   } catch (e) {
     error = (e as Error).message;
   }
-  if (!profile.data) return <Q q={profile}>{() => null}</Q>;
+  if (!profile.data && !edit.dirty) return <Q q={profile}>{() => null}</Q>;
   return (
     <Panel title=".openguildkit/project.json">
       <p className="small muted">
