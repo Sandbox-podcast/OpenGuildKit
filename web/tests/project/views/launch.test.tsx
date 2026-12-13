@@ -140,6 +140,47 @@ describe('the launch after the guided setup (#622)', () => {
   });
 });
 
+describe('Issue #664: checking a cloned project without a local deployment draft', () => {
+  const drift = { passes: false, findings: [{ level: 'error', path: 'AGENTS.md', message: 'Profile drift' }] };
+  const pass = { passes: true, findings: [] };
+  const task = 'a[href="#/quetes?nouvelle=1"]';
+
+  it.each([
+    ['a failed check', drift, 'Profile drift'],
+    ['a failed read', fails('Check unavailable'), 'Check unavailable'],
+    ['a missing result', null, 'La vérification n’a renvoyé aucun résultat.'],
+  ] as const)('retains %s across steps and offers the first task only after a successful retry', async (_, result, detail) => {
+    const commands = {
+      'onboarding --json': { initialized: true, draft: { deployment: null }, deployed: { profile_sha256: 'a'.repeat(64), record: null } },
+      'check --json': pass as unknown,
+    };
+    const api = await fakeApi(commands, { '.openguildkit/project.json': JSON.stringify({ host: 'other' }) });
+    const { container } = await mount(<Launch />);
+    await click(button(container, 'Vérifier l’installation'));
+    await click(button(container, 'Lancer la vérification'));
+    expect(container.textContent).toContain('Tout est en ordre.');
+    commands['check --json'] = result;
+    await click(button(container, 'Vérifier de nouveau'));
+    expect(container.textContent).toContain(detail);
+    expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+    await click(button(container, 'Ta première quête'));
+    expect(container.querySelector(task)).toBeNull();
+    expect(container.textContent).toContain(detail);
+    await click(button(container, 'Partager avec l’équipe'));
+    await click(button(container, 'Continuer'));
+    expect(container.querySelector(task)).toBeNull();
+    await click(button(container, 'Reprendre la vérification'));
+    commands['check --json'] = pass;
+    await click(button(container, /Lancer la vérification|Vérifier de nouveau/));
+    await click(button(container, 'Continuer'));
+    await click(button(container, 'Continuer'));
+    expect(container.querySelector(task)?.textContent).toBe('Ouvrir ma première tâche');
+    expect(container.textContent).not.toContain(detail);
+    expect(api.sent('check --json')).toHaveLength(3);
+    expect(api.sent('onboarding --verify')).toEqual([]);
+  });
+});
+
 it('Issue #664: a failed second verification clears the previous success and does not let the user continue', async () => {
   const snapshot = (d: object) => ({ draft: { express: false, deployment: d } });
   const commands = {
