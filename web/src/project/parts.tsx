@@ -8,9 +8,9 @@ import { isSafeUrl } from '@/shared/text';
 import { ApiError, CLI_PREFIX, cliMessage, type CliResult } from './api';
 import { errorText } from './refusals';
 import { offPath, onlyTasksFail } from './data';
-import type { TaskListItem } from './types';
+import type { HostControl, PlanPack, TaskListItem } from './types';
 import { showTerminal, showTouched, useTerminalRequest, useTouched, type Query } from './query';
-import { STEPS, needsReconsult, stepOf, taskStatus, touchedStep } from './labels';
+import { STEPS, hostControl, needsReconsult, stepOf, taskStatus, touchedStep } from './labels';
 import { rememberName, usePrefs, useRememberedName } from './prefs';
 
 export function Loading({ label = 'Chargement' }: { label?: string }) {
@@ -65,6 +65,55 @@ export function Q<T>({ q, children, label, empty }: { q: Query<T>; children: (da
   if (q.data === undefined) return q.error ? <ErrorNotice error={q.error} /> : <Loading label={label} />;
   if (empty !== undefined && (q.data === null || (Array.isArray(q.data) && q.data.length === 0))) return <>{empty}</>;
   return <>{children(q.data)}</>;
+}
+
+export function HostControlCards({ query }: { query: Query<HostControl[]> }) {
+  return (
+    <Q q={query}>
+      {(list) => (
+        <ul className="plain stack tight">
+          {list.map((c) => {
+            const l = hostControl(c.status);
+            return (
+              <li key={c.id} className="card">
+                <span className="row between">
+                  <strong lang="en">{c.title}</strong>
+                  <Badge tone={l.tone} icon={l.icon}>
+                    {l.label}
+                  </Badge>
+                </span>
+                <span className="small muted" lang="en">
+                  {c.detail}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Q>
+  );
+}
+
+export function RulePlanPacks({ packs, showVersion }: { packs: PlanPack[]; showVersion?: boolean }) {
+  return (
+    <ul className="plain stack tight rule-plan">
+      {packs.map((p) => (
+        <li key={p.id} className="row between">
+          <span>
+            <strong lang="en">{p.title}</strong>{' '}
+            <span className="mono tiny">
+              {p.id}
+              {showVersion && ` ${p.version}`}
+            </span>
+            <span className="tiny muted block" lang="en">
+              {p.provenance.join(' · ')}
+            </span>
+          </span>
+          <Badge>{p.rules.length} règle(s)</Badge>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function TaskStatusBadge({ status, reconsult }: { status: string; reconsult?: boolean }) {

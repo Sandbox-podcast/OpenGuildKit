@@ -1,10 +1,9 @@
 /** Intendance: host settings and agent files, catalog upgrades, and how the interface itself works. */
-import { Badge, Button, Notice, Panel, Tabs } from '@/shared/ui/core';
+import { Button, Notice, Panel, Tabs } from '@/shared/ui/core';
 import { currentSession, terminalCommand } from '../api';
 import { syncFixes, useCheck, useHost, useProfile, useTasks, useUpdate } from '../data';
 import { useAction } from '../query';
-import { hostControl } from '../labels';
-import { CheckNotice, CommandLine, JsonDetails, Pre, Q, TaskLink } from '../parts';
+import { CheckNotice, CommandLine, HostControlCards, JsonDetails, Pre, Q, TaskLink } from '../parts';
 import { setPrefs, usePrefs } from '../prefs';
 import { setSingleKeyShortcuts, useSingleKeyShortcuts } from '@/shared/shortcuts';
 
@@ -53,28 +52,7 @@ function Host() {
           <code>host apply</code> écrit les réglages de {profile.data?.host ?? 'Claude Code ou Codex'} : la politique de recherche, et
           l’agent tenu à l’écart de la commande de validation. <code>host check</code> dit quelles règles restent de simples consignes.
         </p>
-        <Q q={host}>
-          {(list) => (
-            <ul className="plain stack tight">
-              {list.map((c) => {
-                const l = hostControl(c.status);
-                return (
-                  <li key={c.id} className="card">
-                    <span className="row between">
-                      <strong lang="en">{c.title}</strong>
-                      <Badge tone={l.tone} icon={l.icon}>
-                        {l.label}
-                      </Badge>
-                    </span>
-                    <span className="small muted" lang="en">
-                      {c.detail}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Q>
+        <HostControlCards query={host} />
       </Panel>
       <div className="grid-2">
         <Panel title="Fichiers de l’agent">

@@ -7,7 +7,7 @@ import { Badge, Button, Checkbox, Notice, TextField } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { run, type ApiError } from '../api';
 import { NORM_FR, SECTOR_FR } from '../labels';
-import { CommandLine, En, ErrorNotice, Q } from '../parts';
+import { CommandLine, En, ErrorNotice, Q, RulePlanPacks } from '../parts';
 import { useQuery } from '../query';
 import { setupChoice, type NormDraft } from '../setup';
 import type { RulePlan } from '../types';
@@ -504,19 +504,7 @@ function PlanSummary({ plan, onPatterns }: { plan: Plan; onPatterns?: () => void
       )}
       <details className="onb-more">
         <summary>Les {plan.packs.length} packs de règles et leur origine</summary>
-        <ul className="plain stack tight rule-plan">
-          {plan.packs.map((p) => (
-            <li key={p.id} className="row between">
-              <span>
-                <strong lang="en">{p.title}</strong> <span className="mono tiny">{p.id}</span>
-                <span className="tiny muted block" lang="en">
-                  {p.provenance.join(' · ')}
-                </span>
-              </span>
-              <Badge>{p.rules.length} règle(s)</Badge>
-            </li>
-          ))}
-        </ul>
+        <RulePlanPacks packs={plan.packs} />
       </details>
       {openConflicts(plan).length > 0 && (
         <Notice tone="danger" title="Des packs se contredisent.">
