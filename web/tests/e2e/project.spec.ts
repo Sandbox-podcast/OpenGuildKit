@@ -1014,8 +1014,8 @@ const settingUp = async (page: Page, origin: string, folder: string) => {
   await watch(page);
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(/#\/installation/);
-  await expect(page.getByRole('heading', { name: 'Bienvenue dans la guilde' })).toBeVisible();
-  await expect(page.getByText(`Tu vas installer le harnais de ${folder}`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurer le harnais' })).toBeVisible();
+  await expect(page.locator('.onb-deposit').getByText(folder, { exact: true })).toBeVisible();
 };
 const savedProfile = async (page: Page) =>
   JSON.parse((await api<{ text: string }>(page, './api/files/read', { path: '.openguildkit/project.json' })).body.text);
@@ -1027,10 +1027,15 @@ const pick = (page: Page, question: string, choice: string) =>
 
 test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
+  await page.setViewportSize({ width: 320, height: 740 });
   await page.getByRole('button', { name: /Parcours personnalisé/ }).click();
   await expect(page.getByRole('heading', { name: 'Que veux-tu régler toi-même ?' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Thèmes à régler' })).toBeVisible();
-  await page.getByRole('button', { name: 'Commencer' }).click();
+  // A clipped container can hide the primary action even when the document itself does not overflow.
+  const start = page.getByRole('button', { name: 'Commencer' });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await start.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(stepTitle(page)).toHaveText(/Comment s’appelle ton projet/);
   await page.getByLabel('Nom du projet').fill('Brouillon');
   await page.keyboard.press('Enter');
@@ -1072,10 +1077,10 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await page.keyboard.press('Enter');
   await proceed(page);
   await expect(stepTitle(page)).toHaveText('RGPD : traitement de données personnelles');
-  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Proposée à cause de : données personnelles');
+  await expect(page.locator('[data-norm="gdpr-personal-data"]')).toContainText('Suggestion liée à : données personnelles');
   await proceed(page);
   await expect(page.getByRole('alert')).toContainText('décision d’une personne');
-  await page.getByText('Oui, elle s’applique').click();
+  await page.getByText('Inclure les règles proposées', { exact: true }).click();
   await expect(page.locator('.onb-live')).toContainText('RGPD : traitement de données personnelles');
 
   // The seal shows the plan; a refusal of the plan reads once and keeps the install off.
@@ -1093,7 +1098,7 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
   await page.getByLabel('Nom du projet').fill('Nouveau portail');
   await page.locator('.onb-rail').getByRole('button', { name: 'Le sceau' }).click();
   await expect(page.locator('.onb-recap')).toContainText('Nouveau portail');
-  await expect(page.locator('.onb-review')).toContainText('Lois acceptées');
+  await expect(page.locator('.onb-review')).toContainText('Références incluses');
   await expect(install).toBeEnabled();
   // The install sets #/accueil, then reloads the page: wait for that load before reading through the page (#605).
   const reloaded = page.waitForEvent('load');
@@ -1102,12 +1107,27 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
 
   // The launch follows: the agent, the check, the files to commit, the first request.
   await expect(page).toHaveURL(/#\/accueil/);
-  await expect(page.getByText('La guilde est installée.')).toBeVisible();
+  await expect(page.getByText('Harnais installé', { exact: true })).toBeVisible();
   const profile = await savedProfile(page);
   expect(profile.name).toBe('Nouveau portail');
   expect(patternIds(profile)).toContain('gdpr-personal-data');
   const agents = await api<{ text: string }>(page, './api/files/read', { path: 'AGENTS.md' });
   expect(agents.body.text).toContain('OpenGuildKit');
+  // Issue #664: show the latest check in the personalised summary and keep actions reachable on mobile.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole('button', { name: /^Installer (la Skill|les réglages de)/ }).press('Enter');
+  const advance = page.getByRole('button', { name: 'Continuer', exact: true });
+  await advance.press('Enter');
+  await page.getByRole('button', { name: 'Lancer la vérification' }).press('Enter');
+  await expect(page.getByText('Tout est en ordre.', { exact: true })).toBeVisible();
+  await advance.press('Enter');
+  await advance.press('Enter');
+  await expect(page.getByText('Configuration du projet vérifiée')).toBeVisible();
+  for (const theme of ['Pro', 'RPG']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await expect(page.locator('.onb-top a')).toBeInViewport({ ratio: 1 });
+  }
   await page.getByRole('link', { name: 'Passer, entrer dans le royaume' }).click();
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
@@ -1160,13 +1180,13 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await gdpr.locator('[data-choice="no"]').click();
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByRole('alert')).toContainText('qui décide');
-  await gdpr.getByLabel('Personne qui refuse').fill('CM');
+  await gdpr.getByLabel('Responsable de la décision').fill('CM');
   await gdpr.getByLabel('Pourquoi', { exact: true }).fill('The pilot stores company accounts only');
   await pci.locator('[data-choice="yes"]').click();
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByText('Ce plan affaiblit une protection')).toBeVisible();
   await expect(page.getByRole('button', { name: /Confirmer et installer|Installer la guilde/ })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Tenu par Claude Code' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Réglages · Claude Code' })).toBeVisible();
   const command = (await page.getByLabel('Commande à taper dans ton terminal').textContent()) ?? '';
   const approval = /--apply (\S+)/.exec(command)![1]!;
   const project = await projectRoot(page);
@@ -1214,15 +1234,77 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
+// Issue #663: a single summary follows both paths without submitting the answers or leaving stale controls behind.
+async function checkHarnessPreview(page: Page) {
+  const panel = page.getByRole('complementary', { name: 'Aperçu du harnais' });
+  const button = panel.getByRole('button', { name: 'Aperçu' });
+  const effects = panel.locator('#onb-effects');
+  await expect(panel.locator('[aria-live]')).toHaveCount(1);
+  await expect(panel.locator('.onb-live-number')).toHaveText(/^\d+$/);
+  for (const theme of ['Pro', 'RPG']) {
+    await page.getByRole('button', { name: theme, exact: true }).click();
+    for (const width of [320, 390, 860, 861, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (width < 861) {
+        const host = page.locator('[data-question="host"] input:checked');
+        await host.focus();
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(effects).toBeHidden();
+        await button.press('Enter');
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+      } else {
+        await expect(button).toBeHidden();
+      }
+      await expect(effects).toBeVisible();
+      await expect(effects).toContainText('Portail Codex');
+      await expect(effects).toContainText('Ce brouillon n’active aucun contrôle');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      if (width < 861) {
+        await page.keyboard.press('Tab');
+        await expect(effects).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(button).toBeFocused();
+        await expect(effects).toBeHidden();
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Personnaliser des thèmes' }).click();
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await proceed(page);
+  await expect(stepTitle(page)).toContainText('secteur');
+  await button.press('Space');
+  await expect(effects).toContainText('Portail Codex');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Passer en express' }).click();
+  await expect(stepTitle(page)).toBeFocused();
+  await expect(page.locator('[data-question="host"] input:checked')).toHaveValue('codex');
+  await expect(page.locator('[data-question="personal_data"] input:checked')).toHaveValue('no');
+  await expect(effects).toBeHidden();
+}
+
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await settingUp(page, EXPRESS, 'new-portal');
+  // Issue #663: both choices belong in the initial viewport, even with repository evidence to display.
+  await expect(page.getByRole('button', { name: /Parcours express/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /Parcours personnalisé/ })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveCount(0);
+  const submit = page.getByRole('button', { name: 'Voir le plan' });
+  await expect(submit).toBeEnabled();
+  await submit.press('Enter');
+  const required = page.locator('[data-question="personal_data"] input').first();
+  await expect(required).toBeFocused();
+  await expect(required).toHaveAttribute('aria-invalid', 'true');
+  await expect(required).toHaveAttribute('aria-describedby', /onb-problem/);
   await page.getByRole('button', { name: 'Modifier le nom' }).press('Enter');
   await expect(page.getByLabel('Nom du projet')).toBeFocused();
   await page.getByLabel('Nom du projet').fill('Portail Codex');
   await page.locator('[data-question="personal_data"] [data-choice="no"] input').press('Space');
   await page.locator('[data-question="host"] [data-choice="codex"] input').press('Space');
+  await checkHarnessPreview(page);
+  await expect(page.getByText('Brouillon enregistré dans le projet.', { exact: true })).toBeVisible();
   await expect
     .poll(async () => (await cli<{ draft: { answers: { host: string } } }>(page, ['onboarding', '--json'])).json.draft.answers.host)
     .toBe('codex');
@@ -1239,7 +1321,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await expect(page.getByRole('link', { name: 'Voir les vérifications du projet' })).toHaveAttribute('href', '#/blueprint/reglages/checks');
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
-  await expect(stepTitle(page)).toHaveText('Lancer ta première demande');
+  await expect(stepTitle(page)).toHaveText('Préparer ma première demande');
   await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).press('Enter');
   const firstTask = page.locator('.first-steps .current').getByRole('link', { name: 'Nouvelle tâche' });
   await expect(firstTask).toBeVisible();
@@ -1259,6 +1341,28 @@ async function openFirstRequest(page: Page, host: string) {
   await page.getByRole('button', { name: 'Voir le plan' }).click();
   await expect(page.getByText('Étape 2 sur 3')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Confirmer l’installation' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Impact du plan' })).toContainText('Plan non appliqué');
+  const files = page.getByText(/^Fichiers créés ou conservés/);
+  await files.press('Enter');
+  await expect(page.locator('.onb-seal details .onb-files')).toBeVisible();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const jump = page.getByRole('button', { name: 'Fichiers et contrôles', exact: true });
+    await jump.press('Enter');
+    await expect(page.locator('#onb-files')).toBeFocused();
+    await expect(page.locator('#onb-files')).toBeInViewport({ ratio: 1 });
+    const install = page.getByRole('button', { name: 'Confirmer et installer' });
+    await tabTo(page, install);
+    await expect(install).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        install.evaluate((node) => node.getBoundingClientRect().bottom <= document.querySelector('.onb-nav')!.getBoundingClientRect().top),
+      )
+      .toBe(true);
+  }
+  await files.press('Enter');
+  await page.setViewportSize({ width: 1366, height: 900 });
   const draft = await cli<{ initialized: boolean }>(page, ['onboarding', '--json']);
   expect(draft.json.initialized).toBe(false);
   const loaded = page.waitForEvent('load');

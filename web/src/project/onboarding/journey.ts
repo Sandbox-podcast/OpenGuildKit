@@ -47,14 +47,19 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'donnees',
     title: 'Données et lois',
-    lead: 'Les données que traite le logiciel décident des lois proposées. Tu acceptes ou refuses chacune.',
+    lead: 'Tu choisis les consignes de l’agent, pas les lois qui s’appliquent.',
     room: 'bibliotheque',
   },
   { id: 'regles', title: 'Les règles', lead: 'Les modèles de travail et les packs de règles que l’agent suivra.', room: 'forge' },
   { id: 'conseil', title: 'Le conseil', lead: 'Les cerveaux qui relisent chaque changement, et la recherche permise.', room: 'conseil' },
   { id: 'agent', title: 'Ton agent', lead: 'L’agent de code de l’équipe, et le garde-fou qui le tient.', room: 'tour' },
   { id: 'habitudes', title: 'Les habitudes', lead: 'Les outils, les vérifications et les conventions de l’équipe.', room: 'intendance' },
-  { id: 'sceau', title: 'Le sceau', lead: 'Tu relis le plan complet. Rien n’est écrit avant que tu le scelles.', room: 'chroniques' },
+  {
+    id: 'sceau',
+    title: 'Le sceau',
+    lead: 'Relis les fichiers et les contrôles proposés. Seul ton brouillon est enregistré avant ta confirmation.',
+    room: 'chroniques',
+  },
 ];
 
 /** The chapter of each question of `init --questions`; a question the page does not know goes to the team's habits. */
@@ -164,7 +169,7 @@ export function buildSteps(
 export function blocker(step: Step, answers: Answers, norms: Record<string, NormDraft>): string | null {
   if (step.kind === 'norm') {
     const draft = norms[step.norm!];
-    if (!draft) return 'Réponds oui ou non : une loi proposée attend la décision d’une personne.';
+    if (!draft) return 'Indique si tu inclus ces règles : il faut une décision d’une personne.';
     if (draft.answer === 'no' && (!draft.by?.trim() || !draft.reason?.trim())) return 'Un refus nomme la personne qui décide, et pourquoi.';
     return null;
   }

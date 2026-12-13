@@ -12,7 +12,7 @@ import {
   NO_EDITS,
   type SetupQuestion,
 } from '@/project/onboarding/journey';
-import { writtenFolders } from '@/project/onboarding/Launch';
+import { writtenFiles } from '@/project/onboarding/Launch';
 
 // The questions of `init --questions`, in its order, reduced to what the guided setup reads.
 const QUESTIONS: SetupQuestion[] = [
@@ -186,12 +186,16 @@ describe('the answers sent to init', () => {
 });
 
 describe('the launch', () => {
-  it('reads the folders host apply and integrations wrote, to commit them', () => {
+  it('Issue #664: preserves whole paths in the manual Git checklist, ignoring unchanged files and unrelated control text', () => {
     const lines = [
       'Wrote .codex/hooks.json',
+      'Wrote .codex/hooks.json',
+      'Wrote .agents\\some folder\\reference.md',
+      'other/file.md: unchanged',
+      'other/dossier.md: kept: edited',
       '[enforced] Public research',
       '.agents/skills/openguildkit/SKILL.md: installed (openguildkit 0.17.1)',
     ];
-    expect(writtenFolders(lines)).toEqual(['.codex', '.agents']);
+    expect(writtenFiles(lines)).toEqual(['.codex/hooks.json', '.agents/some folder/reference.md', '.agents/skills/openguildkit/SKILL.md']);
   });
 });

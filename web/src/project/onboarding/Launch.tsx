@@ -10,10 +10,11 @@ import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { ApiError, cliMessage, run, type CliResult } from '../api';
 import { useProfile } from '../data';
 import { CommandLine, En, ErrorNotice, Q, copyText } from '../parts';
+import { usePrefs } from '../prefs';
 import { invalidate, useCli } from '../query';
 import { HOST_CARDS } from './copy';
 import type { CheckFinding, Deployment, HostControl, SetupState } from './draft';
-import { CheckFindings, ControlGroups } from './harness';
+import { CheckFindings, ControlGroups, SetupSteps } from './harness';
 import { roomImage } from './panels';
 import './onboarding.css';
 
@@ -32,15 +33,16 @@ export function Launch() {
     <Q q={setup} label="Lecture de la mise en route">
       {({ draft, deployed }) => {
         const source = deployed?.record?.source ?? draft.source;
+        const scope = JSON.stringify([
+          draft.deployment?.approval,
+          draft.deployment?.profile_sha256,
+          // Connecting writes the host for the first time. A late refresh must not reset the next screen.
+          draft.deployment?.host ?? draft.answers?.host ?? 'other',
+        ]);
         return draft.express && draft.deployment ? (
-          <ExpressLaunch
-            key={`${draft.deployment.approval}:${draft.deployment.phase}`}
-            initial={draft.deployment}
-            source={source}
-            deployed={deployed}
-          />
+          <ExpressLaunch key={scope} initial={draft.deployment} source={source} deployed={deployed} />
         ) : (
-          <LaunchJourney deployment={draft.deployment} source={source} deployed={deployed} />
+          <LaunchJourney key={scope} deployment={draft.deployment} source={source} deployed={deployed} />
         );
       }}
     </Q>
@@ -56,7 +58,14 @@ function ExpressLaunch({
   source: SetupState['draft']['source'];
   deployed?: SetupState['deployed'];
 }) {
+  // Verification refreshes the project in the background. Update the phase without remounting
+  // a first request the person may already be typing. A different approval, profile or host still starts afresh.
   const [deployment, setDeployment] = useState(initial);
+  const [readPhase, setReadPhase] = useState(initial.phase);
+  if (readPhase !== initial.phase) {
+    setReadPhase(initial.phase);
+    setDeployment(initial);
+  }
   const [busy, setBusy] = useState(() => canResumeLaunch(initial));
   const [error, setError] = useState<ApiError | null>(null);
   const started = useRef(false);
@@ -93,14 +102,15 @@ function ExpressLaunch({
       </header>
       <main className="onb-stage onb-express-stage" id="main">
         <section className="onb-card stack">
-          <p className="onb-counter tiny muted">Étape 3 sur 3</p>
+          <SetupSteps step={3} />
+          <span className="onb-counter tiny">Étape 3 sur 3</span>
           {ready && !busy ? (
             <QuestStage deployment={deployment} source={source} deployed={deployed} express />
           ) : (
             <>
-              <h1 className="onb-title">Lancer ta première demande</h1>
+              <h1 className="onb-title">Vérification du harnais</h1>
               {busy ? (
-                <p role="status">Installation des réglages de l’agent et vérification du projet…</p>
+                <p role="status">Vérification des fichiers et des réglages du projet…</p>
               ) : (
                 <>
                   <ErrorNotice error={error} title="La mise en route est interrompue" />
@@ -162,6 +172,7 @@ function LaunchJourney({
   deployed?: SetupState['deployed'];
 }) {
   const profile = useProfile();
+  const pro = usePrefs().mode === 'focus';
   const [stage, setStage] = useState<StageId>(
     deployment?.phase === 'ready' || deployment?.phase === 'verified'
       ? 'quest'
@@ -170,7 +181,11 @@ function LaunchJourney({
         : 'agent',
   );
   const [written, setWritten] = useState<string[]>(deployment?.written ?? []);
-  const host = String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
+  const [checked, setChecked] = useState<Deployment | null>();
+  const requestDraft = useState('');
+  // A new check supersedes the last successful receipt, even if the request fails.
+  const report = checked === null && deployment ? { ...deployment, check: undefined, probe: undefined } : (checked ?? deployment);
+  const host = deployment?.host ?? String((profile.data as { host?: string } | null | undefined)?.host ?? 'other');
   const index = STAGES.findIndex((s) => s.id === stage);
   const next = () => setStage(STAGES[index + 1]?.id ?? 'quest');
   return (
@@ -182,7 +197,7 @@ function LaunchJourney({
         </span>
         <span className="grow" />
         <a className="btn ghost small" href="#/royaume">
-          Passer, entrer dans le royaume
+          {pro ? 'Passer, ouvrir l’espace projet' : 'Passer, entrer dans le royaume'}
         </a>
       </header>
       <div className="onb-launch-body">
@@ -208,10 +223,23 @@ function LaunchJourney({
             </span>
           </div>
           <section className="onb-card">
-            {stage === 'agent' && <AgentStage host={host} written={written} onWritten={setWritten} onNext={next} deployment={deployment} />}
-            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} />}
-            {stage === 'share' && <ShareStage host={host} written={written} onNext={next} />}
-            {stage === 'quest' && <QuestStage deployment={deployment} source={source} deployed={deployed} />}
+            {stage === 'agent' && (
+              <AgentStage
+                host={host}
+                written={written}
+                onWritten={(lines) => {
+                  setChecked(undefined);
+                  setWritten(lines);
+                }}
+                onNext={next}
+                deployment={deployment}
+              />
+            )}
+            {stage === 'check' && <CheckStage onNext={next} shared={!!deployment} onChecked={setChecked} />}
+            {stage === 'share' && <ShareStage written={written} onNext={next} />}
+            {stage === 'quest' && (
+              <QuestStage deployment={report} requestDraft={requestDraft} profileHost={host} source={source} deployed={deployed} />
+            )}
           </section>
         </main>
       </div>
@@ -237,7 +265,7 @@ function AgentStage({
   const [error, setError] = useState<ApiError | null>(null);
   const [controls, setControls] = useState<HostControl[] | null>(deployment?.controls ?? null);
   const hooks = HOOK_HOSTS.includes(host);
-  const name = HOST_CARDS[host]?.title ?? host;
+  const name = host === 'other' ? '' : HOST_CARDS[host]?.title;
   // Host settings changed since the preview: the refusal names them and the value that accepts them as they are.
   const accept = error ? /--connect ([0-9a-f]{12})/.exec(error.message)?.[1] : undefined;
   const connect = async (accepted?: string) => {
@@ -275,14 +303,14 @@ function AgentStage({
   const path = controls?.some((c) => c.cause === 'path');
   return (
     <div className="stack">
-      <Notice tone="success" title="La guilde est installée.">
-        Le profil, le verrou du catalogue et AGENTS.md sont écrits. Il reste à brancher ton agent.
+      <Notice tone="success" title="Harnais installé">
+        Le profil, le verrou du catalogue et AGENTS.md sont écrits.
       </Notice>
-      <h1 className="onb-title">Brancher {name}</h1>
+      <h1 className="onb-title">{name ? `Préparer ${name}` : 'Intégration manuelle'}</h1>
       <p className="onb-detail">
         {hooks
-          ? `La guilde écrit les réglages et les hooks de ${name} dans le projet, et installe la Skill OpenGuildKit : ton agent saura cadrer une tâche et consulter le conseil.`
-          : 'Ton agent lit les règles dans AGENTS.md. La guilde installe aussi la Skill OpenGuildKit dans le dossier Agent Skills, .agents/skills/.'}
+          ? `Installe la Skill et les réglages de ${name} prévus par le plan. Le niveau de contrôle dépend du garde-fou choisi.`
+          : 'La Skill est proposée dans .agents/skills. Aucun hook d’édition intégré. Configure le contrôle de CI séparément.'}
       </p>
       {(!written.length || !!error || Boolean(controls?.some((control) => control.status === 'missing'))) && (
         <Button variant="primary" icon="tower" busy={busy} onClick={() => void connect()} className="onb-start">
@@ -297,14 +325,14 @@ function AgentStage({
       )}
       {written.length > 0 && (
         <details className="onb-more">
-          <summary>{writtenFolders(written).length} fichier(s) écrit(s)</summary>
+          <summary>{writtenFiles(written).length} fichier(s) écrit(s)</summary>
           <pre className="code-block pre-wrap">{written.join('\n')}</pre>
         </details>
       )}
       {controls && (
         <div>
-          <h2 className="onb-section-title">Ce que {name} fait respecter</h2>
-          <ControlGroups controls={controls} host={name} />
+          <h2 className="onb-section-title">Contrôles du projet</h2>
+          <ControlGroups controls={controls} host={name ?? 'Intégration manuelle'} />
           {path && (
             <Notice tone="warn" title="Les hooks ne trouvent pas openguildkit.">
               Installe-le sur ce poste pour que {name} puisse le lancer, avec la ligne de la dernière version publiée :
@@ -333,7 +361,7 @@ function AgentStage({
 }
 
 /** openguildkit check: the instructions match the profile, the host settings are in place. */
-function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean }) {
+function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared: boolean; onChecked: (value: Deployment | null) => void }) {
   const [result, setResult] = useState<CliResult<{ passes: boolean; findings: CheckFinding[] }> | null>(null);
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -342,9 +370,14 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
     setBusy(true);
     setError(null);
     try {
+      setResult(null);
+      setDeployment(null);
       if (shared) {
+        onChecked(null);
         const { json } = await run<SetupState>(['onboarding', '--verify', '--json']);
-        setDeployment(json?.draft.deployment ?? null);
+        if (!json?.draft.deployment?.check) throw new ApiError('La vérification n’a renvoyé aucun résultat.', 200);
+        setDeployment(json.draft.deployment);
+        onChecked(json.draft.deployment);
       } else {
         setResult(await run<{ passes: boolean; findings: CheckFinding[] }>(['check', '--json'], undefined, { allowFailure: true }));
       }
@@ -356,7 +389,7 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
   };
   const verdict = deployment?.check
     ? {
-        passes: deployment.phase === 'verified' || deployment.phase === 'ready',
+        passes: deployment.check.passes && (deployment.phase === 'verified' || deployment.phase === 'ready'),
         findings:
           deployment.check.findings ??
           (deployment.check.message ? [{ code: 'check', level: 'error', message: deployment.check.message }] : []),
@@ -367,7 +400,7 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
     <div className="stack">
       <h1 className="onb-title">Vérifier l’installation</h1>
       <p className="onb-detail">
-        <code>openguildkit check</code> vérifie que les règles d’AGENTS.md suivent le profil et que les réglages de l’agent sont en place.
+        <code>openguildkit check</code> compare les règles d’AGENTS.md et les réglages prévus au profil.
       </p>
       <Button variant="primary" icon="check" busy={busy} onClick={() => void check()} className="onb-start">
         {result || deployment ? 'Vérifier de nouveau' : 'Lancer la vérification'}
@@ -375,7 +408,7 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
       <ErrorNotice error={error} title="Le contrôle n’a pas abouti" />
       {verdict?.passes && (
         <Notice tone="success" title="Tout est en ordre.">
-          Les règles, le profil et les réglages de l’agent concordent.
+          Les contrôles de configuration ont réussi. Aucun test du projet n’a été lancé.
         </Notice>
       )}
       {verdict && !verdict.passes && (
@@ -390,7 +423,14 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
       {deployment?.controls && (
         <div>
           <h2 className="onb-section-title">Les contrôles en place</h2>
-          <ControlGroups controls={deployment.controls} host={HOST_CARDS[deployment.host ?? '']?.title ?? deployment.host ?? 'l’agent'} />
+          <ControlGroups
+            controls={deployment.controls}
+            host={
+              deployment.host && deployment.host !== 'other'
+                ? (HOST_CARDS[deployment.host]?.title ?? deployment.host)
+                : 'Intégration manuelle'
+            }
+          />
         </div>
       )}
       {result && !verdict && <pre className="code-block pre-wrap">{result.stderr || result.stdout}</pre>}
@@ -406,49 +446,58 @@ function CheckStage({ onNext, shared }: { onNext: () => void; shared: boolean })
   );
 }
 
-/** The top folders of the files `host apply` ("Wrote PATH") and `integrations` ("PATH: installed") wrote. */
-export function writtenFolders(lines: string[]) {
-  return lines
-    .map((line) => /^Wrote (\S+)/.exec(line)?.[1] ?? /^(\S+): installed/.exec(line)?.[1])
-    .filter((path): path is string => !!path)
-    .map((path) => path.split('/')[0]!);
+/** Preserve full paths, including spaces, for manual review. A kept file is not a write. */
+export function writtenFiles(lines: string[]) {
+  return [
+    ...new Set(
+      lines.flatMap((line) => {
+        const path = /^Wrote (.+)$/.exec(line)?.[1] ?? /^(.+): (?:installed|replaced)\b/.exec(line)?.[1];
+        return path ? [path.replaceAll('\\', '/')] : [];
+      }),
+    ),
+  ];
 }
 
-/** The files to commit, so every person and every agent of the project follows the same rules. */
-function ShareStage({ host, written, onNext }: { host: string; written: string[]; onNext: () => void }) {
+function ShareStage({ written, onNext }: { written: string[]; onNext: () => void }) {
   return (
     <div className="stack">
       <h1 className="onb-title">Partager avec l’équipe</h1>
-      <ShareFiles host={host} written={written} />
+      <ShareFiles written={written} />
       <div className="onb-nav">
         <span className="grow" />
-        <Button variant="ghost" onClick={onNext}>
-          Partager plus tard
-        </Button>
         <Button variant="primary" onClick={onNext}>
-          C’est fait
+          Continuer
         </Button>
       </div>
     </div>
   );
 }
 
-function ShareFiles({ host, written }: { host: string; written: string[] }) {
-  const files = [
-    ...new Set(['.openguildkit', 'AGENTS.md', 'CLAUDE.md', ...(host === 'gemini-cli' ? ['GEMINI.md'] : []), ...writtenFolders(written)]),
-  ];
+function ShareFiles({ written }: { written: string[] }) {
+  const files = writtenFiles(written);
   return (
     <div className="stack">
-      <p className="onb-detail">
-        Le profil, le verrou du catalogue et les règles vivent dans le dépôt. Commite-les : chaque personne et chaque agent qui clone le
-        projet suit alors les mêmes règles. Le dossier <code>.openguildkit/work/</code> reste hors de Git.
+      <p>
+        Relis les fichiers proposés. Ajoute seulement ceux de l’installation à ton commit, puis partage-le selon le processus de ton équipe.
       </p>
-      <CommandLine command={`git add ${files.join(' ')}`} label="Ajouter les fichiers" />
-      <CommandLine command={'git commit -m "Set up OpenGuildKit"'} label="Commit" />
       <p className="small muted">
-        Pour installer un second dépôt avec les mêmes réponses : <code>openguildkit profile export &gt; answers.json</code> ici, puis{' '}
-        <code>openguildkit onboarding --import answers.json --revision 0</code> là-bas, ou « Importer un profil d’équipe » dans sa page
-        d’installation : le second dépôt garde la trace du profil d’équipe d’origine.
+        Vérifie aussi le profil et les règles dans ton diff Git. Garde <code>.openguildkit/work/</code> hors du commit.
+      </p>
+      {files.length > 0 && (
+        <details className="onb-more">
+          <summary>Fichiers écrits lors de l’intégration ({files.length})</summary>
+          <ul className="plain onb-files">
+            {files.map((file) => (
+              <li key={file}>
+                <code>{file}</code>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="small muted">
+        Pour réutiliser ces réponses ailleurs : <code>openguildkit profile export &gt; answers.json</code>, puis « Importer un profil
+        d’équipe » dans l’autre dépôt.
       </p>
     </div>
   );
@@ -487,142 +536,184 @@ function QuestStage({
   source,
   deployed,
   express = false,
+  profileHost,
+  requestDraft,
 }: {
+  requestDraft?: [string, (value: string) => void];
+  profileHost?: string;
   deployment?: Deployment | null;
   source?: SetupState['draft']['source'];
   deployed?: SetupState['deployed'];
   express?: boolean;
 }) {
-  const [request, setRequest] = useState('');
+  const pro = usePrefs().mode === 'focus';
+  const localDraft = useState('');
+  const [request, setRequest] = requestDraft ?? localDraft;
   const [probe, setProbe] = useState(deployment?.probe);
   const probeMessage = 'Charge la skill OpenGuildKit et lance la vérification de référence de l’onboarding dans ce dépôt.';
   const message = `Avec OpenGuildKit, cadre cette demande avec moi, consulte le conseil, puis attends ma décision avant de modifier le code : ${request.trim() || '…'}`;
-  const host = deployment?.host ?? 'other';
-  const agent = HOST_CARDS[host]?.title ?? 'ton agent';
+  const host = deployment?.host ?? profileHost ?? 'other';
+  const agent = host !== 'other' ? HOST_CARDS[host]?.title : undefined;
+  const written = deployment?.written ?? [];
+  const skill = writtenFiles(written).find((file) => file.endsWith('/skills/openguildkit/SKILL.md'));
+  const verified =
+    !!deployment?.check?.passes &&
+    deployed?.record?.current !== false &&
+    (!deployed?.profile_sha256 || deployed.profile_sha256 === deployment.profile_sha256);
+  const currentProbe = agent && probe?.host === host ? probe : undefined;
+  const recheck = async () => {
+    const { json } = await run<SetupState>(['onboarding', '--json'], undefined, { allowFailure: true });
+    const updated = json?.draft.deployment;
+    if (
+      updated &&
+      updated.approval === deployment?.approval &&
+      updated.profile_sha256 === deployment.profile_sha256 &&
+      updated.host === host
+    )
+      setProbe(updated.probe);
+  };
   return (
-    <div className="stack">
-      <h1 className="onb-title">{express ? 'Lancer ta première demande' : 'Ta première quête'}</h1>
-      {express && (
-        <>
-          <Notice tone="success" title="Configuration du projet vérifiée">
-            Les règles et les réglages de l’agent sont en place.
-          </Notice>
-          <p>Ouvre une nouvelle session de {agent} à la racine du dépôt et colle le message ci-dessous.</p>
-          {host === 'codex' && (
-            <p className="small">Dans Codex, confirme la confiance du dépôt et examine les hooks OpenGuildKit si Codex te le demande.</p>
-          )}
-        </>
-      )}
-      {!express && deployment && (
-        <div className="stack">
-          <h2 className="onb-section-title">Vérifie la skill dans ton agent</h2>
-          <p>{probe?.passes ? 'La vérification de référence a réussi.' : probeMessage}</p>
-          <ProbeDetails probe={probe} seconds={deployment.seconds_to_first_check} />
-          <InstalledProfile deployment={deployment} deployed={deployed} source={source} />
-          <div className="row">
-            <Button size="small" icon="copy" onClick={() => void copyText(probeMessage)}>
-              Copier la demande
-            </Button>
-            <Button
-              size="small"
-              icon="replace"
-              onClick={async () => {
-                const { json } = await run<SetupState>(['onboarding', '--json']);
-                setProbe(json?.draft.deployment?.probe);
-              }}
-            >
-              Relire le résultat
-            </Button>
+    <div className={express ? 'onb-finish' : 'stack'}>
+      <div className="stack">
+        <h1 className="onb-title">{agent ? 'Préparer ma première demande' : 'Intégration manuelle'}</h1>
+        {!agent ? (
+          <div className="stack onb-manual">
+            <p>
+              Les consignes sont dans <code>AGENTS.md</code>. Aucun agent n’est configuré pour ce dépôt.
+            </p>
+            <p className="onb-detail">Tu peux choisir un agent maintenant ou garder ces fichiers pour une intégration manuelle.</p>
+            <a className="btn primary onb-start" href="#/blueprint/reglages/host">
+              Choisir un agent
+            </a>
           </div>
-        </div>
-      )}
-      {!express && <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>}
-      {!express && (
-        <ol className="plain onb-cycle">
-          {CYCLE.map((s, i) => (
-            <li key={s.title}>
-              <span className="onb-cycle-icon">
-                <Icon name={s.icon} size={20} />
-              </span>
-              <strong>
-                {i + 1}. {s.title}
-              </strong>
-              <span className="tiny onb-cycle-who">{s.who}</span>
-              <span className="small">{s.text}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <div className="field">
-        <label htmlFor="onb-request">Que veux-tu changer en premier ?</label>
-        <textarea
-          id="onb-request"
-          value={request}
-          onChange={(e) => setRequest(e.target.value)}
-          placeholder="Montrer aux clients connectés l’état de leurs demandes de support"
-        />
-        <p className="hint">Choisis un résultat que tu pourras vérifier dans le projet, sans service externe.</p>
-        {!request.trim() && (
-          <Button
-            size="small"
-            onClick={() =>
-              setRequest(
-                'Ajoute au README la commande locale de vérification du projet. Après mon accord, lance openguildkit check et indique son verdict avec la règle vérifiée.',
-              )
-            }
-          >
-            Essayer avec le README
-          </Button>
+        ) : (
+          <>
+            <p>Ouvre une nouvelle session de {agent} à la racine du dépôt. Copie le message, puis colle-le dans la session.</p>
+            {host === 'codex' && (
+              <p className="small">Dans Codex, confirme la confiance du dépôt et examine les hooks OpenGuildKit si Codex te le demande.</p>
+            )}
+            {!express && <p className="onb-detail">Chaque changement suit le même chemin, de la demande à la fermeture.</p>}
+            {!express && (
+              <ol className="plain onb-cycle">
+                {CYCLE.map((s, i) => (
+                  <li key={s.title}>
+                    <span className="onb-cycle-icon">
+                      <Icon name={s.icon} size={20} />
+                    </span>
+                    <strong>
+                      {i + 1}. {s.title}
+                    </strong>
+                    <span className="tiny onb-cycle-who">{s.who}</span>
+                    <span className="small">{s.text}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <div className="field">
+              <label htmlFor="onb-request">Que veux-tu changer en premier ?</label>
+              <textarea
+                id="onb-request"
+                value={request}
+                onChange={(e) => setRequest(e.target.value)}
+                placeholder="Montrer aux clients connectés l’état de leurs demandes de support"
+              />
+              <p className="hint">Choisis un résultat que tu pourras vérifier dans le projet, sans service externe.</p>
+              {!request.trim() && (
+                <Button
+                  size="small"
+                  onClick={() =>
+                    setRequest(
+                      'Ajoute au README la commande locale de vérification du projet. Après mon accord, lance openguildkit check et indique son verdict avec la règle vérifiée.',
+                    )
+                  }
+                >
+                  Essayer avec le README
+                </Button>
+              )}
+            </div>
+            <div className="onb-message">
+              <p className="tiny muted">À envoyer à ton agent :</p>
+              <p>{message}</p>
+              <Button size="small" icon="copy" disabled={!request.trim()} onClick={() => void copyText(message)}>
+                Copier le message
+              </Button>
+            </div>
+            <details className="onb-more">
+              <summary>Comment approuver la tâche ?</summary>
+              <p>
+                Relis le périmètre dans <a href="#/quetes">Quêtes</a>. Si tu es d’accord, confirme toi-même dans ton terminal avec la
+                commande de la tâche.
+              </p>
+            </details>
+          </>
         )}
-      </div>
-      <div className="onb-message">
-        <p className="tiny muted">À envoyer à ton agent :</p>
-        <p>{message}</p>
-        <Button size="small" icon="copy" disabled={!request.trim()} onClick={() => void copyText(message)}>
-          Copier le message
-        </Button>
-      </div>
-      <p className="small">
-        Le moment venu, l’agent te donne la commande d’approbation à taper toi-même, par exemple{' '}
-        <code>openguildkit task decide ID --approve --by TES-INITIALES --reason "…"</code>.
-      </p>
-      <p className="small">
-        Retrouve la tâche dans <a href="#/quetes">Quêtes</a>. Ouvre son contrat pour comparer les critères et les preuves. Le contrôle de
-        l’installation ne lance pas tes tests. <a href="#/blueprint/reglages/checks">Voir les vérifications du projet</a>
-      </p>
-      {express && (
-        <>
-          <details className="onb-more">
-            <summary>Vérifier la Skill dans {agent} (facultatif)</summary>
-            <p>{probe?.passes ? 'La vérification de référence a réussi.' : probeMessage}</p>
-            <ProbeDetails probe={probe} seconds={deployment?.seconds_to_first_check} />
-            {deployment && <InstalledProfile deployment={deployment} deployed={deployed} source={source} />}
-            <Button size="small" icon="copy" onClick={() => void copyText(probeMessage)}>
-              Copier la commande à demander
-            </Button>
-            <Button
-              size="small"
-              icon="replace"
-              onClick={async () => {
-                const { json } = await run<SetupState>(['onboarding', '--json'], undefined, { allowFailure: true });
-                setProbe(json?.draft.deployment?.probe);
-              }}
-            >
-              Relire le résultat
-            </Button>
-          </details>
+        {express && (
           <details className="onb-more">
             <summary>Partager avec l’équipe (facultatif)</summary>
-            <ShareFiles host={host} written={deployment?.written ?? []} />
+            <ShareFiles written={written} />
           </details>
-        </>
-      )}
-      <div className="onb-nav">
-        <span className="grow" />
-        <a className="btn primary" href="#/royaume">
-          <Icon name="crown" size={16} /> Entrer dans le royaume
+        )}
+        <a className={agent ? 'btn primary onb-start' : 'btn ghost onb-start'} href="#/royaume">
+          {pro ? (
+            'Ouvrir l’espace projet'
+          ) : (
+            <>
+              <Icon name="crown" size={16} /> Entrer dans le royaume
+            </>
+          )}
         </a>
       </div>
+      {deployment && (
+        <aside className="stack onb-report" aria-label="État de l’installation">
+          <h2 className="onb-section-title">{verified ? 'Configuration du projet vérifiée' : 'Configuration à vérifier'}</h2>
+          <InstalledProfile deployment={deployment} deployed={deployed} source={source} />
+          <div>
+            <strong>{agent ?? 'Agent non configuré'}</strong>
+            <p className="small">
+              {!agent || host === 'opencode'
+                ? 'Aucun hook d’édition intégré.'
+                : deployment.host_check_passed
+                  ? 'Réglages de l’hôte vérifiés.'
+                  : 'Réglages de l’hôte à vérifier.'}
+            </p>
+          </div>
+          {(skill || (agent && currentProbe)) && (
+            <div>
+              <strong>{skill ? 'Skill installée' : 'Skill OpenGuildKit'}</strong>
+              {skill && (
+                <p className="tiny">
+                  <code>{skill}</code>
+                </p>
+              )}
+              {agent && (
+                <p className="small">{currentProbe?.passes ? 'La vérification de référence a réussi.' : 'Chargement non vérifié.'}</p>
+              )}
+              {currentProbe && <ProbeDetails probe={currentProbe} seconds={deployment.seconds_to_first_check} />}
+            </div>
+          )}
+          {agent && (
+            <details className="onb-more">
+              <summary>Vérifier la Skill dans {agent} (facultatif)</summary>
+              <p>{probeMessage}</p>
+              <div className="row">
+                <Button size="small" icon="copy" onClick={() => void copyText(probeMessage)}>
+                  Copier la demande
+                </Button>
+                <Button size="small" icon="replace" onClick={() => void recheck()}>
+                  Relire le résultat
+                </Button>
+              </div>
+            </details>
+          )}
+          <div>
+            <strong>Tests et CI</strong>
+            <p className="small">Aucun test du projet n’a été lancé. Le contrôle CI se configure séparément.</p>
+            <a className="small" href="#/blueprint/reglages/checks">
+              Voir les vérifications du projet
+            </a>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

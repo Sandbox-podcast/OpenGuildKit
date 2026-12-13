@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Launch } from '@/project/onboarding/Launch';
-import { button, cleanup, click, fakeApi, mount, wait } from './harness';
+import { invalidate } from '@/project/query';
+import { button, cleanup, click, fails, fakeApi, field, mount, type, wait } from './harness';
 
 afterEach(cleanup);
 
@@ -16,6 +18,84 @@ const deployment = {
 };
 
 describe('the launch after the guided setup (#622)', () => {
+  it('Issue #664: keeps a first request typed before the verified deployment refresh arrives, only for this approval', async () => {
+    const snapshot = (phase: string, approval = deployment.approval) => ({
+      draft: { express: true, deployment: { ...deployment, host: 'codex', phase, approval } },
+    });
+    let server = snapshot('installed');
+    const api = await fakeApi({
+      'onboarding --json': () => server,
+      'onboarding --connect': snapshot('connected'),
+      'onboarding --verify': snapshot('verified'),
+    });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    const request = () => field(container, 'Que veux-tu changer en premier ?');
+    await type(request(), 'Afficher le statut de la demande');
+    expect(button(container, 'Copier le message').disabled).toBe(false);
+    server = snapshot('verified');
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('Afficher le statut de la demande');
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    server = snapshot('verified', 'another-approval');
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    await type(request(), 'New profile');
+    server.draft.deployment.profile_sha256 = 'f'.repeat(64);
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    await type(request(), 'New host');
+    server.draft.deployment.host = 'claude-code';
+    await act(async () => invalidate('project'));
+    await wait(50);
+    expect(request().value).toBe('');
+    expect(api.sent('onboarding --apply')).toEqual([]);
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+  });
+
+  it('Issue #664: separates a verified harness from a missing agent and lists Git changes without staging commands', async () => {
+    const installed = {
+      ...deployment,
+      host: 'other',
+      phase: 'verified',
+      probe: undefined,
+      host_check_passed: true,
+      written: ['.agents/skills/openguildkit/SKILL.md: installed', 'Wrote .agents/skills/openguildkit/references/onboarding.md'],
+    };
+    const api = await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: installed } } });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    expect(container.textContent).toContain('Configuration du projet vérifiée');
+    expect(container.textContent).toContain('Agent non configuré');
+    expect(container.textContent).toContain('Skill installée');
+    expect(container.textContent).toContain('Aucun test du projet n’a été lancé');
+    expect(container.querySelector('.onb-manual a')?.getAttribute('href')).toBe('#/blueprint/reglages/host');
+    expect(container.querySelector('#onb-request')).toBeNull();
+    expect(container.textContent).not.toMatch(/Vérifier la Skill|Ouvre une nouvelle session|Un autre agent, ou aucun/);
+    expect(container.querySelector('.onb-files')?.textContent).toContain('.agents/skills/openguildkit/references/onboarding.md');
+    expect(container.textContent).not.toMatch(/git add|git commit|C’est fait/);
+    expect(api.sent('onboarding --apply')).toEqual([]);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+    expect(api.sent('onboarding --verify')).toEqual([]);
+  });
+
+  it('Issue #664: does not infer a written Skill or an active hook from an OpenCode selection', async () => {
+    await fakeApi({
+      'onboarding --json': { draft: { express: true, deployment: { ...deployment, probe: undefined, phase: 'verified', written: [] } } },
+    });
+    const { container } = await mount(<Launch />);
+    await wait(50);
+    expect(container.textContent).toContain('Aucun hook d’édition intégré');
+    expect(container.textContent).not.toMatch(/Skill installée|Réglages de l’hôte vérifiés/);
+    expect(container.querySelector('#onb-request')).toBeTruthy();
+    expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Mise en route');
+  });
+
   it('Issue #664: identifies the file that failed before suggesting a first task', async () => {
     const check = { passes: false, message: 'Drift', findings: [{ level: 'error', path: 'AGENTS.md', message: 'Drift' }] };
     await fakeApi({ 'onboarding --json': { draft: { express: true, deployment: { ...deployment, phase: 'connected', check } } } });
@@ -57,4 +137,39 @@ describe('the launch after the guided setup (#622)', () => {
     expect(container.querySelector('.onb-message')?.textContent).toContain('lance openguildkit check');
     expect(container.querySelector('a[href="#/blueprint/reglages/checks"]')).toBeTruthy();
   });
+});
+
+it('Issue #664: a failed second verification clears the previous success and does not let the user continue', async () => {
+  const snapshot = (d: object) => ({ draft: { express: false, deployment: d } });
+  const commands = {
+    'onboarding --json': snapshot({ ...deployment, phase: 'connected', host_check_passed: true, check: undefined }),
+    'onboarding --verify': snapshot(deployment) as unknown,
+  };
+  await fakeApi(commands);
+  const { container } = await mount(<Launch />);
+  await click(button(container, 'Lancer la vérification'));
+  expect(container.textContent).toContain('Tout est en ordre.');
+  commands['onboarding --verify'] = fails('Check unavailable');
+  await click(button(container, 'Vérifier de nouveau'));
+  expect(container.textContent).toContain('Le contrôle n’a pas abouti');
+  expect(container.textContent).not.toContain('Tout est en ordre.');
+  expect(container.querySelector('.onb-nav button:not(:disabled)')).toBeNull();
+});
+
+it('Issue #664: the personalised last step shows the check that just passed', async () => {
+  const snapshot = (d: object) => ({ draft: { express: false, deployment: d } });
+  await fakeApi({
+    'onboarding --json': snapshot({ ...deployment, phase: 'connected', host_check_passed: true, check: undefined }),
+    'onboarding --verify': snapshot(deployment),
+  });
+  const { container } = await mount(<Launch />);
+  await click(button(container, 'Lancer la vérification'));
+  await click(button(container, 'Continuer'));
+  await click(button(container, 'Continuer'));
+  expect(container.textContent).toContain('Configuration du projet vérifiée');
+  const request = () => field(container, 'Que veux-tu changer en premier ?');
+  await type(request(), 'Conserver le brouillon de la première demande');
+  await click(button(container, 'Partager avec l’équipe'));
+  await click(button(container, 'Continuer'));
+  expect(request().value).toBe('Conserver le brouillon de la première demande');
 });
