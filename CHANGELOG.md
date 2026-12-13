@@ -14,8 +14,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Fail test runs when a test process cannot start or its output cannot be collected (#687)
 - Freeze elapsed time and deadline comparisons when a task closes (#690)
 - A recommendation of the Royaume opens the tools row of Blueprint, Réglages, and the settings list the answered recommendations with « Proposer à nouveau » to bring a dismissed one back (#666)
+- Use `scripts/onboarding_replay.py --observe` to time a participant’s verified setup and first useful result separately, recording stops, recovery and whether they found a setting without help (#667)
 - Record the setup replay after the settings page and the recommendations: same results on five hosts, and the setup still asks the same questions, so the saving expected from recommendations is not shown yet (#667)
+- Keep the error register identical across Python versions by preserving the source of dynamic message values (#696)
 - Fix navigation to deferred settings, editing of default values and the guard choices offered under an organization minimum (#665)
+- In Settings, show that OpenCode has no local edit hook even when the organization requires a guard, and point to the repository's CI check (#660)
 - Let profiles cap retries of failed verification commands on an approved task and require terminal confirmation to raise or remove the cap (#637)
 - Link verified acceptance criteria to the check and Git revision, reuse current proof, and require fresh proof before closing a changed revision (#637)
 - Record one feature audit with shared evidence and show its findings and skills by angle in the CLI and web (#637)
@@ -97,6 +100,12 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - The release steps read again the Skill, the agents, the managed block, the pass brief and the MCP instructions template with the prompt audit grid, and remove each instruction nothing justifies any more (#599)
 - `scripts/agent_cost.py --task` adds the four measures of a task (its cost once closed, the passes redone, the insufficient-evidence verdicts, the person's messages beyond their own acts), and a protocol compares #600 before and after on request-export of the demo portal (#599)
 - In Sillage, the skill moves the card a session is attached to with the task's status, one way, through the agent's `move_card` and `add_card_note` tools, and a test fails when a task status has no card column (#620)
+- Exercise six machine checks independently and verify that new checks cannot mask removed rules in baseline coverage (#637)
+- Test shell completion through UTF-8 standard input with LF and check runnable Windows Bash variants separately (#697)
+- Select methods, packs and references once for each brain check, using the same rules as its brief without hiding unfinished records (#140)
+- Build and verify the diagnostic register from one source snapshot, indexing citations per test file instead of rescanning every file for each code (#487)
+- Run the npm launcher found on PATH and accept stable Node releases supported by the web manifest, independently of the CI pin (#698)
+- Keep web formatting checks independent of checkout line endings while still detecting changes in code style (#700)
 
 ## 0.18.0
 
