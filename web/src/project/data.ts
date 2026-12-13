@@ -30,6 +30,7 @@ function useOverviewPart<T>(name: OverviewPart): Query<T> {
     data: r && !failed ? (r.json as T) : undefined,
     error: failed ? cliError(r) : overview.error,
     loading: overview.data === undefined && !overview.error,
+    refreshing: overview.refreshing,
     reload: overview.reload,
   };
 }
