@@ -369,7 +369,7 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
-      {(profile.error || !profile.data) && <ProfileReloadError reload={profile.reload} />}
+      {profile.error && <ProfileReloadError reload={profile.reload} />}
       {edit.details()}
       <div className="sticky-actions row">
         {edit.actions()}
@@ -494,7 +494,7 @@ function RawProfile() {
         onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
-      {(profile.error || !profile.data) && <ProfileReloadError reload={profile.reload} />}
+      {profile.error && <ProfileReloadError reload={profile.reload} />}
       {edit.details(!!error)}
       {edit.actions(!!error)}
     </Panel>

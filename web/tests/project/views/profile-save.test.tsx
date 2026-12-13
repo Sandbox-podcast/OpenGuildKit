@@ -68,6 +68,8 @@ describe('profile saved from Blueprint', () => {
     invalidate();
     await wait();
     expect(field(container, label).value).toBe(draft);
+    expect(container.textContent).not.toContain('Impossible de relire le profil');
+    expect(container.textContent).toContain('Le profil a changé depuis le début de la saisie');
     expect(button(container, SAVE).disabled).toBe(true);
     await click(button(container, 'Annuler les modifications'));
     expect(container.querySelector('input, textarea')).toBeNull();
