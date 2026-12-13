@@ -51,6 +51,19 @@ A cell is empty when its option was not given (`--surfaces` fills `host` to `per
 It does not go with `--json` or `--search`.
 None of this writes in a project: the folders are read as before, and a policy file may sit anywhere.
 
+## Preview a policy rollout
+
+Use two local policy snapshots and their revision identifiers to preview findings on local project copies.
+The simulation evaluates the settings and packs already in effect against both snapshots, including
+a freeze. Projects that cannot be read appear as indeterminate.
+
+```sh
+python scripts/preview_fleet_policy.py --current old.json --current-revision OLD_COMMIT --candidate new.json --candidate-revision NEW_COMMIT ./portal ./api
+```
+
+The report classifies each policy finding as new, resolved or persistent. It does not apply the candidate
+policy. The project copies and their pinned catalogs must already be available locally.
+
 ## A fleet without clones
 
 [`integrations/github/openguildkit-status.yml`](../../integrations/github/openguildkit-status.yml), copied to `.github/workflows/` of each repository, runs `openguildkit projects . --surfaces --json` on each push to the default branch, with a read-only token, and keeps the result, with the name of the repository and the revision, as the artifact `openguildkit-status` for 90 days.

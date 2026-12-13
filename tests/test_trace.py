@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from openguildkit import decisions
+from openguildkit import decisions, tasks_list_cli
 from openguildkit.storage import write_json
 from tests.support import CapturedCli
 
@@ -160,6 +160,43 @@ class TraceTests(CapturedCli, unittest.TestCase):
         # A record exported before the fix still names the file.
         write_json(self.root / RECORD, {**record, "files": ["docs/a b.md", '"docs/r\\303\\251sum\\303\\251.md"']})
         self.assertIn(f"{TASK} [", self.trace("docs/résumé.md")[0].splitlines()[0])
+
+    def test_issue_693_text_commands_only_read_the_export_they_need(self):
+        """Issue #693: text guard and an empty ready list opened every exported decision."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
+        for count in (1, 250):
+            for index in range(count - 1):
+                task = f"copy-{index}"
+                payload = {**record["decision"]["payload"], "task": task}
+                decision = {**record["decision"], "payload": payload, "seal": decisions.seal(payload)}
+                item = {**record, "task": task, "decision": decision}
+                item["record_sha256"] = decisions.export_digest(item)
+                write_json(self.root / f".openguildkit/decisions/{task}.json", item)
+            with self.subTest(count=count), patch.object(decisions, "read_json", wraps=decisions.read_json) as reads, \
+                    patch.object(tasks_list_cli, "read_json", wraps=tasks_list_cli.read_json) as shown:
+                text, _ = self.run_cli("task", "list", "--ready")
+                self.assertIn(f"{count} exported decision", text)
+                self.run_cli("guard")
+                value, _ = self.run_cli("task", "show", TASK, "--closing")
+                self.assertEqual(json.loads(value)["open_points"], record["result"]["closing"]["open_points"])
+                self.assertEqual([call.args[0] for call in shown.call_args_list], [(self.root / RECORD).resolve()])
+                self.assertFalse(any(call.args[0].parent.name == "decisions" for call in reads.call_args_list))
+                self.assertEqual(len(json.loads(self.run_cli("guard", "--json")[0])["exported_decisions"]), count)
+                self.assertEqual(sum(call.args[0].parent.name == "decisions" for call in reads.call_args_list), count)
+
+    def test_issue_693_invalid_export_result_does_not_crash_closing(self):
+        """Issue #693: preserve the targeted record diagnostic when its closing is unreadable."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
+        write_json(self.root / RECORD, {**record, "result": "not an object"})
+        _, err = self.run_cli("task", "show", TASK, "--closing", code=1)
+        self.assertIn("result must be an object", err)
+        self.assertIn("has no readable closing", err)
+        self.assertNotIn("was not completed", err)
+        self.assertNotIn("Traceback", err)
 
     def test_issue_694_reuses_shared_revisions_and_does_not_reread_exports(self):
         """Issue #694: trace repeatedly read decisions and queried the same Git history."""
