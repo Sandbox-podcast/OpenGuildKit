@@ -392,9 +392,9 @@ function allowed(spec: Spec, policy: OrgPolicy | null): Choice[] | undefined {
   );
 }
 
-/** A guard that nothing can run: the host without hooks cannot warn the agent. */
+/** An edit hook is not part of the setup plan on these hosts (see hosts.py). */
 function hookless(p: Profile): boolean {
-  return (p.guard ?? 'off') !== 'off' && (!p.host || p.host === 'other');
+  return !p.host || p.host === 'other' || p.host === 'opencode';
 }
 
 export function settingRows(profile: Profile, policy: OrgPolicy | null): SettingRow[] {
@@ -420,15 +420,19 @@ export function settingRows(profile: Profile, policy: OrgPolicy | null): Setting
       link: spec.link,
       history,
     };
+    if (spec.id === 'guard' && hookless(profile)) {
+      row.effects = 'Sans hook local, ce réglage ne déclenche ni rappel ni refus lors de la modification d’un fichier.';
+      if ((profile.guard ?? 'off') !== 'off') {
+        row.state = 'action';
+        row.note = 'Pas de hook pour cet hôte. Vérifie que le contrôle avant fusion est configuré dans la CI du dépôt.';
+      }
+    }
     if (rule) row.constraint = rule.text;
     if (rule && !rule.met) {
       row.state = 'action';
       row.note = 'Le profil est sous le minimum de ton organisation : relève-le.';
     } else if (locked) {
       row.state = 'imposed';
-    } else if (spec.id === 'guard' && hookless(profile)) {
-      row.state = 'action';
-      row.note = 'Le garde-fou est actif, mais cet hôte n’a pas de hook : seule la CI le fait respecter. Choisis ton hôte.';
     }
     return row;
   });
