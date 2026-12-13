@@ -7,7 +7,6 @@ import { Icon } from '@/shared/pixel/icons';
 import { Badge, Button, KV, Notice, Panel, Stat } from '@/shared/ui/core';
 import { placeCounts, signalsOf, useOverview, useProfile, useProfileRecord, type ProjectSignals } from '../data';
 import { useFirstSteps, usePrefs } from '../prefs';
-import type { CliResult } from '../api';
 import { useAction } from '../query';
 import { RESEARCH, isDone, nextLabel, nextLang, statusesOf, taskStatus } from '../labels';
 import { todos } from '../todo';
@@ -112,13 +111,10 @@ function ProjectMap({ profile, signals }: { profile: Profile | null; signals: Pr
 }
 
 /** An unreadable command is not evidence that the project is ready or the task list is empty. */
-function missingOverview(data: Record<string, CliResult>) {
-  const { host, tasks, check } = data;
-  if (!check) return { title: 'Contrôle du projet indisponible', href: '#/intendance' };
-  // Exit 1 with a list is a valid diagnostic: keep the normal missing-control path.
-  if (!host || (host.code !== 0 && host.code !== 1) || !Array.isArray(host.json))
-    return { title: 'Contrôle de l’hôte indisponible', href: '#/intendance/hote' };
-  if (tasks?.code !== 0 || !Array.isArray(tasks.json)) return { title: 'Liste des tâches indisponible', href: '#/quetes' };
+function missingOverview(part: ProjectSignals['incomplete']) {
+  if (part === 'check') return { title: 'Contrôle du projet indisponible', href: '#/intendance' };
+  if (part === 'host') return { title: 'Contrôle de l’hôte indisponible', href: '#/intendance/hote' };
+  if (part === 'tasks') return { title: 'Liste des tâches indisponible', href: '#/quetes' };
   return null;
 }
 
@@ -134,9 +130,10 @@ export function Home() {
   const p = profile.data;
   const record = useProfileRecord().data;
   const kept = useFirstSteps();
-  const missing = overview.error
-    ? { title: 'État du projet indisponible', href: '#/intendance' }
-    : overview.data && missingOverview(overview.data);
+  const missing =
+    overview.error || (!overview.loading && !overview.data)
+      ? { title: 'État du projet indisponible', href: '#/intendance' }
+      : overview.data && missingOverview(signals.incomplete);
 
   return (
     <div className="page-grid">
@@ -163,7 +160,7 @@ export function Home() {
             </>
           }
           actions={
-            !overview.error && signals.instructionsDrift ? (
+            !missing && signals.instructionsDrift ? (
               <Button
                 size="small"
                 variant="primary"

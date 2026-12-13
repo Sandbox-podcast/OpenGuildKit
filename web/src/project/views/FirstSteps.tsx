@@ -32,7 +32,7 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
       icon: 'tower',
       title: 'Brancher ton agent',
       why: 'L’agent lit les règles du projet et la guilde lui rappelle de consulter le Conseil avant de coder. Sans branchement, il travaille sans garde-fou.',
-      done: !!profile?.host && !signals.offPath && !signals.instructionsDrift,
+      done: !!profile?.host && !signals.hostMissing && !signals.offPath && !signals.instructionsDrift,
       action: { label: 'Brancher', to: '/accueil' },
     },
     {

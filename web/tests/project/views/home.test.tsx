@@ -12,7 +12,7 @@ afterEach(async () => {
 
 const commands = () => ({
   'task list': [] as unknown,
-  check: 'ok',
+  check: 'ok' as unknown,
   'host check': [] as unknown,
   'alerts list': null,
   'docs share list': [],
@@ -23,20 +23,27 @@ const commands = () => ({
 const files = { '.openguildkit/project.json': JSON.stringify({ name: 'Portail', host: 'codex' }) };
 
 it.each([
-  ['host check', 'Contrôle de l’hôte indisponible', '#/intendance/hote'],
-  ['task list', 'Liste des tâches indisponible', '#/quetes'],
-] as const)('Issue #664: a failed %s is not a ready project with no tasks', async (part, title, href) => {
+  ['check', 'Contrôle du projet indisponible', '#/intendance', { ...fails('Cannot read'), code: 2 }],
+  ['host check', 'Contrôle de l’hôte indisponible', '#/intendance/hote', fails('The command could not be read.')],
+  ['host check', 'Contrôle de l’hôte indisponible', '#/intendance/hote', {}],
+  ['host check', 'Contrôle de l’hôte indisponible', '#/intendance/hote', [null]],
+  ['host check', 'Contrôle de l’hôte indisponible', '#/intendance/hote', { ...fails('Incomplete diagnostic'), json: [] }],
+  ['task list', 'Liste des tâches indisponible', '#/quetes', fails('The command could not be read.')],
+  ['task list', 'Liste des tâches indisponible', '#/quetes', {}],
+  ['task list', 'Liste des tâches indisponible', '#/quetes', [null]],
+] as const)('Issue #664: a failed or malformed %s is not a ready project with no tasks (%#)', async (part, title, href, response) => {
   adoptServerPrefs({ mode: 'focus' });
   const results = commands();
-  results[part] = fails('The command could not be read.');
+  results[part] = response;
   const api = await fakeApi(results, files);
   const { container } = await mount(<Home />);
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(title);
   expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe(href);
   expect(container.querySelector('li.first-step')).toBeNull();
   expect(container.textContent).not.toContain('Rien n’attend');
+  expect(container.textContent).not.toContain('Synchroniser');
   expect(container.querySelector('a[href="#/quetes?nouvelle=1"]')).toBeNull();
-  results[part] = [];
+  results[part] = part === 'check' ? 'ok' : [];
   await click(button(container, 'Relire le projet'));
   expect(api.sent(part)).toHaveLength(2);
   expect(container.querySelector('[role="alert"]')).toBeNull();
@@ -70,4 +77,6 @@ it('Issue #664: a missing host control still has a readable diagnosis', async ()
   const { container } = await mount(<Home />);
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(container.querySelector('li.first-step')).toBeTruthy();
+  expect(container.textContent).toContain('1 réglage(s) d’hôte manquant(s)');
+  expect(container.querySelector('li.current a')?.getAttribute('href')).toBe('#/accueil');
 });
