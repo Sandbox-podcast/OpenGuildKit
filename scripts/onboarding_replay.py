@@ -179,7 +179,7 @@ def outcome(session: Session, result: dict, host: str) -> dict:
 
 
 def express_answers(host: str) -> dict:
-    return {"express": "true", "name": "Support portal", "sector": "general", "personal_data": "no", "host": host}
+    return {"express": "true", "sector": "general", "personal_data": "no", "host": host}
 
 
 def fresh_express(root: Path, host: str) -> dict:
@@ -206,7 +206,7 @@ def expert_personalised(root: Path, host: str) -> dict:
 def interrupted(root: Path, host: str) -> dict:
     """Stop after saved answers, resume from a new process, then finish: the answers and the revision must survive."""
     session = Session(root)
-    session.answer_all({"express": "true", "name": "Support portal", "sector": "general"})
+    session.answer_all({"express": "true", "sector": "general"})
     before = session.onboarding("snapshot before the stop")["payload"]["draft"]
     resumed = session.onboarding("snapshot after the resume")["payload"]
     kept = resumed["draft"] == before
@@ -266,7 +266,7 @@ def no_connector(root: Path, host: str) -> dict:
 
 def team_profile(root: Path, host: str) -> dict:
     source = Session(root, "source")
-    source.answer_all(express_answers(host))
+    source.answer_all({**express_answers(host), "name": "Support portal"})
     source.deploy(host)
     exported = source.run("profile export", "profile", "export")
     path = root / "team-profile.json"

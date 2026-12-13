@@ -10,6 +10,7 @@ Entry: resolve, catalog_version, sealed_policy, projection, ORDER
 Tests: tests/test_task_intent.py, tests/test_task_journeys.py
 """
 
+from pathlib import Path
 from typing import cast
 
 from . import requester, short_lane
@@ -238,7 +239,7 @@ def _check_status(task: Task, check_id: str) -> tuple[str, str]:
     return "failed", f"{item['status']}{': ' + item['message'] if item.get('message') else ''}"
 
 
-def _criterion_status(task: Task, criterion: str) -> tuple[str, str]:
+def _criterion_status(task: Task, criterion: str, proof: dict | None) -> tuple[str, str]:
     reported = task.get("result", {}).get("criteria", [])
     if criterion == "outcome":
         met = [item for item in reported if item["status"] == "met"]
@@ -246,6 +247,9 @@ def _criterion_status(task: Task, criterion: str) -> tuple[str, str]:
     item = next((entry for entry in reported if entry["criterion"] == criterion), None)
     if item is None:
         return "pending", "not reported"
+    if proof and proof["status"] != "passed":
+        status = "failed" if proof["status"] == "failed" or item["status"] != "met" else "pending"
+        return status, f"{proof['check']} proof is {proof['status']}"
     verified = f", verified by {item['verified_by']}" if item.get("verified_by") else ", declared only"
     return ("satisfied", f"met{verified}") if item["status"] == "met" else ("failed", "not met")
 
@@ -256,10 +260,12 @@ def _rules_status(pack_id: str, asked: list[dict], reported: dict) -> tuple[str,
     return ("satisfied" if answered == len(ids) else "pending"), f"{answered} of {len(ids)} answered"
 
 
-def _statuses(task: Task, profile: Profile, obligations: list[dict], relevance: dict, problem: dict | None) -> None:
+def _statuses(task: Task, profile: Profile, obligations: list[dict], relevance: dict, problem: dict | None,
+              proofs: list[dict]) -> None:
     """Set the status and its detail on each obligation, from the evidence the task holds."""
     from .results import asked_checks, outcomes
 
+    by_criterion = {proof["criterion"]: proof for proof in proofs}
     consulted = "consultation" in task
     asked = asked_checks(task, profile, relevance) if consulted else []
     reported = outcomes(task, profile, relevance) if consulted and task.get("result") else {}
@@ -282,7 +288,7 @@ def _statuses(task: Task, profile: Profile, obligations: list[dict], relevance: 
         elif kind == "rules":
             found = _rules_status(ref, asked, reported)
         else:
-            found = _criterion_status(task, ref)
+            found = _criterion_status(task, ref, by_criterion.get(ref))
         item["status"], item["detail"] = found
 
 
@@ -326,14 +332,16 @@ def _policy(task: Task, profile: Profile, catalog: Catalog, obligations: list[di
 
 
 def projection(task: Task, profile: Profile, catalog: Catalog, *, problem: dict | None = None,
-               changed: list[str] | None = None) -> dict:
+               changed: list[str] | None = None, root: Path | None = None) -> dict:
     """What task obligations prints, and what the web and the skill read: the intent, each obligation with its status
     and the evidence that satisfies it, what remains, what blocks and why, what is to renew, and the next command."""
+    from .criterion_proof import criterion_proofs
     from .tasks_status import next_command
 
     relevance = relevance_now(task, profile, catalog, changed)
     obligations = resolve(task, profile, catalog, relevance)
-    _statuses(task, profile, obligations, relevance, problem)
+    proofs = criterion_proofs(task, profile, root, relevance)
+    _statuses(task, profile, obligations, relevance, problem, proofs)
     intent = intent_of(task)
     by_id = {item["id"]: item for item in obligations}
     intent["criteria"] = [
@@ -347,6 +355,7 @@ def projection(task: Task, profile: Profile, catalog: Catalog, *, problem: dict 
 
     audit = feature_audit_view(task)
     return {"task": task["id"], "status": task["status"], "outcome": outcome, "intent": intent,
+            **({"criterion_proofs": proofs} if proofs else {}),
             **({"audit": audit} if audit is not None else {}),
             "policy": _policy(task, profile, catalog, obligations), "obligations": obligations,
             "remaining": [] if outcome["terminal"] else [item["id"] for item in obligations if item["status"] != "satisfied"],

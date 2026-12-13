@@ -19,6 +19,9 @@ import { CHAPTERS, type Answers, type ChapterId, type SetupQuestion, type Step }
 /** `preview --json`: the plan with the patterns and laws it brings. */
 type Plan = RulePlan & {
   confirm: string;
+  name?: string;
+  organization_policy?: string;
+  guard?: string;
   host: string;
   hook_available: boolean;
   host_issue?: string | null;
@@ -114,6 +117,11 @@ export function Review({
         <h2 id="onb-recap" className="onb-section-title">
           Tes réponses
         </h2>
+        {express && (
+          <p>
+            Nom du projet · <strong>{plan.data?.name ?? String(answers.name ?? '')}</strong>
+          </p>
+        )}
         <div className="onb-recap">
           {CHAPTERS.filter((c) => c.id !== 'sceau').map((c) => (
             <RecapCard key={c.id} id={c.id} steps={steps} answers={answers} norms={norms} summaries={summaries} onGo={onGo} />
@@ -162,6 +170,13 @@ export function Review({
         </h2>
         {plan.data && (
           <p className="small">
+            {plan.data.organization_policy && (
+              <>
+                Politique de l’organisation · <code>{plan.data.organization_policy.slice(0, 12)}</code>
+                <br />
+              </>
+            )}
+            {plan.data.guard && <>Garde-fou · {GUARD_CARDS[plan.data.guard]?.title ?? plan.data.guard}. </>}
             {plan.data.hook_available
               ? 'OpenGuildKit installera les hooks du projet et vérifiera leurs réglages. L’agent peut demander de les examiner dans une nouvelle session.'
               : 'Pour cet hôte, le harnais fournit les consignes et la skill. Le contrôle avant fusion demande d’activer la CI du dépôt.'}
@@ -425,6 +440,11 @@ function PlanSummary({ plan, onPatterns }: { plan: Plan; onPatterns?: () => void
         <Notice tone="danger" title="Des packs se contredisent.">
           Choisis ci-dessous lesquels garder : la guilde n’installe pas un profil dont les packs se contredisent.
         </Notice>
+      )}
+      {plan.checks.length === 0 && (
+        <p className="small">
+          Aucune commande de test choisie. <code>task verify</code> ne lancera aucun test du projet.
+        </p>
       )}
       {plan.checks.length > 0 && (
         <p className="small rule-checks">
