@@ -14,10 +14,23 @@ def _unique(pairs):
 
 
 def _context(report):
+    if not isinstance(report, dict):
+        raise ValueError("Each evaluation report must be a JSON object.")
     value = report.get("context")
     if not isinstance(value, dict) or not value:
         raise ValueError("Each run must record a non-empty evaluation context.")
-    return json.dumps(value, sort_keys=True, allow_nan=False)
+    json.dumps(value, allow_nan=False)
+    return value
+
+
+def _same_context(first, second):
+    if isinstance(first, bool) or isinstance(second, bool):
+        return type(first) is type(second) and first == second
+    if isinstance(first, dict) and isinstance(second, dict):
+        return first.keys() == second.keys() and all(_same_context(value, second[key]) for key, value in first.items())
+    if isinstance(first, list) and isinstance(second, list):
+        return len(first) == len(second) and all(_same_context(a, b) for a, b in zip(first, second, strict=True))
+    return first == second
 
 
 def trials(report, name):
@@ -50,7 +63,7 @@ def summary(rows):
 
 def compare(scenarios, first, second):
     """Compare only scenarios sharing the declared check and the recorded context."""
-    if _context(first) != _context(second):
+    if not _same_context(_context(first), _context(second)):
         raise ValueError("Both runs must record the same evaluation context.")
     if not all(isinstance(report["variant"], str) and report["variant"] for report in (first, second)):
         raise ValueError("Each run must name its variant.")

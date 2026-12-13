@@ -41,7 +41,17 @@ class SkillEvaluationTests(unittest.TestCase):
             right.write_text(json.dumps(candidate), encoding="utf-8")
             self.assertEqual(json.loads(subprocess.check_output(command))["scenarios"][1]["status"], "different-check")
 
-            for first_ctx, second_ctx in (({"fixture": True}, {"fixture": 1}), ({}, {})):
+            left.write_text(json.dumps({**baseline, "context": {"resources": {"limit": 60}}}), encoding="utf-8")
+            right.write_text(json.dumps({**candidate, "context": {"resources": {"limit": 60.0}}}), encoding="utf-8")
+            self.assertEqual(json.loads(subprocess.check_output(command))["scenarios"][0]["status"], "comparable")
+
+            left.write_text("[]", encoding="utf-8")
+            rejected = subprocess.run(command, capture_output=True, check=False)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn(b"report must be a JSON object", rejected.stderr)
+            for first_ctx, second_ctx in (
+                ({"fixture": False}, {"fixture": 0}), ({"limit": 60}, {"limit": 61}), ({}, {}),
+            ):
                 with self.subTest(first_ctx=first_ctx, second_ctx=second_ctx):
                     left.write_text(json.dumps({**baseline, "context": first_ctx}), encoding="utf-8")
                     right.write_text(json.dumps({**candidate, "context": second_ctx}), encoding="utf-8")
