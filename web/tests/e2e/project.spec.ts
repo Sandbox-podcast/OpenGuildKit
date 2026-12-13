@@ -110,6 +110,17 @@ test('Issue #664: Council anchor scroll does not depend on implicit focus scroll
   await page.locator('.first-step.current a').click();
   await expect(page.locator('#blocages')).toBeFocused();
   await expect(page.locator('#blocages')).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.locator('#blocages h2').evaluate((heading) => {
+        const barBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        return heading.getBoundingClientRect().top >= barBottom;
+      }),
+    )
+    .toBe(true);
+  await page.evaluate(() => (location.hash = '#/quetes#missing-section'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {

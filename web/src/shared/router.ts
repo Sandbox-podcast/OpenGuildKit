@@ -43,11 +43,19 @@ if (typeof window !== 'undefined') {
     }
     const nextRoute = parse();
     const pathChanged = nextRoute.path !== route.path;
+    const anchorChanged = nextRoute.anchor !== route.anchor;
     lastHash = window.location.hash;
     route = nextRoute;
+    if (nextRoute.anchor) {
+      // Establish the fallback before notifying the section, which may take focus synchronously.
+      if (pathChanged || anchorChanged) {
+        document.getElementById('main')?.focus({ preventScroll: true });
+        window.scrollTo({ top: 0 });
+      }
+      listeners.forEach((l) => l());
+      return;
+    }
     listeners.forEach((l) => l());
-    // The destination section owns focus and scrolling for deep links, including when it mounts later.
-    if (nextRoute.anchor) return;
     if (focus?.isConnected) {
       if (pathChanged) window.scrollTo({ top: 0 });
       focus.focus();
