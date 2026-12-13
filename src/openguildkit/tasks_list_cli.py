@@ -45,15 +45,19 @@ from .workflow import TaskStateError
 
 def show_exported(root: Path, state: Path, profile: Profile, catalog: Catalog, task_id: str, closing: bool = False) -> None:
     """Show a task known here only by its exported record, with whether that record still holds."""
-    row = next(item for item in exported_decisions(root, state, profile, Fingerprints(profile, catalog))
-               if item["path"].endswith(f"/{task_id}.json"))
-    print(f"OpenGuildKit: task {task_id} exists here only as the exported record {row['path']}.", file=sys.stderr)
-    if row["problem"]:
-        print(f"OpenGuildKit: {row['problem']['message']}", file=sys.stderr)
-    record = read_json(root / row["path"])
-    if closing and not isinstance((record.get("result") or {}).get("closing"), dict):
-        raise OgkError("OGK-TASK-144", f"The exported record of {task_id} has no closing: the task was not completed when it was "
-                         "exported.")
+    path = state / DECISIONS_DIR / f"{task_id}.json"
+    record = None
+    try:
+        record = read_json(path)
+    finally:
+        candidate = record if isinstance(record, dict) and isinstance(record.get("task"), str) else None
+        row, = exported_decisions(root, state, profile, Fingerprints(profile, catalog), records=[(path, candidate)])
+        print(f"OpenGuildKit: task {task_id} exists here only as the exported record {row['path']}.", file=sys.stderr)
+        if row["problem"]:
+            print(f"OpenGuildKit: {row['problem']['message']}", file=sys.stderr)
+    if closing and (not isinstance(record.get("result"), dict) or not isinstance(record["result"].get("closing"), dict)):
+        raise OgkError("OGK-TASK-144", f"The exported record of {task_id} has no readable closing.")
+
     print_json(_closing_points(record, task_id) if closing else record)
 
 
@@ -187,7 +191,7 @@ def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) 
     if args.json:
         print_json(rows)
     elif not rows:
-        shared = len(exported_records(state))
+        shared = sum(1 for _ in (state / DECISIONS_DIR).glob("*.json"))
         note = worktree_note(state)
         print("No task matches." + (f" {plural(shared, 'exported decision')} of the repository, teammates' included: "
                                     "openguildkit task list --decisions" if shared else "") + (f" {note}" if note else ""))
