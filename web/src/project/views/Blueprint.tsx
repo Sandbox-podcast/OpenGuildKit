@@ -182,6 +182,7 @@ function DraftConflict({ keep, reload, invalid = false }: { keep: () => void; re
 function ProfileReloadError({ reload }: { reload: () => void }) {
   return (
     <Notice tone="warn" title="Impossible de relire le profil du projet">
+      <p>Restaure le fichier .openguildkit/project.json, puis relis-le avant d’enregistrer ton brouillon.</p>
       <Button onClick={reload}>Réessayer la lecture du profil</Button>
     </Notice>
   );
@@ -358,10 +359,10 @@ function ProfileEditor() {
         )}
       </Panel>
       <ProfileDecisions profile={draft} />
-      {profile.error && <ProfileReloadError reload={profile.reload} />}
+      {(!profile.data || profile.error) && <ProfileReloadError reload={profile.reload} />}
       {edit.details()}
       <div className="sticky-actions row">
-        {edit.actions()}
+        {edit.actions(!profile.data || !!profile.error)}
         {dirty && <span className="small muted">Modifications non enregistrées</span>}
       </div>
     </div>
@@ -483,9 +484,9 @@ function RawProfile() {
         onChange={(e) => edit.update(() => e.target.value)}
         rows={24}
       />
-      {profile.error && <ProfileReloadError reload={profile.reload} />}
+      {(!profile.data || profile.error) && <ProfileReloadError reload={profile.reload} />}
       {edit.details(!!error)}
-      {edit.actions(!!error)}
+      {edit.actions(!!error || !profile.data || !!profile.error)}
     </Panel>
   );
 }

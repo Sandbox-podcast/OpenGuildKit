@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forget, invalidate } from '@/project/query';
 import { Blueprint } from '@/project/views/Blueprint';
 import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
@@ -68,41 +68,53 @@ describe('profile saved from Blueprint', () => {
     invalidate();
     await wait();
     expect(field(container, label).value).toBe(draft);
-    expect(container.textContent).not.toContain('Impossible de relire le profil');
+    expect(container.textContent).toContain('Impossible de relire le profil');
     expect(container.textContent).toContain('Le profil a changé depuis le début de la saisie');
     expect(button(container, SAVE).disabled).toBe(true);
     await click(button(container, 'Annuler les modifications'));
     expect(container.querySelector('input, textarea')).toBeNull();
   });
 
-  /** Issue #689: a saved draft remains visible until the restored profile can be read. */
-  it('retries a failed read after saving a JSON draft over a missing profile', async () => {
+  /** Issue #689: a server refusal while the profile is missing must preserve the draft. */
+  it('keeps the JSON draft after a 409 and resumes after the file is restored', async () => {
     const path = '.openguildkit/project.json';
     const projectFiles: Record<string, string> = { ...files };
     const api = await fakeApi(commands, projectFiles, (text) => {
-      projectFiles[path] = 'invalid JSON';
+      projectFiles[path] = text;
       return JSON.parse(text);
+    });
+    const upstream = globalThis.fetch;
+    let refused = 0;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (input.endsWith('/api/profile/save') && !projectFiles[path]) {
+        refused++;
+        return Response.json({ error: 'Project not initialized.', reason: 'not-initialized' }, { status: 409 });
+      }
+      return upstream(input, init);
     });
     const { container } = await mount(<Blueprint tab="json" />);
     await wait();
     const label = 'Profil (JSON)';
     const draft = '{"name":"Local","boards":[]}';
     await type(field(container, label), draft);
-    delete projectFiles[path];
-    invalidate();
-    await wait();
-    await click(button(container, 'Garder mon brouillon'));
     await type(field(container, 'Tes initiales'), 'CM');
     await type(field(container, 'Raison du changement'), 'Restore the profile');
+    delete projectFiles[path];
+    await click(button(container, SAVE));
+    await wait();
+    expect(refused).toBe(1);
+    expect(api.profiles).toHaveLength(0);
+    await click(button(container, 'Garder mon brouillon'));
+    expect(field(container, label).value).toBe(draft);
+    expect(button(container, SAVE).disabled).toBe(true);
+    projectFiles[path] = files[path];
+    await click(button(container, 'Réessayer la lecture du profil'));
+    await wait();
+    await click(button(container, 'Garder mon brouillon'));
     await click(button(container, SAVE));
     await wait();
     expect(api.profiles).toHaveLength(1);
-    expect(field(container, label).value).toBe(draft);
-    expect(button(container, SAVE).disabled).toBe(true);
-    projectFiles[path] = draft;
-    await click(button(container, 'Réessayer la lecture du profil'));
-    await wait();
-    expect(JSON.parse(field(container, label).value)).toEqual(JSON.parse(draft));
+    expect(JSON.parse(api.profiles[0]!.text)).toEqual(JSON.parse(draft));
     expect(container.textContent).not.toContain('Impossible de relire');
   });
 
