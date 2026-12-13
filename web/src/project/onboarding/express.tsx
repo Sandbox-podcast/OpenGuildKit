@@ -7,23 +7,30 @@ import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { currentSession, type ApiError } from '../api';
 import { ErrorNotice } from '../parts';
-import { stepCopy } from './copy';
+import { stepCopy, stepTitle } from './copy';
+import { FieldProblem } from './fields';
+import { SetupSteps } from './harness';
 import type { Step } from './journey';
 import { QuestionTip } from './question';
 
-/** What express keeps for the questions it does not ask: the defaults of `init --questions`, said in a few words. */
-const KEPT: [string, ReactNode][] = [
-  ['Technologies', 'celles que montrent les manifestes du dépôt'],
-  ['Métiers', 'aucun : la pile et le secteur choisissent les modèles'],
-  ['Modèles et packs de règles', 'la présélection recommandée pour ta pile et ton secteur'],
-  ['Conseil', 'tous les cerveaux, convoqués seulement quand un changement les concerne'],
-  ['Recherche', 'les sources du projet ; une recherche publique se décide tâche par tâche'],
-  ['Garde-fou', 'le plan précise si ton agent peut appliquer les contrôles du projet'],
-  ['Outils', 'ceux que le dépôt montre'],
-];
+function marked(step: string, issue: string | null, children: ReactNode) {
+  return (
+    <FieldProblem.Provider value={issue ? 'onb-problem' : null} key={step}>
+      {issue && (
+        <p className="onb-problem" role="alert" id="onb-problem">
+          {issue}
+        </p>
+      )}
+      {children}
+    </FieldProblem.Provider>
+  );
+}
 
 export function ExpressPage({
   steps,
+  live,
+  missing,
+  draftStatus,
   name,
   nameField,
   checks,
@@ -45,6 +52,9 @@ export function ExpressPage({
   form,
 }: {
   steps: Step[];
+  live: ReactNode;
+  missing: Step[];
+  draftStatus: string;
   name: string;
   nameField: ReactNode;
   checks?: ReactNode;
@@ -70,6 +80,7 @@ export function ExpressPage({
   const asked = steps.filter((s) => s.kind === 'question' && s.key !== 'q:name');
   const laws = steps.filter((s) => s.kind === 'norm');
   const firstLaw = laws[0]?.key;
+  const field = (key: string, body: ReactNode) => marked(key, key === missing[0]?.key ? problem : null, body);
   return (
     <div className="onb">
       <header className="onb-top">
@@ -84,7 +95,8 @@ export function ExpressPage({
           </Button>
         )}
       </header>
-      <main className="onb-stage onb-express-stage" id="main">
+      <main className={`onb-stage onb-express-stage ${confirming ? 'onb-confirm' : 'onb-questions'}`} id="main">
+        {!confirming && live}
         <form
           ref={form}
           className="onb-card stack"
@@ -94,20 +106,27 @@ export function ExpressPage({
             onSubmit();
           }}
         >
-          <p className="onb-counter tiny muted">Étape {confirming ? 2 : 1} sur 3</p>
+          <SetupSteps step={confirming ? 2 : 1} />
+          <div className="row between onb-progress-info">
+            <span className="onb-counter tiny">Étape {confirming ? 2 : 1} sur 3</span>
+            <span className="tiny muted" role="status">
+              {draftStatus}
+            </span>
+          </div>
           <h1 className="onb-title" tabIndex={-1} ref={heading}>
-            {confirming ? 'Confirmer l’installation' : 'Répondre aux questions'}
+            {confirming ? 'Confirmer l’installation' : 'Configurer le harnais'}
           </h1>
           {confirming ? (
             review
           ) : (
             <>
-              <p>
-                {asked.length} questions à choix{laws.length ? `, puis ${laws.length} loi(s) à confirmer` : ''}. Le reste prend les réglages
-                recommandés : tu les verras dans le plan avant d’installer.
+              <p className="small muted">
+                {asked.length} questions à choix
+                {laws.length ? `, ${laws.length} ${laws.length > 1 ? 'réglementations' : 'réglementation'} à examiner` : ''}. Le plan reste
+                modifiable avant l’installation.
               </p>
               {editing ? (
-                nameField
+                field('q:name', nameField)
               ) : (
                 <div className="row">
                   <span>
@@ -124,42 +143,38 @@ export function ExpressPage({
                   </Button>
                 </div>
               )}
-              <details className="onb-more onb-kept">
-                <summary>Ce que l’express règle pour toi</summary>
-                <dl className="onb-live-list">
-                  {KEPT.map(([what, kept]) => (
-                    <div key={what} className="onb-kept-row">
-                      <dt>{what}</dt>
-                      <dd>{kept}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
               {steps.map((step) => {
                 if (step.key === 'q:name') return null;
                 if (step.kind === 'question')
-                  return <Section key={step.key} step={step} index={asked.indexOf(step) + 1} body={question(step)} />;
+                  return <Section key={step.key} step={step} index={asked.indexOf(step) + 1} body={field(step.key, question(step))} />;
                 if (step.kind !== 'norm') return null;
                 return (
                   <div key={step.key} className="stack">
                     {step.key === firstLaw && (
                       <div className="onb-laws-head">
-                        <h2 className="onb-section-title">Les lois que tes réponses proposent</h2>
+                        <h2 className="onb-section-title">Réglementations à examiner</h2>
                         <p className="small muted">
-                          Rien n’est actif sans l’accord d’une personne. Garder une loi est la réponse protectrice ; un refus nomme qui
-                          décide et pourquoi, et se confirme dans ton terminal.
+                          Tu choisis les consignes de l’agent, pas les lois qui s’appliquent. Si tu écartes des règles, indique qui décide
+                          et pourquoi, puis confirme dans ton terminal.
                         </p>
                         {laws.length > 1 && pendingNorms > 0 && (
                           <Button size="small" icon="shield" onClick={onAcceptNorms}>
-                            Accepter les {pendingNorms} lois sans réponse
+                            Inclure toutes les propositions en attente ({pendingNorms})
                           </Button>
                         )}
                       </div>
                     )}
-                    {norm(step)}
+                    {field(step.key, norm(step))}
                   </div>
                 );
               })}
+              <details className="onb-more onb-kept">
+                <summary>Ce que l’express règle pour toi</summary>
+                <p className="small">
+                  Le dépôt aide à choisir les technologies, les outils et les modèles de règles. Le plan reprend aussi les réglages de ton
+                  brouillon ou de ton profil d’équipe. Utilise « Personnaliser des thèmes » pour les modifier.
+                </p>
+              </details>
               {checks && (
                 <details className="onb-more">
                   <summary>Choisir les vérifications du projet (facultatif)</summary>
@@ -174,11 +189,6 @@ export function ExpressPage({
               {recommendError && <Button onClick={onRetry}>Réessayer</Button>}
             </>
           )}
-          {problem && (
-            <p className="onb-problem" role="alert">
-              {problem}
-            </p>
-          )}
           {draftError && (
             <p className="onb-problem" role="alert">
               Impossible d’enregistrer le brouillon. {draftError}{' '}
@@ -191,7 +201,37 @@ export function ExpressPage({
             <Button variant="ghost" onClick={onBack}>
               Retour
             </Button>
-            <span className="grow" />
+            <span className="grow tiny muted onb-unanswered" aria-live="polite">
+              {!confirming &&
+                !waiting &&
+                !recommendError &&
+                (missing.length ? (
+                  <>
+                    <span className="onb-status-detail">
+                      {missing.length === 1 ? 'À compléter' : `${missing.length} réponses attendues`} : {stepTitle(missing[0]!)}
+                    </span>
+                    <span className="onb-status-short">{missing.length} à compléter</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="onb-status-detail">Toutes les réponses obligatoires sont renseignées.</span>
+                    <span className="onb-status-short">Complet</span>
+                  </>
+                ))}
+            </span>
+            {confirming && !waiting && !recommendError && (
+              <Button
+                size="small"
+                variant="ghost"
+                onClick={() => {
+                  const files = document.getElementById('onb-files');
+                  files?.focus({ preventScroll: true });
+                  files?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                Fichiers et contrôles
+              </Button>
+            )}
             {!confirming && (
               <Button type="submit" variant="primary" disabled={waiting || !!recommendError}>
                 Voir le plan
