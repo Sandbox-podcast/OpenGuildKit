@@ -355,7 +355,7 @@ function ProfileEditor() {
         <Button
           variant="primary"
           busy={busy}
-          disabled={!dirty || !saver.ready || edit.conflict || edit.awaitingRefresh}
+          disabled={busy || !dirty || !saver.ready || edit.conflict || edit.awaitingRefresh}
           onClick={async () => {
             setBusy(true);
             const result = await save(draft, saver.by, saver.reason);
@@ -499,7 +499,7 @@ function RawProfile() {
       <Button
         variant="primary"
         busy={busy}
-        disabled={!!error || !saver.ready || !edit.dirty || edit.conflict || edit.awaitingRefresh}
+        disabled={busy || !!error || !saver.ready || !edit.dirty || edit.conflict || edit.awaitingRefresh}
         onClick={async () => {
           setBusy(true);
           const result = await save(text, saver.by, saver.reason);
