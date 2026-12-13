@@ -103,7 +103,7 @@ The detected name removes one answer. These times include concurrent test activi
 
 ## First useful result
 
-The script cannot measure it. "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
+The automated replay cannot measure it. An observer can [time an actual session](#time-one-observed-session). "First useful result" in [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664) is an agent doing the first request in a session, which needs a live agent and a person. The replay records a proxy under a separate name, `first_request_recorded`: the first request becomes a task draft (`task new`, then `task show`), 0.5 to 1.5 s after verification. It tells that the repository accepts a first request, nothing about its usefulness. Claude Code is installed here but its model call would need an account and a person at the keyboard, so no live session was played. Codex and OpenCode are not installed.
 
 ## Against the targets
 
@@ -118,7 +118,7 @@ The script cannot measure it. "First useful result" in [#664](https://github.com
 |---|---|
 | First useful result with the agent | A live session of Claude Code, Codex or OpenCode with a person. |
 | Codex and OpenCode with their real binaries | Not installed on this machine; the replay covers their files and checks only. A Codex session also needs the project trusted and its hooks reviewed in its own screens. |
-| User time, abandonment, finding a setting without documentation | They need observed people. Nothing in the replay measures them; the script's abandonments are always zero. |
+| User time, abandonment, finding a setting without documentation | They need observed people. The automated replay did not observe them. An unknown count is not zero. |
 | Terminal approval typed by a person | The replay proves the refusal without a terminal; the typing needs a TTY and a person. |
 | The three web tests that need `route.fetch` | The host name `*.localhost` does not resolve in Node on this Windows machine. |
 | Web install under Node 22 | npm 10 rejects the lockfile (see above). |
@@ -128,3 +128,37 @@ The script cannot measure it. "First useful result" in [#664](https://github.com
 - Repeat `python scripts/onboarding_replay.py` and the web journeys after [#663](https://github.com/Sandbox-podcast/OpenGuildKit/issues/663) and [#664](https://github.com/Sandbox-podcast/OpenGuildKit/issues/664), which are still open, on the same fixture, and add the result after the ones above.
 - The CLI cannot accept the preselected patterns: `--answer patterns --value null` is refused (`OGK-ONBOARDING-032`) and `[]` means none, which weakens the plan. In the complete path an agent must either send the list or stop at that question. The replay records such a question in `questions_without_a_sendable_default`.
 - A Codex file that sets `web_search` to anything but `disabled` is refused with `OGK-HOST-007` and asks the person to edit it: that error is not recovered by `--connect CHANGES`.
+
+## Automated checkpoint on `c4850871` (#667)
+
+Ran `python scripts/onboarding_replay.py` on Windows 11 build 26300, Python 3.14.0, Node 24.12.0. Temporary home and repository, no agent binary or installed OpenGuildKit on the test PATH. The CLI shim was present except in the no-connector case. This is the main branch before [#686](https://github.com/Sandbox-podcast/OpenGuildKit/pull/686), not a measurement of that change.
+
+| Scenario | Script evidence across the five host configurations |
+|---|---|
+| Fresh Express | 5/5 verified at the first attempt, 5 answers and 1 technical decision. Verification / draft in seconds from start: Claude Code 7.726 / 8.681, Codex 5.151 / 6.083, Gemini CLI 5.408 / 6.358, OpenCode 5.397 / 6.354, other 5.460 / 6.490. |
+| Expert / team / interrupted | Expert: 9 answers, 6 technical decisions. Import: 1 answer, 0 technical decisions, 5/5 retained source and matched its planned files. All 5 interruptions kept the draft and resumed at `q:personal_data`. |
+| Error / terminal | All three applicable retries verified after `OGK-ONBOARDING-028` (0.529–0.591 s); OpenCode and other have no settings file to edit. All 5 weakened plans requested terminal approval and wrote no profile without it. |
+| No connector | The verify command exited 0 in all 5 cases. The actual check failed for Claude Code, Codex and Gemini CLI, and passed for OpenCode and other. Read the verdict, not the process exit code. |
+| Repeatability | Matched the plan fingerprint and generated file hashes including the profile in both runs for each host. |
+
+The [web job on the same revision](https://github.com/Sandbox-podcast/OpenGuildKit/actions/runs/48845425256/job/150196456439) passed 50 project tests on Ubuntu, Python 3.15.2, Node 24.22.3, Playwright 1.65.2, Chrome channel (browser build unknown). This is CI evidence, not a local browser session. **No participants or live agents were timed. Neither human target has a measured outcome.**
+
+## Comparing future replays
+
+From the next checkpoint, the script counts every command in the target repository through the passing verification, including questionnaire discovery, draft reads and a team profile import. It excludes any later reference probe from that first interval. The first request interval uses the same start and includes the probe, creation and retrieval of the draft. Earlier results above used a subset of steps for setup and included the probe: rerun both revisions with the same timing method before comparing them. A failed verification no longer starts a draft, and an unreached milestone has a null time.
+
+## Time one observed session
+
+Use a disposable fixture, no real data, and an already compatible setup. In a separate terminal on the revision under test, an observer runs:
+
+```sh
+python scripts/onboarding_replay.py --observe --host codex --scenario fresh-express
+```
+
+Choose one host and scenario per run. Repeat with `claude-code` and `opencode`, both in the host and through the web UI. The observer enters actual versions, or `unknown`; choose browser `none` for the host alone. This mode does not start any agent, install anything or record free text. Prompts go to stderr; stdout holds one JSON report.
+
+1. Press Enter when the person opens setup, then when verification passes. The second interval **does not restart**. Include reading, decisions, recovery and agent time.
+2. On the [first useful action](onboarding-first-use-review.md#first-useful-action-664), press Enter only when the person sees both the requested change and a passing check. A draft is not enough. At either milestone, enter `blocked` for an unresolved obstacle or `abandoned` if the person decides to stop. Never count an interrupted setup that later resumes as abandonment.
+3. Count answers and technical decisions as above. Record whether setup worked first time, recovered after an error, failed or never reached an attempt. Ask the person to find the test settings without documentation; use `untested` if not attempted.
+
+Report completions, blocks and abandonments per host separately. A missing milestone is `null`, never zero or a success. Only fresh Express is scored against **<120 s**. First value is **<300 s from opening setup**. Keep observed results apart from automated times.
