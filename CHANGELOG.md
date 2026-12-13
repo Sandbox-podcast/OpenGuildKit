@@ -4,7 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- Read only new task records when paging through the Chronicles (#695)
+- Read only new task records when paging through the Chronicles, even after leaving and returning to the view (#695)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
