@@ -210,6 +210,7 @@
     {"path": "scripts/demo.py", "tests": ["tests/test_demo_script.py", "tests/e2e/test_try_the_demo.py"]},
     {"path": "scripts/doctor.py", "tests": ["tests/test_python_floor.py"]},
     {"path": "scripts/edition-watch.json", "tests": ["tests/test_edition_watch.py"]},
+    {"path": "scripts/import_openspec_task.py", "tests": ["tests/test_openspec_import.py"]},
     {"path": "scripts/install.ps1", "tests": ["tests/test_install_script.py"]},
     {"path": "scripts/install.sh", "tests": ["tests/test_install_script.py"]},
     {"path": "scripts/lint-baseline.json", "tests": ["tests/test_lint_ratchet.py"]},
