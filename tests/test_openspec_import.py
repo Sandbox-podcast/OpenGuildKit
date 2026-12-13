@@ -53,3 +53,17 @@ class OpenSpecImportTests(unittest.TestCase):
             self.assertEqual(refused.returncode, 2)
             self.assertIn(b"revise the task explicitly", refused.stderr)
             self.assertEqual(record.read_bytes(), saved)
+
+    def test_issue_737_never_imports_fenced_markdown_examples(self):
+        """Issue #737: headings and steps inside documentation samples are not criteria."""
+        script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "spec.md"
+            for fence in ("~~~", chr(96) * 4):
+                example = SPEC.replace("Scenario: Two rows", "Scenario: Example only")
+                spec.write_text(f"{fence}markdown\n{example}{fence}\n{SPEC}", encoding="utf-8")
+                with self.subTest(fence=fence):
+                    plan = json.loads(subprocess.check_output([sys.executable, str(script), folder]))
+                    self.assertEqual([row["scenario"] for row in plan["criteria"]], ["Two rows"])
+                    self.assertGreater(plan["criteria"][0]["line"], len(example.splitlines()))
+                    self.assertEqual([row["scenario"] for row in plan["clarify"]], ["Unfinished"])

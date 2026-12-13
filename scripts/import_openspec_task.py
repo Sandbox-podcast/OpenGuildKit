@@ -9,17 +9,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 SUPPORTED = {"Requirements", "ADDED Requirements", "MODIFIED Requirements"}
 STEP = re.compile(r"^\s*[-*]\s+(?:\*\*)?(GIVEN|WHEN|THEN|AND)(?:\*\*)?\s+(\S.*)$")
 HEADING = re.compile(r"^(#{2,6})\s+(\S.*)$")
+
+
+def _outside_examples(text):
+    """Keep source line numbers while skipping fenced Markdown examples."""
+    fence = None
+    pattern = re.compile(r"^\s*([`]{3,}|~{3,})(.*)$")
+    for line_no, line in enumerate(text.splitlines(), 1):
+        marker = pattern.fullmatch(line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+        elif marker:
+            fence = marker[1]
+        else:
+            yield line_no, line
 
 
 def scenarios(text):
     section = "Requirements"
     requirement = ""
     scenario = None
-    for line_no, line in enumerate(text.splitlines(), 1):
+    for line_no, line in _outside_examples(text):
         heading = HEADING.fullmatch(line)
         if heading:
             if scenario:
