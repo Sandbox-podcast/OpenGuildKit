@@ -400,7 +400,7 @@ function CheckStage({ onNext, shared, onChecked }: { onNext: () => void; shared:
     <div className="stack">
       <h1 className="onb-title">Vérifier l’installation</h1>
       <p className="onb-detail">
-        <code>openguildkit check</code> compare les règles d’AGENTS.md et les réglages prévus au profil.
+        <code>openguildkit check</code> compare les règles d’AGENTS.md et les réglages prévus au profil. Il ne lance aucun test du projet.
       </p>
       <Button variant="primary" icon="check" busy={busy} onClick={() => void check()} className="onb-start">
         {result || deployment ? 'Vérifier de nouveau' : 'Lancer la vérification'}

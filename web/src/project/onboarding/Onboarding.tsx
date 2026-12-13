@@ -489,6 +489,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         missing={steps.filter((s) => blocker(s, answers, norms) !== null)}
         name={String(answers.name ?? '')}
         nameField={field({ kind: 'question', chapter: 'projet', key: 'q:name', question: questions.find((q) => q.id === 'name')! })}
+        detectedStack={[...new Set(detectedComponents(questions).flatMap((component) => component.stack))]}
         checks={
           checks && (checks.proposed?.length || Array.isArray(own.checks))
             ? field({ kind: 'question', chapter: 'habitudes', key: 'q:checks', question: checks })

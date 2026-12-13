@@ -303,6 +303,25 @@ describe('the guided setup of a project without a profile', () => {
     expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
+  /** Issue #721: Express names observed technologies and shows where to declare them if detection is empty. */
+  it.each([[[]], [[{ id: 'root', path: '.', stack: ['Godot', 'GDScript'] }]]])(
+    'reports detection independently of test execution (%j)',
+    async (components) => {
+      const componentQuestion = { id: 'components', type: 'components', default: components };
+      await fakeApi({
+        ...commands,
+        'onboarding --questions': () => ({ questions: [...questions, componentQuestion], draft: savedDraft, initialized: false }),
+      });
+      const { container } = await mount(<Onboarding />);
+      await wait();
+      await click(button(container, /Parcours express/));
+      expect(container.textContent).toContain('une seule personne');
+      expect(container.textContent).toContain(
+        components.length ? 'Technologies détectées : Godot, GDScript.' : 'Aucune technologie détectée.',
+      );
+    },
+  );
+
   it('Issue #663: offers detected checks without selecting a command for the person', async () => {
     const checks = { id: 'checks', type: 'list', default: [], proposed: [{ command: 'npm test', evidence: 'package.json' }] };
     const api = await fakeApi({

@@ -4,6 +4,10 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Explain how to start Express in a local repository as a solo developer (#720)
+- Distinguish detected technologies, proposed test commands and setup configuration checks (#721)
+- Detect Godot projects and offer an optional Godot 4 resource import check (#722)
+
 - Read each decision once and reuse identical Git history queries in trace (#694)
 - Show reported tokens and current budget stops in the team inventory (#691)
 - Give Forge task sheets a route distinct from the Forge tabs (#692)

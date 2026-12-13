@@ -37,6 +37,16 @@ class ProjectTests(CapturedCli, unittest.TestCase):
 
 
 class ProposalTests(ProjectTests):
+    def test_issue_722_proposes_an_optional_godot_import(self):
+        """Issue #722: setup had no optional Godot project verification."""
+        self.write("game/project.godot", "config_version=5\n")
+        with patch("openguildkit.project_checks.shutil.which", return_value=None):
+            self.assertEqual(self.proposals(), [])
+        with patch("openguildkit.project_checks.shutil.which", return_value="godot4"):
+            self.assertEqual(self.proposals(), ["cd game && godot4 --headless --path . --import"])
+            self.write("game/project.godot", "config_version=4\n")
+            self.assertEqual(self.proposals(), [])
+
     def test_each_test_runner_the_repository_shows_is_proposed(self):
         cases = {
             "npm": ({"package.json": '{"name": "web", "scripts": {"test": "jest"}}'}, ["npm test"]),
@@ -109,6 +119,15 @@ class SmokeTest(unittest.TestCase):
         output, _ = self.run_cli("init", "--answers", self.root / "answers.json")
         self.assertIn("Test commands found but not kept as project checks: npm test.", output)
         self.assertEqual(json.loads((self.root / ".openguildkit" / "project.json").read_text())["checks"], [])
+
+    def test_issue_720_can_start_a_local_task_in_an_empty_repository_without_an_agent(self):
+        """Issue #720: solo setup and the first task require no team, connector or account."""
+        write_json(self.root / "answers.json", {"name": "Solo", "personal_data": "no", "host": "other"})
+        self.run_cli("init", "--answers", self.root / "answers.json")
+        self.run_cli("check")
+        self.run_cli("task", "new", "Write a project overview", "--id", "overview")
+        record = json.loads(self.run_cli("task", "show", "overview", "--json")[0])
+        self.assertEqual((record["id"], record["status"]), ("overview", "draft"))
 
     def test_init_says_which_checks_task_verify_runs(self):
         write_json(self.root / "answers.json", {"name": "Web", "personal_data": "no", "checks": ["npm test"]})

@@ -33,6 +33,7 @@ export function ExpressPage({
   draftStatus,
   name,
   nameField,
+  detectedStack,
   checks,
   review,
   confirming,
@@ -57,6 +58,7 @@ export function ExpressPage({
   draftStatus: string;
   name: string;
   nameField: ReactNode;
+  detectedStack: string[];
   checks?: ReactNode;
   review: ReactNode;
   confirming: boolean;
@@ -168,6 +170,15 @@ export function ExpressPage({
                   </div>
                 );
               })}
+              <p className="small">
+                Tu peux démarrer avec un dépôt et une seule personne, avec un agent si tu en as un. Le partage avec une équipe et les
+                connecteurs sont facultatifs.
+              </p>
+              <p className="small">
+                {detectedStack.length
+                  ? `Technologies détectées : ${detectedStack.join(', ')}.`
+                  : 'Aucune technologie détectée. Ouvre « Personnaliser des thèmes » pour renseigner les composants ou technologies.'}
+              </p>
               <details className="onb-more onb-kept">
                 <summary>Ce que l’express règle pour toi</summary>
                 <p className="small">
@@ -179,7 +190,8 @@ export function ExpressPage({
                 <details className="onb-more">
                   <summary>Choisir les vérifications du projet (facultatif)</summary>
                   <p className="small">
-                    Vérifie chaque commande avant de la retenir. Seules les commandes choisies seront lancées par <code>task verify</code>.
+                    Ces commandes sont des propositions. La vérification de l’installation ne lance aucun test du projet. Après les avoir
+                    choisies, lance <code>task verify</code> pour les exécuter.
                   </p>
                   {checks}
                 </details>

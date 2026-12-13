@@ -38,7 +38,7 @@ Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, su
 
 ### 2. Configurer ton dépôt
 
-Dans le dépôt où tu travailles avec Codex ou Claude Code, lance :
+Tu peux commencer seul dans un dépôt local, avec un agent si tu en as un. Le partage d’équipe, un compte GitHub et les connecteurs sont facultatifs. Dans ton dépôt, lance :
 
 ```sh
 openguildkit init --web

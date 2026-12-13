@@ -8,6 +8,7 @@ Tests: tests/test_project_checks.py
 
 import os
 import re
+import shutil
 from pathlib import Path
 
 from . import lazy_re
@@ -127,6 +128,11 @@ def propose_checks(root: Path, detected: dict, listings: dict[str, set[str]] | N
             names = listings[path] if path in listings else listings.setdefault(path, _file_names(root / path))
             scripts = _npm_scripts(root / path, names)
             found = [_command(root / path, names, scripts)]
+            if "project.godot" in names and re.search(r"(?m)^config_version\s*=\s*5\s*$", _read(root / path / "project.godot")):
+                engine = next((name for name in ("godot4", "godot") if shutil.which(name)), None)
+                if engine:
+                    found.append((f"{engine} --headless --path . --import",
+                                  "project.godot: Godot 4 resource import; confirm a compatible editor is on PATH"))
             if _npm_script(scripts, "lint"):
                 found.append(("npm run lint", "a lint script in package.json"))
             checks[path] = found

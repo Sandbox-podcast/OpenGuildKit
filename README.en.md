@@ -40,6 +40,8 @@ In the repository where you work with Codex or Claude Code, run:
 openguildkit init --web
 ```
 
+You can start alone in a local repository, with an agent if you have one. Team sharing, a GitHub account and connectors are optional. Setup checks the configuration. Run your selected project checks separately with `openguildkit task verify ID`.
+
 Choose **Parcours express** (Express setup), answer the questions about the project, its data and the rules that apply, and select your agent. Review and confirm the plan. The three-step flow then configures and checks the repository and helps you write your first request. Releases that predate this flow still ask you to start the connection and verification yourself. [Setup and resumption](docs/onboarding.md)
 
 ### 3. Send your first request

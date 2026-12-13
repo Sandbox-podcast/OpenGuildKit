@@ -27,7 +27,7 @@ from .stack_versions import declared_version, version_key
 SKIPPED_DIRECTORIES = frozenset({
     ".git", ".hg", ".svn", ".openguildkit", "node_modules", ".venv", "venv", "env", "__pycache__",
     "dist", "build", "target", "out", ".next", ".nuxt", "vendor", "coverage", ".tox", ".mypy_cache",
-    "storybook-static",
+    "storybook-static", ".godot",
 })
 MAX_DEPTH = 4
 MAX_WORKSPACE_MEMBERS = 500
@@ -522,6 +522,8 @@ def _parse(component: DetectedComponent, path: Path, label: str, root: Path) -> 
     name = path.name
     if name == "package.json":
         _package_json(component, path, label)
+    elif name == "project.godot":
+        component.add("Godot", None, label)
     elif name == "pyproject.toml":
         _pyproject(component, path, label)
     elif re.fullmatch(r"requirements[\w.-]*\.txt", name):
@@ -609,6 +611,7 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
     root = root.resolve()
     components: dict[str, DetectedComponent] = {}
     module_roots: dict[Path, str] = {}
+    godot_roots: set[tuple[str, ...]] = set()
     native_roots: dict[tuple[str, tuple[str, ...]], str] = {}
     # Each file and marker folder, keyed by its path parts below root: read in that order, a folder's entries come
     # in name order with each subfolder's content in its place, so the first evidence of a technology stays the same.
@@ -618,6 +621,14 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         if listings is not None:
             listings[relative] = set(files)
         names = files + folders
+        if "project.godot" in files:
+            godot_roots.add(parts)
+        script = next((name for name in files if name.endswith(".gd")), None)
+        if script:
+            for depth in range(len(parts), -1, -1):
+                if parts[:depth] in godot_roots:
+                    found.append(((*parts, script), "gdscript", directory / script, "/".join(parts[:depth]) or "."))
+                    break
         if any(name in ("settings.gradle", "settings.gradle.kts") for name in names):
             for module in gradle_modules(directory):
                 module_roots[module] = relative
@@ -642,6 +653,8 @@ def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dic
         label = "/".join(key)
         if kind == "file":
             _parse(component, entry, label, root)
+        elif kind == "gdscript":
+            component.add("GDScript", None, label)
         elif kind == "xcode":
             _xcode_project(component, entry, label)
         elif kind == "airflow":

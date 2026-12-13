@@ -23,6 +23,20 @@ class NativeBuildDetectionTests(unittest.TestCase):
     def stacks(self) -> dict[str, list[str]]:
         return {component["path"]: component["stack"] for component in detect_stack(self.root)["components"]}
 
+    def test_issue_722_detects_godot_and_its_scripts(self):
+        """Issue #722: Godot was absent from the detected stack."""
+        self.write("game/project.godot", 'config_version=5\n[application]\nconfig/name="Fixture"\n')
+        self.write("game/scripts/player.gd", "extends Node\n")
+        self.write("game/package.json", '{"dependencies":{"react":"^19.0.0"}}')
+        self.write("other/project.godot", 'config_version=5\n[application]\nconfig/name="Other"\n')
+        self.write("assets/example.gd", "extends Node\n")
+        stacks = self.stacks()
+        self.assertIn("Godot", stacks["game"])
+        self.assertIn("GDScript", stacks["game"])
+        self.assertTrue(any(technology.startswith("React") for technology in stacks["game"]))
+        self.assertEqual(stacks["other"], ["Godot"])
+        self.assertNotIn("assets", stacks)
+
     def test_cmake_gives_its_minimum_version_and_the_languages_its_project_declares(self):
         self.write("cxx/CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)\nproject(app VERSION 1.2 LANGUAGES CXX)\n")
         self.write("c/CMakeLists.txt", "cmake_minimum_required(VERSION 3.15...3.28)\nproject(tool C)\n")
