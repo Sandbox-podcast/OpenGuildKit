@@ -100,3 +100,17 @@ It is a JSON object with these keys only:
 
 A policy file that is not JSON, holds another key or another value is refused with its name: in a folder with no profile the hook then refuses the edit, because a policy that cannot be read is not one that allows.
 The hook runs the policy only when there is no profile to read, or when it says `off`.
+
+## Compare generated and read-back evidence
+
+For Claude Code's `allowManagedHooksOnly`, prepare local JSON projections containing just that
+boolean key. Use separate files for the generated setting and the local readback. The host,
+OS and version label the supplied evidence and are provided by the operator.
+
+```sh
+python scripts/managed_host_evidence.py --host claude-code --os Windows --version HOST_VERSION --generated generated.json --local readback.json
+```
+
+The report distinguishes a missing file, an absent key, an invalid value and a successful read.
+Other hosts and keys are outside the scope of this diagnostic. It does not discover workstation
+configuration or launch the agent. Runtime behavior remains unknown.
