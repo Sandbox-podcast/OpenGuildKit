@@ -24,6 +24,7 @@ def compare(projects, current, candidate):
     from openguildkit.lock import project_catalog
     from openguildkit.project import STATE_DIR, load_profile
 
+    same_policy = current == candidate
     rows = []
     for project in sorted({path.resolve() for path in projects}):
         state = project / STATE_DIR
@@ -34,7 +35,7 @@ def compare(projects, current, candidate):
             rows.append({"project": str(project), "status": "indeterminate"})
             continue
         before = _findings(profile, catalog, current)
-        after = _findings(profile, catalog, candidate)
+        after = before if same_policy else _findings(profile, catalog, candidate)
         findings = []
         for rule in sorted(before.keys() | after.keys()):
             status = "persistent" if rule in before and rule in after else ("new" if rule in after else "resolved")

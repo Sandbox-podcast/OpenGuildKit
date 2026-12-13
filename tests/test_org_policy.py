@@ -57,6 +57,22 @@ class OrgPolicyTests(unittest.TestCase):
         self.assertTrue(all(row["status"] == "persistent" for row in evaluated["findings"]))
         self.assertEqual((self.root / ".openguildkit/project.json").read_bytes(), before)
 
+    def test_issue_734_reuses_identical_findings_and_deduplicates_project_paths(self):
+        """One comparison per project is enough when both inputs are the same policy."""
+        from unittest.mock import patch
+
+        from scripts import preview_fleet_policy
+
+        current = {"commit": "same"}
+        with patch("openguildkit.lock.project_catalog"), patch("openguildkit.project.load_profile"), \
+                patch.object(preview_fleet_policy, "_findings", return_value={"guard": "example"}) as findings:
+            result = preview_fleet_policy.compare([self.root, self.root / "."], current, dict(current))
+        self.assertEqual(len(result["projects"]), 1)
+        self.assertEqual(result["projects"][0]["findings"], [
+            {"rule": "guard", "status": "persistent", "current": "example", "candidate": "example"},
+        ])
+        findings.assert_called_once()
+
     def test_onboarding_checks_a_real_organization_pin_before_installation(self):
         """Issue #663: a repository with a catalog lock can require a stronger guard at setup."""
         commit = self.policy(minimum={"guard": "enforce"})
