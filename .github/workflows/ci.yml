@@ -366,7 +366,19 @@ jobs:
         shell: bash
         run: |
           npm install --no-save --no-package-lock --ignore-scripts typescript@5.9.3 @types/node@24.19.2
-          count=$(npx --no-install tsc -p jsconfig.json | grep -c 'error TS' || true)
+          # tsc 5.9 exits 2 for source diagnostics. Do not count a failed invocation or a
+          # broken configuration as zero errors, even alongside real source errors.
+          status=0
+          report=$(npx --no-install tsc -p jsconfig.json --pretty false) || status=$?
+          if ! count=$(awk '
+            /^(bin|lib|pilot)\/.*\.mjs\([0-9]+,[0-9]+\): error TS[0-9]+:/ { n++; next }
+            /^[^[:space:]]/ { exit 1 }
+            END { print n+0 }
+          ' <<< "$report") || ! (( (status == 0 && count == 0) || (status == 2 && count > 0) )); then
+            echo "Unexpected TypeScript check result (exit $status)." >&2
+            printf '%s\n' "$report" >&2
+            exit 1
+          fi
           echo "tsc --checkJs: $count errors, ceiling 59"
           test "$count" -le 59
 
