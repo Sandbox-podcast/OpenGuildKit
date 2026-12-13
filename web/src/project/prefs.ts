@@ -31,7 +31,8 @@ const notify = () => listeners.forEach((l) => l());
 
 /** Sends a change to the project; a refusal (a name too long) or a stopped server leaves this browser's copy. */
 function keep(patch: ServerPrefs) {
-  if (currentSession()) void savePrefs(patch).catch(() => undefined);
+  // Until a profile exists /api/prefs rejects every write (409). The current browser still keeps the choice.
+  if (currentSession()?.project.initialized) void savePrefs(patch).catch(() => undefined);
 }
 
 function store(patch: Partial<Prefs>) {

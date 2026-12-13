@@ -6,10 +6,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
- * The build weighed 1,300 KB on 12 December 2026 with the first request (#664) and criterion proofs (#637), measured on
+ * The build weighed 1,308 KB on 13 December 2026 with the guided setup and mobile plan (#663), measured on
  * 4 KB blocks as in `du -sk`. The budget matches that measurement. Raise it only with a new measurement.
  */
-export const BUDGET_KB = 1300;
+export const BUDGET_KB = 1308;
 
 /** What only the demo uses: the product build must not contain them (vite.config.ts leaves them out). */
 export const DEMO_ONLY = ['assets/world', 'assets/characters'];

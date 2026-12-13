@@ -20,17 +20,17 @@ export interface StepCopy {
 const COPY: Record<string, StepCopy> = {
   name: {
     title: 'Comment s’appelle ton projet ?',
-    why: 'Le nom apparaît dans les règles de l’agent et dans le dossier de chaque tâche. Le nom du dossier convient très bien.',
+    why: 'Le nom figure dans les consignes et le dossier de chaque tâche.',
   },
   sector: {
     title: 'Dans quel secteur travaille le projet ?',
-    why: 'Le secteur décide des lois proposées au chapitre « Données et lois », comme DORA pour la finance. Tu confirmeras chacune.',
-    unsure: 'Général : aucune loi propre à un secteur n’est proposée. Celles des données personnelles le restent.',
+    why: 'Le secteur suggère des règles à examiner, par exemple DORA en finance.',
+    unsure: 'Général : pas de suggestion sectorielle. Les autres critères restent actifs.',
   },
   stack: {
     title: 'Avec quelles technologies le code est-il écrit ?',
     detail: 'Langages, frameworks, bases de données, services de paiement. Ajoute une version quand elle compte : « Python 3.12 ».',
-    why: 'Chaque technologie présélectionne ses modèles de règles : React apporte les règles du front-end React, Stripe propose PCI DSS.',
+    why: 'React propose des règles pour le front-end, Stripe des règles liées à PCI DSS.',
     unsure: 'Laisse vide : seuls le secteur et les métiers choisiront les modèles.',
   },
   components: {
@@ -41,20 +41,20 @@ const COPY: Record<string, StepCopy> = {
   },
   roles: {
     title: 'Quels métiers travaillent sur ce projet ?',
-    why: 'Chaque métier apporte sa méthode de base : le back-end apporte les services back-end, le produit la découverte continue. Ses autres méthodes te seront proposées au chapitre des règles.',
+    why: 'Chaque métier suggère des méthodes, par exemple la découverte continue pour le produit.',
     unsure: 'Aucun métier : la pile et le secteur choisissent seuls les modèles.',
   },
   personal_data: {
     title: 'Le logiciel traite-t-il des données personnelles ?',
     detail: 'Des noms, des adresses e-mail, des données de santé ou de paiement : toute information sur une personne.',
-    why: 'Oui propose le RGPD et les règles sur les données personnelles. Tu confirmeras chaque loi une par une.',
-    unsure: '« Je ne sais pas » compte comme oui, la réponse protectrice : les lois te sont proposées et tu peux refuser chacune.',
+    why: 'Oui propose notamment des consignes liées au RGPD.',
+    unsure: '« Je ne sais pas » propose les mêmes règles que oui. À toi de les examiner.',
   },
   people_decisions: {
     title: 'Le logiciel note-t-il, classe-t-il ou choisit-il des personnes ?',
     detail: 'À l’embauche, pour un crédit, une assurance, une place d’école ou un prix par personne.',
-    why: 'Oui propose le règlement européen sur l’IA, qui encadre les décisions sur des personnes.',
-    unsure: 'Non : le règlement sur l’IA n’est pas proposé. Tu pourras l’adopter plus tard.',
+    why: 'Oui propose des règles liées au règlement européen sur l’IA.',
+    unsure: 'Non : aucune suggestion sur ce critère.',
   },
   patterns: {
     title: 'Quels modèles de travail garder ?',
@@ -76,24 +76,24 @@ const COPY: Record<string, StepCopy> = {
   },
   research: {
     title: 'L’agent peut-il consulter des sources publiques ?',
-    why: 'Avec les sources du projet, une recherche publique est une décision que tu enregistres pour la tâche. Avec Claude Code, les réglages de l’hôte bloquent alors la recherche web de l’agent.',
+    why: 'Avec les sources du projet, autorise la recherche publique tâche par tâche. Les contrôles dépendent de l’hôte.',
     unsure: 'Sources du projet seulement.',
   },
   host: {
     title: 'Quel agent de code utilise l’équipe ?',
-    why: 'Pour Claude Code, Codex et Gemini CLI, la guilde installe ensuite les réglages et les hooks qui rappellent le conseil à l’agent. Pour un autre agent, les règles restent dans AGENTS.md, sans réglage d’hôte.',
-    unsure: 'Un autre agent : tu pourras changer d’hôte plus tard.',
+    why: 'Claude Code, Codex et Gemini CLI proposent des réglages intégrés. OpenCode : Skill sans hook. Autre : intégration manuelle.',
+    unsure: 'Tu peux choisir un agent plus tard.',
   },
   guard: {
     title: 'Quel garde-fou pour l’agent ?',
     detail: 'Ce qui se passe quand l’agent veut modifier un fichier sans tâche approuvée.',
-    why: 'Il décide si le conseil reste un rappel ou devient obligatoire avant que l’agent modifie le code. Les écritures par le shell échappent aux hooks de l’hôte : le contrôle de CI les rattrape.',
-    unsure: 'Observation : l’agent est prévenu, jamais bloqué.',
+    why: 'Sur un hôte compatible, ce réglage couvre les outils d’édition. Configure la CI pour vérifier les changements faits hors éditeur.',
+    unsure: 'Observation : un rappel sans blocage sur les outils couverts.',
   },
   tools: {
     title: 'Avec quels outils l’équipe travaille-t-elle ?',
     detail: 'Suivi des tickets, documentation, CI, messagerie, analyse de sécurité. Écris les noms que l’équipe utilise.',
-    why: 'L’agent saura où lire. Pour les outils que la guilde connaît, openguildkit tools plan propose ensuite leurs serveurs MCP.',
+    why: 'Pour les outils reconnus, openguildkit tools plan propose leurs serveurs MCP.',
     unsure: 'Ceux trouvés dans le dépôt.',
   },
   checks: {
@@ -105,7 +105,7 @@ const COPY: Record<string, StepCopy> = {
   conventions: {
     title: 'Quelles règles maison l’agent doit-il suivre ?',
     detail: 'Une règle par ligne : le nom des branches, la langue des commits, ce qu’il ne faut jamais toucher.',
-    why: 'Elles s’ajoutent à AGENTS.md, que l’agent lit avant chaque tâche.',
+    why: 'Elles sont ajoutées dans AGENTS.md. L’assistant les charge selon son intégration.',
     unsure: 'Aucune.',
   },
 };
@@ -122,32 +122,47 @@ export function stepCopy(q: SetupQuestion): StepCopy {
 export const GUARD_CARDS: Record<string, { title: string; text: string; scene: string }> = {
   off: {
     title: 'Désactivé',
-    text: 'Rien ne rappelle le conseil à l’agent et aucune modification n’est vérifiée.',
-    scene: 'L’agent modifie le fichier. Tout repose sur sa lecture d’AGENTS.md.',
+    text: 'Aucun contrôle automatique des modifications par l’hôte.',
+    scene: 'La modification passe sans rappel de ce garde-fou.',
   },
   observe: {
     title: 'Observation',
-    text: 'Chaque demande rappelle à l’agent d’ouvrir une tâche et de consulter le conseil.',
-    scene: 'L’agent modifie le fichier, et il est prévenu qu’aucune tâche approuvée ne couvre ce changement.',
+    text: 'Les outils d’édition couverts signalent les écarts.',
+    scene: 'Sans tâche approuvée, la modification passe avec un rappel.',
   },
   enforce: {
     title: 'Appliqué',
-    text: 'Les modifications par les outils d’édition de l’agent sont refusées tant qu’une personne n’a pas approuvé une tâche.',
-    scene:
-      'La modification est refusée. Utilise-le avec des approbations signées : sans elles, un agent qui écrit des fichiers peut forger une approbation.',
+    text: 'Les outils d’édition couverts exigent une tâche approuvée.',
+    scene: 'Sans approbation, la modification est refusée. Utilise des approbations signées pour protéger la décision.',
   },
 };
 
 export const HOST_CARDS: Record<string, { title: string; text: string }> = {
-  'claude-code': { title: 'Claude Code', text: 'Réglages et hooks dans .claude/settings.json, et la Skill OpenGuildKit.' },
-  codex: { title: 'Codex', text: 'Réglages et hooks de Codex, et la Skill OpenGuildKit.' },
-  'gemini-cli': { title: 'Gemini CLI', text: 'Réglages et hooks de Gemini CLI, et un GEMINI.md qui importe AGENTS.md.' },
+  'claude-code': { title: 'Claude Code', text: 'Réglages dans .claude/settings.json et Skill OpenGuildKit.' },
+  codex: { title: 'Codex', text: 'Réglages de Codex et Skill OpenGuildKit.' },
+  'gemini-cli': { title: 'Gemini CLI', text: 'Réglages de Gemini CLI et GEMINI.md qui importe AGENTS.md.' },
   opencode: {
     title: 'OpenCode',
-    text: 'Skill dans .agents/skills et règles dans AGENTS.md. Le garde-fou de fusion se configure dans la CI.',
+    text: 'Skill dans .agents/skills, sans hook. Contrôle CI à configurer séparément.',
   },
-  other: { title: 'Un autre agent, ou aucun', text: 'Les règles restent dans AGENTS.md, sans réglage d’hôte.' },
+  other: { title: 'Un autre agent, ou aucun', text: 'Consignes et Skill dans le dépôt, sans réglage d’hôte.' },
 };
+
+// The preview is a draft, not proof that the chosen host enforces anything.
+export function previewGuard(host: unknown, guard: unknown) {
+  if (!Object.hasOwn(HOST_CARDS, String(host))) return 'Agent à choisir';
+  if (guard === 'off') return 'Désactivé';
+  if (host === 'other' || host === 'opencode') return 'Pas de contrôle intégré';
+  return guard === 'enforce' ? 'Blocage demandé' : guard === 'observe' ? 'Observation demandée' : 'À confirmer';
+}
+
+export function previewLabel(count: number | undefined, estimated: boolean, busy: boolean, failed: boolean) {
+  if (failed) return 'Aperçu indisponible';
+  if (busy) return 'Mise à jour…';
+  if (count === undefined) return 'À confirmer dans le plan';
+  if (estimated) return count === 1 ? 'règle estimée' : 'règles estimées';
+  return count === 1 ? 'règle prévue' : 'règles prévues';
+}
 
 export const RESEARCH_CARDS: Record<string, { title: string; text: string }> = {
   'local-only': { title: 'Sources du projet', text: 'L’agent travaille avec le dépôt. Une recherche publique se décide tâche par tâche.' },
@@ -163,8 +178,7 @@ export const RESEARCH_CARDS: Record<string, { title: string; text: string }> = {
  */
 export const CHOICE_TIPS: Record<string, Record<string, string>> = {
   sector: {
-    general:
-      'Aucun secteur réglementé ne correspond. Seules les lois liées aux données personnelles ou à ta pile restent proposées. Le bon choix si tu hésites.',
+    general: 'Pas de suggestion sectorielle. Les données et les technologies peuvent en ajouter.',
     'software-publisher': 'Tu édites un logiciel que des clients installent ou utilisent en ligne (SaaS).',
     'e-commerce': 'Une boutique ou une place de marché en ligne qui vend à des consommateurs de l’Union européenne.',
     'financial-services': 'Une banque, un assureur, un acteur du paiement ou de l’investissement, ou leur prestataire informatique.',
@@ -179,33 +193,28 @@ export const CHOICE_TIPS: Record<string, Record<string, string>> = {
   },
   personal_data: {
     yes: 'Le logiciel stocke ou lit des informations sur des personnes. Le RGPD t’est proposé ensuite, et tu le confirmes.',
-    no: 'Aucune information sur une personne, pas même une adresse e-mail de connexion. Aucune loi sur les données personnelles n’est proposée.',
-    unsure: 'Compté comme oui, la réponse protectrice : les lois te sont proposées et tu peux refuser chacune.',
+    no: 'Aucune donnée personnelle, même pas une adresse e-mail de connexion.',
+    unsure: 'Mêmes propositions que oui, à examiner.',
   },
   people_decisions: {
-    yes: 'Le logiciel note, classe ou trie des personnes. Le règlement européen sur l’IA t’est proposé ensuite.',
-    no: 'Il ne décide rien sur des personnes. Le règlement sur l’IA n’est pas proposé ; tu pourras l’adopter plus tard.',
+    yes: 'Le logiciel classe des personnes : des règles liées au règlement européen sur l’IA sont proposées.',
+    no: 'Aucune proposition sur ce critère.',
   },
   host: {
-    'claude-code':
-      'La guilde écrit .claude/settings.json et ses hooks, puis installe la Skill OpenGuildKit : Claude Code consulte le conseil avant de coder.',
-    codex: 'La guilde écrit les réglages et les hooks de Codex, puis installe la Skill dans .agents/skills.',
+    'claude-code': 'Réglages dans .claude/settings.json et Skill dans .claude/skills. Examine les hooks proposés dans le plan.',
+    codex: 'Réglages de Codex et Skill dans .agents/skills. Examine les hooks proposés dans le plan.',
     'gemini-cli': 'La guilde écrit les réglages de Gemini CLI et un GEMINI.md qui importe AGENTS.md.',
-    opencode: 'La Skill va dans .agents/skills et les règles dans AGENTS.md. OpenCode n’a pas de hook : la CI fait le contrôle.',
-    other: 'Aucun réglage d’hôte n’est écrit : ton agent lit les règles dans AGENTS.md. Tu pourras choisir un hôte plus tard.',
+    opencode: 'OpenCode : Skill dans .agents/skills, sans hook. Configure la CI séparément.',
+    other: 'Aucun réglage d’hôte. Vérifie la prise en charge d’AGENTS.md et de la Skill avant usage.',
   },
   guard: {
-    off: 'Rien ne rappelle le conseil à l’agent. Baisser le garde-fou affaiblit une protection : tu le confirmes dans ton terminal.',
-    observe:
-      'Le bon départ : à chaque demande, l’agent est rappelé à l’ordre, sans jamais être bloqué. Tu passeras en « Appliqué » quand l’équipe sera rodée.',
-    enforce:
-      'Le plus strict : sans tâche approuvée, les outils d’édition de l’agent sont bloqués. À utiliser avec des approbations signées.',
+    off: 'Pas de contrôle automatique des modifications. Confirme ce choix au terminal.',
+    observe: 'Avec un hook compatible, une modification sans tâche approuvée entraîne un rappel, sans blocage.',
+    enforce: 'Sur un hôte compatible, les outils couverts bloquent sans tâche approuvée. Prévois des approbations signées.',
   },
   research: {
-    'local-only':
-      'L’agent s’appuie sur le dépôt. Pour une tâche précise, tu peux autoriser une recherche publique, et ta décision est enregistrée.',
-    'public-sources':
-      'L’agent peut citer des pages web publiques quand une tâche l’autorise, sans y glisser de détail privé. Ce choix affaiblit une protection : il se confirme dans ton terminal.',
+    'local-only': 'Autorise les recherches publiques tâche par tâche. Chaque décision est enregistrée.',
+    'public-sources': 'Sources publiques si la tâche le permet. Ne partage aucun détail privé. Confirme ce choix au terminal.',
   },
 };
 
@@ -236,8 +245,8 @@ export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: s
   },
   agent: {
     title: 'Le garde-fou de l’agent',
-    text: 'Décider si l’agent est seulement prévenu, ou bloqué tant qu’une tâche n’est pas approuvée.',
-    keeps: 'le mode Observation, où l’agent est prévenu sans jamais être bloqué',
+    text: 'Sur les hôtes compatibles, choisir entre rappel, blocage ou absence de contrôle.',
+    keeps: 'le mode Observation pour les outils d’édition compatibles',
   },
   habitudes: {
     title: 'Outils, vérifications et règles maison',
