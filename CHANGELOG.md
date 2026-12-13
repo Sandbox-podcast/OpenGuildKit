@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Require recorded live experiment conditions before comparing harness evaluation batches (#637)
 - Lead with a tagged installer while no stable release is available (#660)
 - Flag unexpected setup replay results across all scenarios and time verification and the first draft separately after a retry or without a connector (#667)
 - Check generated families of Git path encodings, diagnostic templates and tour alignment (#458)
