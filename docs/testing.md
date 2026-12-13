@@ -68,6 +68,7 @@ Each time below is the sum of its tests in an earlier run with `--durations 0` o
 | Determinism | `tests/test_determinism.py` | Two fresh projects in different folders, each played in a process with its own `PYTHONHASHSEED`, get byte-identical `AGENTS.md`, `CLAUDE.md`, profile, catalog lock, `catalog --json`, `recommend --json`, `preview --json`, routing, consultation, board pass, decision brief, deliberation request and `check --format sarif`. Only the random consultation ID is replaced before comparing. | 4 s |
 | Robustness | `tests/test_robustness.py` | Seeded random and hostile values (wrong types, random Unicode, control characters, 200 000-character strings, 100 000 levels of nesting, removed keys) at each key of setup answers, task answers, reviews, board entries, deliberations, results, the profile, a task record and hook input. No traceback, errors start with `OpenGuildKit:` or, when they carry a code, `OpenGuildKit [OGK-AREA-NNN]:`, task records still load. These tests do not time anything: the cost of long lines is in `test_sensitive.py`. A small model-based test runs 120 random valid and invalid `task` commands and checks every record against a model of the statuses. | 21 s |
 | Historical properties | `tests/test_historical_properties.py` | [Generated fixtures](testing/measured-improvements.md#historical-properties). | <1 s |
+| Skill evaluations | `test_skill_evaluations.py` | [Compare recorded trials](testing/skill-evaluations.md). | Targeted |
 | Performance | `tests/test_performance.py`, `tests/test_catalog_load.py` | [Benchmarks, budgets and flags](testing/performance.md). | 2 s without timings |
 | Upgrade | `tests/test_upgrade.py`, `tests/fixtures/upgrade/` | Projects written by v0.1.0 and v0.16.1 themselves (profile, instructions, ignore file, project lock, draft and approved tasks) pass `check`, `update`, `update --apply`, list and show their tasks, and continue a draft through consultation. | 1 s |
 | Field kit | `tests/e2e/test_field_kit.py`, `examples/field-tests/` | The campaign file has its thirty testers and every brief is complete; the kit prepares every tester's folder and the teammates' shared repository; two teams that play the scripted part of each of the three scenarios get identical results; a missing report, unusable findings or a difference between teams is named and fails the collection; the person's stand-in approves at a pseudo-terminal. | 10 s |
@@ -186,19 +187,3 @@ The settings are in `[tool.coverage.run]` of `pyproject.toml`; the data goes to 
 - Performance is measured with up to 500 tasks and 200 packages, not with a project's full history over years.
 - The output budget measures one example per form of a command: another option, or a project much larger than the example, can print more.
 - Upgrade fixtures cover the first and the last release before the catalog lock; releases in between are not kept.
-
-## Compare recorded skill evaluations
-
-Write a scenario file that maps stable names to explicit checks, such as
-`{"calculate":"total equals 12","format":"header is present"}`.
-Each run records a distinct `variant`, the same non-empty `context` object (fixtures, host and setup held fixed)
-and `trials` with `scenario`, `check`, `verdict` (`pass`, `fail` or `null`),
-`interventions` and `seconds`. Leave unavailable measurements null.
-
-```sh
-python scripts/compare_skill_evaluations.py scenarios.json baseline.json candidate.json
-```
-
-The report exposes missing scenarios and changed checks alongside the verified rate and denominators
-for each variant. Keep one variable under test. The comparator does not run agents or send traces.
-`tests/test_skill_evaluations.py` covers the two synthetic scenarios.
