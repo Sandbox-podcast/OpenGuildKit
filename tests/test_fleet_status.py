@@ -67,6 +67,8 @@ class FleetStatusTests(unittest.TestCase):
         """Issue #733: a matching SHA cannot rescue a malformed report."""
         for bad in (self.report("org/a", "short"), self.report("org/a", HEAD, {"path": ".", "state": "invented"}),
                     self.report("org/a", HEAD, {"path": ".", "state": "unreadable"}),
+                    self.report("org/a", HEAD, {"path": ".", "state": "project"}),
+                    self.report("org/a", HEAD, {**PROJECT, "state": "not-a-project"}),
                     self.report("org/a", HEAD, PROJECT, {**PROJECT, "guard": "enforce"}),
                     self.report("org/a", HEAD, {**PROJECT, "check": {"passes": True, "code": 1}})):
             result = self.summary({"org/a": HEAD}, self.report("org/a"), bad)

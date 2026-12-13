@@ -36,6 +36,8 @@ def _signature(report):
         path = project.get("path")
         if not isinstance(path, str) or not path.strip() or path in rows:
             return None
+        if (project["state"] == "project") != ("check" in project):
+            return None
         if "check" in project:
             check = project["check"]
             if not isinstance(check, dict) or not isinstance(check.get("passes"), bool):
