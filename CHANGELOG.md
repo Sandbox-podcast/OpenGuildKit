@@ -23,6 +23,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Guided setup shows repository hints and planned changes before approval, points to missing answers and keeps the first request while verification refreshes (#663)
 - Offer a first local request, link to project checks and direct people to the missing host controls or the decision awaiting them (#664)
 - Keep an acceptance criterion open when its linked command proof is missing, failed or stale and show the recorded verdict in the task contract (#637)
+- Group each acceptance criterion with its proof and let the task sheet reread the contract after work at the terminal (#637)
 - Express keeps a detected name editable and offers detected test commands. Guided setup checks the pinned organization policy before installation and on recovery (#663)
 - Run web verification tests with the active Python and isolate checks that require Windows symlink privileges (#701)
 - Fail test runs when a test process cannot start or its output cannot be collected (#687)
