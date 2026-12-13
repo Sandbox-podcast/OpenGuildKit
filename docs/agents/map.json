@@ -204,6 +204,7 @@
     {"path": "scripts/check_oracle.py", "tests": ["tests/test_agent_native.py"]},
     {"path": "scripts/check_pr_text.py", "tests": ["tests/test_agent_native.py"]},
     {"path": "scripts/cli_reference.py", "tests": ["tests/test_completion_cli.py"]},
+    {"path": "scripts/compare_skill_evaluations.py", "tests": ["tests/test_skill_evaluations.py"]},
     {"path": "scripts/coverage-baseline.json", "tests": ["tests/test_coverage.py"]},
     {"path": "scripts/coverage.py", "tests": ["tests/test_coverage.py"]},
     {"path": "scripts/demo.py", "tests": ["tests/test_demo_script.py", "tests/e2e/test_try_the_demo.py"]},
