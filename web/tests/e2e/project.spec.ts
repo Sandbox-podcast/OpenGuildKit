@@ -265,6 +265,40 @@ test('passes each board, records its entry and assembles the review', async ({ p
 
 /* ------------------------------------------------------------------ forge */
 
+test('Issue #692: Forge task links do not collide with its tabs', async ({ page }) => {
+  await open(page, '/forge');
+  const root = join(await projectRoot(page), '.openguildkit', 'tasks');
+  const template = JSON.parse(readFileSync(join(root, 'request-history.json'), 'utf-8'));
+  const completed = JSON.parse(readFileSync(join(root, 'request-status.json'), 'utf-8'));
+  const ids = ['outils', 'livrables', 'consignes', 'storybook', 'forge-example'];
+  const files = ids.map((id) => join(root, id + '.json'));
+  // The cloned records do not carry a decision seal valid for their new IDs.
+  await page.route('**/api/run', async (route) => {
+    if (!route.request().postDataJSON().batch?.tasks) return route.continue();
+    const rows = ids.map((id, i) => ({ id, brief: 'Forge task ' + id, status: i % 2 ? 'done' : 'approved', next: '' }));
+    await route.fulfill({ json: { results: { tasks: { code: 0, stdout: '', stderr: '', json: rows } } } });
+  });
+  try {
+    for (const [i, id] of ids.entries()) {
+      writeFileSync(files[i]!, JSON.stringify({ ...(i % 2 ? completed : template), id, brief: 'Forge task ' + id }));
+    }
+    await page.reload();
+    for (const id of ids) {
+      await page.goto('/#/forge');
+      await page.getByRole('link', { name: new RegExp('Forge task ' + id) }).click();
+      await expect(page).toHaveURL(new RegExp('/forge/tache/' + id + '$'));
+      await expect(page.getByRole('heading', { name: 'Forge task ' + id, exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Forge task ' + id, exact: true })).toBeVisible();
+    }
+  } finally {
+    await page.unroute('**/api/run');
+    for (const file of files) unlinkSync(file);
+  }
+  await page.goto('/#/forge/outils');
+  await expect(page.getByRole('tab', { name: /Outils/ })).toHaveAttribute('aria-selected', 'true');
+});
+
 test('refuses an external action here and hands an allowance to the terminal', async ({ page }) => {
   await open(page, '/forge/request-history');
   const section = page.getByRole('region', { name: 'Actions externes hors périmètre' });
