@@ -55,7 +55,7 @@ def show_exported(root: Path, state: Path, profile: Profile, catalog: Catalog, t
         print(f"OpenGuildKit: task {task_id} exists here only as the exported record {row['path']}.", file=sys.stderr)
         if row["problem"]:
             print(f"OpenGuildKit: {row['problem']['message']}", file=sys.stderr)
-    if closing and not isinstance((record.get("result") or {}).get("closing"), dict):
+    if closing and (not isinstance(record.get("result"), dict) or not isinstance(record["result"].get("closing"), dict)):
         raise OgkError("OGK-TASK-144", f"The exported record of {task_id} has no closing: the task was not completed when it was "
                          "exported.")
     print_json(_closing_points(record, task_id) if closing else record)

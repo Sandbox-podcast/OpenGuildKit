@@ -168,18 +168,33 @@ class TraceTests(CapturedCli, unittest.TestCase):
         (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
         for count in (1, 250):
             for index in range(count - 1):
-                write_json(self.root / f".openguildkit/decisions/copy-{index}.json", record)
+                task = f"copy-{index}"
+                payload = {**record["decision"]["payload"], "task": task}
+                decision = {**record["decision"], "payload": payload, "seal": decisions.seal(payload)}
+                item = {**record, "task": task, "decision": decision}
+                item["record_sha256"] = decisions.export_digest(item)
+                write_json(self.root / f".openguildkit/decisions/{task}.json", item)
             with self.subTest(count=count), patch.object(decisions, "read_json", wraps=decisions.read_json) as reads, \
                     patch.object(tasks_list_cli, "read_json", wraps=tasks_list_cli.read_json) as shown:
                 text, _ = self.run_cli("task", "list", "--ready")
                 self.assertIn(f"{count} exported decision", text)
                 self.run_cli("guard")
-                value, _ = self.run_cli("task", "show", TASK)
-                self.assertEqual(json.loads(value), record)
+                value, _ = self.run_cli("task", "show", TASK, "--closing")
+                self.assertEqual(json.loads(value)["open_points"], record["result"]["closing"]["open_points"])
                 self.assertEqual([call.args[0] for call in shown.call_args_list], [(self.root / RECORD).resolve()])
                 self.assertFalse(any(call.args[0].parent.name == "decisions" for call in reads.call_args_list))
-                self.run_cli("guard", "--json")
+                self.assertEqual(len(json.loads(self.run_cli("guard", "--json")[0])["exported_decisions"]), count)
                 self.assertEqual(sum(call.args[0].parent.name == "decisions" for call in reads.call_args_list), count)
+
+    def test_issue_693_invalid_export_result_does_not_crash_closing(self):
+        """Issue #693: preserve the targeted record diagnostic when its closing is unreadable."""
+        self.delivered()
+        record = json.loads((self.root / RECORD).read_text(encoding="utf-8"))
+        (self.root / f".openguildkit/tasks/{TASK}.json").unlink()
+        write_json(self.root / RECORD, {**record, "result": "not an object"})
+        _, err = self.run_cli("task", "show", TASK, "--closing", code=1)
+        self.assertIn("result must be an object", err)
+        self.assertNotIn("Traceback", err)
 
     def test_two_decisions_of_the_same_day_are_ordered_by_their_time(self):
         """Issue #525: two approvals of one day were ordered by task ID, and the commit of the later one was named as a
