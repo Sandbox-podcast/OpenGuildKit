@@ -41,13 +41,13 @@ def scenarios(text):
                 scenario = None
             level, title = heading.groups()
             title = title.strip()
-            if level == "##":
+            if title.startswith("Scenario:"):
+                scenario = {"line": line_no, "requirement": requirement, "title": title.removeprefix("Scenario:").strip(),
+                            "supported": level == "####" and section in SUPPORTED, "steps": [], "unreadable": False}
+            elif level == "##":
                 section, requirement = title, ""
             elif level == "###":
                 requirement = title.removeprefix("Requirement:").strip() if title.startswith("Requirement:") else ""
-            elif level == "####" and title.startswith("Scenario:"):
-                scenario = {"line": line_no, "requirement": requirement, "title": title.removeprefix("Scenario:").strip(),
-                            "supported": section in SUPPORTED, "steps": [], "unreadable": False}
         elif scenario and line.strip():
             if step := STEP.fullmatch(line):
                 scenario["steps"].append(step.groups())
@@ -73,11 +73,14 @@ def preview(folder):
             clarify.append({"file": name, "line": 1, "reason": "No structured scenarios"})
         for item in found:
             source = {"file": name, "line": item["line"], "scenario": item["title"]}
-            steps = {kind for kind, _ in item["steps"]}
+            steps = [kind for kind, _ in item["steps"]]
+            first_outcome = steps.index("THEN") if "THEN" in steps else 0
+            valid_order = any(kind in ("GIVEN", "WHEN") for kind in steps[:first_outcome])
+            valid_order = valid_order and all(kind not in ("GIVEN", "WHEN") for kind in steps[first_outcome:])
             description = " ".join(f"{kind} {value.strip()}" for kind, value in item["steps"])
             criterion = f'{item["requirement"]} / {item["title"]}: {description}'
             permitted = item["supported"] and item["title"] and item["requirement"] and not item["unreadable"]
-            if not permitted or not (steps & {"WHEN", "GIVEN"} and "THEN" in steps) or len(criterion) > 500:
+            if not permitted or not valid_order or len(criterion) > 500:
                 clarify.append({**source, "reason": "Review the section, headers, steps or length"})
             elif all(row["text"] != criterion for row in criteria):
                 criteria.append({"id": f"c{len(criteria) + 1}", **source, "text": criterion})

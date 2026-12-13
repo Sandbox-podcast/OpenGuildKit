@@ -21,6 +21,27 @@ The report SHALL show the total.
 
 
 class OpenSpecImportTests(unittest.TestCase):
+    def test_issue_737_lists_malformed_scenario_headers_and_step_order(self):
+        """Issue #737: malformed scenarios in an otherwise valid file remain visible."""
+        script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
+        malformed = """### Scenario: Too shallow
+- WHEN a report arrives
+- THEN it is listed
+##### Scenario: Too deep
+- WHEN a report arrives
+- THEN it is listed
+#### Scenario: Reversed
+- THEN it is listed
+- WHEN a report arrives
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            spec = Path(folder) / "spec.md"
+            spec.write_text(SPEC + malformed, encoding="utf-8")
+            result = json.loads(subprocess.check_output([sys.executable, str(script), folder]))
+        self.assertEqual(len(result["criteria"]), 1)
+        self.assertEqual({row["scenario"]: row["line"] for row in result["clarify"]},
+                         {"Unfinished": 7, "Too shallow": 9, "Too deep": 12, "Reversed": 15})
+
     def test_issue_737_previews_without_writing_and_protects_existing_tasks(self):
         """Issue #737: repeated imports must not duplicate or silently replace acceptance criteria."""
         script = Path(__file__).resolve().parents[1] / "scripts" / "import_openspec_task.py"
