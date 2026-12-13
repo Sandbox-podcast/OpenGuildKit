@@ -4,7 +4,7 @@ import { Badge, Button, Panel } from '@/shared/ui/core';
 import { Icon, type PixelIconName } from '@/shared/pixel/icons';
 import { batchJson } from '../api';
 import { useTasks } from '../data';
-import { useCli, useQuery } from '../query';
+import { cacheInvalidation, useCli, useQuery } from '../query';
 import { fmtWhen } from '../labels';
 import { ErrorNotice, Q } from '../parts';
 import type { TaskListItem, TaskRecord } from '../types';
@@ -89,6 +89,10 @@ function eventsOf(t: TaskRecord): Event[] {
 /** The history reads the records of this many tasks at once, the most recently opened first: one request to the server. */
 const CHRONICLE_PAGE = 40;
 
+// The query cache survives navigation. Keep its per-record index for the same project generation.
+// Replace the map on refresh so late responses can only populate their original generation.
+let loaded = { generation: -1, records: new Map<string, Promise<TaskRecord | null>>() };
+
 export function Chronicles() {
   const tasks = useTasks();
   // task list leaves an abandoned task out of the active lists; the history keeps it (#618).
@@ -106,17 +110,41 @@ export function Chronicles() {
   const ids = task ? [task] : all.slice(0, shown);
   const key = `chronicles:${ids.join(',')}`;
   const records = useQuery<TaskRecord[]>(
-    tasks.data ? key : null,
+    // Await both refreshed lists, not a combination of old and new task IDs.
+    tasks.data && !tasks.refreshing && !abandoned.refreshing ? key : null,
     useCallback(async () => {
-      // Only the dates and decisions: the consultations and reviews stay on the server.
-      const records = await batchJson<TaskRecord>(Object.fromEntries(ids.map((id) => [id, ['task', 'show', id, '--json']])), {
-        omit: ['consultation', 'review', 'answers', 'scope'],
-      });
-      return ids.map((id) => records[id]).filter((r): r is TaskRecord => !!r);
+      const generation = cacheInvalidation();
+      if (loaded.generation !== generation) loaded = { generation, records: new Map() };
+      const cached = loaded.records;
+      const missing = ids.filter((id) => !cached.has(id));
+      if (missing.length) {
+        // Share in-flight reads with a selection or another page. Drop failures so a later lookup can retry.
+        const batch = batchJson<TaskRecord>(Object.fromEntries(missing.map((id) => [id, ['task', 'show', id, '--json']])), {
+          omit: ['consultation', 'review', 'answers', 'scope'],
+        });
+        for (const id of missing) {
+          cached.set(
+            id,
+            batch.then(
+              (records) => {
+                const record = records[id] ?? null;
+                if (!record) cached.delete(id);
+                return record;
+              },
+              (error) => {
+                cached.delete(id);
+                throw error;
+              },
+            ),
+          );
+        }
+      }
+      const records = await Promise.all(ids.map((id) => cached.get(id)));
+      return records.filter((r): r is TaskRecord => !!r);
     }, [key]),
   );
   const events = useMemo(() => (records.data ?? []).flatMap(eventsOf).sort((a, b) => b.at.localeCompare(a.at)), [records.data]);
-  const more = !task && all.length > shown;
+  const remaining = task ? 0 : Math.min(CHRONICLE_PAGE, all.length - shown);
   return (
     <div className="page-grid">
       <div className="toolbar">
@@ -189,9 +217,9 @@ export function Chronicles() {
                 </li>
               ))}
             </ol>
-            {more && (
+            {remaining > 0 && (
               <Button onClick={() => setShown((n) => n + CHRONICLE_PAGE)}>
-                Lire les {Math.min(CHRONICLE_PAGE, all.length - shown)} tâches précédentes
+                {remaining === 1 ? 'Lire la tâche précédente' : `Lire les ${remaining} tâches précédentes`}
               </Button>
             )}
           </Panel>

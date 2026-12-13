@@ -907,6 +907,48 @@ test('rebuilds the history from the task records', async ({ page }) => {
   await expect(page.getByText(/Action externe send-message sur Brevo : refusée/)).toBeVisible();
 });
 
+test('Issue #695: Chronicle pagination reads each new task only once', async ({ page }) => {
+  const ids = Array.from({ length: 120 }, (_, i) => 'timeline-' + i);
+  const created = '2026-01-01T10:00:00Z';
+  const rows = ids.map((id) => ({ id, created, brief: id, status: 'draft', next: '' }));
+  const counts: number[] = [];
+  let refreshed = false;
+  const reply = (json: unknown) => ({ code: 0, stdout: '', stderr: '', json });
+  await page.route('**/api/run', async (route) => {
+    const { argv, batch } = route.request().postDataJSON();
+    if (batch?.tasks) return route.fulfill({ json: { results: { tasks: reply(rows) } } });
+    if (batch && Object.keys(batch).every((id) => ids.includes(id))) {
+      counts.push(Object.keys(batch).length);
+      const results = Object.fromEntries(
+        Object.keys(batch).map((id) => [
+          id,
+          reply({ id, created_at: created, brief: refreshed && id === 'timeline-0' ? 'Updated timeline entry' : id, rounds: [] }),
+        ]),
+      );
+      return route.fulfill({ json: { results } });
+    }
+    if (argv?.includes('abandoned')) return route.fulfill({ json: reply([]) });
+    return route.continue();
+  });
+  await page.goto('/#/chroniques');
+  for (const count of [40, 80]) {
+    await expect(page.locator('.chronicle-item')).toHaveCount(count);
+    await page.getByRole('button', { name: /Lire les 40 tâches précédentes/ }).click();
+  }
+  await expect(page.locator('.chronicle-item')).toHaveCount(120);
+  expect(counts).toEqual([40, 40, 40]);
+  const select = page.getByRole('combobox', { name: 'Tâche', exact: true });
+  await select.selectOption('timeline-0');
+  await expect(page.locator('.chronicle-item')).toHaveCount(1);
+  await select.selectOption('');
+  await expect(page.locator('.chronicle-item')).toHaveCount(120);
+  expect(counts).toEqual([40, 40, 40]);
+  refreshed = true;
+  await page.getByRole('button', { name: 'Actualiser les données du projet' }).click();
+  await expect(page.getByText('Updated timeline entry')).toBeVisible();
+  expect(counts).toEqual([40, 40, 40, 40, 40, 40]);
+});
+
 /* ------------------------------------------------------------------ settings */
 
 test('edits the profile and synchronizes the instructions', async ({ page }) => {
