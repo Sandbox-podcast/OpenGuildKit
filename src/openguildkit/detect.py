@@ -601,9 +601,9 @@ def _kustomize_base(relative: str, names: list[str]) -> str:
     return "/".join(parts[:layout]) or "."
 
 
-def godot_scripts(listings: Mapping[str, Collection[str]]) -> dict[str, list[str]]:
-    """Each project owns scripts down to the next project.godot, never a sibling's or a nested project's."""
-    projects: dict[str, list[str]] = {path: [] for path, names in listings.items() if "project.godot" in names}
+def godot_scripts(listings: Mapping[str, Collection[str]], folders: Collection[str]) -> dict[str, list[str]]:
+    """Only a validated Godot marker starts a project. A placeholder must not hide a parent's scripts."""
+    projects: dict[str, list[str]] = {path: [] for path in folders if "project.godot" in listings.get(path, ())}
     if not projects:
         return projects
     for path, names in listings.items():
@@ -618,7 +618,10 @@ def godot_scripts(listings: Mapping[str, Collection[str]]) -> dict[str, list[str
 
 
 def _godot_components(root: Path, listings: dict[str, list[str]], components: dict[str, DetectedComponent]) -> None:
-    for folder, scripts in godot_scripts(listings).items():
+    projects = []
+    for folder, names in listings.items():
+        if "project.godot" not in names:
+            continue
         marker = Path(folder) / "project.godot"
         text = read_manifest_text(root / marker) or ""
         if not re.search(r"(?m)^[ \t]*(?:config_version[ \t]*=[ \t]*\d+|\[application\])[ \t]*(?:;.*)?$", text):
@@ -626,8 +629,10 @@ def _godot_components(root: Path, listings: dict[str, list[str]], components: di
         component = components.setdefault(folder, DetectedComponent(folder))
         # config_version is the file format, not a version of the engine.
         component.add("Godot", None, marker.as_posix())
+        projects.append(folder)
+    for folder, scripts in godot_scripts(listings, projects).items():
         if scripts:
-            component.add("GDScript", None, (Path(folder) / min(scripts)).as_posix())
+            components[folder].add("GDScript", None, (Path(folder) / min(scripts)).as_posix())
 
 
 def detect_stack(root: Path, listings: dict[str, set[str]] | None = None) -> dict:

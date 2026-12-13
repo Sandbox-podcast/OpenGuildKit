@@ -63,6 +63,17 @@ class GodotTests(ProjectTests):
         self.write("nested/code/main.gd", "extends Node")
         self.assertEqual(self.stacks(), {".": ["Godot"], "nested": ["GDScript", "Godot"]})
 
+    def test_invalid_nested_marker_keeps_scripts_in_the_root_project(self):
+        """Issue #722: a placeholder marker does not split a project or turn two scripts into one proposal."""
+        self.write("project.godot", "config_version=5\n")
+        self.write("scripts/project.godot", "; placeholder\n")
+        self.write("scripts/play.gd", "extends Node")
+        with patch("openguildkit.project_checks.shutil.which", return_value=sys.executable):
+            self.assertEqual(self.stacks(), {".": ["GDScript", "Godot"]})
+            self.assertEqual(self.proposals(), ["godot --headless --check-only --script res://scripts/play.gd"])
+            self.write("main.gd", "extends Node")
+            self.assertEqual(self.proposals(), [])
+
     def test_assets_and_standalone_scripts_do_not_make_a_game(self):
         """Issue #722: no project marker, no Godot component."""
         self.write("textures/tile.svg", "<svg/>")
