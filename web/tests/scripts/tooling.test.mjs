@@ -1,5 +1,6 @@
 // The web/ tooling: what `npm run check` runs, and how often.
 import { readFileSync } from 'node:fs';
+import { check } from 'prettier';
 import { describe, expect, it } from 'vitest';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -26,6 +27,16 @@ describe('type check', () => {
     expect(tscRuns('check')).toBe(1);
     expect(tscRuns('build')).toBe(0);
     expect(tscRuns('typecheck')).toBe(1);
+  });
+});
+
+describe('source formatting', () => {
+  /** Issue #700: checking out the same code on Windows cannot turn it into a formatting regression. */
+  it.each(['\n', '\r\n'])('preserves %j without accepting unformatted code', async (eol) => {
+    const options = { ...JSON.parse(read('.prettierrc.json')), filepath: 'component.ts' };
+    const source = ['const value = 2;', 'export const total = value + 1;', ''].join(eol);
+    expect(await check(source, options)).toBe(true);
+    expect(await check(source.replace('value + 1', 'value+1'), options)).toBe(false);
   });
 });
 
