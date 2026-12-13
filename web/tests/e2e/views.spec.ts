@@ -255,7 +255,16 @@ test('mobile et réduction des mouvements', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
   await hideGuide(page);
   await shot(page, '07-mobile-royaume');
-  await page.getByRole('button', { name: 'Ouvrir la navigation' }).click();
+  await expect(page.locator('.searchbox')).toHaveAccessibleName(/Rechercher/);
+  const menu = page.locator('.nav-toggle');
+  await menu.press('Enter');
+  await expect(page.locator('#org-pick-mobile')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await menu.press('Enter');
+  await page.locator('#main-navigation a[href="#/royaume"]').press('Enter');
+  await expect(menu).toBeFocused();
+  await menu.press('Enter');
   await shot(page, '07b-mobile-navigation');
   await page.getByRole('navigation', { name: 'Lieux du royaume' }).getByRole('link', { name: /Quêtes/ }).click();
   await expect(page).toHaveURL(/#\/quetes/);

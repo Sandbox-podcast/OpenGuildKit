@@ -42,7 +42,10 @@ writeFileSync(
   windows ? '@"%OGK_PYTHON%" -m openguildkit %*\r\n' : '#!/bin/sh\nexec "$OGK_PYTHON" -m openguildkit "$@"\n',
   { mode: 0o755 },
 );
-env.PATH = [bin, env.PATH].filter(Boolean).join(delimiter);
+// Windows commonly inherits "Path". A spread object loses process.env's case-insensitive lookup;
+// adding a separate PATH can leave the child with only the shim directory and no Git.
+const pathKey = windows ? Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH' : 'PATH';
+env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter);
 env.OGK_PYTHON = python;
 let server;
 // Playwright ends this script with SIGTERM (gracefulShutdown in its config): the sample project goes with it.
