@@ -204,3 +204,10 @@ export function placeCounts(s: ProjectSignals): Partial<Record<PlaceKey, Count |
     intendance: count(s.updates + s.hostMissing, 'warning', 'réglage à revoir', 'réglages à revoir'),
   };
 }
+
+export function profileContent(value: unknown): string | undefined {
+  const profile = typeof value === 'string' ? (JSON.parse(value || '{}') as unknown) : value;
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return JSON.stringify(profile);
+  const entries = Object.entries(profile).filter(([key]) => key !== 'changes');
+  return JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
+}
