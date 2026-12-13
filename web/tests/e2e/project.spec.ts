@@ -179,8 +179,15 @@ test('lists every task by state and opens a new one', async ({ page }) => {
   expect(contract.json.intent.criteria).toMatchObject([{ id: 'c1', text: 'The customer can download a PDF.' }]);
   await open(page, '/quetes/request-pdf');
   await page.getByText('Consulter le contrat de la tâche').click();
-  await expect(page.getByText('c1 The customer can download a PDF.')).toBeVisible();
+  const criteria = page.getByRole('list', { name: 'Critères et preuves' });
+  await expect(criteria.getByText('c1 The customer can download a PDF.')).toBeVisible();
   await expect(page.getByText('criterion:c1', { exact: true })).toBeVisible();
+  const reread = page.waitForRequest(
+    (request) => request.url().endsWith('/api/run') && request.postDataJSON()?.argv?.join(' ') === 'task obligations request-pdf --json',
+  );
+  await page.getByRole('button', { name: 'Actualiser le contrat' }).click();
+  await reread;
+  await expect(criteria.getByText('c1 The customer can download a PDF.')).toBeVisible();
 });
 
 /* ------------------------------------------------------------------ council */
