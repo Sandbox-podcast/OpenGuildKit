@@ -652,6 +652,7 @@ class WebInterfaceTests(unittest.TestCase):
                                              by="Camille Martin", reason="Team rule")
         self.assertEqual((status, answer["code"], answer["restored"]), (200, 0, False), answer)
         self.assertIn("Profile changed: edit conventions from the web page, by Camille Martin", answer["stdout"])
+        self.assertEqual(answer["json"], self.saved_profile())
         changes = self.saved_profile()["changes"]
         self.assertEqual([entry["change"] for entry in changes], ["add tool Jira", "edit conventions from the web page"])
         self.assertEqual((changes[-1]["by"], changes[-1]["reason"]), ("Camille Martin", "Team rule"))

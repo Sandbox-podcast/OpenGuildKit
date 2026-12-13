@@ -50,7 +50,7 @@ export async function save(next: Profile | string, by: string, reason: string) {
         : undefined,
     });
     invalidate();
-    return true;
+    return result;
   } catch (e) {
     // A lower guard, public research or a regulation dropped is the person's decision at a terminal.
     const shown = errorText(e as Error);

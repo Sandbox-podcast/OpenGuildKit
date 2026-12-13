@@ -31,7 +31,11 @@ export interface FakeApi {
  * and lists those of a folder.
  * A command nobody answers fails the test.
  */
-export async function fakeApi(commands: Record<string, unknown>, files: Record<string, string> = {}): Promise<FakeApi> {
+export async function fakeApi(
+  commands: Record<string, unknown>,
+  files: Record<string, string> = {},
+  savedProfile?: (text: string) => unknown,
+): Promise<FakeApi> {
   const sent: string[] = [];
   const profiles: FakeApi['profiles'] = [];
   const answer = (argv: string[], uploads: Record<string, string> = {}): CliResult => {
@@ -65,7 +69,7 @@ export async function fakeApi(commands: Record<string, unknown>, files: Record<s
       });
     if (input.endsWith('/api/profile/save')) {
       profiles.push(body);
-      return json(ok(null));
+      return json(ok(savedProfile ? savedProfile(body.text) : null));
     }
     if (body.batch)
       return json({

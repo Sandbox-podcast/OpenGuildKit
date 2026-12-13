@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { invalidate } from '@/project/query';
+import { forget, invalidate } from '@/project/query';
 import { Blueprint } from '@/project/views/Blueprint';
 import { button, cleanup, click, fakeApi, field, mount, type, wait } from './harness';
 
@@ -53,7 +53,8 @@ describe('profile saved from Blueprint', () => {
   it.each(['Modification suivante', 'Portail support'])('keeps %s after the save refresh', async (nextName) => {
     const path = '.openguildkit/project.json';
     const projectFiles = { ...files };
-    const api = await fakeApi(commands, projectFiles);
+    const normalized = (text: string) => ({ ...JSON.parse(text), research: 'local-only' });
+    const api = await fakeApi(commands, projectFiles, normalized);
     const { container } = await mount(<Blueprint tab="profil" />);
     await wait();
     await type(field(container, 'Nom du projet'), 'Premier enregistrement');
@@ -69,7 +70,7 @@ describe('profile saved from Blueprint', () => {
     await wait();
     expect(field(container, 'Nom du projet').value).toBe(nextName);
     expect(button(container, SAVE).disabled).toBe(true);
-    projectFiles[path] = JSON.stringify({ ...JSON.parse(api.profiles[0]!.text), changes });
+    projectFiles[path] = JSON.stringify({ ...normalized(api.profiles[0]!.text), changes });
     await click(button(container, 'Réessayer la lecture du profil'));
     invalidate();
     await wait();
@@ -104,6 +105,21 @@ describe('profile saved from Blueprint', () => {
     await type(field(container, 'Raison du changement'), 'Save the next edit');
     await click(button(container, SAVE));
     expect(JSON.parse(api.profiles[1]!.text)).toMatchObject({ name: 'Next edit', changes });
+  });
+
+  /** Issue #689: there is no raw draft until the current profile has loaded. */
+  it('only opens the JSON editor after loading the saved profile', async () => {
+    const path = '.openguildkit/project.json';
+    forget('file:profile');
+    const projectFiles: Record<string, string> = {};
+    await fakeApi(commands, projectFiles);
+    const { container } = await mount(<Blueprint tab="json" />);
+    await wait();
+    expect(container.querySelector('textarea')).toBeNull();
+    projectFiles[path] = files[path];
+    invalidate();
+    await wait();
+    expect(JSON.parse(field(container, 'Profil (JSON)').value)).toMatchObject({ name: 'Portail support' });
   });
 
   /** Issue #614: the raw project.json tab saves with who and why too. */

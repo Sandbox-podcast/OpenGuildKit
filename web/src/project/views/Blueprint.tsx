@@ -103,9 +103,9 @@ export function Blueprint({ tab = 'profil', focus }: { tab?: string; focus?: str
 /** Keep a draft against the version it started from, even when a refresh returns a new object. */
 function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T | undefined) {
   const version = JSON.stringify(current);
-  const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T } | null>(null);
+  const [edit, setEdit] = useState<{ value: T; base: string | undefined; submitted?: T; savedProfile?: Profile | null } | null>(null);
   const awaitingRefresh = edit?.submitted !== undefined && edit.base === version;
-  const confirmed = edit?.submitted !== undefined && profileContent(edit.submitted) === profileContent(current);
+  const confirmed = edit?.submitted !== undefined && profileContent(edit.savedProfile ?? edit.submitted) === profileContent(current);
   const changedSinceSave = edit?.submitted !== undefined && edit.value !== edit.submitted;
   // Until the save is visible, returning to the previous version is a new edit.
   if (edit && !awaitingRefresh && JSON.stringify(edit.value) === version) {
@@ -128,12 +128,18 @@ function useProfileDraft<T>(current: T, rebaseHistory: (draft: T) => T | undefin
     awaitingRefresh,
     conflict: dirty && !!edit && edit.base !== version && !confirmed,
     update: (next: (previous: T) => T) =>
-      setEdit({ value: next(value), base: dirty || awaitingRefresh ? edit?.base : version, submitted: edit?.submitted }),
+      setEdit({
+        value: next(value),
+        base: dirty || awaitingRefresh ? edit?.base : version,
+        submitted: edit?.submitted,
+        savedProfile: edit?.savedProfile,
+      }),
     keep: () => {
       const rebased = rebaseHistory(value);
       if (rebased !== undefined) setEdit({ value: rebased, base: version });
     },
-    saved: () => setEdit((previous) => ({ value: previous?.value ?? value, base: version, submitted: value })),
+    saved: (profile: Profile | null) =>
+      setEdit((previous) => ({ value: previous?.value ?? value, base: version, submitted: value, savedProfile: profile })),
     reset: () => setEdit(null),
   };
 }
@@ -350,8 +356,9 @@ function ProfileEditor() {
           disabled={!dirty || !saver.ready || edit.conflict || edit.awaitingRefresh}
           onClick={async () => {
             setBusy(true);
-            if (await save(draft, saver.by, saver.reason)) {
-              edit.saved();
+            const result = await save(draft, saver.by, saver.reason);
+            if (result) {
+              edit.saved(result.json);
               saver.clear();
             }
             setBusy(false);
@@ -469,6 +476,7 @@ function RawProfile() {
   } catch (e) {
     error = (e as Error).message;
   }
+  if (!profile.data) return <Q q={profile}>{() => null}</Q>;
   return (
     <Panel title=".openguildkit/project.json">
       <p className="small muted">
@@ -493,8 +501,9 @@ function RawProfile() {
         disabled={!!error || !saver.ready || !edit.dirty || edit.conflict || edit.awaitingRefresh}
         onClick={async () => {
           setBusy(true);
-          if (await save(text, saver.by, saver.reason)) {
-            edit.saved();
+          const result = await save(text, saver.by, saver.reason);
+          if (result) {
+            edit.saved(result.json);
             saver.clear();
           }
           setBusy(false);
