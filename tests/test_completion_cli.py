@@ -106,7 +106,7 @@ class ScriptTests(unittest.TestCase):
                 working = interpreters("bash")
                 self.assertEqual([call.args[0][0].lower() for call in run.call_args_list], [p.lower() for p in order])
                 self.assertEqual([p.lower() for p in working],
-                                 [p.lower() for p, rc in zip(order, (first, second)) if rc == 0])
+                                 [p.lower() for p, rc in zip(order, (first, second), strict=True) if rc == 0])
 
     def test_bash_offers_the_actions_options_and_values_of_the_command_typed(self):
         shells = interpreters("bash")
