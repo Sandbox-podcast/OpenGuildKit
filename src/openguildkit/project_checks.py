@@ -8,10 +8,11 @@ Tests: tests/test_project_checks.py
 
 import os
 import re
+import shutil
 from pathlib import Path
 
 from . import lazy_re
-from .detect import MAX_DEPTH, walk
+from .detect import MAX_DEPTH, godot_scripts, walk
 from .storage import load_json
 
 
@@ -110,6 +111,29 @@ def _covered_by_solution(path: str, paths: list[str], listings: dict[str, set[st
     return any(ancestor in paths and has(ancestor, ".sln") for ancestor in ancestors)
 
 
+def _godot_checks(root: Path, detected: dict, listings: dict[str, set[str]]) -> dict[str, tuple[str, str]]:
+    """Suggest parsing one unambiguous script. Never start the editor or probe a project executable at setup."""
+    projects = {c["path"] for c in detected.get("components", []) if "GDScript" in c.get("stack", [])}
+    if not projects:
+        return {}
+    executable = shutil.which("godot")
+    if not executable or Path(executable).resolve().is_relative_to(root.resolve()):
+        return {}
+    checks = {}
+    for folder, scripts in godot_scripts(root, listings).items():
+        if folder not in projects or len(scripts) != 1:
+            continue
+        script = scripts[0]
+        if not re.fullmatch(r"(?:[\w-]+/)*[\w-]+\.gd", script):
+            continue
+        # The command runs from the project directory. A local launcher may shadow the one on PATH on Windows.
+        if any(name.lower() in {"godot", "godot.exe", "godot.cmd", "godot.bat", "godot.com"} for name in listings[folder]):
+            continue
+        checks[folder] = (f"godot --headless --check-only --script res://{script}",
+                          "project.godot: parse this script only, not gameplay. Review the script and Godot on PATH first")
+    return checks
+
+
 def propose_checks(root: Path, detected: dict, listings: dict[str, set[str]] | None = None) -> list[dict]:
     """The test command each component shows, and its lint script when package.json has one, run from that
     component's folder. A .NET project that a solution above it covers gets no command of its own.
@@ -121,6 +145,7 @@ def propose_checks(root: Path, detected: dict, listings: dict[str, set[str]] | N
     if listings is None:
         listings = {"/".join(parts) or ".": set(files) for _, parts, files, _ in walk(root, MAX_DEPTH)}
     listings, checks = dict(listings), {}
+    godot = _godot_checks(root, detected, listings)
 
     def folder_checks(path: str) -> list[tuple[str, str]]:
         if path not in checks:
@@ -140,7 +165,9 @@ def propose_checks(root: Path, detected: dict, listings: dict[str, set[str]] | N
     for path in paths:
         found = folder_checks(path)  # Lists the folder first if the walk did not reach it.
         if _covered_by_solution(path, paths, listings):
-            continue
+            found = []
+        if path in godot:  # A parent .NET solution covers dotnet test, not the GDScript parse.
+            found = [*found, godot[path]]
         where = ""
         if path != ".":
             # Stored checks may run under either cmd.exe or a POSIX shell.

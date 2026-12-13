@@ -530,7 +530,9 @@ function PlanSummary({ plan, onPatterns }: { plan: Plan; onPatterns?: () => void
       )}
       {plan.checks.length > 0 && (
         <p className="small rule-checks">
-          <strong>Vérifications :</strong>{' '}
+          <strong>
+            Commandes retenues pour <code>task verify</code>, non exécutées à l’installation :
+          </strong>{' '}
           {plan.checks.map((c) => (
             <code key={c}>{c} </code>
           ))}
