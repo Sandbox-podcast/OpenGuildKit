@@ -60,8 +60,12 @@ export default defineConfig(({ command, mode }) => {
         output: {
           codeSplitting: {
             groups: [
-              // Share one small chunk for the recommendations and hints used on the project home page.
-              { name: 'guidance', test: /src[\/]shared[\/](ui[\/]tip|featureCards)\.tsx$/, includeDependenciesRecursively: false },
+              // The project home page uses the glossary, recommendations and hints together.
+              {
+                name: 'guidance',
+                test: /src[\\/](shared[\\/](ui[\\/]tip|featureCards)\.tsx|project[\\/]words\.ts)$/,
+                includeDependenciesRecursively: false,
+              },
               { name: 'react', test: /node_modules[\/](react|react-dom|scheduler)[\/]/ },
               { name: 'demo-catalogue', test: /fixtures[\/]catalogue\.json/ },
               // The demo reads the CLI registry (packs and boards) and checks its data with Zod.
