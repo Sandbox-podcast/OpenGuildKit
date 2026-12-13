@@ -33,6 +33,24 @@ class OnboardingReplayTests(unittest.TestCase):
         self.assertLess(result["script_seconds_to_verified_harness"], result["script_seconds_to_first_request"])
         self.assertEqual((result["questions_answered"], result["technical_decisions"]), (4, 1))
 
+    def test_script_timing_starts_at_import_and_stops_at_each_reached_milestone(self):
+        """Issue #667: an import is part of setup, a later probe is not part of verification."""
+        with tempfile.TemporaryDirectory() as folder:
+            session = REPLAY.Session(Path(folder))
+            session.steps = [{"step": label, "seconds": seconds, "exit": 0}
+                             for label, seconds in (("import", 3), ("answer name", 1), ("apply", 1),
+                                                    ("connect", 2), ("verify", 3), ("probe", 4))]
+            with patch.object(REPLAY, "first_request", return_value={"recorded": False}) as draft:
+                report = REPLAY.outcome(session, {"deployment": {"check": {"passes": False}}}, "codex")
+                self.assertIsNone(report["script_seconds_to_verified_harness"])
+                self.assertIsNone(report["script_seconds_to_first_request"])
+                self.assertFalse(report["first_request_recorded"])
+                draft.assert_not_called()
+                report = REPLAY.outcome(session, {"deployment": {"check": {"passes": True}}}, "codex")
+                self.assertEqual(report["script_seconds_to_verified_harness"], 10)
+                self.assertIsNone(report["script_seconds_to_first_request"])
+                draft.assert_called_once_with(session)
+
     def test_a_weakened_plan_waits_for_a_terminal_and_a_changed_host_file_is_recovered(self):
         approval = self.replay("terminal-approval", "opencode")
         self.assertTrue(approval["needs_terminal"] and approval["terminal_command_given"], approval)

@@ -139,8 +139,14 @@ class Session:
                 self.onboarding("probe", "--probe", probe)
         return {"plan": plan, "applied": applied, "connected": connected, "verified": verified, "deployment": deployment}
 
-    def seconds(self, *labels: str) -> float:
-        return round(sum(step["seconds"] for step in self.steps if not labels or step["step"].split()[0] in labels), 3)
+    def seconds(self, *, through: str | None = None) -> float | None:
+        """Include every command from the start up to the milestone, if reached."""
+        elapsed = 0.0
+        for step in self.steps:
+            elapsed += step["seconds"]
+            if step["step"] == through:
+                return round(elapsed, 3)
+        return round(elapsed, 3) if through is None else None
 
 
 def reference_value(project: Path, host: str) -> str:
@@ -165,17 +171,18 @@ def outcome(session: Session, result: dict, host: str) -> dict:
     """The numbers the issue asks for, for one complete installation."""
     deployment = result["deployment"]
     check = deployment.get("check", {})
-    setup = session.seconds("answer", "preview", "apply", "connect", "verify", "probe")
-    value = first_request(session)
+    passed = bool(check.get("passes"))
+    setup = session.seconds(through="verify") if passed else None
+    recorded = passed and first_request(session)["recorded"]
     attempts = [step for step in session.steps if step["step"] in ("apply", "connect", "verify")]
     return {
         "host": host,
-        "harness_verified": bool(check.get("passes")),
-        "first_attempt_success": all(step["exit"] == 0 for step in attempts) and bool(check.get("passes")),
+        "harness_verified": passed,
+        "first_attempt_success": passed and all(step["exit"] == 0 for step in attempts),
         "script_seconds_to_verified_harness": setup,
         "product_seconds_to_first_check": deployment.get("seconds_to_first_check"),
-        "first_request_recorded": value["recorded"],
-        "script_seconds_to_first_request": session.seconds(),
+        "first_request_recorded": recorded,
+        "script_seconds_to_first_request": session.seconds() if recorded else None,
         "questions_answered": session.answers,
         "questions_without_a_sendable_default": session.stalled,
         "technical_decisions": session.technical,

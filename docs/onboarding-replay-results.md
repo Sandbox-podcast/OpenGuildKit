@@ -143,6 +143,10 @@ Ran `python scripts/onboarding_replay.py` on Windows 11 build 26300, Python 3.14
 
 The [web job on the same revision](https://github.com/Sandbox-podcast/OpenGuildKit/actions/runs/48845425256/job/150196456439) passed 50 project tests on Ubuntu, Python 3.15.2, Node 24.22.3, Playwright 1.65.2, Chrome channel (browser build unknown). This is CI evidence, not a local browser session. **No participants or live agents were timed. Neither human target has a measured outcome.**
 
+## Comparing future replays
+
+From the next checkpoint, the script counts every command in the target repository through the passing verification, including questionnaire discovery, draft reads and a team profile import. It excludes any later reference probe from that first interval. The first request interval uses the same start and includes the probe, creation and retrieval of the draft. Earlier results above used a subset of steps for setup and included the probe: rerun both revisions with the same timing method before comparing them. A failed verification no longer starts a draft, and an unreached milestone has a null time.
+
 ## Time one observed session
 
 Use a disposable fixture, no real data, and an already compatible setup. In a separate terminal on the revision under test, an observer runs:
