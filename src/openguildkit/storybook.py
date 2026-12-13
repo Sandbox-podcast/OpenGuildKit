@@ -14,6 +14,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -376,13 +377,13 @@ def _newer_story_source(root: Path, index: Path, entries: list[dict]) -> Path | 
     built_at = index.stat().st_mtime_ns
     folders = {root / name for name in ("src", "app", "components", "stories", ".storybook")}
     files = {path for path in root.glob("*.stories.*") if path.is_file()}
-    for entry in entries:
-        if "importPath" in entry:
-            source = (root / entry["importPath"]).resolve()
-            if root in source.parents:
-                folders.add(source.parent)
-                if source.is_file():
-                    files.add(source)
+    # Several variants and an autodocs page usually share one source file.
+    for import_path in dict.fromkeys(entry["importPath"] for entry in entries if "importPath" in entry):
+        source = (root / import_path).resolve()
+        if root in source.parents:
+            folders.add(source.parent)
+            if source.is_file():
+                files.add(source)
     project_folders = [folder for folder in sorted(folders) if folder.is_dir() and root in folder.resolve().parents]
     files.update(path for _, path in source_files(project_folders))
     for path in sorted(files):
@@ -637,9 +638,10 @@ def propose(root: Path, state: Path, inventory_path: Path | None = None, proposa
     previous = validate_proposals(read_json(proposals_path)) if proposals_path.exists() else {
         "components": [], "variants": [], "tokens": []}
     short = [_token_name(item) for item in inventory["tokens"]]
-    # Two variables that shorten to the same name keep their whole names, so each token keeps its own.
-    token_names = {item["key"]: name if short.count(name) == 1 else _token_name(item, short=False)
-                   for item, name in zip(inventory["tokens"], short)}
+    collisions = Counter(short)
+    # Two variables that shorten to the same name keep their whole names.
+    token_names = {item["key"]: name if collisions[name] == 1 else _token_name(item, short=False)
+                   for item, name in zip(inventory["tokens"], short, strict=True)}
     fresh = {
         "components": [_proposed_component(item) for item in inventory["components"]],
         "variants": [{

@@ -143,6 +143,24 @@ class ProposalTests(unittest.TestCase):
         self.assertEqual(by_key(data["variants"])["variant:Button:loading"]["confidence"], "hypothesis")
         self.assertGreater(summary["not_observed"], 0)
 
+    def test_propose_counts_short_names_across_the_whole_inventory(self):
+        names = {"color-brand": "color.color-brand", "brand": "color.brand", "color-accent": "color.accent"}
+        tokens = [
+            {"key": f"color:#{i:06x}", "kind": "color", "value": f"#{i:06x}",
+             "name_hint": hint, "confidence": "observed", "occurrences": 1, "origins": []}
+            for i, hint in enumerate(names)
+        ]
+        for order in (tokens, list(reversed(tokens))):
+            with self.subTest(order=[token["name_hint"] for token in order]):
+                write_json(self.state / "story-test-inventory.json", {
+                    "schema_version": 1, "components": [], "variants": [], "tokens": order,
+                })
+                path = self.state / f"{order[0]['name_hint']}.json"
+                summary = propose(self.root, self.state, self.state / "story-test-inventory.json", path)
+                result = read_json(path)["tokens"]
+                self.assertEqual(summary["new"], 3)
+                self.assertEqual([item["name"] for item in result], [names[token["name_hint"]] for token in order])
+
     def test_invalid_decisions_are_refused(self):
         # OGK-STORY-009, OGK-STORY-011, OGK-STORY-012
         propose(self.root, self.state)
