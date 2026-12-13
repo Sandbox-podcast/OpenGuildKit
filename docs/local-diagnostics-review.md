@@ -11,7 +11,16 @@ For: contributors checking Windows setup and diagnostic generation.
 - The system Bash launcher pointed to a WSL installation without a usable Bash. Two tests failed before evaluating completion. Tests now probe interpreters, exercise Git Bash if present and use UTF-8 bytes with LF on stdin for both syntax and suggestions. A malformed script must still fail. Git Bash ran; WSL Bash and Zsh were not available.
 - The CLI reported 133 packs, 124 patterns, 538 references, 27 brains and 11 sectors. `brains --check` reported zero gaps. The demo has its own fixture, not a source of truth for the installed catalogue. Checks and briefs now select their method, pack and reference records in one helper. Validation still examines full source records.
 
-## Measurements and bounded invariants
+## Integration recheck
+
+The original 4.40× result below included the single AST walk, which now belongs to #714 alongside source-based
+expression rendering. To keep the two changes independently mergeable, #711 retains the single source snapshot,
+citation index and validation lookup. Compared with `bcdd3bbb` against the same 1,078-code checkout on Windows
+(Python 3.14.0, five alternating warm rounds), its median register check took 620.36 ms instead of 2,125.38 ms
+(3.43×). Both generators produced identical entries. The web run at that revision passed all 214 tests across
+35 files, including the four Windows cases reported in the earlier run.
+
+## Original measurements and bounded invariants
 
 Baseline and working-tree functions ran alternately against the same files in a warm Python process. Median elapsed wall clock times below are in milliseconds. Use `time.perf_counter` around the named function, not an instrumented profiler. First compare the return values. Input: 202 test files, 1,077 diagnostic codes, 1,109 file citations, 27 brains. Timings are local observations, not CI targets.
 
@@ -29,14 +38,14 @@ Do not add the row times or call the whole product 46× faster. The register now
 - Literal inclusion was the oracle for 16 combinations of test text with repeated, adjacent and malformed citations. A code is listed once per file and file order is stable. A mock checks that validation and output consume one scan.
 - 63 stable Node samples span majors 18–26 and seven minor values including 22.11 and 22.12; extra cases reject a release candidate and a patch below the manifest floor. No extra Node installations were needed for this property.
 
-## Check results
+## Original check results
 
 - `python scripts/doctor.py`, `python scripts/build_errors.py --check`, `python scripts/build_map.py --check`, `python -m openguildkit brains --check`, web TypeScript, web formatting and `git diff --check` passed. Six dedicated web tooling tests passed.
 - With `PYTHONPATH=src` and noninteractive stdin, 102 passed and two skipped across `tests.test_onboarding`, `tests.test_brain_knowledge`, `tests.test_new_brains`, `tests.test_python_floor`, `tests.test_completion_cli`, `tests.test_error_codes.RegisterTests` and `tests.test_architecture`. With a terminal attached, three onboarding tests initially received EOF at the confirmation request instead of the expected noninteractive refusal. No approval was supplied. Run these tests with redirected stdin to reproduce their intended mode.
 - Additional release, workflow, catalogue-format, result-error and pack-rule modules: 79 passed, 37 skipped. The full `tests.test_error_codes` module passed 18 tests; the remaining existing profile test could not create its symbolic link (Windows error 1314). No privileges or test exclusions were changed.
 - Full web unit run: 201 passed, four failed. Three path-separator differences in `tests/scripts/ratchet.test.mjs`, one import-resolution failure in `tests/project/boundary.test.ts`. Both files and related scripts are in #686. A green formatting check is not a green web suite.
 
-## Integration boundaries
+## Original integration boundaries
 
 At the last check, the ten open pull requests (#686, #699, #702–704, #706–710) also edited `CHANGELOG.md` but no other file in this change. Preserve both sets of changelog entries when integrating. The Express wizard and first-task changes in #686 were kept separate, as were profile drafts, task budgets, CI runner fixes and the other performance work already under review.
 

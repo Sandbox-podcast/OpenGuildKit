@@ -50,13 +50,10 @@ def raise_sites(root: Path) -> list[dict]:
     found = []
     for path in sorted((root / "src" / "openguildkit").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        functions, calls = [], []
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                functions.append(node)
-            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CODED and node.args:
-                calls.append(node)
-        for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
+        functions = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        calls = sorted((node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                        and node.func.id in CODED and node.args), key=lambda node: (node.lineno, node.col_offset))
+        for call in calls:
             code = call.args[0].value if isinstance(call.args[0], ast.Constant) else None
             owner = min((function for function in functions
                          if function.lineno <= call.lineno <= (function.end_lineno or function.lineno)),
