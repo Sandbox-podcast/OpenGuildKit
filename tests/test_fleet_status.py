@@ -16,12 +16,13 @@ class FleetStatusTests(unittest.TestCase):
             root = Path(folder)
             inventory = root / "inventory.json"
             inventory.write_text(json.dumps({f"org/{letter}": "current" for letter in "abcde"}), encoding="utf-8")
+            project = {"path": ".", "state": "project", "guard": "observe", "secret": "never repeat"}
             paths = []
             for repo, revision in (("a", "current"), ("b", "current"), ("c", "current"), ("d", "old"),
                                    ("a", "current"), ("outside", "current")):
                 path = root / f"report-{len(paths)}.json"
                 path.write_text(json.dumps({"repository": f"org/{repo}", "revision": revision,
-                                            "projects": [{"state": "configured", "secret": "never repeat"}]}),
+                                            "projects": [project]}),
                                 encoding="utf-8")
                 paths.append(path)
             broken = root / "broken.json"
@@ -40,9 +41,17 @@ class FleetStatusTests(unittest.TestCase):
             self.assertEqual(result["outside_inventory"], ["org/outside"])
             self.assertEqual(result["unreadable_reports"], [str(broken)])
             paths[4].write_text(json.dumps({"repository": "org/a", "revision": "old",
-                                            "projects": [{"state": "configured"}]}), encoding="utf-8")
+                                            "projects": [project]}), encoding="utf-8")
             result = run()
             self.assertEqual(result["repositories"][0]["state"], "conflicting")
             self.assertEqual(result["current"], 2)
             paths[4].write_text('{"repository":"org/a","revision":"current","projects":[]}', encoding="utf-8")
+            self.assertEqual(run()["repositories"][0]["state"], "invalid")
+
+            paths[4].write_text(json.dumps({"repository": "org/a", "revision": "current",
+                                            "projects": [{**project, "guard": "enforce"}]}),
+                                encoding="utf-8")
+            self.assertEqual(run()["repositories"][0]["state"], "conflicting")
+            paths[4].write_text(json.dumps({"repository": "org/a", "revision": "current",
+                                            "projects": [{"path": ".", "state": "invented"}]}), encoding="utf-8")
             self.assertEqual(run()["repositories"][0]["state"], "invalid")

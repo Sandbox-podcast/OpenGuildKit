@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 
 
+PROJECT_STATES = {"project", "unreadable", "not-a-project", "missing", "not-a-folder"}
+
+
 def _text(value):
     return isinstance(value, str) and bool(value.strip())
 
@@ -31,9 +34,10 @@ def reconcile(inventory, reports):
             unreadable.append(str(path))
             continue
         valid = _text(revision) and isinstance(projects, list) and bool(projects) and all(
-            isinstance(project, dict) and _text(project.get("state")) for project in projects
+            isinstance(project, dict) and _text(project.get("path"))
+            and _text(project.get("state")) and project["state"] in PROJECT_STATES for project in projects
         )
-        signature = (revision, tuple(sorted(project["state"] for project in projects))) if valid else None
+        signature = (revision, tuple(sorted(json.dumps(row, sort_keys=True) for row in projects))) if valid else None
         observations.setdefault(name, set()).add(signature)
 
     def state(name, revision):
