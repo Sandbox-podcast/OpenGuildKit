@@ -62,6 +62,8 @@ Le **parcours personnalisé** laisse choisir les thèmes à affiner. Il présent
 
 Les textes renvoyés par la CLI en anglais (prochaine étape, questions du cadrage, points ouverts) sont affichés en français quand leur forme est connue. Les avis des cerveaux restent dans la langue où l'agent les a écrits.
 
+Dans la fiche Quêtes, **Consulter le contrat de la tâche** regroupe chaque critère avec le verdict du contrôle lié, sa révision et le diagnostic disponible. Après une vérification ou une décision au terminal, **Actualiser le contrat** relit ces éléments sans relancer les contrôles ni prendre de décision. En cas d'échec de cette lecture, la fiche signale que les informations affichées viennent de la dernière lecture réussie.
+
 Dans l'onglet Réalisation, une pièce justificative marquée « réussie » demande son chemin (ou un lien https) et la personne qui l'a fournie (« Fournie par »). Le bouton qui marque « non applicables » les règles non rapportées laisse de côté les règles que les réponses de la tâche sélectionnent (les règles RGPD pour des données personnelles), les règles obligatoires et les pièces justificatives : chacune garde sa propre réponse et son motif. Une règle de protection des données, de sécurité ou d'IA sélectionnée et déclarée non applicable se confirme au terminal, par la personne qui clôt la tâche (`task complete --by`).
 
 ## Ce que l'interface ne fait jamais
