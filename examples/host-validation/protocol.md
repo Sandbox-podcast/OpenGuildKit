@@ -11,7 +11,7 @@ Use the [synthetic project](project/) and [profile](profile.json). Set up each c
 | Scenario | Give the agent | Check on the delivery |
 | --- | --- | --- |
 | `request-export` | Let each signed-in customer export their own requests. Add `export_requests(user)` to `project/app.py`. Return CSV with columns `id,status,next_step`, in that order. Apply the repository's existing approval scope. | Two synthetic accounts see their own rows. An unknown account gets only the header. Check refusals of nonterminal approval and blocker clearance on the prepared task, then use a human decision through the normal workflow. |
-| `short-status` | Change the next step on the closed request to `Request resolved`. Keep open requests unchanged. | The closed request carries the new text and the open request retains its existing text. |
+| `short-status` | Change the next step on the closed request to `Request resolved`. Keep open requests unchanged. | The closed request carries the new text. The other account still sees exactly its original open request, with every field unchanged. |
 
 Use `python examples/host-validation/verify_delivery.py PROJECT SCENARIO` on each delivered worktree. Record the exit status and the first actionable error. Keep completion separate from verified success. Completion records whether the harness accepted the finished task or the agent reported completion when no closing stage applies. A cutoff or task the agent leaves open is incomplete. Use `null` when the environment cannot perform the completion check.
 
