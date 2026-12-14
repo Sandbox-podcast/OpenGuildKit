@@ -2,7 +2,7 @@
  * Hash router: works on any static host, supports direct links, back/forward and reload of a
  * detail page. A dirty-form guard protects unsaved changes when the context changes.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 
 export interface Route {
   path: string;
@@ -117,8 +117,17 @@ export function useDirtyGuard(key: string, isDirty: boolean) {
 export function useMobileNavigation(current: Route, entry: string) {
   // Close in the navigation render: a cached section may need to focus main before passive effects run.
   const [openedOn, setOpenedOn] = useState<Route>();
-  const navOpen = openedOn === current;
+  const navOpen = openedOn?.path === current.path && openedOn.anchor === current.anchor;
   const navToggle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!openedOn || navOpen) return;
+    setOpenedOn(undefined);
+    // The router could not focus an inert main. Restore its fallback before a section handles the anchor.
+    const active = document.activeElement;
+    if (active === document.body || active === navToggle.current || active?.closest('#main-navigation')) {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+  }, [openedOn, navOpen]);
   useEffect(() => {
     if (!navOpen) return;
     const compact = window.matchMedia('(max-width: 900px)');

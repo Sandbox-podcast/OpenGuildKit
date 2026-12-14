@@ -613,11 +613,15 @@ export function Section({
     if (!id || id !== anchor || anchorPending) return;
     const target = document.getElementById(id);
     if (!target) return;
-    // Keep an active control visible without taking focus back. A just-closed drawer may still hold hidden focus.
+    // Keep a focused child clear of the sticky header without taking focus back or moving an unrelated control.
     const active = document.activeElement;
     if (active && active !== document.body && active.id !== 'main' && active !== target) {
-      if (target.contains(active)) active.scrollIntoView({ block: 'nearest' });
-      if (getComputedStyle(active).visibility !== 'hidden') return;
+      if (target.contains(active)) {
+        const { top, bottom } = active.getBoundingClientRect();
+        const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        if (top < header || bottom > window.innerHeight) active.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+      return;
     }
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: 'start' });

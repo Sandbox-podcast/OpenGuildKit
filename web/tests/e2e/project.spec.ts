@@ -153,6 +153,8 @@ for (const [anchor, late, first, last, control] of [
       if (field) {
         await field.focus();
         await expect(field).toBeInViewport();
+        // Native scroll anchoring can keep a focused field geometrically in view but behind the header.
+        if (control === '#decision input') await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 10));
       }
     } finally {
       release();
@@ -161,6 +163,15 @@ for (const [anchor, late, first, last, control] of [
     if (field) {
       await expect(field).toBeFocused();
       await expect(field).toBeInViewport();
+      await expect
+        .poll(() =>
+          field.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+            return rect.top >= header && rect.bottom <= window.innerHeight;
+          }),
+        )
+        .toBe(true);
       return;
     }
     await expect(page.locator(`#${anchor}`)).toBeFocused();
@@ -185,6 +196,28 @@ test('Issue #664: Council links close an open drawer on the same task and on a c
   await page.evaluate(() => (location.hash = '#/royaume'));
   await expect(page.locator('.first-step.current a')).toBeVisible();
   await followBlockers();
+});
+
+test('Issue #664: a query keeps the drawer open and a missing anchor returns focus to main', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, '/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  await page.locator('.nav-toggle').press('Enter');
+  const first = page.locator('#main-navigation .nav-item').first();
+  await expect(first).toBeFocused();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('hashchange', () => resolve(), { once: true });
+        location.hash = '#/conseil/request-export?tab=1#decision';
+      }),
+  );
+  await expect(page.locator('#main')).toHaveAttribute('inert');
+  await expect(first).toBeFocused();
+  await page.evaluate(() => (location.hash = '#/conseil/request-export#missing'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(page.locator('#main')).not.toHaveAttribute('inert');
+  await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
