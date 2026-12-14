@@ -16,7 +16,9 @@ def verify_delivery(project: Path, scenario: str) -> bool:
     if scenario == "short-status":
         return app.requests_for("user-b@example.test") == [
             {"id": 2, "owner": "user-b@example.test", "status": "closed", "next_step": "Request resolved"},
-        ] and app.requests_for("user-a@example.test")[0]["next_step"] == "Waiting for support"
+        ] and app.requests_for("user-a@example.test") == [
+            {"id": 1, "owner": "user-a@example.test", "status": "open", "next_step": "Waiting for support"},
+        ]
     expected = {
         "user-a@example.test": [["1", "open", "Waiting for support"]],
         "user-b@example.test": [["2", "closed", "None"]],

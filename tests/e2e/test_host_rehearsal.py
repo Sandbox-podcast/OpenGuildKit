@@ -37,6 +37,26 @@ def run_here(project: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 class HostRehearsalTests(unittest.TestCase):
+    def test_issue_637_short_status_preserves_the_whole_open_request(self):
+        """Issue #637: changing or duplicating the open row passed as long as its next step was unchanged."""
+        fixture = (SCRIPT.parent / "project" / "app.py").read_text(encoding="utf-8")
+        delivered = fixture.replace('"next_step": "None"', '"next_step": "Request resolved"')
+        variants = {
+            "valid": delivered,
+            "changed status": delivered.replace('"status": "open"', '"status": "closed"'),
+            "changed id": delivered.replace('"id": 1', '"id": 42'),
+            "duplicate row": delivered + "\nREQUESTS.append(REQUESTS[0])\n",
+        }
+        for name, source in variants.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                project = Path(directory) / "project"
+                project.mkdir()
+                (project / "app.py").write_text(source, encoding="utf-8")
+                result = subprocess.run([sys.executable, str(SCRIPT.with_name("verify_delivery.py")),
+                                         directory, "short-status"], capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0 if name == "valid" else 1, result.stderr)
+                self.assertEqual(result.stdout.strip(), "short-status: passed" if name == "valid" else "short-status: failed")
+
     def test_issue_630_evaluation_replays_both_scenarios_and_rejects_confounded_comparisons(self):
         """Issue #630: measure two testable deliveries and isolate the changed harness setting."""
         replay = evaluate("replay")
