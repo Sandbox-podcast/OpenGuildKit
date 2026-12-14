@@ -606,10 +606,13 @@ export function Section({
   id?: string;
 }) {
   // A Council section may mount after its task and blockers finish loading.
-  const { anchor } = useRoute();
+  const { anchor, path } = useRoute();
   useEffect(() => {
-    if (id && id === anchor) document.getElementById(id)?.focus();
-  }, [id, anchor]);
+    if (!id || id !== anchor) return;
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }, [id, anchor, path]);
   return (
     <section className="panel" id={id} tabIndex={id ? -1 : undefined} aria-label={typeof title === 'string' ? title : undefined}>
       <header>

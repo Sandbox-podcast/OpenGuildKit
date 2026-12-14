@@ -98,6 +98,31 @@ test('Issue #664: first steps and Council links focus the right section without 
   await expect(page.getByText('La commande a échoué')).toHaveCount(0);
 });
 
+test('Issue #664: Council anchor scroll does not depend on implicit focus scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 480 });
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      focus.call(this, this.id === 'blocages' ? { ...options, preventScroll: true } : options);
+    };
+  });
+  await open(page, '/royaume');
+  await page.locator('.first-step.current a').click();
+  await expect(page.locator('#blocages')).toBeFocused();
+  await expect(page.locator('#blocages')).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.locator('#blocages h2').evaluate((heading) => {
+        const barBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        return heading.getBoundingClientRect().top >= barBottom;
+      }),
+    )
+    .toBe(true);
+  await page.evaluate(() => (location.hash = '#/quetes#missing-section'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');
