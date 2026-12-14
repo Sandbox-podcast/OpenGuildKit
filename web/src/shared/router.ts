@@ -8,21 +8,23 @@ export interface Route {
   path: string;
   parts: string[];
   query: URLSearchParams;
+  anchor?: string;
 }
 
 const parse = (): Route => {
-  const raw = window.location.hash.slice(1) || '/';
+  // A second # names a section of the page, never part of a task ID or a query value.
+  const [raw = '/', anchor] = (window.location.hash.slice(1) || '/').split('#', 2);
   const separator = raw.indexOf('?');
   const rawPath = separator === -1 ? raw : raw.slice(0, separator);
   const query = new URLSearchParams(separator === -1 ? '' : raw.slice(separator + 1));
   try {
     const path = decodeURI(rawPath);
-    return { path, parts: path.split('/').filter(Boolean), query };
+    return { path, parts: path.split('/').filter(Boolean), query, anchor };
   } catch {
     return { path: '/introuvable', parts: ['introuvable'], query };
   }
 };
-let route = typeof window === 'undefined' ? { path: '/', parts: [], query: new URLSearchParams() } : parse();
+let route: Route = typeof window === 'undefined' ? { path: '/', parts: [], query: new URLSearchParams() } : parse();
 let lastHash = typeof window === 'undefined' ? '' : window.location.hash;
 let navigationFocus: { hash: string; target: HTMLElement } | undefined;
 const listeners = new Set<() => void>();
@@ -41,8 +43,18 @@ if (typeof window !== 'undefined') {
     }
     const nextRoute = parse();
     const pathChanged = nextRoute.path !== route.path;
+    const anchorChanged = nextRoute.anchor !== route.anchor;
     lastHash = window.location.hash;
     route = nextRoute;
+    if (nextRoute.anchor) {
+      // Establish the fallback before notifying the section, which may take focus synchronously.
+      if (pathChanged || anchorChanged) {
+        document.getElementById('main')?.focus({ preventScroll: true });
+        window.scrollTo({ top: 0 });
+      }
+      listeners.forEach((l) => l());
+      return;
+    }
     listeners.forEach((l) => l());
     if (focus?.isConnected) {
       if (pathChanged) window.scrollTo({ top: 0 });
@@ -87,7 +99,7 @@ export function setQuery(patch: Record<string, string | null | undefined>) {
   const q = new URLSearchParams(route.query);
   Object.entries(patch).forEach(([k, v]) => (v === null || v === undefined || v === '' ? q.delete(k) : q.set(k, v)));
   const s = q.toString();
-  navigate(`${route.path}${s ? `?${s}` : ''}`, { replace: true });
+  navigate(`${route.path}${s ? `?${s}` : ''}${route.anchor ? `#${route.anchor}` : ''}`, { replace: true });
 }
 
 /** Registers a form as dirty while `isDirty` is true. */

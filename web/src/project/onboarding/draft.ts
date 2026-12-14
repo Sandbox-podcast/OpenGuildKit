@@ -1,5 +1,5 @@
 /** Le brouillon appartient au projet et se reprend depuis le navigateur ou un agent. */
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { run } from '../api';
 import type { Draft, SetupQuestion } from './journey';
 
@@ -73,6 +73,8 @@ export interface SetupState {
 const fields = ({ answers, norms, edits, express, topics, step }: Draft): Draft => ({ answers, norms, edits, express, topics, step });
 
 export function useDraftWriter(saved: SharedDraft) {
+  // Only an acknowledged reset removes the imported profile from the shared draft.
+  const [source, setSource] = useState(saved.source?.name);
   const revision = useRef(saved.revision);
   const last = useRef(JSON.stringify(fields(saved)));
   const queue = useRef(Promise.resolve());
@@ -87,10 +89,11 @@ export function useDraftWriter(saved: SharedDraft) {
         });
         if (!json) throw new Error('Le serveur n’a pas confirmé le brouillon.');
         revision.current = json.draft.revision;
+        setSource(json.draft.source?.name);
         last.current = body;
       });
     queue.current = request;
     return request;
   }, []);
-  return { persist, revision };
+  return { persist, revision, source };
 }

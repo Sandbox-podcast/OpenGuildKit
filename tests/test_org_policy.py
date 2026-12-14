@@ -26,6 +26,53 @@ class OrgPolicyTests(unittest.TestCase):
     def set_profile(self, *arguments):
         return self.cli("profile", "set", *arguments, "--by", "CM", "--reason", "Setup", typed=arguments[1])
 
+    def test_issue_734_compares_policy_revisions_without_applying_them(self):
+        """Issue #734: classify simulated gaps, including packs supplied by patterns."""
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        profile_path = self.root / ".openguildkit/project.json"
+        profile_path.write_text(json.dumps({**self.profile(), "patterns": ["agent-native-repository"]}), encoding="utf-8")
+        before = (self.root / ".openguildkit/project.json").read_bytes()
+        left, right = self.base / "current.json", self.base / "candidate.json"
+        left.write_text(json.dumps({"schema_version": 1, "required": {"packs": ["agent-native-engineering", "missing-pack", "removed-pack"]}}),
+                        encoding="utf-8")
+        right.write_text(json.dumps({"schema_version": 1, "required": {"packs": ["missing-pack", "candidate-pack"]},
+                                     "frozen": {"by": "CM", "reason": "Audit", "since": "2026-12-13"}}), encoding="utf-8")
+        script = Path(__file__).resolve().parents[1] / "scripts" / "preview_fleet_policy.py"
+        command = [sys.executable, str(script), "--current", str(left), "--current-revision", "before",
+                   "--candidate", str(right), "--candidate-revision", "after", str(self.root), str(self.base / "missing")]
+        result = json.loads(subprocess.check_output(command))
+        self.assertTrue(result["simulation"])
+        rows = {row["status"]: row for row in result["projects"]}
+        self.assertEqual({row["rule"]: row["status"] for row in rows["evaluated"]["findings"]},
+                         {"packs/missing-pack": "persistent", "packs/candidate-pack": "new",
+                          "packs/removed-pack": "resolved", "frozen": "new"})
+        self.assertIn("indeterminate", rows)
+        command[7] = str(left)
+        command[9] = "before"
+        identical = json.loads(subprocess.check_output(command))
+        evaluated = next(row for row in identical["projects"] if row["status"] == "evaluated")
+        self.assertTrue(all(row["status"] == "persistent" for row in evaluated["findings"]))
+        self.assertEqual((self.root / ".openguildkit/project.json").read_bytes(), before)
+
+    def test_issue_734_reuses_identical_findings_and_deduplicates_project_paths(self):
+        """One comparison per project is enough when both inputs are the same policy."""
+        from unittest.mock import patch
+
+        from scripts import preview_fleet_policy
+
+        current = {"commit": "same"}
+        with patch("openguildkit.lock.project_catalog"), patch("openguildkit.project.load_profile"), \
+                patch.object(preview_fleet_policy, "_findings", return_value={"guard": "example"}) as findings:
+            result = preview_fleet_policy.compare([self.root, self.root / "."], current, dict(current))
+        self.assertEqual(len(result["projects"]), 1)
+        self.assertEqual(result["projects"][0]["findings"], [
+            {"rule": "guard", "status": "persistent", "current": "example", "candidate": "example"},
+        ])
+        findings.assert_called_once()
+
     def test_onboarding_checks_a_real_organization_pin_before_installation(self):
         """Issue #663: a repository with a catalog lock can require a stronger guard at setup."""
         commit = self.policy(minimum={"guard": "enforce"})

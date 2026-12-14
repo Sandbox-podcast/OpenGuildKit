@@ -30,6 +30,49 @@ async function leaveAndReturn(page: Page) {
   await set('visible');
 }
 
+test('Issue #689: returning to Blueprint preserves drafts and refreshes a clean editor', async ({ page }) => {
+  await page.goto('/#/blueprint/profil');
+  const name = page.getByLabel('Nom du projet');
+  const cancel = page.getByRole('button', { name: 'Annuler les modifications' });
+  const path = '.openguildkit/project.json';
+  const profileRead = (url: URL) => url.pathname.endsWith('/api/files/read');
+  const resume = async () => {
+    const read = page.waitForResponse(
+      (response) => profileRead(new URL(response.url())) && response.request().postDataJSON().path === path,
+    );
+    await leaveAndReturn(page);
+    await (await read).finished();
+  };
+
+  await expect(name).toHaveValue('Portail support');
+  await name.fill('Brouillon du formulaire');
+  await resume();
+  await expect(name).toHaveValue('Brouillon du formulaire');
+  await expect(cancel).toBeEnabled();
+  await cancel.click();
+
+  await page.getByRole('tab', { name: 'project.json' }).click();
+  const json = page.getByLabel('Profil (JSON)');
+  await expect(json).not.toHaveValue('');
+  const saved = await json.inputValue();
+  const draft = { ...JSON.parse(saved), name: 'Brouillon JSON' };
+  await json.fill(JSON.stringify(draft));
+  await resume();
+  await expect(json).toHaveValue(JSON.stringify(draft));
+  await expect(cancel).toBeEnabled();
+  await cancel.click();
+
+  const external = { ...JSON.parse(saved), name: 'Profil mis à jour' };
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await resume();
+  await expect(json).toHaveValue(JSON.stringify(external, null, 2) + '\n');
+  await expect(page.getByText('Le profil a changé depuis le début de la saisie')).toHaveCount(0);
+  await expect(cancel).toBeDisabled();
+});
+
 /** Issue #469: `brains --json` (146 KB, 3 % of it shown) loaded on every screen for a search that was closed. */
 test('loads the brains for the search only once it is open and has two letters', async ({ page }) => {
   const sent = recordCommands(page);

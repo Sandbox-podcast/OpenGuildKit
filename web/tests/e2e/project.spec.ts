@@ -85,6 +85,44 @@ test('opens the project with its counters, map and next actions', async ({ page 
   await expect(page.getByRole('navigation').getByRole('link', { name: /^Quêtes Tâches du projet\s*, 1 bloquée$/ })).toBeVisible();
 });
 
+test('Issue #664: first steps and Council links focus the right section without changing the task ID', async ({ page }) => {
+  await open(page, '/royaume');
+  await page.locator('.first-step.current a').click();
+  await expect(page.locator('#blocages')).toBeFocused();
+  await expect(page.locator('#blocages')).toBeInViewport();
+  await expect(page.locator('.quest-head')).toContainText('request-export');
+  await page.goto('/#/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#decision')).toBeFocused();
+  await expect(page.getByText('La commande a échoué')).toHaveCount(0);
+});
+
+test('Issue #664: Council anchor scroll does not depend on implicit focus scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 480 });
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      focus.call(this, this.id === 'blocages' ? { ...options, preventScroll: true } : options);
+    };
+  });
+  await open(page, '/royaume');
+  await page.locator('.first-step.current a').click();
+  await expect(page.locator('#blocages')).toBeFocused();
+  await expect(page.locator('#blocages')).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.locator('#blocages h2').evaluate((heading) => {
+        const barBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        return heading.getBoundingClientRect().top >= barBottom;
+      }),
+    )
+    .toBe(true);
+  await page.evaluate(() => (location.hash = '#/quetes#missing-section'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');
@@ -907,7 +945,99 @@ test('rebuilds the history from the task records', async ({ page }) => {
   await expect(page.getByText(/Action externe send-message sur Brevo : refusée/)).toBeVisible();
 });
 
+test('Issue #695: Chronicle pagination reads each new task only once', async ({ page }) => {
+  const ids = Array.from({ length: 120 }, (_, i) => 'timeline-' + i);
+  const created = '2026-01-01T10:00:00Z';
+  const rows = ids.map((id) => ({ id, created, brief: id, status: 'draft', next: '' }));
+  const counts: number[] = [];
+  let refreshed = false;
+  const reply = (json: unknown) => ({ code: 0, stdout: '', stderr: '', json });
+  await page.route('**/api/run', async (route) => {
+    const { argv, batch } = route.request().postDataJSON();
+    if (batch?.tasks) return route.fulfill({ json: { results: { tasks: reply(rows) } } });
+    if (batch && Object.keys(batch).every((id) => ids.includes(id))) {
+      counts.push(Object.keys(batch).length);
+      const results = Object.fromEntries(
+        Object.keys(batch).map((id) => [
+          id,
+          reply({ id, created_at: created, brief: refreshed && id === 'timeline-0' ? 'Updated timeline entry' : id, rounds: [] }),
+        ]),
+      );
+      return route.fulfill({ json: { results } });
+    }
+    if (argv?.includes('abandoned')) return route.fulfill({ json: reply([]) });
+    return route.continue();
+  });
+  await page.goto('/#/chroniques');
+  for (const count of [40, 80]) {
+    await expect(page.locator('.chronicle-item')).toHaveCount(count);
+    await page.getByRole('button', { name: /Lire les 40 tâches précédentes/ }).click();
+  }
+  await expect(page.locator('.chronicle-item')).toHaveCount(120);
+  expect(counts).toEqual([40, 40, 40]);
+  const select = page.getByRole('combobox', { name: 'Tâche', exact: true });
+  await select.selectOption('timeline-0');
+  await expect(page.locator('.chronicle-item')).toHaveCount(1);
+  await select.selectOption('');
+  await expect(page.locator('.chronicle-item')).toHaveCount(120);
+  expect(counts).toEqual([40, 40, 40]);
+  refreshed = true;
+  await page.getByRole('button', { name: 'Actualiser les données du projet' }).click();
+  await expect(page.getByText('Updated timeline entry')).toBeVisible();
+  expect(counts).toEqual([40, 40, 40, 40, 40, 40]);
+});
+
 /* ------------------------------------------------------------------ settings */
+
+test('Issue #689: refreshing Blueprint preserves the form and JSON drafts', async ({ page }) => {
+  await page.goto('/#/blueprint/profil');
+  const name = page.getByLabel('Nom du projet');
+  await expect(name).not.toHaveValue('');
+  const original = await name.inputValue();
+  const profileRead = (url: URL) => url.pathname.endsWith('/api/files/read');
+  const refresh = async () => {
+    const read = page.waitForResponse(
+      (response) => profileRead(new URL(response.url())) && response.request().postDataJSON().path === '.openguildkit/project.json',
+    );
+    await page.getByRole('button', { name: 'Actualiser les données du projet' }).click();
+    await (await read).finished();
+  };
+  await name.fill('Local form draft');
+  await refresh();
+  await expect(name).toHaveValue('Local form draft');
+  await page.getByRole('button', { name: 'Annuler les modifications' }).click();
+  await expect(name).toHaveValue(original);
+  await page.getByRole('tab', { name: 'project.json' }).click();
+  const json = page.getByLabel('Profil (JSON)');
+  await expect(json).not.toHaveValue('');
+  const saved = await json.inputValue();
+  await json.fill(saved + ' ');
+  await refresh();
+  await expect(json).toHaveValue(saved + ' ');
+  const external = { ...JSON.parse(saved), name: 'External edit' };
+  const path = '.openguildkit/project.json';
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await refresh();
+  await expect(page.getByText('Le profil a changé depuis le début de la saisie')).toBeVisible();
+  await expect(json).toHaveValue(saved + ' ');
+  await page.getByRole('button', { name: 'Garder mon brouillon' }).click();
+  await expect(json).toHaveValue(saved + ' ');
+  await page.unroute(profileRead);
+  await refresh();
+  await page.getByRole('button', { name: 'Recharger le profil' }).click();
+  await expect(json).toHaveValue(saved);
+  await json.fill(saved + ' ');
+  await json.fill(saved);
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await refresh();
+  await expect(json).toHaveValue(JSON.stringify(external, null, 2) + '\n');
+});
 
 test('edits the profile and synchronizes the instructions', async ({ page }) => {
   await open(page, '/blueprint');
