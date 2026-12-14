@@ -106,8 +106,8 @@ class JourneyCase(CapturedCli, unittest.TestCase):
         result = {"revision": self.git("rev-parse", "HEAD"), "checks": checks,
                   "packs": [{"pack": item["pack"], **answered} for item in form.get("packs", [])],
                   **({"criteria": criteria} if criteria else {})}
-        self.run_cli("task", "result", task_id, "--file", self.write(".openguildkit/work/result.json",
-                                                                     json.dumps(result)))
+        path = self.write(".openguildkit/work/result.json", json.dumps(result))
+        return self.run_cli("task", "result", task_id, "--file", path)
 
 
 class RoutineJourneyTests(JourneyCase):
@@ -148,6 +148,35 @@ class RoutineJourneyTests(JourneyCase):
         ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])
         self.assertEqual((ci["ok"], ci["decisions"], ci["problems"]), (True, ["typo"], []))
 
+
+    def test_issue_637_partial_criteria_do_not_announce_a_task_as_ready(self):
+        """Issue #637: task result and verify said ready although complete still required another criterion."""
+        self.run_cli("profile", "set", "light-paths", "docs/**", "--by", "CM", "--reason", "Docs fixes",
+                     typed="docs/**")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Fix the typo in the guide", "--id", "guide", "--lane", "light",
+                     "--paths", "docs/**", "--criterion", "The guide spells export correctly",
+                     "--criterion", "The guide still names the CSV format")
+        self.run_cli("task", "consult", "guide")
+        self.run_passes("guide", ["developer-relations-and-docs"])
+        self.run_cli("task", "decide", "guide", "--approve", "--by", "CM", "--reason", "Typo only", typed="guide")
+        self.write("docs/guide.md", "Use export for a CSV file.\n")
+        self.commit("Correct the guide")
+        self.run_cli("task", "verify", "guide")
+        first = {"criterion": "c1", "status": "met", "evidence": "docs/guide.md says export."}
+        partial = self.report("guide", [first])[0]
+        verified = self.run_cli("task", "verify", "guide")[0]
+        refused = self.run_cli("task", "complete", "guide", code=1)[1]
+        missing = "Criterion c2 of the intent has no result"
+        self.assertIn(missing, refused)
+        self.assertEqual(self.contract("guide")["remaining"], ["criterion:c2"])
+        for command, output in (("result", partial), ("verify", verified)):
+            with self.subTest(command=command):
+                self.assertIn(missing, output)
+                self.assertNotIn("Ready", output)
+        second = {"criterion": "c2", "status": "met", "evidence": "docs/guide.md mentions CSV."}
+        self.assertIn("Ready: run task complete.", self.report("guide", [first, second])[0])
+        self.assertEqual(self.run_cli("task", "complete", "guide")[0].splitlines()[0], "done")
 
     def test_loosening_the_verification_retry_limit_requires_a_terminal(self):
         """Issue #626: raising or removing a verification retry limit requires a person."""

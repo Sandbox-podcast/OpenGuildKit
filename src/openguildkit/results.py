@@ -29,6 +29,7 @@ from .records import Profile, Task
 from .relevance import DECISION_REASON, evidence_owner, judge_rules, sensitive_area
 from .rule_checks import evaluate_check
 from .storage import file_sha256, write_text
+from .task_intent import criteria_problems
 from .wording import plural
 from .workflow import is_decision_task
 
@@ -417,7 +418,7 @@ def completion_problems(task: Task, profile: Profile, relevance: dict | None = N
     decision = is_decision_task(task)
     result = task.get("result") or {}
     if not decision and not result:
-        return ["No result is recorded. Run task verify or task result."]
+        return ["No result is recorded. Run task verify or task result.", *criteria_problems(task)]
     problems = _journal_problems(task, root)
     if changed and not (result.get("revision") or result.get("pull_request")):
         problems.append(decision_revision_message(changed))
@@ -449,7 +450,7 @@ def completion_problems(task: Task, profile: Profile, relevance: dict | None = N
     for criterion in result.get("criteria", []):
         if criterion["status"] != "met":
             problems.append(f"Criterion not met: {criterion['criterion']}")
-    return problems
+    return problems + criteria_problems(task)
 
 
 # File names and suffixes that cannot be a register, a decision or a policy: configuration, code, images.
