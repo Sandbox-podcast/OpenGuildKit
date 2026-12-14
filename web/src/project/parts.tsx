@@ -612,11 +612,15 @@ export function Section({
   useEffect(() => {
     if (!id || id !== anchor || anchorPending) return;
     const target = document.getElementById(id);
-    // Do not take focus back from a control the person reached while the panels loaded.
+    if (!target) return;
+    // Keep an active control visible without taking focus back. A just-closed drawer may still hold hidden focus.
     const active = document.activeElement;
-    if (active && active !== document.body && active.id !== 'main' && active !== target) return;
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'start' });
+    if (active && active !== document.body && active.id !== 'main' && active !== target) {
+      if (target.contains(active)) active.scrollIntoView({ block: 'nearest' });
+      if (getComputedStyle(active).visibility !== 'hidden') return;
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
   }, [id, anchor, path, anchorPending]);
   return (
     <section className="panel" id={id} tabIndex={id ? -1 : undefined} aria-label={typeof title === 'string' ? title : undefined}>

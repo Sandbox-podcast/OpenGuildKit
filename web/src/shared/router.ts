@@ -114,18 +114,17 @@ export function useDirtyGuard(key: string, isDirty: boolean) {
 }
 
 /** The sidebar becomes a drawer below 901 px. Never leave the main area inert on a wider screen. */
-export function useMobileNavigation(path: string, entry: string) {
-  const [navOpen, setNavOpen] = useState(false);
+export function useMobileNavigation(current: Route, entry: string) {
+  // Close in the navigation render: a cached section may need to focus main before passive effects run.
+  const [openedOn, setOpenedOn] = useState<Route>();
+  const navOpen = openedOn === current;
   const navToggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    setNavOpen(false);
-  }, [path]);
   useEffect(() => {
     if (!navOpen) return;
     const compact = window.matchMedia('(max-width: 900px)');
     const onResize = () => {
       if (compact.matches) return;
-      setNavOpen(false);
+      setOpenedOn(undefined);
       // The demo's context picker and the toggle both disappear on desktop.
       if (document.activeElement === document.body || document.activeElement?.matches('#org-pick-mobile, .nav-toggle')) {
         const nav = document.getElementById('main-navigation');
@@ -138,7 +137,7 @@ export function useMobileNavigation(path: string, entry: string) {
   }, [entry, navOpen]);
 
   const closeNavigation = () => {
-    setNavOpen(false);
+    setOpenedOn(undefined);
     // For a new destination the router then focuses main; for the same route the button stays reachable.
     navToggle.current?.focus();
   };
@@ -150,6 +149,6 @@ export function useMobileNavigation(path: string, entry: string) {
     navOpen,
     onEscape,
     closeNavigation,
-    toggleNavigation: () => (navOpen ? closeNavigation() : setNavOpen(true)),
+    toggleNavigation: () => (navOpen ? closeNavigation() : setOpenedOn(current)),
   };
 }

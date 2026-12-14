@@ -124,13 +124,15 @@ test('Issue #664: Council anchor scroll does not depend on implicit focus scroll
 });
 
 // The preceding panel can arrive after the linked one. Delay only the request, never its real CLI result.
-for (const [anchor, late, first, last, moveFocus] of [
-  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, false],
-  ['decision', 'blockers', /objection\(s\)/, /Points bloquants/, false],
-  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, false],
-  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, true],
+for (const [anchor, late, first, last, control] of [
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, ''],
+  ['decision', 'blockers', /objection\(s\)/, /Points bloquants/, ''],
+  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, ''],
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, '.quest-head a'],
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, '#blocages button'],
+  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, '#decision input'],
 ] as const) {
-  test(`Issue #664: #${anchor} ${moveFocus ? 'leaves focus alone' : 'stays visible'} when task ${late} arrives last`, async ({ page }) => {
+  test(`Issue #664: #${anchor} keeps ${control || 'the heading'} visible when task ${late} arrives last`, async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 480 });
     await open(page, '/royaume');
     let release!: () => void;
@@ -142,22 +144,48 @@ for (const [anchor, late, first, last, moveFocus] of [
       if (argv?.[0] === 'task' && argv[1] === late) await gate;
       await route.continue();
     });
-    const link = page.locator('.quest-head a');
+    const field = control ? page.locator(control).first() : null;
     try {
       if (anchor === 'blocages') await page.locator('.first-step.current a').click();
       else await page.evaluate(() => (location.hash = '#/conseil/request-export#decision'));
       await expect(page.getByRole('heading', { name: first })).toBeVisible();
       await expect(page.getByRole('heading', { name: last })).toHaveCount(0);
-      if (moveFocus) await link.focus();
+      if (field) {
+        await field.focus();
+        await expect(field).toBeInViewport();
+      }
     } finally {
       release();
     }
     await expect(page.getByRole('heading', { name: last })).toBeVisible();
-    if (moveFocus) return expect(link).toBeFocused();
+    if (field) {
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport();
+      return;
+    }
     await expect(page.locator(`#${anchor}`)).toBeFocused();
     await expect(page.locator(`#${anchor} h2`)).toBeInViewport();
   });
 }
+
+test('Issue #664: Council links close an open drawer on the same task and on a cached return', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, '/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  const followBlockers = async () => {
+    await page.locator('.nav-toggle').press('Enter');
+    await expect(page.locator('#main-navigation .nav-item').first()).toBeFocused();
+    await expect(page.locator('#main')).toHaveAttribute('inert');
+    await page.evaluate(() => (location.hash = '#/conseil/request-export#blocages'));
+    await expect(page.locator('#main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#blocages')).toBeFocused();
+    await expect(page.locator('#blocages h2')).toBeInViewport();
+  };
+  await followBlockers();
+  await page.evaluate(() => (location.hash = '#/royaume'));
+  await expect(page.locator('.first-step.current a')).toBeVisible();
+  await followBlockers();
+});
 
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });

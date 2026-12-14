@@ -92,7 +92,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
   const signals = useMemo(() => signalsOf(overview.data), [overview.data]);
   const counts = placeCounts(signals);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route.path, '#main-navigation .nav-item');
+  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route, '#main-navigation .nav-item');
   const place = placeOf(route.path);
   useMotion();
 
