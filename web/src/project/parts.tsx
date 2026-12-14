@@ -598,21 +598,26 @@ export function Section({
   children,
   actions,
   id,
+  anchorPending,
 }: {
   title: ReactNode;
   icon?: PixelIconName;
   children: ReactNode;
   actions?: ReactNode;
   id?: string;
+  anchorPending?: boolean;
 }) {
   // A Council section may mount after its task and blockers finish loading.
   const { anchor, path } = useRoute();
   useEffect(() => {
-    if (!id || id !== anchor) return;
+    if (!id || id !== anchor || anchorPending) return;
     const target = document.getElementById(id);
+    // Do not take focus back from a control the person reached while the panels loaded.
+    const active = document.activeElement;
+    if (active && active !== document.body && active.id !== 'main' && active !== target) return;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'start' });
-  }, [id, anchor, path]);
+  }, [id, anchor, path, anchorPending]);
   return (
     <section className="panel" id={id} tabIndex={id ? -1 : undefined} aria-label={typeof title === 'string' ? title : undefined}>
       <header>

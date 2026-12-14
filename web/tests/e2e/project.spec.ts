@@ -123,6 +123,42 @@ test('Issue #664: Council anchor scroll does not depend on implicit focus scroll
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+// The preceding panel can arrive after the linked one. Delay only the request, never its real CLI result.
+for (const [anchor, late, first, last, moveFocus] of [
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, false],
+  ['decision', 'blockers', /objection\(s\)/, /Points bloquants/, false],
+  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, false],
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, true],
+] as const) {
+  test(`Issue #664: #${anchor} ${moveFocus ? 'leaves focus alone' : 'stays visible'} when task ${late} arrives last`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 480 });
+    await open(page, '/royaume');
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/run', async (route) => {
+      const argv = route.request().postDataJSON().argv;
+      if (argv?.[0] === 'task' && argv[1] === late) await gate;
+      await route.continue();
+    });
+    const link = page.locator('.quest-head a');
+    try {
+      if (anchor === 'blocages') await page.locator('.first-step.current a').click();
+      else await page.evaluate(() => (location.hash = '#/conseil/request-export#decision'));
+      await expect(page.getByRole('heading', { name: first })).toBeVisible();
+      await expect(page.getByRole('heading', { name: last })).toHaveCount(0);
+      if (moveFocus) await link.focus();
+    } finally {
+      release();
+    }
+    await expect(page.getByRole('heading', { name: last })).toBeVisible();
+    if (moveFocus) return expect(link).toBeFocused();
+    await expect(page.locator(`#${anchor}`)).toBeFocused();
+    await expect(page.locator(`#${anchor} h2`)).toBeInViewport();
+  });
+}
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');

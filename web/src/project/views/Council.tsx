@@ -140,6 +140,8 @@ export function CouncilRoom({ id }: { id: string }) {
 function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null }) {
   // The consultation text is read with `task brief` when the person opens it.
   const record = useCli<TaskRecord>(['task', 'show', id, '--json'], { omit: ['markdown', 'review_template'] });
+  // Keep the panels loading in parallel. Inserting a preceding panel after a jump can push the target out of view.
+  const deliberation = useCli<Deliberation>(record.data?.status === 'reviewed' ? ['task', 'deliberate', record.data.id] : null);
   return (
     <Q q={record} label="Ouverture de la salle du Conseil">
       {(t) => (
@@ -178,9 +180,9 @@ function CouncilRecord({ id, reconsult }: { id: string; reconsult: string | null
           {(t.status === 'reviewed' || isDecided(t.status)) && <Reviews task={t} />}
           {t.status === 'reviewed' && (
             <>
-              <Deliberation id={t.id} />
-              <Blockers id={t.id} />
-              <Decide task={t} />
+              <Deliberation id={t.id} data={deliberation.data} />
+              <Blockers id={t.id} anchorPending={deliberation.loading} />
+              <Decide task={t} anchorPending={deliberation.loading} />
             </>
           )}
           {isDecided(t.status) && t.decision && reconsult === null && (
@@ -649,15 +651,14 @@ function ChallengeDialog({ id, open, onClose }: { id: string; open: boolean; onC
   );
 }
 
-function Deliberation({ id }: { id: string }) {
-  const d = useCli<Deliberation>(['task', 'deliberate', id]);
+function Deliberation({ id, data }: { id: string; data?: Deliberation }) {
   const brains = useBrains();
   const { act } = useAction();
-  if (!d.data || d.data.objections.length === 0) return null;
+  if (!data || data.objections.length === 0) return null;
   return (
-    <Section title={`Délibération : ${d.data.objections.length} objection(s) entre cerveaux`} icon="council">
+    <Section title={`Délibération : ${data.objections.length} objection(s) entre cerveaux`} icon="council">
       <ul className="plain stack tight">
-        {d.data.objections.map((o) => (
+        {data.objections.map((o) => (
           <li key={o.id} className="card">
             <strong>
               {boardTitle(brains.data, o.from)} → {boardTitle(brains.data, o.to)}
@@ -672,17 +673,17 @@ function Deliberation({ id }: { id: string }) {
           </li>
         ))}
       </ul>
-      {d.data.rules && (
+      {data.rules && (
         <details className="small">
           <summary>Règles des réponses</summary>
           <ul>
-            {Object.entries(d.data.rules.positions ?? {}).map(([k, v]) => (
+            {Object.entries(data.rules.positions ?? {}).map(([k, v]) => (
               <li key={k}>
                 <code>{k}</code> : <span lang="en">{v}</span>
               </li>
             ))}
           </ul>
-          <p lang="en">{d.data.rules.resolution}</p>
+          <p lang="en">{data.rules.resolution}</p>
           <p className="tiny muted">
             Une réponse peut couvrir plusieurs objections : <code>objections</code> en liste d’identifiants.
           </p>
@@ -690,7 +691,7 @@ function Deliberation({ id }: { id: string }) {
       )}
       <div className="grid-2">
         <div>
-          <Button size="small" icon="copy" onClick={() => void copyText(JSON.stringify(d.data!.template, null, 2))}>
+          <Button size="small" icon="copy" onClick={() => void copyText(JSON.stringify(data.template, null, 2))}>
             Copier le modèle de réponse
           </Button>
         </div>
@@ -708,7 +709,7 @@ function Deliberation({ id }: { id: string }) {
   );
 }
 
-function Blockers({ id }: { id: string }) {
+function Blockers({ id, anchorPending }: { id: string; anchorPending: boolean }) {
   const blockers = useCli<BlockerItem[]>(['task', 'blockers', id, '--json']);
   const profile = useProfile();
   const [by, setBy] = useRemembered('decider');
@@ -722,7 +723,7 @@ function Blockers({ id }: { id: string }) {
   const signed = profile.data?.approval?.mode === 'signed';
   const blocking = blockers.data.filter((b) => !b.resolution && b.phase !== 'verification').length;
   return (
-    <Section id="blocages" title={`Points bloquants (${blocking} ouvert(s) avant l’approbation)`} icon="ban">
+    <Section id="blocages" anchorPending={anchorPending} title={`Points bloquants (${blocking} ouvert(s) avant l’approbation)`} icon="ban">
       <ul className="plain stack tight">
         {blockers.data.map((b) => (
           <li key={b.id} className={`card blocker ${b.resolution ? 'resolved' : ''}`}>
@@ -913,7 +914,7 @@ function Blockers({ id }: { id: string }) {
 
 /* ------------------------------------------------------------------ decision */
 
-export function Decide({ task }: { task: TaskRecord }) {
+export function Decide({ task, anchorPending }: { task: TaskRecord; anchorPending?: boolean }) {
   const profile = useProfile();
   const blockers = useCli<BlockerItem[]>(['task', 'blockers', task.id, '--json']);
   const [by, setBy] = useRemembered('decider');
@@ -954,7 +955,7 @@ export function Decide({ task }: { task: TaskRecord }) {
   ]);
 
   return (
-    <Section id="decision" title="Décision" icon="lock">
+    <Section id="decision" anchorPending={anchorPending || blockers.loading} title="Décision" icon="lock">
       {previous && (
         <Notice tone="info" title="Tour précédent :">
           {previous.outcome === 'approved' ? 'approuvé' : 'renvoyé au Conseil'} par {previous.by} : <span data-own>{previous.reason}</span>
