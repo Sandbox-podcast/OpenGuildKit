@@ -98,6 +98,31 @@ test('Issue #664: first steps and Council links focus the right section without 
   await expect(page.getByText('La commande a échoué')).toHaveCount(0);
 });
 
+test('Issue #664: Council anchor scroll does not depend on implicit focus scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 480 });
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      focus.call(this, this.id === 'blocages' ? { ...options, preventScroll: true } : options);
+    };
+  });
+  await open(page, '/royaume');
+  await page.locator('.first-step.current a').click();
+  await expect(page.locator('#blocages')).toBeFocused();
+  await expect(page.locator('#blocages')).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.locator('#blocages h2').evaluate((heading) => {
+        const barBottom = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        return heading.getBoundingClientRect().top >= barBottom;
+      }),
+    )
+    .toBe(true);
+  await page.evaluate(() => (location.hash = '#/quetes#missing-section'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');
@@ -963,6 +988,56 @@ test('Issue #695: Chronicle pagination reads each new task only once', async ({ 
 });
 
 /* ------------------------------------------------------------------ settings */
+
+test('Issue #689: refreshing Blueprint preserves the form and JSON drafts', async ({ page }) => {
+  await page.goto('/#/blueprint/profil');
+  const name = page.getByLabel('Nom du projet');
+  await expect(name).not.toHaveValue('');
+  const original = await name.inputValue();
+  const profileRead = (url: URL) => url.pathname.endsWith('/api/files/read');
+  const refresh = async () => {
+    const read = page.waitForResponse(
+      (response) => profileRead(new URL(response.url())) && response.request().postDataJSON().path === '.openguildkit/project.json',
+    );
+    await page.getByRole('button', { name: 'Actualiser les données du projet' }).click();
+    await (await read).finished();
+  };
+  await name.fill('Local form draft');
+  await refresh();
+  await expect(name).toHaveValue('Local form draft');
+  await page.getByRole('button', { name: 'Annuler les modifications' }).click();
+  await expect(name).toHaveValue(original);
+  await page.getByRole('tab', { name: 'project.json' }).click();
+  const json = page.getByLabel('Profil (JSON)');
+  await expect(json).not.toHaveValue('');
+  const saved = await json.inputValue();
+  await json.fill(saved + ' ');
+  await refresh();
+  await expect(json).toHaveValue(saved + ' ');
+  const external = { ...JSON.parse(saved), name: 'External edit' };
+  const path = '.openguildkit/project.json';
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await refresh();
+  await expect(page.getByText('Le profil a changé depuis le début de la saisie')).toBeVisible();
+  await expect(json).toHaveValue(saved + ' ');
+  await page.getByRole('button', { name: 'Garder mon brouillon' }).click();
+  await expect(json).toHaveValue(saved + ' ');
+  await page.unroute(profileRead);
+  await refresh();
+  await page.getByRole('button', { name: 'Recharger le profil' }).click();
+  await expect(json).toHaveValue(saved);
+  await json.fill(saved + ' ');
+  await json.fill(saved);
+  await page.route(profileRead, async (route) => {
+    if (route.request().postDataJSON().path !== path) return route.continue();
+    await route.fulfill({ json: { path, text: JSON.stringify(external) } });
+  });
+  await refresh();
+  await expect(json).toHaveValue(JSON.stringify(external, null, 2) + '\n');
+});
 
 test('edits the profile and synchronizes the instructions', async ({ page }) => {
   await open(page, '/blueprint');

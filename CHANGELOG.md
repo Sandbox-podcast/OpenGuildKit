@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Keep linked Council sections visible even when browser focus does not scroll (#664)
 - Send blocked, unreadable and stale first tasks to recovery and link manual delivery to the approved task (#664)
 - Open Council links directly at the blockers or decision without treating the section name as part of the task ID (#664)
 - Compare recorded skill evaluations offline using named scenario checks (#736)
@@ -30,6 +31,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Leave uncertain web writes for the user to verify and retry transient read failures (#688)
 - Help users restore the CLI on the PATH without reinstalling it or rewriting host settings when no other control is missing (#660)
 - Replay setup across five hosts and make web validation compare Windows paths with the existing baseline (#660)
+- Preserve Blueprint profile edits on refresh and show when the saved profile changed (#689)
 - Carry the latest verification to the personalised summary and clear earlier successes when a retry fails (#664)
 - Open the first task without connecting an agent, and send an outdated or failed setup check back to diagnostics instead of suggesting an agent request (#664)
 - Keep planned rules and requested controls in reach while answering on mobile and restore keyboard focus across setup paths (#663)

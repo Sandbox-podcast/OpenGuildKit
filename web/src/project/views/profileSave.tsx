@@ -50,8 +50,9 @@ export async function save(next: Profile | string, by: string, reason: string) {
         : undefined,
     });
     invalidate();
-    return true;
+    return result;
   } catch (e) {
+    if (e instanceof ApiError && e.status === 409 && e.reason === 'not-initialized') invalidate('project');
     // A lower guard, public research or a regulation dropped is the person's decision at a terminal.
     const shown = errorText(e as Error);
     if (e instanceof ApiError && e.command)
