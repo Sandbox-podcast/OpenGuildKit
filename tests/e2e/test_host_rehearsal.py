@@ -53,7 +53,8 @@ class HostRehearsalTests(unittest.TestCase):
                 project.mkdir()
                 (project / "app.py").write_text(source, encoding="utf-8")
                 result = subprocess.run([sys.executable, str(SCRIPT.with_name("verify_delivery.py")),
-                                         directory, "short-status"], capture_output=True, text=True, timeout=30)
+                                         directory, "short-status"], capture_output=True, text=True, timeout=30,
+                                        check=False)
                 self.assertEqual(result.returncode, 0 if name == "valid" else 1, result.stderr)
                 self.assertEqual(result.stdout.strip(), "short-status: passed" if name == "valid" else "short-status: failed")
 
