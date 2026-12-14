@@ -598,21 +598,34 @@ export function Section({
   children,
   actions,
   id,
+  anchorPending,
 }: {
   title: ReactNode;
   icon?: PixelIconName;
   children: ReactNode;
   actions?: ReactNode;
   id?: string;
+  anchorPending?: boolean;
 }) {
   // A Council section may mount after its task and blockers finish loading.
   const { anchor, path } = useRoute();
   useEffect(() => {
-    if (!id || id !== anchor) return;
+    if (!id || id !== anchor || anchorPending) return;
     const target = document.getElementById(id);
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: 'start' });
-  }, [id, anchor, path]);
+    if (!target) return;
+    // Keep a focused child clear of the sticky header without taking focus back or moving an unrelated control.
+    const active = document.activeElement;
+    if (active && active !== document.body && active.id !== 'main' && active !== target) {
+      if (target.contains(active)) {
+        const { top, bottom } = active.getBoundingClientRect();
+        const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+        if (top < header || bottom > window.innerHeight) active.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
+      return;
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }, [id, anchor, path, anchorPending]);
   return (
     <section className="panel" id={id} tabIndex={id ? -1 : undefined} aria-label={typeof title === 'string' ? title : undefined}>
       <header>

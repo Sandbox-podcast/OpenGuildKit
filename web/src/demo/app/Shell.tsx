@@ -60,7 +60,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route.path, '#org-pick-mobile');
+  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route, '#org-pick-mobile');
   useTicker();
   useMotionPrefs();
   const place = placeOf(route.path);

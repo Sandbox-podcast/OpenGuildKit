@@ -123,6 +123,103 @@ test('Issue #664: Council anchor scroll does not depend on implicit focus scroll
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+// The preceding panel can arrive after the linked one. Delay only the request, never its real CLI result.
+for (const [anchor, late, first, last, control] of [
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, ''],
+  ['decision', 'blockers', /objection\(s\)/, /Points bloquants/, ''],
+  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, ''],
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, '.quest-head a'],
+  ['blocages', 'deliberate', /Points bloquants/, /objection\(s\)/, '#blocages button'],
+  ['decision', 'deliberate', /Points bloquants/, /objection\(s\)/, '#decision input'],
+] as const) {
+  test(`Issue #664: #${anchor} keeps ${control || 'the heading'} visible when task ${late} arrives last`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 480 });
+    await open(page, '/royaume');
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/run', async (route) => {
+      const argv = route.request().postDataJSON().argv;
+      if (argv?.[0] === 'task' && argv[1] === late) await gate;
+      await route.continue();
+    });
+    const field = control ? page.locator(control).first() : null;
+    try {
+      if (anchor === 'blocages') await page.locator('.first-step.current a').click();
+      else await page.evaluate(() => (location.hash = '#/conseil/request-export#decision'));
+      await expect(page.getByRole('heading', { name: first })).toBeVisible();
+      await expect(page.getByRole('heading', { name: last })).toHaveCount(0);
+      if (field) {
+        await field.focus();
+        await expect(field).toBeInViewport();
+        // Native scroll anchoring can keep a focused field geometrically in view but behind the header.
+        if (control === '#decision input') await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 10));
+      }
+    } finally {
+      release();
+    }
+    await expect(page.getByRole('heading', { name: last })).toBeVisible();
+    if (field) {
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport();
+      await expect
+        .poll(() =>
+          field.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            const header = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+            return rect.top >= header && rect.bottom <= window.innerHeight;
+          }),
+        )
+        .toBe(true);
+      return;
+    }
+    await expect(page.locator(`#${anchor}`)).toBeFocused();
+    await expect(page.locator(`#${anchor} h2`)).toBeInViewport();
+  });
+}
+
+test('Issue #664: Council links close an open drawer on the same task and on a cached return', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, '/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  const followBlockers = async () => {
+    await page.locator('.nav-toggle').press('Enter');
+    await expect(page.locator('#main-navigation .nav-item').first()).toBeFocused();
+    await expect(page.locator('#main')).toHaveAttribute('inert');
+    await page.evaluate(() => (location.hash = '#/conseil/request-export#blocages'));
+    await expect(page.locator('#main')).not.toHaveAttribute('inert');
+    await expect(page.locator('#blocages')).toBeFocused();
+    await expect(page.locator('#blocages h2')).toBeInViewport();
+  };
+  await followBlockers();
+  await page.evaluate(() => (location.hash = '#/royaume'));
+  await expect(page.locator('.first-step.current a')).toBeVisible();
+  await followBlockers();
+});
+
+test('Issue #664: a query keeps the drawer open and a missing anchor returns focus to main', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await open(page, '/conseil/request-export#decision');
+  await expect(page.locator('#decision')).toBeFocused();
+  await page.locator('.nav-toggle').press('Enter');
+  const first = page.locator('#main-navigation .nav-item').first();
+  await expect(first).toBeFocused();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('hashchange', () => resolve(), { once: true });
+        location.hash = '#/conseil/request-export?tab=1#decision';
+      }),
+  );
+  await expect(page.locator('#main')).toHaveAttribute('inert');
+  await expect(first).toBeFocused();
+  await page.evaluate(() => (location.hash = '#/conseil/request-export#missing'));
+  await expect(page.locator('#main')).toBeFocused();
+  await expect(page.locator('#main')).not.toHaveAttribute('inert');
+  await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('clears empty searches and returns keyboard focus without losing the selected tools', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, '/quetes');
