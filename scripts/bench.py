@@ -77,8 +77,9 @@ def cli(project: Path, *args, stdin: str = "") -> float:
     result = subprocess.run(command, input=stdin, capture_output=True, text=True, encoding="utf-8", env=ENV,
                             timeout=600)
     elapsed = time.perf_counter() - started
-    if result.returncode not in (0, 2) or (result.returncode == 2 and args[:1] != ("guard",)):
-        raise RuntimeError(f"openguildkit {' '.join(map(str, args))} failed: {result.stderr}")
+    # All measured guard scenarios expect success. Exit 2 can also mean invalid arguments.
+    if result.returncode:
+        raise RuntimeError(f"openguildkit {' '.join(map(str, args))} exited {result.returncode}: {result.stderr}")
     return elapsed
 
 
@@ -345,8 +346,16 @@ def scenarios(base: Path, dependencies: int = DEPENDENCY_FILES) -> list[tuple[st
     ]
 
 
+def _validate_counts(repeat: int, dependencies: int) -> None:
+    if repeat < 1:
+        raise ValueError("--repeat must be at least 1")
+    if dependencies < 0:
+        raise ValueError("--dependencies must be at least 0")
+
+
 def measure(repeat: int = 3, dependencies: int = DEPENDENCY_FILES) -> dict:
     """Median seconds per scenario, the runs, and the ratio to the start time."""
+    _validate_counts(repeat, dependencies)
     base = Path(tempfile.mkdtemp(prefix="ogk-bench-")).resolve()
     ENV["PYTHONPYCACHEPREFIX"] = str(base / "bytecode")
     try:
@@ -394,11 +403,15 @@ def table(results: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--repeat", type=int, default=5, help="Runs per command (default 5).")
+    parser.add_argument("--repeat", type=int, default=5, help="Runs per command (minimum 1, default 5).")
     parser.add_argument("--dependencies", type=int, default=DEPENDENCY_FILES,
-                        help=f"Files in the web project's node_modules (default {DEPENDENCY_FILES}).")
+                        help=f"Files in the web project's node_modules (minimum 0, default {DEPENDENCY_FILES}).")
     parser.add_argument("--json", action="store_true", help="Print only the JSON report.")
     args = parser.parse_args()
+    try:
+        _validate_counts(args.repeat, args.dependencies)
+    except ValueError as error:
+        parser.error(str(error))
     results = measure(args.repeat, args.dependencies)
     if not args.json:
         print(table(results))

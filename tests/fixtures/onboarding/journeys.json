@@ -19,6 +19,16 @@
     {"id": "conventions", "type": "list", "prompt": "Conventions", "default": []},
     {"id": "checks", "type": "list", "prompt": "Checks", "default": []}
   ],
+  "personal_data_answers": [
+    {"input": "?", "choice": "unsure"},
+    {"input": "  ?  ", "choice": "unsure"},
+    {"input": "unsure", "choice": "unsure"},
+    {"input": "\tUnSuRe\n", "choice": "unsure"},
+    {"input": true, "choice": "yes"},
+    {"input": "yes", "choice": "yes"},
+    {"input": false, "choice": "no"},
+    {"input": "no", "choice": "no"}
+  ],
   "cases": [
     {
       "name": "complete path without personal data",

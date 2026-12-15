@@ -329,8 +329,14 @@ test('the mobile drawer and setting review keep keyboard focus across width chan
   const links = page.locator('#main-navigation .nav-item');
   const main = page.locator('main');
   await expect(page.locator('.searchbox')).toHaveAccessibleName(/Rechercher/);
+  // Issue #766: the shared drawer retains each shell's labels, focus target and active route.
+  await expect(page.locator('.brand-link')).toHaveAccessibleName('Accueil du projet');
+  await expect(menu).toHaveAttribute('aria-controls', 'main-navigation');
   await menu.press('Enter');
   await expect(links.first()).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#main-navigation [aria-current="page"]')).toHaveAttribute('title', 'Vue du projet');
+  await expect(page.locator('#main')).toHaveAttribute('inert');
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
   await expect(main).not.toHaveAttribute('inert');

@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -160,6 +161,26 @@ class OnboardingReplayTests(unittest.TestCase):
                                                    "test_script_detected": False}), (1, False))
         repeat = {"host": "codex", "both_verified": True, "same_plan": True, "same_files": True, "files_compared": []}
         self.assertEqual(run("determinism", repeat), (1, False))
+
+    def test_issue_765_replaying_a_scenario_keeps_every_attempt_in_order(self):
+        """Issue #765: a later successful replay hid the first failure and returned exit zero."""
+        def recovery(_root, host):
+            if host == "opencode":
+                return {"host": host, "applicable": False}
+            return {"host": host, "first_connect_exit": 1, "error_code": "OGK-ONBOARDING-028",
+                    "refusal_names_the_file": True, "retry_exit": 0, "verified_after_recovery": True,
+                    "first_attempt_success": False, "first_request_recorded": next(outcomes)}
+
+        scenario = "recoverable-error"
+        with patch.dict(REPLAY.RUNNERS, {scenario: recovery}), patch.object(REPLAY, "environment_report", return_value={}):
+            for first, last in product((False, True), repeat=2):
+                outcomes = iter((first, last))
+                with self.subTest(first=first, last=last), redirect_stdout(io.StringIO()) as output:
+                    code = REPLAY.main(["--scenario", scenario, "--scenario", scenario, "--host", "codex", "--host", "opencode"])
+                    rows = json.loads(output.getvalue())["results"][scenario]
+                    self.assertEqual(code, int(not (first and last)))
+                    self.assertEqual([row["host"] for row in rows], ["codex", "opencode"] * 2)
+                    self.assertEqual([row["matches_expectation"] for row in rows], [first, None, last, None])
 
     def test_the_report_names_its_conditions_and_holds_no_repository_content(self):
         environment = REPLAY.environment_report()

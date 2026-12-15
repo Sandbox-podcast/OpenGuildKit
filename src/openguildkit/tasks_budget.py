@@ -79,9 +79,24 @@ def _budget_field(task: Task, name: str) -> dict:
     return dict(stored) if stored else dict(UNKNOWN)
 
 
+def _remaining_seconds(end: datetime, now: datetime) -> int:
+    """Keep whole seconds for display, but never report zero while time remains."""
+    seconds = int((end - now).total_seconds())
+    return max(1, seconds) if end > now else seconds
+
+
+def _completion_moment(task: Task) -> datetime | None:
+    moment = parsed_moment(task.get("completed_at"))
+    fraction = task.get("completed_at_microsecond")
+    if moment is not None and type(fraction) is int and 0 < fraction < 1_000_000:
+        return moment.replace(microsecond=fraction)
+    # Older records only saved a whole second; their missing fraction cannot be reconstructed.
+    return moment
+
+
 def budget_view(task: Task) -> dict:
     """What task progress --budget --json prints: each value with its source, null when nobody reported it."""
-    now = parsed_moment(task.get("completed_at")) if task["status"] in CLOSED else clock.now()
+    now = _completion_moment(task) if task["status"] in CLOSED else clock.now()
     started = parsed_moment(task.get("created_at"))
     deadline = _budget_field(task, "deadline")
     end = parsed_moment(deadline["value"])
@@ -91,7 +106,7 @@ def budget_view(task: Task) -> dict:
         "elapsed_seconds": {"value": max(0, int((now - started).total_seconds())), "source": "task"}
         if started and now else dict(UNKNOWN),
         "deadline": deadline,
-        "remaining_seconds": {"value": int((end - now).total_seconds()), "source": deadline["source"]} if end and now
+        "remaining_seconds": {"value": _remaining_seconds(end, now), "source": deadline["source"]} if end and now
         else dict(UNKNOWN),
         "tokens_used": _budget_field(task, "tokens_used"),
         "token_limit": _budget_field(task, "token_limit"),
@@ -190,7 +205,7 @@ def _deadline_value(text: str) -> str:
     if moment is None:
         raise OgkError("OGK-BUDGET-002", f"--deadline {text}: write a date and time with its time zone, as in "
                                          "2026-12-10T18:00:00Z or 2026-12-10T19:00:00+01:00.")
-    return moment.astimezone(UTC).isoformat(timespec="seconds")
+    return moment.astimezone(UTC).isoformat()
 
 
 def _observed_values(args) -> dict:

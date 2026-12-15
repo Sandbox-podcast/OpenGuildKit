@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)", re.IGNORECASE)
+TEST_ISSUE = re.compile(r"Issue #(\d+)")
 TEST_FOLDERS = ("tests", "web/tests", "integrations/ci/test")
 LEDGER = "docs/agents/fixes.jsonl"
 
@@ -40,6 +41,40 @@ def _is_bug(number: int) -> bool:
     return result.returncode != 0 or "bug" in result.stdout.split()
 
 
+def _missing_tests(root: Path, bugs: list[int]) -> set[str]:
+    """Read one file at a time; keep exact decimal strings so #70 and #07 never count for #7."""
+    missing = {str(number) for number in bugs}
+    for folder in TEST_FOLDERS:
+        for path in (root / folder).rglob("*"):
+            if "node_modules" in path.parts or not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            missing.difference_update(TEST_ISSUE.findall(text))
+            if not missing:
+                return missing
+    return missing
+
+
+def _problems(root: Path, bugs: list[int]) -> list[str]:
+    if not bugs:
+        return []
+    missing = _missing_tests(root, bugs)
+    ledger = root / LEDGER
+    recorded = set()
+    for line in ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else []:
+        try:
+            recorded.add(json.loads(line).get("issue"))
+        except (json.JSONDecodeError, AttributeError):
+            continue
+    problems = []
+    for number in bugs:
+        if str(number) in missing:
+            problems.append(f'#{number}: no test under tests/ names "Issue #{number}" (start its docstring with `Issue #{number}:`).')
+        if number not in recorded:
+            problems.append(f"#{number}: no line in {LEDGER} (issue, symptom, cause as file:function, test, commit).")
+    return problems
+
+
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description="Require a named test and a ledger line for each bug a branch closes.")
     parser.add_argument("--base", default="origin/main")
@@ -55,22 +90,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         bugs = [number for number in closed if number in wanted]
     else:
         bugs = [number for number in closed if _is_bug(number)]
-    tests = "\n".join(path.read_text(encoding="utf-8", errors="replace")
-                      for folder in TEST_FOLDERS if (root / folder).is_dir()
-                      for path in (root / folder).rglob("*") if path.is_file() and "node_modules" not in path.parts)
-    ledger = root / LEDGER
-    recorded = set()
-    for line in ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else []:
-        try:
-            recorded.add(json.loads(line).get("issue"))
-        except (json.JSONDecodeError, AttributeError):
-            continue
-    problems = []
-    for number in bugs:
-        if not re.search(rf"Issue #{number}(?!\d)", tests):
-            problems.append(f'#{number}: no test under tests/ names "Issue #{number}" (start its docstring with `Issue #{number}:`).')
-        if number not in recorded:
-            problems.append(f"#{number}: no line in {LEDGER} (issue, symptom, cause as file:function, test, commit).")
+    problems = _problems(root, bugs)
     for problem in problems:
         print(f"check_fix_trace: {problem}")
     if not problems:

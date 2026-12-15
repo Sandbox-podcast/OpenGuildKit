@@ -12,7 +12,7 @@ from .clock import real_timestamp
 from .errors import OgkError
 from .patterns import pattern_selection
 from .project import profile_recommendations
-from .project_setup import UNSURE, complete_answers, is_norm
+from .project_setup import complete_answers, is_norm, is_unsure
 from .records import Catalog
 from .sensitive import credential_kind
 from .storage import read_json, write_json, write_text
@@ -151,7 +151,8 @@ def recommendations(draft: dict, questions: list[dict], catalog: Catalog) -> dic
 
 
 def _personal(draft: dict) -> bool:
-    return draft["answers"].get("personal_data") in (True, "yes", "unsure")
+    answer = draft["answers"].get("personal_data")
+    return answer is True or answer == "yes" or is_unsure(answer)
 
 
 def _settled(norm: dict) -> bool:
@@ -266,15 +267,27 @@ def next_onboarding_step(draft: dict, questions: list[dict], plan: dict, catalog
     return next((step for step in steps if (_step_rank(step["key"]) or 0.0) >= rank), steps[-1])
 
 
+def _pattern_choice_id(entry: object) -> str | None:
+    """Check the shape now; the preview checks scope against the project's final set of components."""
+    if isinstance(entry, str):
+        return entry
+    if not isinstance(entry, dict) or set(entry) != {"id", "components"}:
+        return None
+    scope = entry["components"]
+    if not isinstance(scope, list) or any(not isinstance(item, str) or len(item.strip().splitlines()) != 1 for item in scope):
+        return None
+    return entry["id"] if isinstance(entry["id"], str) else None
+
+
 def _require_choice(question: dict, value: Any) -> None:
     """Refuse at once an answer its question cannot take: a choice it does not list, a list where it wants text."""
-    if isinstance(value, str) and value.strip().casefold() in UNSURE or isinstance(value, bool) and question["id"] in (
-            "personal_data", "people_decisions"):
+    if is_unsure(value) or isinstance(value, bool) and question["id"] in ("personal_data", "people_decisions"):
         return
     choices = [choice["id"] for choice in question.get("choices", [])]
     kind = question["type"]
-    ids = [item["id"] if isinstance(item, dict) and question["id"] == "patterns" else item
-           for item in value] if isinstance(value, list) else None
+    ids = value if isinstance(value, list) else None
+    if ids is not None and question["id"] == "patterns":
+        ids = [_pattern_choice_id(item) for item in ids]
     valid = {"select": lambda: value in choices, "multi-select": lambda: ids is not None and all(item in choices for item in ids),
              "text": lambda: isinstance(value, str),
              "list": lambda: ids is not None and all(isinstance(item, str) for item in ids)}.get(kind, lambda: True)()
@@ -282,6 +295,8 @@ def _require_choice(question: dict, value: Any) -> None:
         listed = ", ".join(choices[:12]) + (" ..." if len(choices) > 12 else "")
         expected = {"select": f"one of {listed}", "multi-select": f"a JSON list of IDs among {listed}",
                     "text": "text", "list": "a JSON list of texts"}[kind]
+        if question["id"] == "patterns":
+            expected += ". For a scoped pattern, give its id and a components list of names"
         raise OgkError("OGK-ONBOARDING-032", f"{question['id']} takes {expected}. openguildkit onboarding --questions --json "
                        "lists every choice.")
 

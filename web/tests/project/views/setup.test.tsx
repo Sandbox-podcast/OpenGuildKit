@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Onboarding } from '@/project/onboarding/Onboarding';
+import { PatternsField } from '@/project/onboarding/fields';
+import { answersFile, type PatternEdits } from '@/project/onboarding/journey';
 import { invalidate } from '@/project/query';
 import { button, cleanup, click, fails, fakeApi, field, mount, type, wait } from './harness';
 
@@ -153,6 +155,35 @@ const choose = (container: HTMLElement, question: string, choice: string) =>
 const title = (container: HTMLElement) => container.querySelector('h1')?.textContent?.replace(/\u00a0/g, ' ');
 
 describe('the guided setup of a project without a profile', () => {
+  it('Issue #759: keeps a chosen method removable when its role no longer suggests it', async () => {
+    const ab = { id: 'a-b-testing', title: 'A/B testing' };
+    const keep = { id: 'react-web', title: 'React' };
+    const choices = [ab, keep].map(({ id, title }) => ({ id, label: title }));
+    let edits: PatternEdits = { added: [], removed: ['nextjs-react'] };
+    const methods = (product: boolean) => (
+      <PatternsField
+        q={{ id: 'patterns', prompt: 'Patterns', type: 'multi-select', choices }}
+        recommendation={{ matched: [keep], suggested: product ? [ab] : [], recommended_packs: [], rule_count: 1 }}
+        norms={[]}
+        selected={[keep.id, 'nextjs-react']}
+        edits={edits}
+        onEdits={(next) => (edits = next)}
+      />
+    );
+    const { container, root } = await mount(methods(true));
+    const abChoice = () => container.querySelector<HTMLInputElement>('input[value="a-b-testing"]');
+    await choose(container, 'patterns-suggested', ab.id);
+    await act(() => root.render(methods(false)));
+    expect(abChoice()?.checked).toBe(true);
+    expect(abChoice()?.closest('details')?.open).toBe(true);
+    expect(answersFile({}, {}, edits, [keep.id, 'nextjs-react']).patterns).toEqual([keep.id, ab.id]);
+    await choose(container, 'patterns-suggested', ab.id);
+    await act(() => root.render(methods(false)));
+    expect(abChoice()).toBeNull();
+    expect(answersFile({}, {}, edits, [keep.id, 'nextjs-react']).patterns).toEqual([keep.id]);
+    expect(edits).toEqual({ added: [], removed: ['nextjs-react'] });
+  });
+
   it('welcomes the person and offers the express path, recommended, and a personalised one', async () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);

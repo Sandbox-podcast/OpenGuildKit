@@ -347,6 +347,22 @@ class OnboardingTests(unittest.TestCase):
                 self.assertEqual([step["key"] for step in onboarding_steps(draft, questions, plan, catalog)], case["steps"])
                 self.assertEqual(first_blocked(draft, questions, plan, catalog), case["blocked"])
 
+    def test_issue_764_uncertain_personal_data_retains_the_follow_up(self):
+        """Issue #764: an alias for unsure hid the decisions question and discarded its answer from the plan."""
+        journeys = json.loads(JOURNEYS.read_text(encoding="utf-8"))
+        catalog = load_catalog()
+        plan = {"matched": [{"id": "gdpr-personal-data"}]}
+        for case in journeys["personal_data_answers"]:
+            with self.subTest(value=case["input"]):
+                answers = {"name": "Portal", "personal_data": case["input"], "people_decisions": "yes"}
+                draft = {**new_onboarding_draft(), "answers": dict(answers), "express": True}
+                steps = onboarding_steps(draft, journeys["questions"], plan, catalog)
+                asks = case["choice"] != "no"
+                self.assertEqual("q:people_decisions" in [step["key"] for step in steps], asks)
+                self.assertEqual(first_blocked(draft, journeys["questions"], plan, catalog), "norm:gdpr-personal-data")
+                self.assertEqual(plan_answers(draft, plan, catalog).get("people_decisions"), "yes" if asks else None)
+                self.assertEqual(draft["answers"], answers)
+
     def test_issue_622_a_personalised_setup_asks_only_the_essential_questions_and_the_chosen_topics(self):
         """Issue #622: the complete path asked every optional question; the person can now choose the themes to set."""
         start = self.cli()
@@ -398,6 +414,23 @@ class OnboardingTests(unittest.TestCase):
         for kept, read in (({"tool:jira": "later:1"}, {"suggestions": {"tool:jira": "later:1"}}), ({"tool:jira": "forever"}, {})):
             prefs.write_text(json.dumps({"suggestions": kept}), encoding="utf-8")
             self.assertEqual(read_prefs(self.root), read)
+
+    def test_issue_758_malformed_patterns_leave_the_saved_draft_unchanged(self):
+        """Issue #758: an incomplete scoped pattern raised KeyError instead of a choice error."""
+        self.save(answers={"name": "Support portal"}, step="q:patterns")
+        saved = self.draft.read_bytes()
+        scoped = {"id": "react-web", "components": ["dashboard"]}
+        invalid = [{}, {"components": ["dashboard"]}, {"id": "react-web"}, {**scoped, "extra": True},
+                   {**scoped, "id": None}, {**scoped, "id": ["react-web"]}, {**scoped, "id": "unknown-pattern"}]
+        invalid.extend({**scoped, "components": scope} for scope in (None, "dashboard", [None], [""], ["a\nb"]))
+        for malformed in invalid:
+            with self.subTest(pattern=malformed):
+                self.rejects("OGK-ONBOARDING-032", "--answer", "patterns", "--value",
+                             json.dumps(["react-web", malformed]), "--revision", "1")
+                self.assertEqual(self.draft.read_bytes(), saved)
+        result = self.cli("--answer", "patterns", "--value", json.dumps([scoped]), "--revision", "1")
+        self.assertEqual(result["draft"]["answers"]["patterns"], [scoped])
+        self.assertEqual(result["draft"]["revision"], 2)
 
     def test_issue_622_browser_pattern_edits_keep_the_agent_choices_and_their_component_scope(self):
         scoped = {"id": "react-web", "components": ["dashboard"]}

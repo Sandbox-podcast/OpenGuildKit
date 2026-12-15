@@ -24,6 +24,7 @@ import {
 } from './copy';
 import {
   keptPatterns,
+  personalDataChoice,
   sectorNorms,
   togglePattern,
   type CatalogNorm,
@@ -231,7 +232,8 @@ export function YesNoField({ q, value, onChange }: FieldProps) {
     { id: 'no', title: 'Non', tip: tips.no },
   ];
   if (q.id === 'personal_data') options.push({ id: 'unsure', title: 'Je ne sais pas', text: 'Compté comme oui.', tip: tips.unsure });
-  return <OptionCards legend={q.id} name={q.id} options={options} value={value as string | undefined} onChange={onChange} columns={3} />;
+  const choice = q.id === 'personal_data' ? personalDataChoice(value) : (value as string | undefined);
+  return <OptionCards legend={q.id} name={q.id} options={options} value={choice} onChange={onChange} columns={3} />;
 }
 
 const CARDS: Record<string, Record<string, { title: string; text: string; scene?: string }>> = {
@@ -537,8 +539,10 @@ export function PatternsField({
   const matched = recommendation.matched.filter((m) => !isNorm(m.id));
   const suggestions = recommendation.suggested.filter((m) => !isNorm(m.id));
   const listed = new Set([...matched, ...suggestions].map((pattern) => pattern.id));
+  // Changing roles can drop a suggestion. Keep explicit choices editable alongside any imported ones.
+  const retained = new Set([...selected, ...edits.added]);
   const inherited = (q.choices ?? [])
-    .filter(({ id }) => selected.includes(id) && !listed.has(id) && !isNorm(id))
+    .filter(({ id }) => retained.has(id) && !listed.has(id) && !isNorm(id))
     .map(({ id, label }) => ({ id, title: label }));
   const suggested = [...suggestions, ...inherited];
   const kept = keptPatterns(selected, edits);
