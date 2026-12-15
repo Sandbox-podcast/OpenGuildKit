@@ -45,6 +45,67 @@ class DeliveredReviewCase(ApprovalCase):
         return [entry["id"] for entry in self.task("sx")["review"]["boards"]]
 
 
+class FirstCommitTests(DeliveredReviewCase):
+    def setUp(self):
+        ApprovalCase.setUp(self)
+        self.git("init", "-q", "-b", "main")
+        self.init()
+
+    def commit_status(self, value):
+        (self.root / "status.py").write_text(f"STATUS = {value}\n", encoding="utf-8")
+        self.git("add", "status.py")
+        self.git("commit", "-q", "-m", "Record status")
+
+    def reviewed_files(self):
+        return json.loads(self.run_cli("task", "diff-review", "sx", "--json")[0])["files"]
+
+    def exported_files(self):
+        output, _ = self.run_cli("task", "export", "sx", "--output", "/dev/stdout")
+        return json.loads(output)["files"]
+
+    def test_issue_777_an_unborn_repository_needs_a_new_approval_after_the_first_commit(self):
+        """Issue #777: creating a first commit cannot supply a missing baseline to an existing approval."""
+        self.approve("sx")
+        original = self.task("sx")["decision"]
+        self.assertIsNone(original.get("base_revision"))
+        self.commit_status(1)
+        self.deliver()
+
+        _, error = self.run_cli("task", "diff-review", "sx", code=1)
+        self.assertIn("OGK-RESULT-046", error)
+        self.assertIn("A repository without its first commit has no baseline", error)
+        self.assertIn("openguildkit task revoke sx --by INITIALS --reason TEXT", error)
+        self.assertIn("openguildkit task consult sx --reuse-answers", error)
+        self.assertEqual(self.task("sx")["decision"], original)
+        self.assertIsNone(self.exported_files())
+
+        self.run_cli("task", "consult", "sx", "--reuse-answers", code=1)
+        self.run_cli("task", "revoke", "sx", "--by", "Camille", "--reason", "No Git baseline", typed="sx")
+        round_record = self.task("sx")["rounds"][-1]
+        self.assertEqual(round_record["decision"], original)
+        self.assertEqual(round_record["revoked"]["by"], "Camille")
+        self.run_cli("task", "consult", "sx", "--reuse-answers")
+        review_path = self.root / "review.json"
+        review = read_json(review_path)
+        review["consultation_id"] = json.loads(self.run_cli("task", "template", "sx")[0])["consultation_id"]
+        write_json(review_path, review)
+        self.run_cli("task", "review", "sx", "--file", review_path)
+        self.run_cli("task", "decide", "sx", "--approve", "--by", "Camille", "--reason", "Rebased on the first commit", typed="sx")
+        self.commit_status(2)
+        self.deliver()
+        self.assertEqual(self.reviewed_files(), ["status.py"])
+
+    def test_issue_777_an_empty_local_commit_is_a_sufficient_baseline(self):
+        """Issue #777: a first local commit makes the delivery reviewable without a remote."""
+        self.git("commit", "-q", "--allow-empty", "-m", "Initial project baseline")
+        self.approve("sx")
+        self.assertTrue(self.task("sx")["decision"]["base_revision"]["commit"])
+        self.commit_status(1)
+        self.deliver()
+        self.assertEqual(self.reviewed_files(), ["status.py"])
+        self.assertEqual(self.exported_files(), ["status.py"])
+
+
 class BriefTests(DeliveredReviewCase):
     def test_the_diff_is_reviewed_once_the_delivered_revision_is_recorded(self):
         _, error = self.run_cli("task", "diff-review", "sx", code=1)
