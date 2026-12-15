@@ -25,7 +25,7 @@
         <a class="source" href="https://github.com/Sandbox-podcast/OpenGuildKit">GitHub</a>
       </nav>
     </header>
-    <main id="contenu">
+    <main id="contenu" tabindex="-1">
       <section class="hero" aria-labelledby="titre">
         <picture class="scenery" aria-hidden="true">
           <source media="(max-width: 700px)" srcset="assets/guildhall-mobile.webp">
@@ -34,10 +34,16 @@
         <div class="wrap opening">
           <div class="proposal">
             <h1 id="titre">Donnez à vos agents IA <em>les règles de votre équipe.</em></h1>
-            <p>Avec OpenGuildKit, vos développeurs configurent leurs outils, confrontent les avis métier et ajoutent leurs propres contrôles. Vous pouvez demander une validation avant de coder.</p>
+            <p>Un kit open source pour vos agents de code : choisissez leurs outils, examinez les avis métier et ajoutez vos propres contrôles.</p>
             <div class="actions">
-              <a class="button" href="#visite">Voir un exemple</a>
-              <a class="quiet" href="#installer">Installer le kit</a>
+              <div>
+                <a class="button" href="#visite" aria-describedby="sans-installation">Voir le cas de démo</a>
+                <p id="sans-installation">Sans installation</p>
+              </div>
+              <div>
+                <a class="button secondary" href="#installer" aria-describedby="en-local">Configurer mon dépôt</a>
+                <p id="en-local">En local · Python 3.11+</p>
+              </div>
             </div>
           </div>
           <figure class="showcase">
@@ -49,10 +55,13 @@
           </figure>
         </div>
       </section>
-      <section class="wrap walkthrough" id="visite" aria-labelledby="cas">
+      <section class="wrap walkthrough" id="visite" aria-labelledby="cas" tabindex="-1">
         <div class="intro">
-          <h2 id="cas">« Ajoute un bouton pour exporter les données clients. »</h2>
-          <p>Qui peut lancer l’export ? Combien de temps le fichier reste-t-il accessible ? Voici comment l’équipe tranche ces questions avant de développer.</p>
+          <div>
+            <p class="eyebrow">Démo Atelier Nova</p>
+            <h2 id="cas">« Ajoute un bouton pour exporter les données clients. »</h2>
+          </div>
+          <p>Qui peut lancer l’export ? Combien de temps le fichier reste-t-il accessible ? Suivez un projet fictif dans les vrais écrans du kit. L’agent prépare la revue, l’équipe décide.</p>
         </div>
         <div class="story">
           <ol class="chapters">
@@ -129,7 +138,7 @@
           </details>
         </div>
       </section>
-      <section class="start" id="installer" aria-labelledby="debut">
+      <section class="start" id="installer" aria-labelledby="debut" tabindex="-1">
         <div class="wrap split">
           <div>
             <div class="guild" aria-hidden="true">
@@ -138,18 +147,19 @@
               <img loading="lazy" src="assets/privacy-figure.webp" width="80" height="112" alt="">
               <img loading="lazy" src="assets/quality-figure.webp" width="80" height="112" alt="">
             </div>
-            <h2 id="debut">Essayez sur un dépôt local.</h2>
+            <h2 id="debut">Configurez votre dépôt.</h2>
             <p>Gardez votre agent de code : Claude Code, Codex ou Gemini CLI. OpenGuildKit n’appelle aucun modèle lui-même. Vous pouvez aussi démarrer sans agent connecté.</p>
+            <p class="prerequisites"><strong>Prérequis :</strong> un dépôt local, Python 3.11 ou plus récent et <code>pipx</code> ou <code>uv</code>. L’interface web est incluse.</p>
           </div>
           <ol class="instructions">
             <li>
               <h3>Installez OpenGuildKit</h3>
-              <p>Prévoyez Python 3.11 ou plus récent, avec pipx ou uv. Choisissez une version sur GitHub puis suivez le guide de votre système.</p>
-              <a class="button" href="https://github.com/Sandbox-podcast/OpenGuildKit#démarrage-rapide">Guide d’installation</a>
+              <p>Choisissez une version sur GitHub puis suivez les étapes pour Windows, macOS ou Linux.</p>
+              <a class="button" href="https://github.com/Sandbox-podcast/OpenGuildKit#démarrage-rapide">Ouvrir le guide d’installation</a>
             </li>
             <li>
               <h3>Ouvrez le parcours guidé</h3>
-              <p>Une fois le kit installé, lancez cette commande depuis le dossier du projet.</p>
+              <p>Dans le dossier du projet, lancez cette commande. Relisez le plan proposé avant d’appliquer la configuration.</p>
               <div class="command">
                 <code>openguildkit init --web</code>
                 <button type="button" hidden>Copier</button>
