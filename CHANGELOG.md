@@ -6,6 +6,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 - Offer portable guidance for explicit QA, product and release requests (#783)
 - Add the optional read-only Guide Master for local OpenGuildKit tasks (#779)
+- Explain how to record the first local Git commit before approving a change and recover when the approval has no baseline (#777)
 - Resume project-only verification without reconnecting a healthy host (#756)
 - Request fresh confirmation when local host settings changed during Express setup (#757)
 - Wait for current installation state before resuming the Express sequence (#768)

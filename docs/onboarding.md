@@ -10,6 +10,9 @@ Open the guided page with `openguildkit init --web`, or ask your coding agent to
 2. **Confirm the plan.** Review the name, guard, project test commands, rules and files. Resolve any conflicting packs and confirm installation. If the repository already pins an organization policy, the plan identifies its commit. A freeze or an unmet minimum stops preview, application and recovery. Correct the setting before reviewing a new plan. If the plan weakens a protection, apply it at your terminal using the command shown. After the plan is applied, OpenGuildKit installs the agent settings and runs the project checks. Reopen the setup to resume an interrupted installation or retry after fixing a reported problem.
 3. **Send your first request.** Copy the request into a new agent session at the repository root. In Codex, trust the project and review the hooks if prompted. For a local example, choose « Essayer avec le README ». After reviewing and approving the task, inspect the README change and the output of `openguildkit check`. The project check verifies the installed settings. It does not run your tests. Open the task in Quêtes to read the criteria and the proof recorded for each linked command. Checking the skill from the agent and sharing the configuration through Git are available on the last screen.
 
+Setup and its configuration check do not require a Git commit.
+To review the first delivered diff or list its files in the exported decision, [make a local commit before approving a task](workflow/delivered-diff-review.md#start-with-a-local-commit).
+
 ## Start or resume in an agent
 
 If the agent does not have the OpenGuildKit skill, install it once with `openguildkit integrations --user --host HOST`. Use `codex`, `claude-code` or `opencode`. Other hosts that load Agent Skills from `.agents/skills` can use `other`. Start a session in the project and ask to set up or resume OpenGuildKit. The skill uses these commands.

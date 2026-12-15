@@ -36,7 +36,7 @@ To install the wheel manually with `pipx install` or `uv tool install`, follow t
 
 ### 2. Set up your repository once
 
-**Starting solo?** A local repository is enough, even an empty one. You don't need a GitHub account, a pull request or a connector. Sharing with a team is optional. By default, you can request a change and approve it in your terminal, unless [project policy requires someone else to approve](docs/workflow/requester-and-approver.md).
+**Starting solo?** A local repository is enough. You don't need a GitHub account, a pull request or a connector. Sharing with a team is optional. By default, you can request a change and approve it in your terminal, unless [project policy requires someone else to approve](docs/workflow/requester-and-approver.md).
 
 At the root of your repository, run:
 
@@ -47,6 +47,9 @@ openguildkit init --web
 Choose **Parcours express** (Express setup), say what data the project handles and select your agent. Review the plan before confirming. If you installed **v0.18.0**, continue through **Brancher ton agent** (Connect your agent), then **Vérifier l’installation** (Verify installation). In versions that combine these steps, the wizard checks the configuration after you confirm. If verification fails, fix the problem it reports before continuing. [Setup and resumption](docs/onboarding.md)
 
 ### 3. Make a first README change
+
+To review changes and list their files in the exported decision, make your first local commit **before approving** your first task.
+In an empty folder, run `git init` if needed, then `git commit --allow-empty -m "Initial project baseline"`. You do not need a remote. [Recover a task approved without a commit](docs/workflow/delivered-diff-review.md#start-with-a-local-commit)
 
 On the last screen, enter this request (or click **Essayer avec le README** if the button appears):
 

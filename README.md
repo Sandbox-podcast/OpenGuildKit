@@ -40,7 +40,7 @@ Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, su
 
 ### 2. Configurer ton dépôt une fois
 
-**Tu démarres en solo ?** Un dépôt local suffit, même vide. Pas besoin de compte GitHub, de pull request ni de connecteur. Le partage avec une équipe est facultatif. Par défaut, tu peux demander un changement et l'approuver dans ton terminal, sauf si [la politique du projet impose une autre personne](docs/workflow/requester-and-approver.md).
+**Tu démarres en solo ?** Un dépôt local suffit. Pas besoin de compte GitHub, de pull request ni de connecteur. Le partage avec une équipe est facultatif. Par défaut, tu peux demander un changement et l'approuver dans ton terminal, sauf si [la politique du projet impose une autre personne](docs/workflow/requester-and-approver.md).
 
 À la racine du dépôt, lance :
 
@@ -51,6 +51,10 @@ openguildkit init --web
 Choisis **Parcours express**, indique quelles données le projet traite et sélectionne ton agent. Relis le plan avant de le confirmer. Si tu as installé **v0.18.0**, passe ensuite par **Brancher ton agent**, puis **Vérifier l'installation**. Sur les versions qui enchaînent ces étapes, l'assistant vérifie la configuration après confirmation. Si la vérification échoue, corrige le point indiqué avant de continuer. [Configuration et reprise](docs/onboarding.md)
 
 ### 3. Faire un premier essai avec le README
+
+Pour relire les changements et retrouver les fichiers dans l'enregistrement de la décision, crée un premier commit local **avant d'approuver** ta première tâche.
+Si tu pars d'un dossier vide, lance `git init` si nécessaire, puis `git commit --allow-empty -m "Point de départ"`. Aucun dépôt distant n'est nécessaire.
+[Reprendre une tâche approuvée sans commit](docs/workflow/delivered-diff-review.md#start-with-a-local-commit)
 
 Sur le dernier écran, saisis cette demande (ou clique sur **Essayer avec le README** si le bouton apparaît) :
 
