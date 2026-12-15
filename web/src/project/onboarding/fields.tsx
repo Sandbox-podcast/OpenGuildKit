@@ -712,16 +712,15 @@ export function DraftSaveError({ error }: { error: string | null }) {
     <p className="onb-problem" role="alert">
       {error}
       <a href={window.location.href} target="_blank">
-        Ouvrir le brouillon enregistré (nouvel onglet)
-      </a>{' '}
+        Brouillon enregistré (nouvel onglet)
+      </a>
       <button
         type="button"
-        className="linklike"
         onClick={() => {
-          if (window.confirm('Abandonner les réponses locales ?')) window.location.reload();
+          if (window.confirm('Abandonner ?')) window.location.reload();
         }}
       >
-        Abandonner les réponses locales
+        Abandonner mes réponses
       </button>
     </p>
   );
