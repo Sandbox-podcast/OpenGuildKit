@@ -6,7 +6,7 @@ scope or decision invoked, and is never rewritten for it. Once the consultation 
 the intent (task revise, at their terminal); each revision keeps the intent it replaces in the history.
 
 Entry: INVOCABLE, new_intent, intent_of, revised_intent, renewed_by, consultation_change, invoked_boards,
-add_invoked_boards, unanswered, criterion_ids, criteria_problems
+add_invoked_boards, unanswered, criterion_ids, criteria_problems, plan_proofs, require_planned_checks
 Tests: tests/test_task_intent.py
 """
 
@@ -64,6 +64,53 @@ def _numbered_criteria(texts: list[str], first: int) -> list[dict]:
     return [{"id": f"c{number}", "text": _intent_text(text, "A criterion")} for number, text in enumerate(texts, first)]
 
 
+def _command_digests(checks: list[str]) -> dict[str, str]:
+    from .storage import canonical_sha256
+
+    return {f"command:{index}": canonical_sha256(command) for index, command in enumerate(checks, 1)}
+
+
+def plan_proofs(criteria: list[dict], choices: list[str] | None, checks: list[str]) -> list[dict]:
+    """Bind each explicit choice to a criterion and the exact command, without mutating earlier revisions."""
+    if not choices:
+        return criteria
+    available = _command_digests(checks)
+    planned = {item["id"]: item.copy() for item in criteria}
+    seen: set[str] = set()
+    for choice in choices:
+        key, _, source = choice.partition("=")
+        if key not in planned or key in seen or (source != "manual" and source not in available):
+            raise OgkError("OGK-CONTRACT-017", "Use --proof once per existing criterion with a configured check "
+                           "(c1=command:1) or a manual observation (c2=manual).")
+        seen.add(key)
+        planned[key]["planned_check"] = source
+        if source == "manual":
+            planned[key].pop("command_sha256", None)
+        else:
+            planned[key]["command_sha256"] = available[source]
+    return list(planned.values())
+
+
+def require_planned_checks(task: Task, profile: Profile) -> None:
+    """A check number may have changed meaning between the proposal, consultation and consent."""
+    from .workflow import is_decision_task
+
+    planned = [item for item in (task.get("intent") or {}).get("criteria", []) if "planned_check" in item]
+    if not planned:
+        return
+    scope = _command_digests(task["consultation"]["scope"].get("checks", []))
+    current = _command_digests(profile.get("checks", []))
+    for item in planned:
+        source = item["planned_check"]
+        if source == "manual" and "command_sha256" not in item:
+            continue
+        if (is_decision_task(task) or source not in scope
+                or scope[source] != item.get("command_sha256") or scope[source] != current.get(source)):
+            raise OgkError("OGK-CONTRACT-018", f"The planned check for {item['id']} is unavailable or changed. "
+                           f"Use task revise {task['id']} --proof {item['id']}=manual or select a current project "
+                           "check for implementation work, then renew the consultation if its checks changed.")
+
+
 def new_intent(rationale: str | None, criteria: list[str], scope: list[str], invokes: list[str]) -> dict:
     """The intent task new writes: revision 1, its criteria numbered from c1."""
     if len(criteria) > MAX_CRITERIA:
@@ -111,6 +158,7 @@ def revised_intent(task: Task, changes: dict, by: str, reason: str, at: str) -> 
                                            f"{', '.join(known) or 'it has none'}.")
     criteria = [item for item in current["criteria"] if item["id"] not in (changes.get("drop") or [])]
     criteria += _numbered_criteria(changes.get("add") or [], _highest(current) + 1)
+    criteria = plan_proofs(criteria, changes.get("proof"), changes.get("checks", []))
     if len(criteria) > MAX_CRITERIA:
         raise OgkError("OGK-CONTRACT-009", f"A revised intent holds {MAX_CRITERIA} criteria at most: drop one first.")
     revised = {"revision": current["revision"] + 1, "criteria": criteria,

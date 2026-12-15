@@ -31,6 +31,19 @@ If tracked project files differ from the approved Git revision, the CLI asks for
 It ignores the exported decision records.
 `task complete` gives the `task new --follows` command so that applying the decision gets its own review and approval.
 
+## Plan evidence for a criterion
+
+For a task where the evidence matters, agree on what would establish the result before editing:
+
+```bash
+openguildkit task new "Show the request status" --id request-status \
+  --criterion "A signed-in customer can see their request status" --proof c1=command:1
+```
+
+Here, `command:1` denotes the first check already configured for the project. Verify that it actually covers the criterion before approving. Use `manual` for an observation that the configured commands cannot make. Manual evidence is a declaration, not a signature or an automated attestation.
+
+The evidence plan is optional. It tells the agent what to collect, not that any check ran or any criterion passed. Read the result and the evidence attached to it at delivery. See [the verification loop](verification-loop.md) for comparing before and after, reviewing a model and following up on recurring mistakes.
+
 ## Code owners of the touched paths
 
 When the project has a CODEOWNERS file, the decision brief of `task challenge` and the handoff of `task handoff` add one line naming who owns what the task touches, so that the person knows whom to tell or ask before deciding (#437):

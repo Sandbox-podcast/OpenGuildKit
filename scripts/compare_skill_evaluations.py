@@ -61,7 +61,31 @@ def summary(rows):
     return result
 
 
-def compare(scenarios, first, second):
+def _require_balanced_cohort(rows, outside):
+    """Reject incomplete cohorts without implying individual trials are paired."""
+    if not rows:
+        raise ValueError("Strict comparison needs at least one declared scenario.")
+    if outside:
+        raise ValueError("Strict comparison has undeclared scenarios: " + ", ".join(outside))
+    for row in rows:
+        name = row["scenario"]
+        if row["status"] != "comparable":
+            raise ValueError(f"Strict comparison cannot use {name}: {row['status']}.")
+        attempts = row["trial_counts"]
+        if attempts[0] != attempts[1]:
+            raise ValueError(f"Strict comparison needs equal trial counts for {name}: {attempts[0]} vs {attempts[1]}.")
+        if row["first"]["unknown_verdict"] or row["second"]["unknown_verdict"]:
+            raise ValueError(f"Strict comparison needs known verdicts for {name}.")
+
+
+def _cohorts(rows):
+    by_scenario: dict[str, list[dict]] = {}
+    for trial in rows:
+        by_scenario.setdefault(trial["scenario"], []).append(trial)
+    return by_scenario
+
+
+def compare(scenarios, first, second, *, strict=False):
     """Compare only scenarios sharing the declared check and the recorded context."""
     if not _same_context(_context(first), _context(second)):
         raise ValueError("Both runs must record the same evaluation context.")
@@ -71,17 +95,19 @@ def compare(scenarios, first, second):
         raise ValueError("The two variants must have distinct names.")
     if not isinstance(scenarios, dict) or not all(isinstance(check, str) and check.strip() for check in scenarios.values()):
         raise ValueError("Scenarios must map identifiers to explicit checks.")
-    left, right = trials(first, "first"), trials(second, "second")
+    left, right = _cohorts(trials(first, "first")), _cohorts(trials(second, "second"))
     rows = []
     for scenario, check in sorted(scenarios.items()):
-        groups = [[row for row in side if row["scenario"] == scenario] for side in (left, right)]
+        groups = [left.get(scenario, []), right.get(scenario, [])]
         valid = all(row["check"] == check for group in groups for row in group)
         state = "different-check" if not valid else ("comparable" if all(groups) else "missing")
         rows.append({"scenario": scenario, "check": check, "status": state,
                      "first": summary(groups[0]) if groups[0] and valid else None,
                      "second": summary(groups[1]) if groups[1] and valid else None,
                      "trial_counts": [len(group) for group in groups]})
-    outside = sorted({row["scenario"] for row in left + right} - scenarios.keys())
+    outside = sorted((left.keys() | right.keys()) - scenarios.keys())
+    if strict:
+        _require_balanced_cohort(rows, outside)
     return {"variants": [first["variant"], second["variant"]], "scenarios": rows, "outside_scenarios": outside}
 
 
@@ -90,9 +116,12 @@ def main():
     parser.add_argument("scenarios", type=Path)
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
+    parser.add_argument("--strict", action="store_true", help="Require a complete, balanced cohort with known verdicts.")
     args = parser.parse_args()
     try:
-        result = compare(*(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique) for path in (args.scenarios, args.first, args.second)))
+        paths = (args.scenarios, args.first, args.second)
+        reports = (json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique) for path in paths)
+        result = compare(*reports, strict=args.strict)
         output = json.dumps(result, indent=2, allow_nan=False)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError) as error:
         parser.error(str(error))

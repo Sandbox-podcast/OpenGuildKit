@@ -453,7 +453,7 @@ def run_handoff(command: TaskCommand) -> None:
         checks = expected_checks(task, profile, _relevance(root, task, profile, catalog))
     if task.get("status") == "approved":
         evidence = [check for check in checks or [] if check["concerned"] and check["kind"] == "evidence"]
-    output = handoff(task, evidence, checks, root)
+    output = handoff(task, evidence, checks, root, profile)
     require_instructions(args, root, state, profile, catalog)
     waits = waiting_for(task, {name: status_of(state, name) for name in task.get("after", [])})
     if task["status"] == "approved" and waits:

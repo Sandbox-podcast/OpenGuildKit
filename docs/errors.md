@@ -603,8 +603,10 @@ The register holds the message of each code as the code writes it and the tests 
 - `_invokes`: OGK-CONTRACT-005
 - `_scope`: OGK-CONTRACT-003, OGK-CONTRACT-004
 - `new_intent`: OGK-CONTRACT-006
+- `plan_proofs`: OGK-CONTRACT-017
 - `require_current_consultation`: OGK-CONTRACT-016
 - `require_full_lane`: OGK-CONTRACT-011
+- `require_planned_checks`: OGK-CONTRACT-018
 - `revised_intent`: OGK-CONTRACT-007, OGK-CONTRACT-008, OGK-CONTRACT-009
 
 ### tasks.py

@@ -95,6 +95,10 @@ def _revision(task: Task, payload: dict, changed: list[str] | None) -> dict:
         raise _refusal(task, str(error)) from None
 
 
+def _proof_plan(task: Task) -> dict[str, str]:
+    return {item["id"]: item.get("planned_check", "") for item in (task.get("intent") or {}).get("criteria", [])}
+
+
 def _criterion(task: Task, item: object, known: dict, root: Path | None) -> dict:
     """A criterion is met or not, with its evidence; verified_by ties it to a verify command or a test file."""
     if not isinstance(item, dict) or not {"criterion", "status", "evidence"} <= item.keys() <= {
@@ -122,6 +126,11 @@ def _criterion(task: Task, item: object, known: dict, root: Path | None) -> dict
             if root is not None and not (root / verified).is_file():
                 raise _refusal(task, f"verified_by {verified} does not exist in the project.")
         entry["verified_by"] = verified
+    plan = _proof_plan(task).get(entry["criterion"])
+    expected = "" if plan == "manual" else plan
+    if plan and (verified or entry["status"] == "met") and (verified or "") != expected:
+        raise _refusal(task, f"Criterion {entry['criterion']} requires the approved proof source {plan}. "
+                       "Use task revise to change it before reporting a different source.")
     return entry
 
 
@@ -316,7 +325,7 @@ def result_template(task: Task, profile: Profile, relevance: dict | None = None,
     the file itself, so standard output carries only JSON.
     """
     outcome = task.get("answers", {}).get("outcome", "")
-    criteria = [item["id"] for item in (task.get("intent") or {}).get("criteria", [])]
+    criteria = _proof_plan(task)
     # The revision task verify read from Git, or an earlier report's, is filled in: the report need not name it again.
     delivered = {key: (task.get("result") or {}).get(key, "") for key in ("revision", "pull_request")}
     if is_decision_task(task):
@@ -346,9 +355,13 @@ def result_template(task: Task, profile: Profile, relevance: dict | None = None,
         else:
             verify.append({"check": check["id"], "what": check.get("command") or check["verification"]})
     return {
-        "instructions": TEMPLATE_INSTRUCTIONS,
+        "instructions": TEMPLATE_INSTRUCTIONS + (
+            " Prefilled verified_by is a plan, not a result. For manual observations, leave verified_by blank "
+            "and describe the person's observation in evidence." if any(criteria.values()) else ""),
         **delivered,
-        "criteria": [{"criterion": item, "status": "", "evidence": "", "verified_by": ""} for item in (criteria or [outcome])],
+        "criteria": [{"criterion": item, "status": "", "evidence": "",
+                      "verified_by": "" if source == "manual" else source}
+                     for item, source in (criteria or {outcome: ""}).items()],
         "checks": checks,
         "packs": list(packs.values()),
         "recorded_by_verify": verify,
