@@ -12,9 +12,11 @@ https://github.com/user-attachments/assets/ae3503b5-bae0-4e2b-975c-862af2ee83a6
 
 ## Quick start
 
+Set up your repository once, then try a small README change. You’ll see what the agent proposes, what you approve and how to verify the result.
+
 ### 1. Install OpenGuildKit
 
-The installer requires Python 3.11 or later and either `pipx` or `uv`. Pick a version from [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), such as `0.18.0`. The installer verifies the package checksum before installing it. The package includes the web interface.
+The installer requires Python 3.11 or later and either `pipx` or `uv`. Pick a version from [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), such as the `0.18.0` prerelease. The installer verifies the package checksum before installing it. The package includes the web interface.
 
 **Windows (PowerShell)**
 
@@ -32,23 +34,29 @@ curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/Sandbox-podcast/OpenGu
 
 To install the wheel manually with `pipx install` or `uv tool install`, follow the [installation and artifact verification guide](docs/install.md).
 
-### 2. Set up your repository
+### 2. Set up your repository once
 
-**Starting solo?** A local repository is enough, even an empty one. You don’t need a GitHub account, a pull request or a connector. Sharing with a team is optional. By default, you can request a change and approve it in your terminal, unless [project policy requires someone else to approve](docs/workflow/requester-and-approver.md).
+**Starting solo?** A local repository is enough, even an empty one. You don't need a GitHub account, a pull request or a connector. Sharing with a team is optional. By default, you can request a change and approve it in your terminal, unless [project policy requires someone else to approve](docs/workflow/requester-and-approver.md).
 
-In your repository, run:
+At the root of your repository, run:
 
 ```sh
 openguildkit init --web
 ```
 
-Choose **Parcours express** (Express setup), answer the questions about the project, its data and the rules that apply, and select your agent if you have one. Otherwise, choose manual integration (`other`): the instructions stay in `AGENTS.md` and no agent is connected. Review and confirm the plan. The three-step flow then configures and checks the repository and helps you write your first request. Releases that predate this flow still ask you to start the connection and verification yourself. [Setup and resumption](docs/onboarding.md)
+Choose **Parcours express** (Express setup), say what data the project handles and select your agent. Review the plan before confirming. If you installed **v0.18.0**, continue through **Brancher ton agent** (Connect your agent), then **Vérifier l’installation** (Verify installation). In versions that combine these steps, the wizard checks the configuration after you confirm. If verification fails, fix the problem it reports before continuing. [Setup and resumption](docs/onboarding.md)
 
-### 3. Send your first request
+### 3. Make a first README change
 
-On the last screen, describe what you want to change and copy the message. Open a new **Codex** or **Claude Code** session in the same repository and paste it. If Codex asks, trust the project and review the OpenGuildKit hooks.
+On the last screen, enter this request (or click **Essayer avec le README** if the button appears):
 
-The agent scopes the task and presents the reviewers’ findings before changing code. You make the decision in your own terminal. [Task workflow](#a-task-from-request-to-closing)
+> Add the local project check command to the README. After I approve, run `openguildkit check` and report the result.
+
+Copy the message into a new coding agent session at the root of the same repository. If Codex asks, trust the project and review the OpenGuildKit hooks. The agent scopes the request and shows the reviews; you decide in your terminal. After you approve, check that the README includes the command and that `openguildkit check` passes. This command checks the OpenGuildKit configuration; it does not run your application’s tests.
+
+**Without a coding agent**, choose manual integration (`other`): the instructions are in `AGENTS.md`. You can verify the configuration and open the project with `openguildkit ui` without having an agent write reviews.
+
+**For your next request**, ask your agent in the same repository. There’s no need to run `init` again. Use `openguildkit ui` and open **Quêtes** (Tasks) to find your tasks and reviews. [Task workflow](#a-task-from-request-to-closing)
 
 To explore without configuring your repository, take the [demo tour](docs/try-the-demo.md). To work on the source, see the [contribution guide](docs/first-contribution.md).
 

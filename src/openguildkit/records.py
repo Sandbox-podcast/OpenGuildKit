@@ -28,6 +28,7 @@ class Task(TypedDict):
     paths: NotRequired[list[str]]
     requested_by: NotRequired[str]
     completed_at: NotRequired[str]
+    completed_at_microsecond: NotRequired[int]
     profile_fingerprint: NotRequired[str]
     answers: NotRequired[dict[str, Any]]
     consultation: NotRequired[Part]

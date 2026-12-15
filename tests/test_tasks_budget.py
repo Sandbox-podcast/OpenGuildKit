@@ -87,7 +87,7 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         app.write_text(original + EVALUATION.REFERENCE_EXPORT if scenario == "request-export" else
                        original.replace('"next_step": "None"', '"next_step": "Request resolved"'), encoding="utf-8")
 
-    def close(self, seconds, task_id, outcome):
+    def close(self, seconds, task_id, outcome, *, completed_at=None):
         self.at(seconds, "task", "verify", task_id)
         checks = json.loads(self.at(seconds, "task", "checks", task_id, "--json")[0])
         result = {"criteria": [{"criterion": outcome, "status": "met", "evidence": "project/test_app.py"}],
@@ -95,6 +95,9 @@ class BudgetTests(CapturedCli, unittest.TestCase):
                               "reason": "No rule pack in the scenario."} for item in checks if item["kind"] == "rule"]}
         write_json(self.root / f"{task_id}-result.json", result)
         self.at(seconds, "task", "result", task_id, "--file", self.root / f"{task_id}-result.json")
+        if completed_at is not None:
+            with patch("openguildkit.clock.now", return_value=completed_at):
+                return self.at(seconds, "task", "complete", task_id)[0].splitlines()[0]
         return self.at(seconds, "task", "complete", task_id)[0].splitlines()[0]
 
     def git(self, *args):
@@ -191,6 +194,26 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         del task["completed_at"]
         write_json(task_path, task)
         self.assertEqual(self.budget(4 * HOUR, "short-status")["remaining_seconds"], UNKNOWN)
+
+    def test_completion_captures_the_fraction_that_decides_the_deadline(self):
+        """Issue #763: actual task completion must not round a reached fractional deadline back into the future."""
+        brief = "Change the next step on the closed request to Request resolved. Keep open requests unchanged."
+        self.reviewed(0, "short-status", SHORT, brief)
+        self.at(0, "task", "observe", "short-status", "--source", "pilot", "--deadline", "2026-12-08T11:00:00.500Z")
+        self.approve(HOUR, "short-status")
+        self.deliver("short-status")
+        completed_at = datetime(2026, 12, 8, 11, 0, 0, 750_000, tzinfo=UTC)
+        self.assertEqual(self.close(HOUR, "short-status", SHORT["outcome"], completed_at=completed_at), "done")
+        view = self.budget(2 * HOUR, "short-status")
+        self.assertEqual(view["remaining_seconds"], {"value": 0, "source": "pilot"})
+        self.assertEqual(view["limit_reached"], ["deadline"])
+        task_path = self.root / ".openguildkit/tasks/short-status.json"
+        task = json.loads(task_path.read_text(encoding="utf-8"))
+        self.assertEqual(task["completed_at"], "2026-12-08T11:00:00+00:00")
+        self.assertEqual(task.pop("completed_at_microsecond"), 750_000)
+        # A legacy record carries no fraction: keep its stored instant rather than trying to infer it.
+        write_json(task_path, task)
+        self.assertEqual(self.budget(2 * HOUR, "short-status")["limit_reached"], [])
 
     def test_issue_627_a_long_task_sees_its_deadline_waits_for_the_person_and_stops_at_the_host_limit(self):
         """Issue #627: the agent had no deadline to plan by and nowhere to say why it stopped and what was left."""

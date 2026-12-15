@@ -85,9 +85,18 @@ def _remaining_seconds(end: datetime, now: datetime) -> int:
     return max(1, seconds) if end > now else seconds
 
 
+def _completion_moment(task: Task) -> datetime | None:
+    moment = parsed_moment(task.get("completed_at"))
+    fraction = task.get("completed_at_microsecond")
+    if moment is not None and type(fraction) is int and 0 < fraction < 1_000_000:
+        return moment.replace(microsecond=fraction)
+    # Older records only saved a whole second; their missing fraction cannot be reconstructed.
+    return moment
+
+
 def budget_view(task: Task) -> dict:
     """What task progress --budget --json prints: each value with its source, null when nobody reported it."""
-    now = parsed_moment(task.get("completed_at")) if task["status"] in CLOSED else clock.now()
+    now = _completion_moment(task) if task["status"] in CLOSED else clock.now()
     started = parsed_moment(task.get("created_at"))
     deadline = _budget_field(task, "deadline")
     end = parsed_moment(deadline["value"])

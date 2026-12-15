@@ -16,9 +16,11 @@ https://github.com/user-attachments/assets/d4e4e58d-fa36-41c1-8c8e-2a18d33faa72
 
 ## Démarrage rapide
 
+Configure ton dépôt une fois, puis essaie sur une petite modification de son README. Tu verras ce que l'agent propose, ce que tu valides et comment vérifier le résultat.
+
 ### 1. Installer OpenGuildKit
 
-Prérequis de l'installateur : Python 3.11 ou plus récent, et `pipx` ou `uv`. Choisis une version sur [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), par exemple `0.18.0`. L'installateur vérifie l'empreinte du paquet avant de l'installer. Le paquet contient l'interface web.
+Prérequis de l'installateur : Python 3.11 ou plus récent, et `pipx` ou `uv`. Choisis une version sur [GitHub Releases](https://github.com/Sandbox-podcast/OpenGuildKit/releases), par exemple la préversion `0.18.0`. L'installateur vérifie l'empreinte du paquet avant de l'installer. Le paquet contient l'interface web.
 
 **Windows (PowerShell)**
 
@@ -36,23 +38,29 @@ curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/Sandbox-podcast/OpenGu
 
 Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, suis le [guide d'installation et de vérification des fichiers](docs/install.md).
 
-### 2. Configurer ton dépôt
+### 2. Configurer ton dépôt une fois
 
 **Tu démarres en solo ?** Un dépôt local suffit, même vide. Pas besoin de compte GitHub, de pull request ni de connecteur. Le partage avec une équipe est facultatif. Par défaut, tu peux demander un changement et l'approuver dans ton terminal, sauf si [la politique du projet impose une autre personne](docs/workflow/requester-and-approver.md).
 
-Dans ton dépôt, lance :
+À la racine du dépôt, lance :
 
 ```sh
 openguildkit init --web
 ```
 
-Choisis **Parcours express**, réponds aux questions sur le projet, les données et les règles qui s'appliquent, puis sélectionne ton agent si tu en as un. Sinon, choisis l'intégration manuelle (`other`) : les consignes restent dans `AGENTS.md`, sans agent connecté. Relis et confirme le plan. Le parcours en trois étapes configure et vérifie ensuite le dépôt et te propose ta première demande. Avec une version publiée qui précède ce parcours, l'assistant te demande encore de lancer le branchement et la vérification à la main. [Configuration et reprise](docs/onboarding.md)
+Choisis **Parcours express**, indique quelles données le projet traite et sélectionne ton agent. Relis le plan avant de le confirmer. Si tu as installé **v0.18.0**, passe ensuite par **Brancher ton agent**, puis **Vérifier l'installation**. Sur les versions qui enchaînent ces étapes, l'assistant vérifie la configuration après confirmation. Si la vérification échoue, corrige le point indiqué avant de continuer. [Configuration et reprise](docs/onboarding.md)
 
-### 3. Envoyer ta première demande
+### 3. Faire un premier essai avec le README
 
-Dans l'écran final, écris ce que tu veux changer et copie le message. Ouvre une nouvelle session de **Codex** ou de **Claude Code** dans ce même dépôt et colle-le. Si Codex te le demande, confirme la confiance du dépôt et examine les hooks OpenGuildKit.
+Sur le dernier écran, saisis cette demande (ou clique sur **Essayer avec le README** si le bouton apparaît) :
 
-L'agent cadre la tâche et te présente les avis avant de modifier le code. Tu prends la décision dans ton terminal. [Le parcours d'une tâche](#le-parcours-dune-tâche)
+> Ajoute au README la commande locale de vérification du projet. Après mon accord, lance `openguildkit check` et indique le résultat.
+
+Copie le message dans une nouvelle session de ton agent de code, à la racine du même dépôt. Si Codex te le demande, confirme la confiance du dépôt et examine les hooks OpenGuildKit. L'agent précise la demande et te présente les avis ; tu décides dans ton terminal. Après ton accord, vérifie que la commande est bien dans le README et que `openguildkit check` réussit. Cette commande vérifie la configuration d'OpenGuildKit, pas les tests de ton application.
+
+**Sans agent de code**, choisis l'intégration manuelle (`other`) : les consignes restent dans `AGENTS.md`. Tu peux vérifier la configuration et ouvrir le projet avec `openguildkit ui`, sans faire rédiger d'avis par un agent.
+
+**Pour la suite**, donne tes nouvelles demandes à ton agent dans ce même dépôt. Pas besoin de relancer `init`. Retrouve les tâches et les avis dans **Quêtes** avec `openguildkit ui`. [Le parcours d'une tâche](#le-parcours-dune-tâche)
 
 Pour explorer le produit sans configurer ton dépôt, suis la [visite de la démo](docs/try-the-demo.md). Pour travailler sur les sources, consulte le [guide de contribution](docs/first-contribution.md).
 

@@ -122,7 +122,7 @@ class AgentCostTests(unittest.TestCase):
                     finals.append((model, final))
                     # Larger preliminary readings ensure taking maxima in place of the last record fails too.
                     provisional = [tuple(n + rng.randrange(1, 20) for n in final) for _ in range(rng.randrange(1, 6))]
-                    fragments.append([_assistant(message_id, model, dict(zip(fields, values)))
+                    fragments.append([_assistant(message_id, model, dict(zip(fields, values, strict=True)))
                                       for values in reversed([*provisional, final])])
 
                 lines = []
@@ -135,8 +135,8 @@ class AgentCostTests(unittest.TestCase):
                 _write_lines(path, lines)
 
                 report = agent_cost.summarise(path, rates=prices)
-                totals = dict(zip(fields, map(sum, zip(*(counts for _, counts in finals)))))
-                price = sum(sum(n * rate for n, rate in zip(counts, prices[model.removesuffix("-v1")]))
+                totals = dict(zip(fields, map(sum, zip(*(counts for _, counts in finals), strict=True)), strict=True))
+                price = sum(sum(n * rate for n, rate in zip(counts, prices[model.removesuffix("-v1")], strict=True))
                             for model, counts in finals)
                 self.assertEqual(len(finals), report["turns"])
                 self.assertEqual(totals, {field: report[field] for field in fields})
