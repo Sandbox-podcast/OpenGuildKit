@@ -229,9 +229,13 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       } catch (error) {
         if (attempt === saveAttempt.current) {
           const conflict = error instanceof ApiError && error.result?.stderr.includes('[OGK-ONBOARDING-004]');
-          setDraftError(conflict
-            ? 'Tes modifications n’ont pas été enregistrées et le brouillon de l’autre session est intact.'
-            : error instanceof Error ? error.message : String(error));
+          setDraftError(
+            conflict
+              ? 'Tes modifications n’ont pas été enregistrées et le brouillon de l’autre session est intact.'
+              : error instanceof Error
+                ? error.message
+                : String(error),
+          );
         }
         throw error;
       } finally {

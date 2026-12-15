@@ -1259,8 +1259,14 @@ const proceed = (page: Page) => page.getByRole('button', { name: 'Continuer' }).
 const pick = (page: Page, question: string, choice: string) =>
   page.locator(`[data-question="${question}"] [data-choice="${choice}"]`).click();
 
-for (const [express, origin] of [[true, EXPRESS], [false, EMPTY]] as const) {
-  test(`Issue #771: ${express ? 'Express' : 'custom'} draft conflict preserves the other tab and local answers`, async ({ page, context }) => {
+for (const [express, origin] of [
+  [true, EXPRESS],
+  [false, EMPTY],
+] as const) {
+  test(`Issue #771: ${express ? 'Express' : 'custom'} draft conflict preserves the other tab and local answers`, async ({
+    page,
+    context,
+  }) => {
     const other = await context.newPage();
     await settingUp(page, origin, 'new-portal');
     await settingUp(other, origin, 'new-portal');
