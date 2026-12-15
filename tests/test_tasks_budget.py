@@ -17,10 +17,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta, timezone
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
 from openguildkit.storage import write_json
+from openguildkit.task_waits import task_waits
+from openguildkit.tasks_budget import budget_lines, budget_view
 from tests.support import CapturedCli, load_script
 
 REPO = Path(__file__).resolve().parents[1]
@@ -83,7 +87,7 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         app.write_text(original + EVALUATION.REFERENCE_EXPORT if scenario == "request-export" else
                        original.replace('"next_step": "None"', '"next_step": "Request resolved"'), encoding="utf-8")
 
-    def close(self, seconds, task_id, outcome):
+    def close(self, seconds, task_id, outcome, *, completed_at=None):
         self.at(seconds, "task", "verify", task_id)
         checks = json.loads(self.at(seconds, "task", "checks", task_id, "--json")[0])
         result = {"criteria": [{"criterion": outcome, "status": "met", "evidence": "project/test_app.py"}],
@@ -91,6 +95,9 @@ class BudgetTests(CapturedCli, unittest.TestCase):
                               "reason": "No rule pack in the scenario."} for item in checks if item["kind"] == "rule"]}
         write_json(self.root / f"{task_id}-result.json", result)
         self.at(seconds, "task", "result", task_id, "--file", self.root / f"{task_id}-result.json")
+        if completed_at is not None:
+            with patch("openguildkit.clock.now", return_value=completed_at):
+                return self.at(seconds, "task", "complete", task_id)[0].splitlines()[0]
         return self.at(seconds, "task", "complete", task_id)[0].splitlines()[0]
 
     def git(self, *args):
@@ -125,6 +132,40 @@ class BudgetTests(CapturedCli, unittest.TestCase):
                           "--remaining", "Nothing.", code=1)[1]
         self.assertIn("short-status is done: no work on it is left to stop", refused)
 
+    def test_deadline_matches_the_exact_instant_in_progress_and_inventory(self):
+        """Issue #763: the last fraction of a second before a deadline appeared as a budget stop."""
+        end = datetime(2026, 12, 8, 11, tzinfo=UTC)
+        offsets = (-1_000_000, -500_000, -1, 0, 1, 500_000, 1_000_000)
+        for minutes, micros in product((-420, 0, 60, 345), offsets):
+            deadline = end.astimezone(timezone(timedelta(minutes=minutes))).isoformat()
+            observed = end + timedelta(microseconds=micros)
+            task = {"id": "draft", "status": "draft", "created_at": "2026-12-08T10:00:00Z",
+                    "budget": {"deadline": {"value": deadline, "source": "pilot"}}}
+            reached = observed >= end
+            with self.subTest(deadline=deadline, micros=micros), patch("openguildkit.clock.now", return_value=observed):
+                view = budget_view(task)
+                self.assertEqual(view["remaining_seconds"]["value"] > 0, not reached)
+                self.assertEqual(view["limit_reached"], ["deadline"] if reached else [])
+                self.assertEqual("task stop" in " ".join(budget_lines(view)), reached)
+                blocked = [{"task": "draft", "limits": ["deadline"]}] if reached else []
+                self.assertEqual(task_waits([task])["budget"]["value"], blocked)
+            for status in ("done", "done-with-reservations"):
+                closed = {**task, "status": status, "completed_at": observed.isoformat()}
+                with self.subTest(status=status, micros=micros), patch("openguildkit.clock.now", return_value=end + timedelta(days=1)):
+                    frozen = budget_view(closed)
+                    self.assertEqual(frozen["remaining_seconds"], view["remaining_seconds"])
+                    self.assertEqual(frozen["limit_reached"], view["limit_reached"])
+
+    def test_observe_preserves_fractional_deadlines(self):
+        """Issue #763: observing a deadline dropped the fractional part before measuring it."""
+        self.at(0, "task", "new", "Update the request status", "--id", "draft")
+        self.at(0, "task", "observe", "draft", "--source", "pilot", "--deadline", "2026-12-08T12:00:00.500+01:00")
+        before = self.budget(HOUR, "draft")
+        self.assertEqual(before["deadline"]["value"], "2026-12-08T11:00:00.500000+00:00")
+        self.assertEqual(before["remaining_seconds"], {"value": 1, "source": "pilot"})
+        self.assertEqual(before["limit_reached"], [])
+        self.assertEqual(self.budget(HOUR + 1, "draft")["limit_reached"], ["deadline"])
+
     def test_issue_690_completed_task_budget_is_frozen_at_closure(self):
         """Issue #690: time spent and time left must not drift after delivery."""
         brief = "Change the next step on the closed request to Request resolved. Keep open requests unchanged."
@@ -153,6 +194,26 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         del task["completed_at"]
         write_json(task_path, task)
         self.assertEqual(self.budget(4 * HOUR, "short-status")["remaining_seconds"], UNKNOWN)
+
+    def test_completion_captures_the_fraction_that_decides_the_deadline(self):
+        """Issue #763: actual task completion must not round a reached fractional deadline back into the future."""
+        brief = "Change the next step on the closed request to Request resolved. Keep open requests unchanged."
+        self.reviewed(0, "short-status", SHORT, brief)
+        self.at(0, "task", "observe", "short-status", "--source", "pilot", "--deadline", "2026-12-08T11:00:00.500Z")
+        self.approve(HOUR, "short-status")
+        self.deliver("short-status")
+        completed_at = datetime(2026, 12, 8, 11, 0, 0, 750_000, tzinfo=UTC)
+        self.assertEqual(self.close(HOUR, "short-status", SHORT["outcome"], completed_at=completed_at), "done")
+        view = self.budget(2 * HOUR, "short-status")
+        self.assertEqual(view["remaining_seconds"], {"value": 0, "source": "pilot"})
+        self.assertEqual(view["limit_reached"], ["deadline"])
+        task_path = self.root / ".openguildkit/tasks/short-status.json"
+        task = json.loads(task_path.read_text(encoding="utf-8"))
+        self.assertEqual(task["completed_at"], "2026-12-08T11:00:00+00:00")
+        self.assertEqual(task.pop("completed_at_microsecond"), 750_000)
+        # A legacy record carries no fraction: keep its stored instant rather than trying to infer it.
+        write_json(task_path, task)
+        self.assertEqual(self.budget(2 * HOUR, "short-status")["limit_reached"], [])
 
     def test_issue_627_a_long_task_sees_its_deadline_waits_for_the_person_and_stops_at_the_host_limit(self):
         """Issue #627: the agent had no deadline to plan by and nowhere to say why it stopped and what was left."""

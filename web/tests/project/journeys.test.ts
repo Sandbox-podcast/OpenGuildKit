@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RECOMMENDED } from '@/project/onboarding/copy';
 import {
+  answersFile,
   buildSteps,
   defaults,
   firstBlocked,
+  NO_EDITS,
+  personalDataChoice,
   TOPIC_IDS,
   type Answers,
   type ChapterId,
@@ -31,10 +34,22 @@ interface Journey {
 }
 const journeys = JSON.parse(readFileSync(new URL('../../../tests/fixtures/onboarding/journeys.json', import.meta.url), 'utf-8')) as {
   questions: SetupQuestion[];
+  personal_data_answers: { input: string | boolean; choice: string }[];
   cases: Journey[];
 };
 
 describe('the reference drafts shared with the CLI', () => {
+  it.each(journeys.personal_data_answers)('Issue #764: preserves the decisions follow-up for personal_data=$input', ({ input, choice }) => {
+    const answers = { name: 'Portal', personal_data: input, people_decisions: 'yes' };
+    const draft = { ...answers };
+    expect(personalDataChoice(input)).toBe(choice);
+    const steps = buildSteps(journeys.questions, ['gdpr-personal-data'], answers, true);
+    expect(steps.some((step) => step.key === 'q:people_decisions')).toBe(choice !== 'no');
+    expect(steps[firstBlocked(steps, answers, {})]?.key).toBe('norm:gdpr-personal-data');
+    expect(answersFile(answers, {}, NO_EDITS, []).people_decisions).toBe(choice === 'no' ? undefined : 'yes');
+    expect(answers).toEqual(draft);
+  });
+
   /** Issue #660: deferring a theme and restoring its recommendation must agree with the CLI. */
   it('keeps the recommended guard and research modes across Express, custom setup and Settings', () => {
     const answers = defaults(journeys.questions);

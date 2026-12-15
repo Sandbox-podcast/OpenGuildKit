@@ -11,7 +11,7 @@ import { ApiError, cliError, cliMessage, run } from '../api';
 import { useProfile } from '../data';
 import { CommandLine, En, ErrorNotice, ExternalLink, Q, copyText } from '../parts';
 import { usePrefs } from '../prefs';
-import { invalidate, useCli } from '../query';
+import { invalidate, useCli, type Query } from '../query';
 import { HOST_CARDS } from './copy';
 import type { CheckFinding, Deployment, HostControl, SetupState } from './draft';
 import { CheckFindings, ControlGroups, SetupSteps } from './harness';
@@ -40,7 +40,7 @@ export function Launch() {
           draft.deployment?.host ?? draft.answers?.host ?? 'other',
         ]);
         return draft.express && draft.deployment ? (
-          <ExpressLaunch key={scope} initial={draft.deployment} source={source} deployed={deployed} />
+          <ExpressLaunch key={scope} initial={draft.deployment} source={source} deployed={deployed} setup={setup} />
         ) : (
           <LaunchJourney key={scope} deployment={draft.deployment} source={source} deployed={deployed} />
         );
@@ -53,30 +53,33 @@ function ExpressLaunch({
   initial,
   source,
   deployed,
+  setup,
 }: {
   initial: Deployment;
   source: SetupState['draft']['source'];
   deployed?: SetupState['deployed'];
+  setup: Query<SetupState>;
 }) {
   // Refresh findings without remounting the first request. An unchanged snapshot must not undo a local retry.
   const [deployment, setDeployment] = useState(initial);
-  const retryCheck = deployment.phase === 'connected' && onlyPathMissing(deployment.controls);
+  const retryCheck = deployment.phase === 'connected' && (deployment.host_check_passed || onlyPathMissing(deployment.controls));
   const snapshot = JSON.stringify(initial);
   const [readSnapshot, setReadSnapshot] = useState(snapshot);
   if (readSnapshot !== snapshot) {
     setReadSnapshot(snapshot);
     setDeployment(initial);
   }
-  const [busy, setBusy] = useState(() => canResumeLaunch(initial));
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const started = useRef(false);
   const ready = deployment.phase === 'verified' || deployment.phase === 'ready';
-  const connectAndVerify = useCallback(async (connect: boolean) => {
+  const accept = settingsConfirmation(error);
+  const connectAndVerify = useCallback(async (connect: boolean, accepted?: string) => {
     setBusy(true);
     setError(null);
     try {
       if (connect) {
-        const { json: connected } = await run<SetupState>(['onboarding', '--connect', '--json']);
+        const { json: connected } = await run<SetupState>(connection(accepted));
         if (!connected?.draft.deployment) throw new ApiError('Le branchement n’a renvoyé aucun résultat.', 200);
         setDeployment(connected.draft.deployment);
       }
@@ -91,10 +94,11 @@ function ExpressLaunch({
     }
   }, []);
   useEffect(() => {
-    if (started.current || !canResumeLaunch(initial)) return;
+    // The query retains its last snapshot while reloading. Never write based on an invalidated snapshot.
+    if (setup.refreshing || setup.error || started.current || !canResumeLaunch(initial)) return;
     started.current = true;
     void connectAndVerify(initial.phase === 'installed');
-  }, [initial, connectAndVerify]);
+  }, [initial, setup.refreshing, setup.error, connectAndVerify]);
 
   return (
     <div className="onb">
@@ -110,11 +114,17 @@ function ExpressLaunch({
           ) : (
             <>
               <h1 className="onb-title">Vérification du harnais</h1>
-              {busy ? (
+              {busy || setup.refreshing ? (
                 <p role="status">Vérification des fichiers et des réglages du projet…</p>
+              ) : setup.error ? (
+                <>
+                  <ErrorNotice error={setup.error} />
+                  <Button onClick={setup.reload}>Relire la configuration</Button>
+                </>
               ) : (
                 <>
                   <ErrorNotice error={error} title="La mise en route est interrompue" />
+                  {accept && <Button onClick={() => void connectAndVerify(true, accept)}>{REVIEWED_SETTINGS}</Button>}
                   {deployment.check?.passes === false && (
                     <Notice tone="warn" title="Des réglages restent à corriger">
                       {deployment.check.findings?.length ? (
@@ -141,6 +151,11 @@ function ExpressLaunch({
 function canResumeLaunch(deployment: Deployment) {
   return deployment.phase === 'installed' || (deployment.phase === 'connected' && !deployment.check);
 }
+
+const REVIEWED_SETTINGS = 'J’ai relu ces réglages : les garder tels quels et brancher';
+const connection = (accepted?: string) => ['onboarding', '--connect', ...(accepted ? [accepted] : []), '--json'];
+const settingsConfirmation = (error: ApiError | null) =>
+  error?.result?.stderr.includes('[OGK-ONBOARDING-028]') ? /--connect ([0-9a-f]{12})$/.exec(error.message)?.[1] : undefined;
 
 // Connecting again writes the host settings and a new probe, but cannot change the process's PATH.
 function onlyPathMissing(controls?: HostControl[] | null) {
@@ -302,14 +317,14 @@ function AgentStage({
   const hooks = HOOK_HOSTS.includes(host);
   const name = host === 'other' ? '' : HOST_CARDS[host]?.title;
   // Host settings changed since the preview: the refusal names them and the value that accepts them as they are.
-  const accept = error ? /--connect ([0-9a-f]{12})/.exec(error.message)?.[1] : undefined;
+  const accept = settingsConfirmation(error);
   const connect = async (accepted?: string) => {
     setBusy(true);
     setError(null);
     try {
       if (deployment) {
         if (deployment.phase === 'applying') await run(['onboarding', '--apply', deployment.approval, '--json']);
-        const { json } = await run<SetupState>(['onboarding', '--connect', ...(accepted ? [accepted] : []), '--json']);
+        const { json } = await run<SetupState>(connection(accepted));
         const connected = json?.draft.deployment;
         onWritten(connected?.written ?? []);
         setControls(connected?.controls ?? []);
@@ -355,7 +370,7 @@ function AgentStage({
       <ErrorNotice error={error} title="Le branchement a échoué" />
       {accept && (
         <Button size="small" onClick={() => void connect(accept)} busy={busy}>
-          J’ai relu ces réglages : les garder tels quels et brancher
+          {REVIEWED_SETTINGS}
         </Button>
       )}
       {written.length > 0 && (

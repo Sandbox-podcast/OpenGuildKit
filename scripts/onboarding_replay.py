@@ -421,12 +421,12 @@ def expected_result(scenario: str, row: dict) -> bool | None:
 def run(scenarios: list[str], hosts: list[str]) -> dict:
     report = {"environment": environment_report(), "results": {}}
     for name in scenarios:
-        report["results"][name] = []
+        rows = report["results"].setdefault(name, [])
         for host in hosts:
             with tempfile.TemporaryDirectory(prefix="ogk-replay-") as folder:
                 row = RUNNERS[name](Path(folder).resolve(), host)
                 row["matches_expectation"] = expected_result(name, row)
-                report["results"][name].append(row)
+                rows.append(row)
     return report
 
 
