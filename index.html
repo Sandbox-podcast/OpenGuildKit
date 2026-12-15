@@ -8,7 +8,7 @@
     <meta name="description" content="OpenGuildKit est un kit open source pour les éditeurs de logiciels. Fixez les règles du dépôt, examinez les avis préparés par votre agent et validez le périmètre avant le développement.">
     <link rel="icon" href="assets/favicon.png">
     <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css?v=control-room">
+    <link rel="stylesheet" href="style.css?v=guildhall">
     <script defer src="tour.js?v=control-room"></script>
   </head>
   <body id="haut">
@@ -27,6 +27,10 @@
     </header>
     <main id="contenu" tabindex="-1">
       <section class="hero" aria-labelledby="titre">
+        <picture class="guild-scenery" aria-hidden="true">
+          <source media="(max-width: 735px)" srcset="assets/guildhall-mobile.webp" width="558" height="512">
+          <img src="assets/guildhall.webp" width="1536" height="1024" alt="">
+        </picture>
         <div class="wrap opening">
           <div class="proposal">
             <p class="hero-kicker">Un kit open source pour les éditeurs de logiciels</p>

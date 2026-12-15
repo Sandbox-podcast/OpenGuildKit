@@ -84,6 +84,25 @@ nav a:hover, footer a:hover { color: var(--mint); }
 .button.secondary:hover { color: var(--mint); border-color: var(--mint); }
 
 .hero { position: relative; overflow: clip; isolation: isolate; }
+.guild-scenery {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 max(0px, 100% - 65rem) 0;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 4%, #000 64%);
+}
+.guild-scenery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 38%;
+}
+.guild-scenery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #10111380, #101113b8 30%, #10111343 53%, var(--night) 96%);
+}
 .opening { padding-block: clamp(3.2rem, 7.5vh, 6.4rem) 0; }
 .proposal { position: relative; z-index: 1; }
 .hero-kicker, .eyebrow {
@@ -359,6 +378,15 @@ dialog form { display: flex; padding: .8rem 1rem; gap: .75rem; justify-content: 
   .phone { right: 1%; }
 }
 @media (max-width: 735px) {
+  .guild-scenery {
+    inset: 0 0 auto;
+    height: min(100%, 38rem);
+    mask-image: none;
+  }
+  .guild-scenery img { object-position: 64% center; }
+  .guild-scenery::after {
+    background: linear-gradient(180deg, #101113a6, #101113cd 43%, #10111366 68%, var(--night));
+  }
   nav { min-height: 4rem; }
   .wide { display: none; }
   nav a, footer a { font-size: .86rem; }
