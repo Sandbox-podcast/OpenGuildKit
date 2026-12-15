@@ -16,8 +16,8 @@ SKILL = "skills/openguildkit"
 SKILL_FILES = (
     f"{SKILL}/SKILL.md",
     *(f"{SKILL}/references/{name}.md" for name in (
-        "closing-a-task", "deliberation", "dependency-alerts", "guide-master", "market-dossiers", "setup", "sillage", "storybook",
-        "time-and-budget", "tools-and-mcp")),
+        "closing-a-task", "deliberation", "dependency-alerts", "guide-master", "market-dossiers", "product-decision",
+        "qa-evidence", "release-communication", "setup", "sillage", "storybook", "time-and-budget", "tools-and-mcp")),
 )
 
 

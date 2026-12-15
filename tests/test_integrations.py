@@ -86,6 +86,9 @@ class IntegrationTests(CapturedCli, unittest.TestCase):
                     self.assertIn("fictional request portal", guide)
                     self.assertIn("is not a recorded approval or a passed check", guide)
                     self.assertNotRegex(guide, r"https?://")
+                    for module in ("qa-evidence", "product-decision", "release-communication"):
+                        reference = f"skills/openguildkit/references/{module}.md"
+                        self.assertEqual((root / files[reference]).read_text(encoding="utf-8"), packaged_file(reference))
                     self.assertEqual(role in files, host == "claude-code")
                     if host == "claude-code":
                         frontmatter = (root / files[role]).read_text(encoding="utf-8").split("---", 2)[1]
