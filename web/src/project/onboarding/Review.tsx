@@ -72,6 +72,7 @@ export function Review({
   norms,
   file,
   prepare,
+  draftFailed,
   blocked,
   summaries,
   kept,
@@ -89,6 +90,7 @@ export function Review({
   norms: Record<string, NormDraft>;
   file: string;
   prepare: () => Promise<void>;
+  draftFailed: boolean;
   blocked: Step | null;
   /** The words of an answer the page keeps apart from the answers: the patterns kept, the components detected. */
   summaries: Record<string, string>;
@@ -118,7 +120,7 @@ export function Review({
   }, [plan.data]);
   const resolutions = Array.isArray(answers.resolutions) ? (answers.resolutions as Conflict['resolution'][]) : [];
   const conflicted = !!plan.data && openConflicts(plan.data).length > 0;
-  const approvedPlan = blocked || plan.error || conflicted || plan.data?.host_issue ? null : plan.data;
+  const approvedPlan = blocked || draftFailed || plan.error || conflicted || plan.data?.host_issue ? null : plan.data;
   return (
     <div className="stack onb-review">
       {express && (

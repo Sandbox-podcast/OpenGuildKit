@@ -76,7 +76,7 @@ export function useDraftWriter(saved: SharedDraft) {
   // Only an acknowledged reset removes the imported profile from the shared draft.
   const [source, setSource] = useState(saved.source?.name);
   const revision = useRef(saved.revision);
-  const last = useRef(JSON.stringify(fields(saved)));
+  const last = useRef<string | null>(JSON.stringify(fields(saved)));
   const queue = useRef(Promise.resolve());
   const persist = useCallback((draft: Draft) => {
     const body = JSON.stringify(fields(draft));
@@ -84,6 +84,8 @@ export function useDraftWriter(saved: SharedDraft) {
       .catch(() => undefined)
       .then(async () => {
         if (body === last.current) return;
+        // Après un conflit ou une réponse perdue, seule une nouvelle confirmation permet de dédupliquer.
+        last.current = null;
         const { json } = await run<SetupState>(['onboarding', '--save', '@upload:draft.json', '--json'], {
           'draft.json': JSON.stringify({ ...fields(draft), revision: revision.current }),
         });

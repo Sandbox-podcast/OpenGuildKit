@@ -11,7 +11,7 @@ import { currentSession, terminalCommand } from '../api';
 import { CommandLine } from '../parts';
 import { TOPIC_CARDS, stepTitle } from './copy';
 import type { Provenance } from './draft';
-import { ToggleCards } from './fields';
+import { DraftSaveError, ToggleCards, type DraftFailure } from './fields';
 import { ProvenanceList } from './harness';
 import {
   TOPIC_IDS,
@@ -51,7 +51,7 @@ export function Welcome({
   existing: string[];
   provenance: Provenance[];
   source?: string;
-  failure: string | null;
+  failure: DraftFailure | null;
   onImport: (file: File) => void;
 }) {
   const name = currentSession()?.project.name;
@@ -113,14 +113,7 @@ export function Welcome({
               Le brouillon reprend le profil d’équipe <strong>{source}</strong>.
             </p>
           )}
-          {failure && (
-            <p className="onb-problem" role="alert">
-              {failure}{' '}
-              <Button size="small" disabled={busy} onClick={() => window.location.reload()}>
-                Relire le brouillon
-              </Button>
-            </p>
-          )}
+          <DraftSaveError error={failure} />
           {resume && (
             <div className="onb-resume">
               <Icon name="history" size={16} />

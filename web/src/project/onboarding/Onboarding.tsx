@@ -9,13 +9,13 @@ import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { toast } from '@/shared/ui/toast';
-import { currentSession, run, type ApiError } from '../api';
+import { currentSession, run, ApiError } from '../api';
 import { NORM_FR } from '../labels';
 import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered } from '../parts';
 import { useCli, useQuery } from '../query';
 import type { NormDraft } from '../setup';
 import { stepCopy, stepTitle } from './copy';
-import { DraftSaveError, FieldProblem, SectorField, type Recommendation } from './fields';
+import { DraftSaveError, FieldProblem, SectorField, type DraftFailure, type Recommendation } from './fields';
 import { ExpressPage } from './express';
 import {
   CHAPTERS,
@@ -70,6 +70,16 @@ export function Onboarding() {
       }
     </Q>
   );
+}
+
+function draftFailure(error: unknown): DraftFailure {
+  const conflict = error instanceof ApiError && error.result?.stderr.includes('[OGK-ONBOARDING-004]') === true;
+  return {
+    conflict,
+    message: conflict
+      ? 'Tes modifications n’ont pas été enregistrées et le brouillon de l’autre session est intact.'
+      : `${error instanceof Error ? error.message : String(error)} Tes réponses restent ici. Vérifie le projet avant de réessayer.`,
+  };
 }
 
 async function applySetup(approval: string) {
@@ -137,7 +147,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<DraftFailure | null>(null);
   const [persisting, setPersisting] = useState(false);
   const [savedFile, setSavedFile] = useState('');
   const saveAttempt = useRef(0);
@@ -227,7 +237,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           setDraftError(null);
         }
       } catch (error) {
-        if (attempt === saveAttempt.current) setDraftError(error instanceof Error ? error.message : String(error));
+        if (attempt === saveAttempt.current) setDraftError(draftFailure(error));
         throw error;
       } finally {
         if (attempt === saveAttempt.current) setPersisting(false);
@@ -350,7 +360,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       const { json } = await run<SetupState>(args, { [name]: await profile.text() });
       if (json) window.location.reload();
     } catch (err) {
-      setDraftError(err instanceof Error ? err.message : String(err));
+      setDraftError(draftFailure(err));
     }
   };
 
@@ -428,6 +438,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         norms={norms}
         file={file}
         prepare={prepare}
+        draftFailed={!!draftError}
         blocked={blocked >= 0 ? steps[blocked]! : null}
         summaries={{
           patterns: !recommendation

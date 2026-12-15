@@ -216,7 +216,7 @@ describe('the guided setup of a project without a profile', () => {
       expect(container.textContent).toContain('Draft changed in another session');
       expect(container.textContent).toContain(source.name);
       expect(button(container, 'Effacer mes réponses').disabled).toBe(false);
-      expect(button(container, 'Relire le brouillon').disabled).toBe(false);
+      expect(container.querySelector('[role="alert"] a[target="_blank"]')).toBeNull();
       await click(button(container, 'Reprendre'));
       expect(field(container, 'Nom du projet').value).toBe('Client');
       return;
@@ -226,6 +226,52 @@ describe('the guided setup of a project without a profile', () => {
     await click(button(container, /Parcours express/));
     await click(button(container, 'Retour'));
     expect(container.textContent).not.toContain(source.name);
+  });
+
+  it('Issue #771: returning to the last saved value cannot clear a conflict with another session', async () => {
+    const responses: Record<string, unknown> = { ...commands };
+    await fakeApi(responses);
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Modifier le nom'));
+    const name = field(container, 'Nom du projet');
+    await type(name, 'Alpha');
+    await wait(250);
+    expect(savedDraft.answers.name).toBe('Alpha');
+
+    savedDraft = { ...savedDraft, answers: { ...savedDraft.answers, name: 'Bravo' }, revision: savedDraft.revision + 1 };
+    responses['onboarding --save'] = fails('[OGK-ONBOARDING-004] Draft changed in another session');
+    await type(name, 'Charlie');
+    await wait(250);
+    expect(container.querySelector('[role="alert"] a')).not.toBeNull();
+
+    await type(name, 'Alpha');
+    await wait(250);
+    expect(container.querySelector('[role="alert"] a')).not.toBeNull();
+    expect(container.textContent).not.toContain('Brouillon enregistré dans le projet.');
+    expect(name.value).toBe('Alpha');
+    expect(savedDraft.answers.name).toBe('Bravo');
+  });
+
+  it('Issue #771: an uncertain save keeps the local input without offering to abandon it', async () => {
+    await fakeApi(commands);
+    const send = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.argv?.includes('--save')) return Promise.reject(new TypeError('Connection lost'));
+      return send(input, init);
+    });
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Modifier le nom'));
+    const name = field(container, 'Nom du projet');
+    await type(name, 'Réponses locales');
+    await wait(250);
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Résultat inconnu');
+    expect(alert?.textContent).toContain('Vérifie le projet');
+    expect(alert?.querySelector('a, button')).toBeNull();
+    expect(name.value).toBe('Réponses locales');
   });
 
   it('Issue #660: double confirmation waits for one reset, preserves the cache on 409 and allows an explicit retry', async () => {
