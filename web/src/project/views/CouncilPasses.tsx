@@ -98,7 +98,7 @@ export function Passes({ task }: { task: TaskRecord }) {
   return (
     <>
       <Section
-        title={mode === 'explorer' ? 'Les sièges du Conseil' : 'Avis par cerveau'}
+        title={mode === 'explorer' ? 'Les sièges du Conseil' : 'Avis par expertise'}
         icon="council"
         actions={
           <>
@@ -116,7 +116,7 @@ export function Passes({ task }: { task: TaskRecord }) {
         }
       >
         <Notice tone="ai" title="Les avis viennent de ton agent.">
-          Claude Code ou Codex lance une passe indépendante par cerveau et dépose chaque avis. Demande-lui :{' '}
+          Demande à Claude Code ou Codex de préparer et déposer un avis par expertise :{' '}
           <CommandLine command={prompt} label="Consigne pour l’agent" />
         </Notice>
         <Q q={progress} label="Lecture des passes">
@@ -160,7 +160,7 @@ export function Passes({ task }: { task: TaskRecord }) {
                       </div>
                     )}
                     {p.status === 'started' && (
-                      <span className="tiny muted">Passe interrompue ? Relance-la pour ce cerveau seulement.</span>
+                      <span className="tiny muted">Passe interrompue ? Relance-la pour cette expertise seulement.</span>
                     )}
                     <span className="row">
                       <Button size="small" onClick={() => setPass({ board: p.board, start: p.status === 'missing' })}>
@@ -193,7 +193,7 @@ export function Passes({ task }: { task: TaskRecord }) {
         )}
         <div className="grid-2">
           <FilePick
-            label="Déposer l’avis d’un cerveau (JSON)"
+            label="Déposer un avis d’expertise (JSON)"
             hint="L’entrée remplie renvoyée par la passe."
             onText={(text) =>
               void act(['task', 'submit', task.id, '--file', '@upload:entry.json'], {
@@ -204,7 +204,7 @@ export function Passes({ task }: { task: TaskRecord }) {
           />
           <FilePick
             label="Ou déposer la revue complète (JSON)"
-            hint="Un fichier avec consultation_id, summary et une entrée par cerveau."
+            hint="Un fichier avec consultation_id, summary et une entrée par expertise."
             onText={(text) =>
               void act(['task', 'review', task.id, '--file', '@upload:review.json'], {
                 uploads: { 'review.json': text },
@@ -215,7 +215,7 @@ export function Passes({ task }: { task: TaskRecord }) {
         </div>
         <TextArea
           label="Synthèse pour assembler la revue"
-          hint="Où les cerveaux s’accordent, où ils divergent, et l’étape suivante. Disponible quand chaque cerveau a rendu son avis."
+          hint="Accords, désaccords et prochaine étape. Disponible quand tous les avis sont déposés."
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           rows={3}
@@ -274,7 +274,7 @@ function PassDialog({
       open={!!board}
       onClose={onClose}
       wide
-      title={`Passe du cerveau ${board ?? ''}`}
+      title={`Passe de l’expertise ${board ?? ''}`}
       footer={
         <>
           <Button onClick={onClose}>Fermer</Button>
@@ -287,8 +287,8 @@ function PassDialog({
       }
     >
       <p className="small muted">
-        La passe ne montre à ce cerveau que la tâche, son brief, les règles de ses packs qui la concernent et son modèle d’entrée, rien des
-        autres cerveaux. Préparée, elle est marquée « commencée » jusqu’au dépôt de l’avis ; la relire ne la relance pas.
+        La passe contient la tâche, les règles et le modèle d’avis de cette expertise, sans les réponses des autres expertises. Préparée,
+        elle est marquée « commencée » jusqu’au dépôt de l’avis ; la relire ne la relance pas.
       </p>
       {error && (
         <Notice tone="danger">

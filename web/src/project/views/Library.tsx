@@ -81,8 +81,8 @@ function References() {
             </option>
           ))}
         </select>
-        <select className="input" aria-label="Cerveau" value={brain} onChange={(e) => setQuery({ cerveau: e.target.value, page: null })}>
-          <option value="">Tous les cerveaux</option>
+        <select className="input" aria-label="Expertise" value={brain} onChange={(e) => setQuery({ cerveau: e.target.value, page: null })}>
+          <option value="">Toutes les expertises</option>
           {brains.map((b) => (
             <option key={b} value={b}>
               {b}
@@ -171,7 +171,7 @@ export function ReferenceSheet({ id }: { id?: string }) {
                   ['Catégorie', r.category],
                   ['Nature', r.kind],
                   [
-                    'Cerveaux',
+                    'Expertises',
                     (r.brains ?? []).map((b) => (
                       <a key={b} className="target-link" href={`#/guilde/${b}`}>
                         {b}

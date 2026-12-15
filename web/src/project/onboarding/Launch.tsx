@@ -558,7 +558,7 @@ const CYCLE: { title: string; who: string; text: string; icon: PixelIconName }[]
   {
     title: 'Consulter',
     who: 'L’agent',
-    text: 'Les cerveaux concernés rendent leurs avis et répondent aux objections.',
+    text: 'L’agent prépare les avis des expertises concernées et répond aux objections.',
     icon: 'council',
   },
   {

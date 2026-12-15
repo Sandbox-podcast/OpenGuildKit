@@ -8,7 +8,7 @@ import type { TaskStatus } from './types';
 export const PROJECT_ROLES: Record<PlaceKey, string> = {
   royaume: 'Vue du projet',
   blueprint: 'Profil et règles',
-  guilde: 'Cerveaux métier',
+  guilde: 'Expertises métier',
   conseil: 'Consultation et décision',
   quetes: 'Tâches du projet',
   bibliotheque: 'Références et packs',
@@ -279,7 +279,7 @@ export const daysSince = (iso: string) =>
 
 /** French wording of the CLI's next open point (tasks.next_step); unknown texts are kept as they are. */
 const NEXT: [RegExp, (m: RegExpExecArray) => string][] = [
-  [/^Answer the questionnaire and consult the boards\.$/, () => 'Répondre au questionnaire et consulter les cerveaux.'],
+  [/^Answer the questionnaire and consult the boards\.$/, () => 'Répondre au questionnaire et consulter les expertises pertinentes.'],
   [
     /^Board reviews pending: (.*?); passes started, waiting for their entry: (.*)\.$/,
     (m) => `Avis attendus : ${m[1]} ; passes commencées, en attente de leur avis : ${m[2]}.`,
@@ -387,13 +387,13 @@ export const touchedStep = (step: string) => {
       step,
     );
   if (unsealed)
-    return `la consulter à nouveau avec ses réponses (task consult ${unsealed[1]} --reuse-answers) : son approbation n’a pas de sceau valide, chaque cerveau revoit donc la tâche et check échoue d’ici là ; ou ouvrir une tâche liée (--follows)`;
+    return `la consulter à nouveau avec ses réponses (task consult ${unsealed[1]} --reuse-answers) : l’approbation n’a pas de sceau valide et check échoue avant la nouvelle revue ; ou ouvrir une tâche liée (--follows)`;
   const m =
     /^consult it again \(openguildkit task consult (\S+)(?: --reuse-answers)?\)(, which keeps the passes of unchanged boards,)? or open a linked task with --follows$/.exec(
       step,
     );
   if (!m) return null;
-  return `la consulter à nouveau avec ses réponses (task consult ${m[1]} --reuse-answers)${m[2] ? ', en gardant les passes des cerveaux inchangés,' : ''} ou ouvrir une tâche liée (--follows)`;
+  return `la consulter à nouveau avec ses réponses (task consult ${m[1]} --reuse-answers)${m[2] ? ', en gardant les avis des expertises inchangées,' : ''} ou ouvrir une tâche liée (--follows)`;
 };
 /** The CLI's next step of an approved task whose last verification failed. */
 export const hasFailedCheck = (next: string) => / failed.*Fix it, then run task verify /s.test(next);
@@ -402,14 +402,14 @@ export const hasFailedCheck = (next: string) => / failed.*Fix it, then run task 
 export const CLOSING_GROUP: Record<string, string> = {
   'Data protection, security or AI rules skipped, failed or declared not applicable as a pack':
     'Règles de protection des données, de sécurité ou d’IA ignorées, en échec ou écartées pack entier',
-  'Board blocks not lifted': 'Points bloquants des cerveaux non levés',
+  'Board blocks not lifted': 'Points bloquants non levés',
   'Project checks that could not run in this environment': 'Vérifications du projet qui n’ont pas pu tourner ici',
   'Blockers waived rather than cleared': 'Points bloquants couverts par une dérogation plutôt que levés',
-  'Disagreements between boards left open': 'Désaccords entre cerveaux restés ouverts',
+  'Disagreements between boards left open': 'Désaccords entre expertises non résolus',
   'Named evidence handed to a follow-up task': 'Pièces justificatives confiées à une tâche de suite',
   'Other rules skipped or failed': 'Autres règles ignorées ou en échec',
   'Warnings on the result': 'Avertissements sur le résultat',
-  'Board verdicts at approval that asked for changes': 'Verdicts des cerveaux qui demandaient des changements à l’approbation',
+  'Board verdicts at approval that asked for changes': 'Avis demandant des modifications au moment de l’approbation',
 };
 
 /** French wording of the task questionnaire (workflow.task_questions). The CLI prompt stays as a tooltip. */
@@ -417,9 +417,9 @@ export const QUESTION_FR: Record<string, string> = {
   kind: 'Que demandes-tu à l’équipe ?',
   surface: 'Quelles zones la tâche touche-t-elle ?',
   data: 'Quelle est la donnée la plus sensible que la tâche peut lire ou modifier ?',
-  research: 'Quelles preuves les cerveaux peuvent-ils consulter ?',
+  research: 'Quelles preuves l’agent peut-il consulter ?',
   concerns: 'La tâche touche-t-elle à l’un de ces sujets ? Coche chacun de ceux qui s’appliquent, ou « Aucun de ces sujets ».',
-  context: 'Critères d’acceptation, contraintes ou autre contexte utile aux cerveaux',
+  context: 'Critères d’acceptation, contraintes ou autre contexte utile à la revue',
   outcome: 'Quel résultat observable montre que c’est réussi ? (comportement attendu, ou comment reproduire l’anomalie)',
   affected: 'Qui est concerné : utilisateurs, clients, équipes ou partenaires ?',
   options: 'Quelles options sont sur la table, et qu’est-ce qui ferait choisir l’une d’elles ?',
@@ -430,19 +430,19 @@ export const QUESTION_HELP_FR: Record<string, string> = {
   kind: 'Quelque chose de nouveau, une réparation, l’entretien de l’existant, ou un avis avant de décider.',
   surface: 'La partie du produit que le changement touche : ce que voient les clients, le serveur, l’hébergement, ou un processus métier.',
   data: 'L’information la plus privée que le changement peut lire ou modifier, comme des e-mails ou des données de santé.',
-  research: 'Si les cerveaux peuvent citer des pages web publiques, ou seulement les fichiers du projet et ce que tu as fourni.',
+  research: 'Si l’agent peut citer des pages web publiques ou seulement les sources du projet et tes documents.',
   concerns: 'Des sujets qui amènent leurs propres spécialistes : l’argent, l’IA, les décisions sur des personnes, les secrets.',
   outcome: 'Ce que quelqu’un peut voir ou mesurer une fois le travail fait.',
   affected: 'Les personnes ou les équipes qui remarqueront le changement.',
   options: 'Les choix comparés, et ce qui ferait pencher la décision.',
   assumptions:
-    'Ce que le cadrage tient pour acquis sans confirmation : affiché à part avant la décision, et chaque cerveau peut en contester une.',
-  context: 'Tout ce que les cerveaux doivent savoir : échéances, limites, critères d’acceptation, liens.',
+    'Ce que le cadrage tient pour acquis sans confirmation : affiché à part avant la décision, les avis peuvent contester ces hypothèses.',
+  context: 'Ce que l’agent doit savoir pour la revue : échéances, limites, critères d’acceptation, liens.',
 };
 /** What a "don't know" answer applies to each task question, in French. */
 export const QUESTION_UNSURE_FR: Record<string, string> = {
   kind: 'le comité gestion de projet se joint pour aider à cadrer la tâche',
-  surface: 'chaque angle de spécialiste des cerveaux reste dans la revue',
+  surface: 'les angles de spécialiste restent dans la revue',
   data: 'traité comme des données personnelles : le comité sécurité se joint et les preuves RGPD sont demandées',
   research: 'compte comme local : seulement les fichiers du projet et les sources que tu as fournies',
   concerns: 'les comités de chaque sujet se joignent, et les règles de chaque sujet restent ouvertes',

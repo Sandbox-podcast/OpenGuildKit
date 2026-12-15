@@ -108,6 +108,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
       <ShellSidebar
         navigation={navigation}
         pro={professional}
+        compact={professional}
         current={place}
         counts={counts}
         mobileContext={

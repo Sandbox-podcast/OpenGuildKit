@@ -1454,7 +1454,7 @@ function Storybook() {
           }
         />
         <p className="tiny muted">
-          Une story se cite ensuite comme <code>storybook:REF_STORY_ID</code> dans un avis du cerveau Design.
+          Une story se cite ensuite comme <code>storybook:REF_STORY_ID</code> dans un avis de l’expertise Design.
         </p>
         <Notice tone="info">
           Pour comparer les index Storybook du projet et de l’entreprise :{' '}

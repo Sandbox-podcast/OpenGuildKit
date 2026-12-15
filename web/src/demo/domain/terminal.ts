@@ -21,8 +21,7 @@ const quote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 const DELIVERABLE_NOTE = 'OpenGuildKit approuve la tâche, pas chaque version de livrable : cette validation est propre à la démo.';
 const BLUEPRINT_NOTE =
   'Le Blueprint de la démo tient lieu du profil du projet, qui se change avec openguildkit profile (--by, --reason) : sa validation par version est propre à la démo.';
-const EXPERT_NOTE =
-  'Les consignes d’un cerveau sont un fichier du catalogue du projet, relu dans une pull request : cette validation est propre à la démo.';
+const EXPERT_NOTE = 'Les consignes d’une expertise sont relues dans une pull request du projet. Cette validation est propre à la démo.';
 
 /** The task the CLI decides on for a demo object, and what the demo adds to the product. */
 function taskOf(s: AppState, ref: Ref): { task?: ID; note?: string } {
