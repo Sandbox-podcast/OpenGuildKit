@@ -18,9 +18,10 @@ export function Guild() {
   return (
     <div className="page-grid">
       <p className="small muted">
-        Chaque cerveau rassemble des {w.lenses} de métier, pas un oracle : l’agent l’applique à la tâche et la CLI vérifie que chaque
-        cerveau choisi a répondu.{' '}
-        {enabled.length ? `${enabled.length} cerveau(x) activé(s) dans le profil.` : 'Le profil active tous les cerveaux.'}
+        Chaque expertise regroupe des {w.lenses}. L’agent prépare les avis et OpenGuildKit vérifie qu’ils ont tous été déposés.{' '}
+        {enabled.length === 0
+          ? 'Toutes les expertises sont actives.'
+          : `${enabled.length} expertise${enabled.length === 1 ? '' : 's'} dans le profil.`}
       </p>
       <Q q={brains}>
         {(all) => (
@@ -71,16 +72,14 @@ export function BrainSheet({ id }: { id: string }) {
         const b = all[id];
         if (!b)
           return (
-            <Empty title="Cerveau introuvable">
-              <a href="#/guilde">Revenir à la Guilde</a>
+            <Empty title="Expertise introuvable">
+              <a href="#/guilde">Toutes les expertises</a>
             </Empty>
           );
         return (
           <div className="page-grid">
             <p>
-              <a href="#/guilde">
-                <Icon name="chevron" size={12} /> Guilde
-              </a>
+              <a href="#/guilde">Toutes les expertises</a>
             </p>
             <Panel title={<span lang={BRAIN_FR[b.id] ? undefined : 'en'}>{brainName(b.id, b.title)}</span>}>
               <p lang="en">{b.description}</p>
@@ -103,7 +102,7 @@ export function BrainSheet({ id }: { id: string }) {
                   ))}
                 </ul>
               </Panel>
-              <Panel title="Ce que ce cerveau demande">
+              <Panel title="Questions de revue">
                 <ul className="small" lang="en">
                   {b.questions.map((q) => (
                     <li key={q}>{q}</li>
@@ -134,7 +133,9 @@ export function BrainSheet({ id }: { id: string }) {
               </Panel>
             </div>
             <Panel title="Connaissances : méthodes et références">
-              <Q q={knowledge}>{(r) => <Pre text={r.stdout || r.stderr} />}</Q>
+              <Q q={knowledge}>
+                {(r) => <Pre text={r.stdout.replace(/(All \d+ references) of this brain\./, '$1 for this expertise.') || r.stderr} />}
+              </Q>
             </Panel>
             {b.sources.length > 0 && (
               <Panel title="Sources">

@@ -13,7 +13,7 @@ export const GLOSSARY_TERMS = {
   approval: 'approbation',
   handoff: 'brief d’implémentation',
   pattern: 'modèle de projet',
-  brain: 'cerveau métier',
+  brain: 'expertise métier',
   board: 'comité métier',
 } as const;
 

@@ -45,7 +45,7 @@ export function ProjectSearch({ open, onClose }: { open: boolean; onClose: () =>
     });
     Object.values(brains.data ?? {}).forEach((b) => {
       if (match(`${b.id} ${brainName(b.id, b.title)} ${b.title} ${b.description}`))
-        out.push({ kind: 'Cerveau', icon: 'guild', title: brainName(b.id, b.title), detail: b.description, to: `/guilde/${b.id}` });
+        out.push({ kind: 'Expertise', icon: 'guild', title: brainName(b.id, b.title), detail: b.description, to: `/guilde/${b.id}` });
     });
     (patterns.data ?? []).forEach((p) => {
       if (match(`${p.id} ${p.title} ${p.description}`))
@@ -75,7 +75,7 @@ export function ProjectSearch({ open, onClose }: { open: boolean; onClose: () =>
         className="input"
         autoFocus
         value={q}
-        placeholder="Tâche, cerveau, référence, modèle de projet…"
+        placeholder="Tâche, expertise, référence, modèle de projet…"
         aria-label="Rechercher"
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {

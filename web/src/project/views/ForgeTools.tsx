@@ -176,7 +176,7 @@ export function Tools() {
             className="input"
             ref={search}
             type="search"
-            placeholder="Outil, éditeur, cerveau…"
+            placeholder="Outil, éditeur, expertise…"
             aria-label="Rechercher un outil"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -243,7 +243,7 @@ export function Tools() {
                                 Détails<span className="sr-only"> de {t.title}</span>
                               </summary>
                               <p lang="en">{t.summary}</p>
-                              <span className="tiny muted">Cerveaux : {t.brains.join(', ') || '—'}</span>
+                              <span className="tiny muted">Expertises : {t.brains.join(', ') || '—'}</span>
                             </details>
                           </td>
                           <td className="num small">

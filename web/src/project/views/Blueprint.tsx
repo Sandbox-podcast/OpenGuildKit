@@ -302,15 +302,15 @@ function ProfileEditor() {
           />
         </Panel>
       </div>
-      <Panel title="Cerveaux">
+      <Panel title="Expertises">
         <p className="small muted">
-          Sans cerveau coché, tous conseillent. Un cerveau obligatoire rejoint chaque consultation et ne peut pas en être retiré.
+          Sans sélection, toutes les expertises sont disponibles. Une expertise obligatoire participe à chaque consultation.
         </p>
-        <TableBox label="Cerveaux du profil">
+        <TableBox label="Expertises du profil">
           <table className="data compact">
             <thead>
               <tr>
-                <th>Cerveau</th>
+                <th>Expertise</th>
                 <th>Activé</th>
                 <th>Obligatoire</th>
               </tr>

@@ -416,7 +416,7 @@ const SHORT: Record<string, string> = {
   people_decisions: 'Décisions sur des personnes',
   patterns: 'Modèles',
   packs: 'Packs en plus',
-  boards: 'Cerveaux',
+  boards: 'Expertises',
   research: 'Recherche',
   host: 'Agent',
   guard: 'Garde-fou',

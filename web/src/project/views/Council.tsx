@@ -276,7 +276,7 @@ function Framing({ task, collapsed }: { task: TaskRecord; collapsed?: boolean })
                 <li key={p}>{openPointLabel(p, prompts)}</li>
               ))}
             </ul>
-            Ils ne bloquent pas la consultation : chaque cerveau dira comment ils pèsent sur son avis.
+            Ils ne bloquent pas la consultation. Chaque avis explique en quoi ils comptent.
           </Notice>
         )}
         {extra.error && <ErrorNotice error={extra.error} title="Le questionnaire n’a pas pu être lu :" />}
@@ -367,10 +367,9 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
       { uploads: { 'answers.json': json, ...(brief ? { 'brief.md': brief } : {}) }, success: 'Consultation préparée' },
     );
   return (
-    <Section title="Routage : les cerveaux consultés" icon="guild">
+    <Section title="Choix des expertises" icon="guild">
       <p className="small muted">
-        Le routage est déterministe : mêmes réponses, mêmes cerveaux. Ajoute ou retire un cerveau avec un motif ; il est consigné dans la
-        consultation.
+        À réponses identiques, la sélection est la même. Justifie tout ajout ou retrait d’expertise : le motif figure dans la consultation.
       </p>
       <Q q={{ ...route, data: shown }} label="Calcul du routage">
         {(r) =>
@@ -455,7 +454,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
       )}
       <div className="grid-2">
         <div className="field">
-          <label htmlFor="add-board">Ajouter un cerveau</label>
+          <label htmlFor="add-board">Ajouter une expertise</label>
           <select id="add-board" className="input" value="" onChange={(e) => e.target.value && setAdd((x) => [...x, e.target.value])}>
             <option value="">Choisir…</option>
             {enabled
@@ -482,7 +481,7 @@ export function Routing({ task, answers }: { task: TaskRecord; answers: Answers 
             label={`Revue obligatoire « ${b} » : personne qui la fera`}
             value={delegates[b] ?? ''}
             onChange={(e) => setDelegates((d) => ({ ...d, [b]: e.target.value }))}
-            hint="Ce cerveau n’est pas activé dans le profil : l’agent préparera la revue pour cette personne."
+            hint="Cette expertise n’est pas active dans le profil. L’agent préparera un avis à soumettre à une personne."
           />
         ))}
       {revisable && (
@@ -533,7 +532,7 @@ function Reviews({ task }: { task: TaskRecord }) {
   return (
     <>
       <Section
-        title="Avis des cerveaux"
+        title="Avis des expertises"
         icon="eye"
         actions={
           <Button size="small" icon="scroll" onClick={() => setChallenge(true)}>
@@ -656,7 +655,7 @@ function Deliberation({ id, data }: { id: string; data?: Deliberation }) {
   const { act } = useAction();
   if (!data || data.objections.length === 0) return null;
   return (
-    <Section title={`Délibération : ${data.objections.length} objection(s) entre cerveaux`} icon="council">
+    <Section title={`Délibération : ${data.objections.length} objection(s) entre expertises`} icon="council">
       <ul className="plain stack tight">
         {data.objections.map((o) => (
           <li key={o.id} className="card">
