@@ -164,7 +164,25 @@ async function audit(page: Page) {
       const words = new Set((node.textContent?.match(ENGLISH) ?? []).map((w) => w.toLowerCase()));
       if (words.size >= 2) english.push(node.textContent!.trim().slice(0, 90));
     }
+    // Visible product labels use expertises; terminal commands and user-authored text keep their exact spelling.
+    const retiredWords = /\b(?:brains?|cerveaux?)\b/i;
+    const vocabulary: string[] = [];
+    const presented = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = presented.nextNode(); node; node = presented.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('pre, code, kbd, [data-own], [aria-hidden="true"], script, style') || !parent.getClientRects().length)
+        continue;
+      if (retiredWords.test(node.textContent ?? '')) vocabulary.push(node.textContent!.trim().slice(0, 90));
+    }
+    for (const control of document.querySelectorAll('[aria-label], [placeholder], [title]')) {
+      if (!control.getClientRects().length || control.closest('[aria-hidden="true"], [data-own]')) continue;
+      for (const a of ['aria-label', 'placeholder', 'title']) {
+        const label = control.getAttribute(a);
+        if (label && retiredWords.test(label)) vocabulary.push(label);
+      }
+    }
     return {
+      vocabulary: [...new Set(vocabulary)],
       english: [...new Set(english)],
       scrollers,
       emptyHeaders: [...document.querySelectorAll('main th')]
@@ -291,6 +309,7 @@ for (const [label, viewport, mode] of VARIANTS) {
       const a = await audit(page);
       if (a.h1 !== 1) problems.push(`${route}: ${a.h1} h1`);
       if (mode === 'focus' && a.quest.length) problems.push(`${route}: the Pro style says ${a.quest.join(', ')}`);
+      if (a.vocabulary.length) problems.push(`${route}: retired vocabulary ${a.vocabulary.join(' | ')}`);
       if (a.demo) problems.push(`${route}: links the demo, which the product page does not ship`);
       if (a.unnamed.length) problems.push(`${route}: unnamed ${a.unnamed.join(' | ')}`);
       if (a.duplicateIds.length) problems.push(`${route}: duplicate ids ${a.duplicateIds.join(', ')}`);

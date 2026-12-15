@@ -337,7 +337,7 @@ test('lists every task by state and opens a new one', async ({ page }) => {
 
 test('never approves: the decision is a command for the person’s terminal', async ({ page }) => {
   await open(page, '/conseil/request-export');
-  await expect(page.getByRole('heading', { name: 'Avis des cerveaux' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avis des expertises' })).toBeVisible();
   await expect(page.getByLabel('Commande d’approbation')).toContainText('task decide request-export --approve');
   await expect(page.getByRole('button', { name: /^(Valider|Approuver)/ })).toHaveCount(0);
   const refused = await api<{ command: string }>(page, './api/run', {
@@ -413,12 +413,12 @@ test('frames a draft and gathers the council', async ({ page }) => {
   await expect(concerns.locator('legend')).toContainText('La tâche touche-t-elle à l’un de ces sujets');
   await expect(concerns.locator('legend')).toContainText('obligatoire');
   await expect(concerns.locator('input[type="radio"]')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: /Routage/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Choix des expertises' })).toHaveCount(0);
   await concerns.getByText('Prix, paiements, factures, paie ou dépenses').click();
   await concerns.getByText('Un modèle d’IA ou un LLM qui produit des réponses ou du contenu').click();
   await expect(concerns.locator('input:checked')).toHaveCount(2);
   await expect(page.getByText(/Sans réponse : Quel résultat observable/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Routage/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choix des expertises' })).toBeVisible();
   await expect(page.locator('.board-pick', { hasText: 'Finance' })).toBeVisible();
   await page.getByRole('button', { name: 'Réunir le Conseil' }).click();
   await expect(page.getByText('Consultation préparée')).toBeVisible();
@@ -445,14 +445,14 @@ test('passes each board, records its entry and assembles the review', async ({ p
   for (const board of missing) {
     const seat = page.locator('.board-seat').nth(progress.findIndex((entry) => entry.board === board));
     await seat.getByRole('button', { name: 'Préparer la passe' }).click();
-    const pass = page.getByRole('dialog', { name: `Passe du cerveau ${board}` });
+    const pass = page.getByRole('dialog', { name: `Passe de l’expertise ${board}` });
     await expect(pass.getByRole('heading', { name: /Board pass/ })).toBeVisible();
     await pass.getByRole('button', { name: 'Fermer' }).last().click();
     await expect(seat.locator('time')).toHaveText('Il y a moins d’une minute');
 
     const report = JSON.parse(readFileSync(join(root, '.sample', `status-labels-${board}.json`), 'utf8'));
     const problem = `The ${board} fixture could not read the sandbox documentation.`;
-    await page.getByLabel('Déposer l’avis d’un cerveau (JSON)').setInputFiles({
+    await page.getByLabel('Déposer un avis d’expertise (JSON)').setInputFiles({
       name: `status-labels-${board}.json`,
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ ...report, environment_problems: [problem] })),
@@ -465,7 +465,7 @@ test('passes each board, records its entry and assembles the review', async ({ p
   await page.getByLabel(/Synthèse pour assembler la revue/).fill('Map internal states to four customer labels; support owns the wording.');
   await page.getByRole('button', { name: 'Assembler la revue' }).click();
   await expect(page.getByText('Revue assemblée')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Avis des cerveaux' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avis des expertises' })).toBeVisible();
   await expect(page.locator('.quest-head').getByText('Avis rendus')).toBeVisible();
 });
 
@@ -1252,7 +1252,7 @@ test('keeps the Pro style across places', async ({ page }) => {
   await open(page, '/guilde');
   await page.getByRole('button', { name: 'Pro', exact: true }).click();
   await expect(page.locator('.app')).toHaveClass(/mode-focus/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Cerveaux' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Expertises' })).toBeVisible();
   await page.goto('/#/observatoire');
   await expect(page.getByRole('heading', { level: 1, name: 'Marché' })).toBeVisible();
   await page.getByRole('button', { name: 'RPG', exact: true }).click();
