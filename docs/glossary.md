@@ -82,7 +82,7 @@ Les entrées suivent l'ordre d'une tâche, de la configuration à la clôture.
 
 **FR** Les relecteurs d'un métier (sécurité, juridique, marketing...) qu'OpenGuildKit choisit pour une tâche et qui rendent un verdict.
 
-### `brain` · cerveau métier
+### `brain` · expertise métier
 
 **EN** What a board knows: its specialists, what each one checks, the evidence it asks for, its objections, its decision criteria and the methods of its discipline.
 
@@ -92,7 +92,7 @@ Les entrées suivent l'ordre d'une tâche, de la configuration à la clôture.
 
 **EN** One specialist inside a brain, such as the revenue accountant of finance, who gives one finding on each task.
 
-**FR** Un spécialiste au sein d'un brain, comme le comptable des revenus de la finance, qui rend un constat sur chaque tâche.
+**FR** Un angle au sein d’une expertise, comme le comptable des revenus de la finance, qui rend un constat sur chaque tâche.
 
 ### `surface` · zone touchée
 
@@ -281,7 +281,7 @@ Each place of the interface, with what it shows. · Chaque lieu de l'interface, 
 | --- | --- | --- |
 | Royaume | Projet | `task list`, `check` |
 | Blueprint | Profil et règles | `.openguildkit/project.json`, `preview`, `detect` |
-| Guilde | Cerveaux | `brains` |
+| Guilde | Expertises | `brains` |
 | Conseil | Consultation | `task questions`, `task consult`, `task review`, `task decide` |
 | Quêtes | Tâches | `task list`, `task show`, `task new` |
 | Bibliothèque | Bibliothèque | `references`, `patterns`, `catalog` |

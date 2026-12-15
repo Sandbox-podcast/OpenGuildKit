@@ -20,7 +20,7 @@ describe('wording of the CLI', () => {
     expect(cliMessage(failed('OpenGuildKit: Unknown task: x.\n'))).toBe('Unknown task: x.');
   });
   it('translates every next step the CLI prints', () => {
-    expect(nextLabel('Answer the questionnaire and consult the boards.')).toBe('Répondre au questionnaire et consulter les cerveaux.');
+    expect(nextLabel('Answer the questionnaire and consult the boards.')).toBe('Répondre au questionnaire et consulter les expertises pertinentes.');
     expect(nextLabel('Board reviews pending: marketing, security.')).toBe('Avis attendus : marketing, security.');
     expect(nextLabel('Board reviews pending: qa; passes started, waiting for their entry: legal.')).toBe('Avis attendus : qa ; passes commencées, en attente de leur avis : legal.');
     expect(nextLabel('Passes started, waiting for their entry: legal.')).toBe('Passes commencées, en attente de leur avis : legal.');
@@ -306,8 +306,8 @@ describe('project signals', () => {
     ]);
     expect(touchedTasks('OpenGuildKit instructions updated.\n')).toEqual([]);
     expect(touchedStep('request changes and consult it again')).toMatch(/^demander des changements/);
-    expect(touchedStep('consult it again (openguildkit task consult c --reuse-answers), which keeps the passes of unchanged boards, or open a linked task with --follows')).toBe('la consulter à nouveau avec ses réponses (task consult c --reuse-answers), en gardant les passes des cerveaux inchangés, ou ouvrir une tâche liée (--follows)');
-    expect(touchedStep('consult it again (openguildkit task consult c --reuse-answers): its approval has no valid seal, so every board reviews again and check fails on it until then; or open a linked task with --follows')).toMatch(/^la consulter à nouveau avec ses réponses \(task consult c --reuse-answers\) : son approbation n’a pas de sceau valide/);
+    expect(touchedStep('consult it again (openguildkit task consult c --reuse-answers), which keeps the passes of unchanged boards, or open a linked task with --follows')).toBe('la consulter à nouveau avec ses réponses (task consult c --reuse-answers), en gardant les avis des expertises inchangées, ou ouvrir une tâche liée (--follows)');
+    expect(touchedStep('consult it again (openguildkit task consult c --reuse-answers): its approval has no valid seal, so every board reviews again and check fails on it until then; or open a linked task with --follows')).toMatch(/^la consulter à nouveau avec ses réponses \(task consult c --reuse-answers\) : l’approbation n’a pas de sceau valide/);
     expect(touchedStep('something new')).toBeNull();
   });
 

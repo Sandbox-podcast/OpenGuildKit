@@ -78,7 +78,7 @@ test('loads the brains for the search only once it is open and has two letters',
   const sent = recordCommands(page);
   await page.goto('/#/royaume');
   await expect(page.locator('.project-chip')).toContainText('Portail support');
-  await expect(page.locator('.todo-list').first()).toBeVisible();
+  await expect(page.locator('.home-next')).toBeVisible();
   await page.waitForTimeout(600);
   expect(count(sent, 'brains --json')).toBe(0);
 
@@ -89,7 +89,9 @@ test('loads the brains for the search only once it is open and has two letters',
   expect(count(sent, 'brains --json')).toBe(0);
   await search.fill('security');
   await expect.poll(() => count(sent, 'brains --json')).toBe(1);
-  await expect(page.getByRole('dialog', { name: 'Rechercher dans le projet' }).getByText('Cerveau', { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: 'Rechercher dans le projet' }).getByText('Expertise', { exact: true }).first(),
+  ).toBeVisible();
 });
 
 /** Issue #469: a screen that shows brain titles received the review, triggers and sources of every brain. */

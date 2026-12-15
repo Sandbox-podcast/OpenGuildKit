@@ -1,5 +1,5 @@
 /** Royaume: map, dashboard, projects (map and list) and the project sheet (brief §5.2). */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NotFound } from '@/demo/app/App';
 import { dispatch, newOpId, useAppState } from '@/demo/app/store';
 import { navigate, setQuery, useDirtyGuard, useRoute } from '@/shared/router';
@@ -27,6 +27,7 @@ import { CollectionBar, useCollection } from '@/demo/ui/collection';
 import { Dialog } from '@/shared/ui/overlay';
 import { ActorLabel, CmdButton, ObjectLink, Person, StatusBadge, Version } from '@/demo/ui/domain';
 import { KingdomMap } from './KingdomMap';
+import './kingdom.css';
 
 /* ------------------------------------------------------------------ kingdom */
 export function Kingdom() {
@@ -37,36 +38,39 @@ export function Kingdom() {
   return (
     <div className="stack">
       <ResumeWork />
-      {!focus && (
-        <div className="kingdom-layout">
-          <Panel
-            className="map-panel"
-            title="Carte du Royaume"
-            actions={
-              <Segmented
-                label="Présentation de la carte"
-                value={alt ? 'list' : 'map'}
-                onChange={(v) => setAlt(v === 'list')}
-                options={[
-                  { value: 'map', label: 'Carte', icon: 'map' },
-                  { value: 'list', label: 'Liste', icon: 'list' },
-                ]}
-              />
-            }
-          >
-            {alt ? (
-              <PlacesList />
-            ) : (
-              <>
-                <KingdomMap selected={selected} onSelect={setSelected} />
-                <p className="tiny muted map-help">Les bâtiments ouvrent les espaces. Sélectionnez un territoire pour voir ses projets.</p>
-              </>
-            )}
-          </Panel>
-          <SelectionPanel selected={selected} />
-        </div>
-      )}
-      <Dashboard />
+      <Dashboard>
+        {!focus && (
+          <div className="kingdom-layout">
+            <Panel
+              className="map-panel"
+              title="Carte du Royaume"
+              actions={
+                <Segmented
+                  label="Présentation de la carte"
+                  value={alt ? 'list' : 'map'}
+                  onChange={(v) => setAlt(v === 'list')}
+                  options={[
+                    { value: 'map', label: 'Carte', icon: 'map' },
+                    { value: 'list', label: 'Liste', icon: 'list' },
+                  ]}
+                />
+              }
+            >
+              {alt ? (
+                <PlacesList />
+              ) : (
+                <>
+                  <KingdomMap selected={selected} onSelect={setSelected} />
+                  <p className="tiny muted map-help">
+                    Les bâtiments ouvrent les espaces. Sélectionnez un territoire pour voir ses projets.
+                  </p>
+                </>
+              )}
+            </Panel>
+            <SelectionPanel selected={selected} />
+          </div>
+        )}
+      </Dashboard>
     </div>
   );
 }
@@ -81,11 +85,9 @@ function ResumeWork() {
   return (
     <section className="resume-work" aria-labelledby="resume-title">
       <div className="resume-primary">
-        <h2 id="resume-title">
-          <Icon name="flag" size={16} /> À reprendre
-        </h2>
-        <a className="resume-action" href={href}>
-          {next?.text ?? (project ? 'Consulter le projet actif' : 'Consulter les projets')} <Icon name="chevron" size={13} />
+        <h2 id="resume-title">Prochaine étape</h2>
+        <a className="btn primary kingdom-next" href={href}>
+          {next?.text ?? (project ? 'Consulter le projet actif' : 'Consulter les projets')}
         </a>
       </div>
       <div className="resume-project">
@@ -102,7 +104,7 @@ function ResumeWork() {
         )}
         {project && s.prefs.mode === 'focus' && (
           <a className="resume-all-projects" href="#/royaume/projets">
-            Tous les projets <Icon name="chevron" size={12} />
+            Tous les projets
           </a>
         )}
       </div>
@@ -234,137 +236,134 @@ export function RelationsList({ rels }: { rels: Relation[] }) {
   );
 }
 
-function Dashboard() {
+function Dashboard({ children }: { children: ReactNode }) {
   const s = useAppState();
   const k = useMemo(() => kingdomStats(s), [s]);
-  const box = (
-    title: string,
-    icon: Parameters<typeof Icon>[0]['name'],
-    count: number,
-    children: React.ReactNode,
-    tone?: 'danger' | 'warn' | 'ai',
-  ) => (
-    <Panel
-      tone={count && tone ? tone : undefined}
-      title={
-        <span className="row">
-          <Icon name={icon} size={16} />
-          {title} <span className={`badge count ${tone === 'danger' && count ? 'danger' : ''}`}>{count}</span>
-        </span>
-      }
-    >
-      {count === 0 ? <p className="small muted">Rien à signaler.</p> : children}
-    </Panel>
-  );
+  const box = (title: string, count: number, content: ReactNode, tone: 'danger' | 'warning' | 'info' = 'info') => ({
+    title,
+    count,
+    content,
+    tone,
+  });
+  const categories = [
+    box(
+      'Contrôles bloquants échoués',
+      k.failed.length,
+      <ul className="plain stack tight">
+        {k.failed.map((r) => (
+          <li key={r.id}>
+            <ObjectLink to={{ kind: 'result', id: r.id }} />
+            <span className="small muted kingdom-context">{s.db.project[r.projectId]?.name}</span>
+          </li>
+        ))}
+      </ul>,
+      'danger',
+    ),
+    box(
+      'Quêtes bloquées',
+      k.blockedQuests.length,
+      <ul className="plain stack tight">
+        {k.blockedQuests.map((q) => (
+          <li key={q.id}>
+            <ObjectLink to={{ kind: 'quest', id: q.id }} />
+            <span className="small muted kingdom-context">{q.statusReason}</span>
+          </li>
+        ))}
+      </ul>,
+      'danger',
+    ),
+    box(
+      'Validations attendues',
+      k.pendingApprovals.length,
+      <ul className="plain stack tight">
+        {k.pendingApprovals.map((a) => (
+          <li key={a.id}>
+            <ObjectLink to={a.subject} />
+            <span className="small muted kingdom-context">
+              {a.purpose} · {a.approverId ? `assignée à ${s.users[a.approverId]?.name}` : 'toute personne habilitée'}
+            </span>
+          </li>
+        ))}
+      </ul>,
+    ),
+    box(
+      'Décisions en attente',
+      k.pendingDecisions.length + k.awaitingCouncils.length,
+      <ul className="plain stack tight">
+        {k.awaitingCouncils.map((c) => (
+          <li key={c.id}>
+            <ObjectLink to={{ kind: 'council', id: c.id }} /> <StatusBadge kind="council" state={c.status} />
+          </li>
+        ))}
+        {k.pendingDecisions.map((d) => (
+          <li key={d.id}>
+            <ObjectLink to={{ kind: 'decision', id: d.id }} /> <StatusBadge kind="decision" state={d.status} />
+          </li>
+        ))}
+      </ul>,
+      'info',
+    ),
+    box(
+      'Preuves à réévaluer',
+      k.stale.length,
+      <ul className="plain stack tight">
+        {k.stale.map((r) => (
+          <li key={r.id}>
+            <ObjectLink to={{ kind: 'result', id: r.id }} />
+            <span className="small muted kingdom-context">{resultFreshness(s, r).reasons[0]}</span>
+          </li>
+        ))}
+      </ul>,
+      'warning',
+    ),
+    box(
+      'Exceptions à échéance',
+      k.expiring.length,
+      <ul className="plain stack tight">
+        {k.expiring.map((e) => (
+          <li key={e.id}>
+            <ObjectLink to={{ kind: 'exception', id: e.id }} />
+            <span className="small muted kingdom-context">échéance {fmtDate(e.expiresAt)}</span>
+          </li>
+        ))}
+      </ul>,
+      'warning',
+    ),
+  ];
+  const active = categories.filter(({ count }) => count > 0);
+  const quiet = categories.filter(({ count }) => count === 0);
   return (
-    <section aria-label="Tableau de bord" className="stack">
-      <div className="grid-3">
-        {box(
-          'Décisions en attente',
-          'council',
-          k.pendingDecisions.length + k.awaitingCouncils.length,
-          <ul className="plain stack tight">
-            {k.awaitingCouncils.map((c) => (
-              <li key={c.id}>
-                <ObjectLink to={{ kind: 'council', id: c.id }} /> <StatusBadge kind="council" state={c.status} />
+    <section aria-label="Suivi du Royaume" className="stack">
+      <Panel title="À surveiller" className="kingdom-watch">
+        <p className="small muted kingdom-context">Tous les projets de cette organisation.</p>
+        {active.length ? (
+          <ul className="plain kingdom-alerts">
+            {active.map(({ title, count, content, tone }) => (
+              <li className="kingdom-alert" key={title}>
+                <h3>
+                  {title} <Badge tone={tone}>{count}</Badge>
+                </h3>
+                {content}
               </li>
             ))}
-            {k.pendingDecisions.map((d) => (
-              <li key={d.id}>
-                <ObjectLink to={{ kind: 'decision', id: d.id }} /> <StatusBadge kind="decision" state={d.status} />
-              </li>
-            ))}
-          </ul>,
-          'ai',
+          </ul>
+        ) : (
+          <p>Rien à signaler pour le moment.</p>
         )}
-        {box(
-          'Quêtes bloquées',
-          'lock',
-          k.blockedQuests.length,
-          <ul className="plain stack tight">
-            {k.blockedQuests.map((q) => (
-              <li key={q.id}>
-                <ObjectLink to={{ kind: 'quest', id: q.id }} />
-                <span className="tiny muted" style={{ display: 'block' }}>
-                  {q.statusReason}
-                </span>
-              </li>
-            ))}
-          </ul>,
-          'danger',
+        {quiet.length > 0 && (
+          <details className="kingdom-secondary">
+            <summary>Catégories sans alerte ({quiet.length})</summary>
+            <ul className="plain stack tight small muted">
+              {quiet.map(({ title }) => (
+                <li key={title}>{title} : 0</li>
+              ))}
+            </ul>
+          </details>
         )}
-        {box(
-          'Contrôles bloquants échoués',
-          'cross',
-          k.failed.length,
-          <ul className="plain stack tight">
-            {k.failed.map((r) => (
-              <li key={r.id}>
-                <ObjectLink to={{ kind: 'result', id: r.id }} />
-                <span className="tiny muted" style={{ display: 'block' }}>
-                  {s.db.project[r.projectId]?.name}
-                </span>
-              </li>
-            ))}
-          </ul>,
-          'danger',
-        )}
-        {box(
-          'Preuves à réévaluer',
-          'stale',
-          k.stale.length,
-          <ul className="plain stack tight">
-            {k.stale.map((r) => (
-              <li key={r.id}>
-                <ObjectLink to={{ kind: 'result', id: r.id }} />
-                <span className="tiny muted" style={{ display: 'block' }}>
-                  {resultFreshness(s, r).reasons[0]}
-                </span>
-              </li>
-            ))}
-          </ul>,
-          'warn',
-        )}
-        {box(
-          'Validations attendues',
-          'clock',
-          k.pendingApprovals.length,
-          <ul className="plain stack tight">
-            {k.pendingApprovals.map((a) => (
-              <li key={a.id}>
-                <ObjectLink to={a.subject} />
-                <span className="tiny muted" style={{ display: 'block' }}>
-                  {a.purpose} · {a.approverId ? `assignée à ${s.users[a.approverId]?.name}` : 'toute personne habilitée'}
-                </span>
-              </li>
-            ))}
-          </ul>,
-        )}
-        {box(
-          'Exceptions à échéance',
-          'shield',
-          k.expiring.length,
-          <ul className="plain stack tight">
-            {k.expiring.map((e) => (
-              <li key={e.id}>
-                <ObjectLink to={{ kind: 'exception', id: e.id }} />
-                <span className="tiny muted" style={{ display: 'block' }}>
-                  échéance {fmtDate(e.expiresAt)}
-                </span>
-              </li>
-            ))}
-          </ul>,
-          'warn',
-        )}
-      </div>
-      <Panel
-        title="Dernières modifications"
-        actions={
-          <a href="#/chroniques" className="small">
-            Toutes les chroniques
-          </a>
-        }
-      >
+      </Panel>
+      {children}
+      <details className="panel kingdom-secondary">
+        <summary>Dernières modifications</summary>
         <ul className="plain timeline">
           {k.recent.map((e) => (
             <li key={e.id}>
@@ -377,7 +376,10 @@ function Dashboard() {
             </li>
           ))}
         </ul>
-      </Panel>
+        <a href="#/chroniques" className="small">
+          Toutes les chroniques
+        </a>
+      </details>
     </section>
   );
 }

@@ -4,7 +4,7 @@ import type { ProjectSignals } from './data';
 import { forgeTaskPath, nextLabel, nextLang } from './labels';
 import type { TaskListItem } from './types';
 
-interface Todo {
+export interface Todo {
   id: string;
   who: 'person' | 'agent';
   icon: PixelIconName;
@@ -39,6 +39,12 @@ function entries(kind: Kind): Todo[] {
     const line = (detail ?? next)(t);
     return { ...look, id: `${key}:${t.id}`, title: title(t.id), detail: line.text, lang: line.lang, to: to(t.id) };
   });
+}
+
+/** Surface known risks and human decisions before routine work. Equal priorities keep CLI order. */
+export function prioritizeTodos(list: readonly Todo[]): Todo[] {
+  const rank = ({ tone, who }: Todo) => (tone === 'danger' ? 0 : who === 'person' ? (tone === 'warning' ? 1 : 2) : 3);
+  return [...list].sort((a, b) => rank(a) - rank(b));
 }
 
 export function todos(s: ProjectSignals): Todo[] {
@@ -176,7 +182,7 @@ export function todos(s: ProjectSignals): Todo[] {
       id: 'alerts',
       who: 'person',
       icon: 'shield',
-      title: `${s.alertsOpen} alerte(s) de dépendance à revoir`,
+      title: s.alertsOpen === 1 ? '1 alerte de dépendance à revoir' : `${s.alertsOpen} alertes de dépendance à revoir`,
       detail: 'Confirme, écarte avec un motif, ou ouvre une tâche de correctif.',
       to: '/tour/alertes',
       tone: 'danger',

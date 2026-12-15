@@ -51,7 +51,7 @@ export const CHAPTERS: Chapter[] = [
     room: 'bibliotheque',
   },
   { id: 'regles', title: 'Les règles', lead: 'Les modèles de travail et les packs de règles que l’agent suivra.', room: 'forge' },
-  { id: 'conseil', title: 'Le conseil', lead: 'Les cerveaux qui relisent chaque changement, et la recherche permise.', room: 'conseil' },
+  { id: 'conseil', title: 'Le conseil', lead: 'Les expertises de revue et les sources autorisées.', room: 'conseil' },
   { id: 'agent', title: 'Ton agent', lead: 'L’agent de code de l’équipe, et le garde-fou qui le tient.', room: 'tour' },
   { id: 'habitudes', title: 'Les habitudes', lead: 'Les outils, les vérifications et les conventions de l’équipe.', room: 'intendance' },
   {

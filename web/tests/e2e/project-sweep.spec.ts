@@ -164,7 +164,25 @@ async function audit(page: Page) {
       const words = new Set((node.textContent?.match(ENGLISH) ?? []).map((w) => w.toLowerCase()));
       if (words.size >= 2) english.push(node.textContent!.trim().slice(0, 90));
     }
+    // Visible product labels use expertises; terminal commands and user-authored text keep their exact spelling.
+    const retiredWords = /\b(?:brains?|cerveaux?)\b/i;
+    const vocabulary: string[] = [];
+    const presented = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = presented.nextNode(); node; node = presented.nextNode()) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('pre, code, kbd, [data-own], [aria-hidden="true"], script, style') || !parent.getClientRects().length)
+        continue;
+      if (retiredWords.test(node.textContent ?? '')) vocabulary.push(node.textContent!.trim().slice(0, 90));
+    }
+    for (const control of document.querySelectorAll('[aria-label], [placeholder], [title]')) {
+      if (!control.getClientRects().length || control.closest('[aria-hidden="true"], [data-own]')) continue;
+      for (const a of ['aria-label', 'placeholder', 'title']) {
+        const label = control.getAttribute(a);
+        if (label && retiredWords.test(label)) vocabulary.push(label);
+      }
+    }
     return {
+      vocabulary: [...new Set(vocabulary)],
       english: [...new Set(english)],
       scrollers,
       emptyHeaders: [...document.querySelectorAll('main th')]
@@ -269,13 +287,19 @@ for (const [label, viewport, mode] of VARIANTS) {
       localStorage.setItem('ogk-ui:prefs', JSON.stringify({ mode: m, motion: 'reduced' }));
     }, mode);
     if (mode === 'focus') {
-      // Exercise a long interpreter path regardless of where Python is installed for this run.
-      await page.route('**/api/run', async (route) => {
-        if (route.request().postDataJSON()?.argv?.[0] !== 'preview') return route.continue();
-        const response = await route.fetch();
-        const body = await response.json();
-        body.json.checks.push(`"/opt/${'environment'.repeat(12)}/bin/python" -c "print('ok')"`);
-        await route.fulfill({ response, json: body });
+      // Exercise a long interpreter path. Keep the actual request in Chromium: route.fetch uses Node DNS,
+      // which does not resolve the fixture's generated subdomain of .localhost on Windows.
+      await page.addInitScript(() => {
+        const fetchReal = window.fetch;
+        window.fetch = async (input, init) => {
+          const response = await fetchReal(input, init);
+          if (!response.ok || !response.url.endsWith('/api/run') || typeof init?.body !== 'string') return response;
+          if (JSON.parse(init.body).argv?.[0] !== 'preview') return response;
+          const body = await response.clone().json();
+          if (!Array.isArray(body.json?.checks)) return response;
+          body.json.checks.push(`"/opt/${'environment'.repeat(12)}/bin/python" -c "print('ok')"`);
+          return new Response(JSON.stringify(body), { status: response.status, headers: response.headers });
+        };
       });
     }
     const problems: string[] = [];
@@ -285,6 +309,7 @@ for (const [label, viewport, mode] of VARIANTS) {
       const a = await audit(page);
       if (a.h1 !== 1) problems.push(`${route}: ${a.h1} h1`);
       if (mode === 'focus' && a.quest.length) problems.push(`${route}: the Pro style says ${a.quest.join(', ')}`);
+      if (a.vocabulary.length) problems.push(`${route}: retired vocabulary ${a.vocabulary.join(' | ')}`);
       if (a.demo) problems.push(`${route}: links the demo, which the product page does not ship`);
       if (a.unnamed.length) problems.push(`${route}: unnamed ${a.unnamed.join(' | ')}`);
       if (a.duplicateIds.length) problems.push(`${route}: duplicate ids ${a.duplicateIds.join(', ')}`);

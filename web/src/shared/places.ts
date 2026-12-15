@@ -27,7 +27,7 @@ export const PLACES: Place[] = [
     icon: 'plan',
     shortcut: 'b',
   },
-  { key: 'guilde', name: 'Guilde', proName: 'Cerveaux', role: 'Expertises IA', route: '/guilde', icon: 'guild', shortcut: 'g' },
+  { key: 'guilde', name: 'Guilde', proName: 'Expertises', role: 'Expertises métier', route: '/guilde', icon: 'guild', shortcut: 'g' },
   {
     key: 'conseil',
     name: 'Conseil',

@@ -62,7 +62,7 @@ function Export() {
         <p className="small muted">
           Seules les tâches terminées, avec ou sans réserves, s’exportent : leurs résultats sont enregistrés, et la page dit ce qui a été
           vérifié, ce qui ne s’appliquait pas et ce qui est resté ouvert. Les pages portent le brief, le comportement, les critères
-          atteints, la livraison et la version, jamais les avis des cerveaux ni les preuves internes. Relis-les avant de les committer,
+          atteints, la livraison et la version, jamais les avis d’expertise ni les preuves internes. Relis-les avant de les committer,
           surtout les brouillons Learn.
         </p>
         {done.length === 0 ? (
@@ -364,7 +364,7 @@ function Decisions() {
     <Panel title="Relevés de décision exportés">
       <p className="small muted">
         <code>task export</code> écrit un relevé partageable dans <code>.openguildkit/decisions/</code>, à joindre à la pull request : le
-        brief, le verdict de chaque cerveau et l’approbation scellée, sans preuves ni notes internes. La CI peut vérifier ces relevés avec{' '}
+        brief, le verdict de chaque expertise et l’approbation scellée, sans preuves ni notes internes. La CI peut vérifier ces relevés avec{' '}
         <code>guard --ci</code>.
       </p>
       <Q q={files}>
