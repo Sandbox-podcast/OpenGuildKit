@@ -1218,7 +1218,7 @@ test('turns the single-key shortcuts off, and keeps the choice', async ({ page }
   await expect(page.getByLabel(/Raccourcis à une touche/)).not.toBeChecked();
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('m');
-  await expect(page.locator('.app')).toHaveClass(/mode-explorer/);
+  await expect(page.locator('.app')).toHaveClass(/mode-focus/);
   await page.keyboard.press('g');
   await page.keyboard.press('q');
   await expect(page).toHaveURL(/#\/intendance\/interface/);

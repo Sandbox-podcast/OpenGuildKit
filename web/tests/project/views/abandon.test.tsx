@@ -209,7 +209,7 @@ describe('an abandoned quest', () => {
     await fakeApi(commands);
     const draft = await mount(<QuestSheet id="export-pdf" />);
     await wait();
-    expect(draft.container.textContent).toContain('Abandonner la quête');
+    expect(draft.container.textContent).toContain('Abandonner la tâche');
     expect(draft.container.textContent).toContain('task abandon export-pdf --by TES_INITIALES --reason');
     const approved = await mount(<QuestSheet id="portail" />);
     await wait();

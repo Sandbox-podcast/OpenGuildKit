@@ -3,18 +3,16 @@ import { useMemo } from 'react';
 import { PLACES } from '@/shared/places';
 import { buildingSprite, cottageSprite } from '@/shared/pixel/buildings';
 import { mapHeight, MAP_W, PLACE_POS, terrainUrl, territoryRect } from '@/shared/pixel/terrain';
-import { Icon } from '@/shared/pixel/icons';
-import { Badge, Button, KV, Notice, Panel, Stat } from '@/shared/ui/core';
-import { placeCounts, signalsOf, useOverview, useProfile, useProfileRecord, type ProjectSignals } from '../data';
+import { Badge, Button, Notice } from '@/shared/ui/core';
+import { placeCounts, signalsOf, useOverview, useProfile, type ProjectSignals } from '../data';
 import { useFirstSteps, usePrefs } from '../prefs';
 import { useAction } from '../query';
-import { RESEARCH, isDone, nextLabel, nextLang, statusesOf, taskStatus } from '../labels';
-import { todos } from '../todo';
+import { isDone, taskStatus } from '../labels';
+import { prioritizeTodos, todos, type Todo } from '../todo';
 import { useWords } from '../words';
-import { TableBox, TaskStatusBadge } from '../parts';
 import { FirstSteps } from './FirstSteps';
 import { Recommendations } from './Recommendations';
-import type { Profile, TaskListItem } from '../types';
+import type { Profile } from '../types';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 const HOUSE: Record<string, string> = {
@@ -124,11 +122,10 @@ export function Home() {
   const { mode } = usePrefs();
   const w = useWords();
   const signals = useMemo(() => signalsOf(overview.data), [overview.data]);
-  const list = todos(signals);
+  const list = prioritizeTodos(todos(signals));
   const { act, busy } = useAction();
-  const byStatus = statusesOf(signals.tasks).map((status) => ({ status, n: signals.tasks.filter((t) => t.status === status).length }));
+  const sync = () => void act(['sync'], { success: 'Instructions synchronisées' });
   const p = profile.data;
-  const record = useProfileRecord().data;
   const kept = useFirstSteps();
   const missing =
     overview.error || (!overview.loading && !overview.data)
@@ -136,8 +133,13 @@ export function Home() {
       : ((overview.data && missingOverview(signals.incomplete)) ??
         (p === null || profile.error ? { title: 'Profil du projet indisponible', href: '#/intendance' } : null));
 
+  const [next, ...rest] = list;
+  const urgent = rest.filter((t) => t.who === 'person' && t.tone !== 'info');
+  const other = rest.filter((t) => t.who !== 'person' || t.tone === 'info');
+  const ready = overview.data !== undefined && Boolean(p) && !missing;
+
   return (
-    <div className="page-grid">
+    <div className="page-grid project-home">
       {missing ? (
         <Notice tone="danger" title={missing.title}>
           La prochaine étape reste à vérifier.
@@ -157,192 +159,110 @@ export function Home() {
           </div>
         </Notice>
       ) : (
-        overview.data !== undefined && p && <FirstSteps signals={signals} profile={p} />
-      )}
-      {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
-      {mode === 'explorer' && <ProjectMap profile={p ?? null} signals={signals} />}
-      <div className="grid-2">
-        <Panel
-          title={
-            <>
-              <Icon name="flag" size={16} /> À faire maintenant
-            </>
-          }
-          actions={
-            !missing && p && signals.instructionsDrift ? (
-              <Button
-                size="small"
-                variant="primary"
-                busy={busy !== null}
-                onClick={() => void act(['sync'], { success: 'Instructions synchronisées' })}
-              >
-                Synchroniser
-              </Button>
-            ) : undefined
-          }
-        >
-          {missing && list.length === 0 ? (
-            <p className="muted">Relis le projet pour vérifier ce qui attend.</p>
-          ) : overview.data === undefined ? (
-            <p className="muted">Lecture du projet…</p>
-          ) : list.length === 0 ? (
-            <p className="muted">Rien n’attend. Ouvre une tâche pour la prochaine demande.</p>
-          ) : (
-            <ul className="plain stack tight todo-list">
-              {list.map((t) => (
-                <li key={t.id}>
-                  <a className={`card todo tone-${t.tone}`} href={`#${t.to}`}>
-                    <Icon name={t.icon} size={16} />
-                    <span className="grow">
-                      <strong>{t.title}</strong>
-                      <span className="small muted block" lang={t.lang}>
-                        {t.detail}
-                      </span>
-                    </span>
-                    <Badge tone={t.who === 'person' ? 'warning' : 'ai'} icon={t.who === 'person' ? 'user' : 'ai'}>
-                      {t.who === 'person' ? 'Toi' : 'Agent'}
-                    </Badge>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <Panel
-          title={
-            <>
-              <Icon name="crown" size={16} /> {p?.name ?? 'Projet'}
-            </>
-          }
-          actions={
-            <a className="btn small" href="#/blueprint">
-              Profil et règles
-            </a>
-          }
-        >
-          {p ? (
-            <KV
-              items={[
-                ['Secteur', p.sector ?? 'general'],
-                ['Pile', (p.stack ?? []).join(', ') || '—'],
-                ['Composants', p.components?.length ? p.components.map((c) => c.path).join(', ') : 'un seul'],
-                ['Packs de règles', String(p.packs?.length ?? 0)],
-                ['Cerveaux activés', p.boards?.length ? String(p.boards.length) : 'tous'],
-                ['Recherche', RESEARCH[p.research ?? 'local-only']],
-                ['Hôte', p.host ?? 'non défini'],
-                ['Approbation', p.approval?.mode === 'signed' ? 'signée (SSH)' : 'au terminal'],
-                ...(record
-                  ? [
-                      [
-                        'Profil déployé',
-                        [
-                          record.profile_sha256.slice(0, 12),
-                          record.source && `profil d’équipe ${record.source.name}`,
-                          record.first_check && `premier contrôle réussi après ${record.first_check.seconds} s`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · '),
-                      ] as [string, string],
-                    ]
-                  : []),
-              ]}
-            />
-          ) : (
-            <p className="muted">{profile.loading ? 'Lecture du profil…' : 'Le profil n’a pas pu être lu.'}</p>
-          )}
-        </Panel>
-      </div>
-      <Panel
-        title={
-          <>
-            <Icon name="quest" size={16} /> {w.Tasks} par état
-          </>
-        }
-        actions={
-          !missing &&
-          p && (
-            <a className="btn small primary" href="#/quetes?nouvelle=1">
-              <Icon name="plus" size={14} /> Nouvelle {w.task}
-            </a>
-          )
-        }
-      >
-        {overview.error || signals.incomplete === 'tasks' ? (
-          <p className="muted">Tâches à vérifier.</p>
-        ) : (
-          <div className="stats">
-            {byStatus.map(({ status, n }) => (
-              <a key={status} href={`#/quetes?statut=${status}`} className="stat-link">
-                <Stat
-                  value={n}
-                  label={mode === 'explorer' ? taskStatus(status).rpg : taskStatus(status).label}
-                  tone={n ? taskStatus(status).tone : 'muted'}
-                />
-              </a>
-            ))}
+        <section className="home-next" aria-labelledby="home-next-title">
+          <div className="home-next-copy">
+            {p?.name && <p className="small muted">{p.name}</p>}
+            <h2 id="home-next-title">Prochaine étape</h2>
+            {!ready ? (
+              <p role="status">Lecture du projet…</p>
+            ) : next ? (
+              <>
+                <p className="home-next-task">{next.title}</p>
+                <p className="small muted">
+                  {next.who === 'person' ? 'Action humaine' : p?.host === 'other' ? 'Suivi manuel' : 'En attente de l’agent'}
+                </p>
+                <p className="muted" lang={next.lang}>
+                  {next.detail}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="home-next-task">Ouvre une tâche pour la prochaine demande</p>
+                <p className="muted">Aucune prochaine étape signalée.</p>
+              </>
+            )}
           </div>
-        )}
-        {!overview.error && signals.tasks.length > 0 && (
-          <TableBox label="Tâches récentes">
-            <table className="data compact">
-              <thead>
-                <tr>
-                  <th>Tâche</th>
-                  <th>État</th>
-                  <th>Prochaine étape</th>
-                </tr>
-              </thead>
-              <tbody>
-                {signals.tasks.slice(0, 8).map((t: TaskListItem) => (
-                  <tr key={t.id}>
-                    <td>
-                      <a className="mono" href={`#/quetes/${t.id}`}>
-                        {t.id}
-                      </a>
-                      <span className="small muted block clamp-1" data-own>
-                        {t.brief}
-                      </span>
-                    </td>
-                    <td>
-                      <TaskStatusBadge status={t.status} />
-                    </td>
-                    <td className="small" lang={nextLang(t.next)}>
-                      {nextLabel(t.next)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableBox>
-        )}
-      </Panel>
-      <Panel
-        title={
-          <>
-            <Icon name="question" size={16} /> Comment la guilde travaille
-          </>
-        }
-      >
-        {(kept || missing) && (
+          {ready &&
+            (next?.id === 'check' ? (
+              <div className="home-next-actions">
+                <Button variant="primary" busy={busy !== null} onClick={sync}>
+                  Synchroniser
+                </Button>
+                <a href="#/intendance">Voir le diagnostic</a>
+              </div>
+            ) : (
+              <div className="home-next-actions">
+                <a className="btn primary" href={next ? `#${next.to}` : '#/quetes?nouvelle=1'}>
+                  {next ? (next.who === 'agent' ? 'Voir le suivi' : 'Ouvrir cette étape') : `Nouvelle ${w.task}`}
+                </a>
+                {next && <a href="#/quetes?nouvelle=1">Nouvelle {w.task}</a>}
+              </div>
+            ))}
+        </section>
+      )}
+      {(missing ? list : urgent).length > 0 && (
+        <section className="home-attention" aria-labelledby="home-attention-title">
+          <h2 id="home-attention-title">{missing ? 'Points déjà relevés' : 'À traiter aussi'}</h2>
+          <TodoList list={missing ? list : urgent} />
+          {ready && next?.id !== 'check' && signals.instructionsDrift && (
+            <Button size="small" busy={busy !== null} onClick={sync}>
+              Synchroniser les instructions
+            </Button>
+          )}
+        </section>
+      )}
+      {!missing && other.length > 0 && (
+        <details className="home-section">
+          <summary>Autres tâches et suivis</summary>
+          <TodoList list={other} />
+        </details>
+      )}
+      <nav className="row wrap" aria-label="Suivi du projet">
+        <a href="#/quetes">Toutes les {w.Tasks.toLocaleLowerCase('fr-FR')}</a>
+        <a href="#/blueprint">Profil et règles du projet</a>
+      </nav>
+      <details className="home-section">
+        <summary>Aide au démarrage et suggestions</summary>
+        <div className="home-section-content stack">
+          {ready && p && <FirstSteps signals={signals} profile={p} />}
+          {overview.data !== undefined && <Recommendations tasks={signals.tasks} />}
+          {(kept || missing) && (
+            <p className="small">
+              <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages/checks">Vérifications du projet</a>
+            </p>
+          )}
           <p className="small">
-            <a href="#/accueil">Aide au démarrage</a> · <a href="#/blueprint/reglages/checks">Vérifications du projet</a>
+            Les avis éclairent ta décision. Tu donnes ton accord dans le terminal, avant que l’agent puisse réaliser la tâche avec
+            OpenGuildKit.
           </p>
-        )}
-        <ol className="loop-steps">
-          <li>
-            <strong>Une tâche</strong> décrit la demande. L’agent la cadre avec toi par le questionnaire.
-          </li>
-          <li>
-            <strong>Le Conseil</strong> réunit les cerveaux choisis par le routage. Chacun rend un avis indépendant.
-          </li>
-          <li>
-            <strong>Tu décides</strong>, dans ton terminal : l’interface n’approuve jamais à ta place.
-          </li>
-          <li>
-            <strong>La Forge</strong> réalise le périmètre approuvé, lance les vérifications et rapporte les preuves.
-          </li>
-        </ol>
-      </Panel>
+        </div>
+      </details>
+      {mode === 'explorer' && (
+        <details className="home-section">
+          <summary>Carte du projet</summary>
+          <ProjectMap profile={p ?? null} signals={signals} />
+        </details>
+      )}
     </div>
+  );
+}
+
+function TodoList({ list }: { list: Todo[] }) {
+  return (
+    <ul className="plain home-todos">
+      {list.map((t) => (
+        <li key={t.id}>
+          <div className="stack tight">
+            <a href={`#${t.to}`}>{t.title}</a>
+            <p className="small muted" lang={t.lang}>
+              {t.detail}
+            </p>
+          </div>
+          <Badge tone={t.tone === 'danger' ? 'danger' : t.who === 'person' ? 'neutral' : 'ai'}>
+            {t.tone === 'danger' ? 'À vérifier' : t.who === 'person' ? 'À traiter' : 'En attente'}
+          </Badge>
+        </li>
+      ))}
+    </ul>
   );
 }

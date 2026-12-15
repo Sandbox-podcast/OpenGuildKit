@@ -99,11 +99,15 @@ interface SidebarProps {
   counts: Partial<Record<Place['key'], Count | null>>;
   roles?: Record<Place['key'], string>;
   mobileContext?: ReactNode;
+  compact?: boolean;
   children: ReactNode;
 }
 
-export function ShellSidebar({ navigation, pro, current, counts, roles, mobileContext, children }: SidebarProps) {
+export function ShellSidebar({ navigation, pro, current, counts, roles, mobileContext, compact, children }: SidebarProps) {
   const { navOpen, onEscape, closeNavigation } = navigation;
+  const extra = GROUPS.slice(1);
+  const currentExtra = extra.some((g) => g.places.some((p) => p.key === current?.key));
+  const signals = extra.flatMap((g) => g.places).filter((p) => counts[p.key]).length;
   return (
     <>
       {navOpen && <div className="nav-scrim" aria-hidden="true" onClick={closeNavigation} />}
@@ -114,52 +118,70 @@ export function ShellSidebar({ navigation, pro, current, counts, roles, mobileCo
         onKeyDown={onEscape}
       >
         {mobileContext}
-        {GROUPS.map((group) => (
-          <div className="nav-group" key={group.name}>
-            <p className="nav-group-label">{group.name}</p>
-            <ul className="plain">
-              {group.places.map((p) => {
-                const c = counts[p.key];
-                const name = pro ? p.proName : p.name;
-                const role = roles?.[p.key] ?? p.role;
-                return (
-                  <li key={p.key}>
-                    <a
-                      href={`#${p.route}`}
-                      aria-current={current?.key === p.key ? 'page' : undefined}
-                      className="nav-item"
-                      title={role}
-                      onClick={navOpen ? closeNavigation : undefined}
-                    >
-                      {pro ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
-                      <span className="nav-text">
-                        <span className="nav-name">{name}</span>
-                        {!pro && (
-                          <>
-                            {' '}
-                            <span className="nav-role">{role}</span>
-                          </>
-                        )}
-                      </span>
-                      {c && (
-                        <>
-                          <span className={`badge count ${c.tone}`} title={`${c.n} ${c.label}`} aria-hidden="true">
-                            {c.n}
-                          </span>
-                          <span className="sr-only">
-                            , {c.n} {c.label}
-                          </span>
-                        </>
-                      )}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        {(compact && pro ? GROUPS.slice(0, 1) : GROUPS).map(renderGroup)}
+        {compact && pro && (
+          <details className="sidebar-extra" key={currentExtra ? current?.key : 'pilotage'} open={currentExtra}>
+            <summary>
+              Plus de pages
+              {signals > 0 && (
+                <span className="badge count warning">
+                  {signals}
+                  <span className="sr-only"> rubriques à consulter</span>
+                </span>
+              )}
+            </summary>
+            {extra.map(renderGroup)}
+          </details>
+        )}
         {children}
       </nav>
     </>
   );
+
+  function renderGroup(group: (typeof GROUPS)[number]) {
+    return (
+      <div className="nav-group" key={group.name}>
+        <p className="nav-group-label">{group.name}</p>
+        <ul className="plain">
+          {group.places.map((p) => {
+            const c = counts[p.key];
+            const name = pro ? p.proName : p.name;
+            const role = roles?.[p.key] ?? p.role;
+            return (
+              <li key={p.key}>
+                <a
+                  href={`#${p.route}`}
+                  aria-current={current?.key === p.key ? 'page' : undefined}
+                  className="nav-item"
+                  title={role}
+                  onClick={navOpen ? closeNavigation : undefined}
+                >
+                  {pro ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
+                  <span className="nav-text">
+                    <span className="nav-name">{name}</span>
+                    {!pro && (
+                      <>
+                        {' '}
+                        <span className="nav-role">{role}</span>
+                      </>
+                    )}
+                  </span>
+                  {c && (
+                    <>
+                      <span className={`badge count ${c.tone}`} title={`${c.n} ${c.label}`} aria-hidden="true">
+                        {c.n}
+                      </span>
+                      <span className="sr-only">
+                        , {c.n} {c.label}
+                      </span>
+                    </>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
 }

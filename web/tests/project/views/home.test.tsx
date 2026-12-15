@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
-import { setFirstSteps, adoptServerPrefs } from '@/project/prefs';
+import { setFirstSteps, adoptServerPrefs, initialProjectPrefs } from '@/project/prefs';
 import { invalidate } from '@/project/query';
 import type { TaskListItem } from '@/project/types';
 import { Home } from '@/project/views/Home';
@@ -42,7 +42,7 @@ it.each([
   expect(container.querySelector('[role="alert"]')?.textContent).toContain(title);
   expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe(href);
   expect(container.querySelector('li.first-step')).toBeNull();
-  expect(container.textContent).not.toContain('Rien n’attend');
+  expect(container.textContent).not.toContain('Aucune prochaine étape signalée');
   expect(container.textContent).not.toContain('Synchroniser');
   expect(container.querySelector('a[href="#/quetes?nouvelle=1"]')).toBeNull();
   results[part] = part === 'check' ? 'ok' : [];
@@ -168,4 +168,46 @@ it('Issue #664: a connected agent can still be asked to consult the Council on a
   const { container } = await mount(<Home />);
   expect(container.querySelector('.first-step.current')?.textContent).toContain('Demande à ton agent');
   expect(container.querySelector('.first-step.current a')?.getAttribute('href')).toBe('#/conseil');
+});
+
+it.each([
+  [null, 'focus'],
+  ['{', 'focus'],
+  ['{"mode":"invalid","motion":"invalid"}', 'focus'],
+  ['{"mode":"explorer"}', 'explorer'],
+] as const)('Issue #782: chooses Pro only when no valid RPG preference was saved (%s)', (value, mode) => {
+  expect(initialProjectPrefs(value)).toEqual({ mode, motion: 'system' });
+});
+
+it('Issue #782: blockers, decisions, and creating a task remain visible while routine follow-ups are collapsed', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  const api = await fakeApi(
+    {
+      ...commands(),
+      'task list': [
+        { id: 'consultation-pending', status: 'consulting', next: '' },
+        { id: 'review-pending', status: 'reviewed', next: '' },
+        { id: 'export-blocked', status: 'reviewed', next: 'Resolve blockers before approval' },
+      ],
+    },
+    files,
+  );
+  const { container } = await mount(<Home />);
+  expect(container.querySelector('.home-next .primary')?.getAttribute('href')).toBe('#/conseil/export-blocked#blocages');
+  expect(container.querySelector('.home-next')?.textContent).toContain('Action humaine');
+  expect(container.querySelector('.home-next a[href="#/quetes?nouvelle=1"]')).toBeTruthy();
+  expect(container.querySelector('.home-attention a')?.getAttribute('href')).toBe('#/conseil/review-pending#decision');
+  expect(container.querySelector('details a[href="#/conseil/consultation-pending"]')?.closest('details')?.open).toBe(false);
+  expect(api.sent('task decide')).toEqual([]);
+  expect(api.sent('sync')).toEqual([]);
+});
+
+it('Issue #782: waiting on the agent is not presented as a task for the person', async () => {
+  adoptServerPrefs({ mode: 'focus' });
+  await fakeApi({ ...commands(), 'task list': [{ id: 'export', status: 'consulting', next: '' }] }, files);
+  const { container } = await mount(<Home />);
+  expect(container.querySelector('.home-next')?.textContent).toContain('En attente de l’agent');
+  const action = container.querySelector('.home-next .primary');
+  expect(action?.textContent).toBe('Voir le suivi');
+  expect(action?.getAttribute('href')).toBe('#/conseil/export');
 });
