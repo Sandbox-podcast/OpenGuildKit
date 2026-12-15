@@ -168,6 +168,33 @@ class LargeRepositoryLookupTests(unittest.TestCase):
             self.skipTest("git is not installed")
         subprocess.run(["git", "-C", str(self.root), *arguments], check=True, capture_output=True)
 
+    def test_absent_symbols_skip_the_boundary_scan(self):
+        """Issue #762: the local lookup ran a full regex scan for each absent literal."""
+        from openguildkit import code_lookup
+
+        path = self.root / "example.ts"
+        path.write_text("export function renderStatus() {}", encoding="utf-8")
+        with patch.object(code_lookup, "re", wraps=code_lookup.re) as regex:
+            self.assertEqual(code_lookup._words_in(path, {"missingHelper", "RenderStatus"}), set())
+            regex.search.assert_not_called()
+
+    def test_literal_hits_still_require_whole_words(self):
+        """Issue #762: both Unicode boundaries matter, even after a literal hit."""
+        from openguildkit import code_lookup
+
+        edges = ("", ".", "(", "_", "Z", "7", "\u00e9", "\u4e00", "\u0301")
+        snippets, words, expected = ["preRenderLater RenderLater()"], {"RenderLater"}, {"RenderLater"}
+        for left in edges:
+            for right in edges:
+                word = f"render{len(words):02d}"
+                snippets.append(f"{left}{word}{right}")
+                words.add(word)
+                if not any(char == "_" or char.isalnum() for char in (left, right)):
+                    expected.add(word)
+        path = self.root / "example.ts"
+        path.write_text("\n".join(snippets), encoding="utf-8")
+        self.assertEqual(code_lookup._words_in(path, words), expected)
+
     def test_a_function_of_the_file_the_brief_names_is_found_past_the_limit(self):
         """Issue #536: past 5,000 source files, a function defined in the very file the brief names was called absent."""
         missing, not_searched = self.lookup()

@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from openguildkit.board_brief import READING_RULE
 from openguildkit.integrations import packaged_file
@@ -595,6 +596,11 @@ class FixTraceTests(unittest.TestCase):
         self.assertEqual(self.run_check("--bugs", "8", body="x").returncode, 1)
         self.assertEqual(self.run_check("--bugs", "").returncode, 0)
         self.assertEqual(self.run_check("--bugs", "7", body='<!-- Use "Closes #7"\nif it resolves it -->').returncode, 0)
+
+    def test_no_bug_reads_no_evidence(self):
+        """Issue #761: CI read all tests and the ledger for a non-bug."""
+        with patch.dict(os.environ, PR_BODY="Fixes #7"), patch.object(Path, "read_text", side_effect=AssertionError):
+            self.assertEqual(_load("check_fix_trace").main(["--base", "base", "--bugs", "8"], self.root), 0)
 
     def test_without_a_closing_keyword_nothing_is_asked(self):
         _commit(self.root, {"src/mod.py": "x = 2\n"}, "Part of #7\n\nSee #7, it is not fixed yet")

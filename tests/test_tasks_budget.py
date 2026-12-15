@@ -17,10 +17,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta, timezone
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
 from openguildkit.storage import write_json
+from openguildkit.task_waits import task_waits
+from openguildkit.tasks_budget import budget_lines, budget_view
 from tests.support import CapturedCli, load_script
 
 REPO = Path(__file__).resolve().parents[1]
@@ -124,6 +128,40 @@ class BudgetTests(CapturedCli, unittest.TestCase):
         refused = self.at(late, "task", "stop", "short-status", "--cause", "early-stop", "--verified", "Done.",
                           "--remaining", "Nothing.", code=1)[1]
         self.assertIn("short-status is done: no work on it is left to stop", refused)
+
+    def test_deadline_matches_the_exact_instant_in_progress_and_inventory(self):
+        """Issue #763: the last fraction of a second before a deadline appeared as a budget stop."""
+        end = datetime(2026, 12, 8, 11, tzinfo=UTC)
+        offsets = (-1_000_000, -500_000, -1, 0, 1, 500_000, 1_000_000)
+        for minutes, micros in product((-420, 0, 60, 345), offsets):
+            deadline = end.astimezone(timezone(timedelta(minutes=minutes))).isoformat()
+            observed = end + timedelta(microseconds=micros)
+            task = {"id": "draft", "status": "draft", "created_at": "2026-12-08T10:00:00Z",
+                    "budget": {"deadline": {"value": deadline, "source": "pilot"}}}
+            reached = observed >= end
+            with self.subTest(deadline=deadline, micros=micros), patch("openguildkit.clock.now", return_value=observed):
+                view = budget_view(task)
+                self.assertEqual(view["remaining_seconds"]["value"] > 0, not reached)
+                self.assertEqual(view["limit_reached"], ["deadline"] if reached else [])
+                self.assertEqual("task stop" in " ".join(budget_lines(view)), reached)
+                blocked = [{"task": "draft", "limits": ["deadline"]}] if reached else []
+                self.assertEqual(task_waits([task])["budget"]["value"], blocked)
+            for status in ("done", "done-with-reservations"):
+                closed = {**task, "status": status, "completed_at": observed.isoformat()}
+                with self.subTest(status=status, micros=micros), patch("openguildkit.clock.now", return_value=end + timedelta(days=1)):
+                    frozen = budget_view(closed)
+                    self.assertEqual(frozen["remaining_seconds"], view["remaining_seconds"])
+                    self.assertEqual(frozen["limit_reached"], view["limit_reached"])
+
+    def test_observe_preserves_fractional_deadlines(self):
+        """Issue #763: observing a deadline dropped the fractional part before measuring it."""
+        self.at(0, "task", "new", "Update the request status", "--id", "draft")
+        self.at(0, "task", "observe", "draft", "--source", "pilot", "--deadline", "2026-12-08T12:00:00.500+01:00")
+        before = self.budget(HOUR, "draft")
+        self.assertEqual(before["deadline"]["value"], "2026-12-08T11:00:00.500000+00:00")
+        self.assertEqual(before["remaining_seconds"], {"value": 1, "source": "pilot"})
+        self.assertEqual(before["limit_reached"], [])
+        self.assertEqual(self.budget(HOUR + 1, "draft")["limit_reached"], ["deadline"])
 
     def test_issue_690_completed_task_budget_is_frozen_at_closure(self):
         """Issue #690: time spent and time left must not drift after delivery."""
