@@ -22,6 +22,7 @@ Create a task draft.
 - `--paths GLOB ...`: With --lane light: the folders or files the task may change, inside the profile's light_paths. Write the brief first.
 - `--rationale RATIONALE`: Why this outcome matters.
 - `--criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--proof ID=SOURCE`: Plan evidence before editing: c1=command:1 or c2=manual. Repeat for distinct criteria.
 - `--scope PATH`: Propose a project path or component. Repeat for more.
 - `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
 
@@ -294,6 +295,7 @@ Revise the task intent at the person's terminal.
 - `--reason WHY`: Why the intent is revised.
 - `--rationale RATIONALE`: Why this outcome matters.
 - `--add-criterion TEXT`: Add an acceptance criterion with a stable ID. Repeat for more.
+- `--proof ID=SOURCE`: Plan evidence before editing: c1=command:1 or c2=manual. Repeat for distinct criteria.
 - `--scope PATH`: Propose a project path or component. Repeat for more.
 - `--invokes DECISION`: Reference an onboarding decision. Repeat for more.
 - `--goal GOAL`: Replace the task goal.

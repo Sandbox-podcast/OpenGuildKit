@@ -25,7 +25,7 @@ from .decisions import (
     verify_signature,
 )
 from .errors import OgkError
-from .handoff import review_lines
+from .handoff import proof_plan_lines, review_lines
 from .lock import project_catalog, require_instructions
 from .project import load_profile
 from .records import Catalog, Profile, Task
@@ -104,6 +104,7 @@ def _decision_prompt(state: Path, task: Task, profile: Profile, register: dict) 
     review = validate_review(task["consultation"], task["review"])
     return [*([recall] if recall else []), *decision_text(task, profile, last_approval(state), register),
             "", f"Brief: {task['brief'].strip()}", "", review["summary"], *review_lines(review), "",
+            *proof_plan_lines(task),
             f"Full decision brief, with each board's evidence: openguildkit task challenge {task['id']}",
             *verdict_lines(review, task.get("deliberation"), is_decision_task(task))]
 
@@ -112,6 +113,7 @@ def run_revise(command: TaskCommand) -> None:
     """Keep the former intent and affected decisions in the task's history."""
     args, state, task = command.args, command.state, command.task
     result = revise_task(task, {"goal": args.goal, "rationale": args.rationale, "add": args.criteria,
+                               "proof": args.proof, "checks": command.profile.get("checks", []),
                                "drop": args.drop_criterion, "scope": args.scope, "invokes": args.invokes},
                          args.by, args.reason)
     typed(args.id, f"Type {args.id} to record the revision of its intent: ", cancelled="Revision cancelled.",
@@ -126,12 +128,13 @@ def _intent_policy(task: Task, profile: Profile, catalog: Catalog, base: dict | 
     if "intent" not in task and not scoped:
         return None
     from .obligations import sealed_policy
-    from .task_intent import unanswered
+    from .task_intent import require_planned_checks, unanswered
 
     missing = unanswered(task, profile)
     if missing:
         raise OgkError("OGK-CONTRACT-013", "Approval needs answers in the project profile: " +
                        ", ".join(f"{ref} (profile set {option} yes|no)" for ref, _, option in missing) + ".")
+    require_planned_checks(task, profile)
     contract = sealed_policy(task, profile, catalog)
     if scoped:
         from .approved_scope import resolve_approved_scope

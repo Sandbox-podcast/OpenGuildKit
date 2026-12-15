@@ -1,6 +1,6 @@
 """Writes the implementation handoff of an approved task: what to build, the checks to run and the rules that hold.
 
-Entry: handoff, review_lines
+Entry: handoff, review_lines, proof_plan_lines
 Tests: tests/test_assumptions.py, tests/test_blockers.py, tests/test_board_entries.py, tests/test_brain_selection.py,
 tests/test_brains.py, tests/test_clock.py, tests/test_decision_brief.py, tests/test_evidence_fingerprints.py,
 tests/test_output_size.py, tests/test_owners.py, tests/test_sensitive.py, tests/test_short_lane.py
@@ -12,7 +12,7 @@ from . import owners, short_lane
 from .board_entries import required_text, validate_review
 from .consultation import answer_lines, json_section, scope_lines
 from .errors import OgkError
-from .records import Task
+from .records import Profile, Task
 from .workflow import TaskStateError, blocker_list, is_decision_task
 
 
@@ -28,6 +28,49 @@ def _evidence_section(evidence: list[dict]) -> list[str]:
                 else "may be declared not applicable with a reason and an owner")
         lines.append(f"- `{check['id']}`: {check['title']}, provided by {check['owner_role']} ({need}).")
     return [*lines, ""]
+
+
+def proof_plan_lines(task: Task) -> list[str]:
+    """Show the person the proposed criterion and command together, before approving or signing."""
+    commands = {f"command:{n}": command for n, command in enumerate(task["consultation"]["scope"].get("checks", []), 1)}
+    lines = []
+    for item in (task.get("intent") or {}).get("criteria", []):
+        if source := item.get("planned_check"):
+            method = "manual observation (declared only)" if source == "manual" else f"{source}: {commands[source]}"
+            lines.append(f"- {item['id']}: {item['text']} - {method}")
+    return ["## Planned evidence (not results)", "", *lines, ""] if lines else []
+
+
+def _proof_section(task: Task, profile: Profile | None, root: Path | None) -> list[str]:
+    if task["status"] != "approved":
+        return []
+    criteria = (task.get("intent") or {}).get("criteria", [])
+    if not any(item.get("planned_check") for item in criteria):
+        return []
+    if is_decision_task(task):
+        return [*proof_plan_lines(task), "Ask a person to confirm the observation. No project checks run.", ""]
+    if profile is None:
+        return proof_plan_lines(task)
+    from .criterion_proof import criterion_proofs
+
+    proofs = {row["criterion"]: row["status"] for row in criterion_proofs(task, profile, root, include_planned=True)}
+    reported = {row["criterion"]: row["status"] for row in (task.get("result") or {}).get("criteria", [])}
+    lines = ["## Evidence by criterion", ""]
+    for item in criteria:
+        key, source = item["id"], item.get("planned_check")
+        if source == "manual":
+            detail = "manual observation (declared only)"
+            if key not in reported:
+                detail += "; ask a person to confirm"
+        elif source:
+            detail = f"{source} proof is {proofs[key]}"
+        else:
+            detail = "no proof planned"
+        lines.append(f"- {key}: {item['text']} - {detail}; criterion: {reported.get(key, 'not reported')}.")
+    if any(status != "passed" for status in proofs.values()):
+        lines.append(f"Commit the change and run openguildkit task verify {task['id']} for current command evidence.")
+    return [*lines, f"Start the report with openguildkit task result {task['id']} --template.",
+            "A passing check alone does not establish that the criterion is met.", ""]
 
 
 def _checks_section(task: Task) -> list[str]:
@@ -156,7 +199,7 @@ def _resolved_section(task: Task) -> list[str]:
 
 
 def handoff(task: Task, evidence: list[dict] | None = None, checks: list[dict] | None = None,
-            root: Path | None = None) -> str:
+            root: Path | None = None, profile: Profile | None = None) -> str:
     """Render the authorized scope, decision and advisory findings, with the named evidence first.
 
     checks are the expected checks of the approved task (results.expected_checks): the rules to apply are those
@@ -186,6 +229,7 @@ def handoff(task: Task, evidence: list[dict] | None = None, checks: list[dict] |
             "",
             *_conditions_section(task),
             *_evidence_section(evidence or []),
+            *_proof_section(task, profile, root),
             *_checks_section(task),
             "## Human approval",
             "",

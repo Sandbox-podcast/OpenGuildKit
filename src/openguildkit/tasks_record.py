@@ -101,8 +101,8 @@ _REVIEW = {
 # Each value of task observe keeps who reported it and when.
 _OBSERVED = {"source": frozenset(BUDGET_SOURCES), "at": str}
 # The intent of a task of schema_version 2 (task_intent.py), and each revision it replaced.
-_INTENT_FIELDS = {"revision": int, "rationale?": str, "criteria": [{"id": str, "text": str}], "scope": [str],
-                  "invokes": [str]}
+_CRITERION_INTENT = {"id": str, "text": str, "planned_check?": str, "command_sha256?": str}
+_INTENT_FIELDS = {"revision": int, "rationale?": str, "criteria": [_CRITERION_INTENT], "scope": [str], "invokes": [str]}
 _INTENT = {**_INTENT_FIELDS, "history?": [{**_INTENT_FIELDS, "goal": str,
                                            "replaced": {"by": str, "at": str, "reason": str, "changed": [str],
                                                         "renews?": [{"obligation": str}]}}]}
