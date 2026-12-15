@@ -27,4 +27,18 @@ The output counts the boards that reviewed the delivered revision and the blocki
 At the closing, each blocking finding, each finding classed `decision`, and each review of an earlier revision than the delivered one is an open point of the group "Findings on the delivered diff": the task closes as `done-with-reservations`, and `task show ID --closing` prints them again.
 `task export` carries the findings, board by board, under `delivered_review`.
 A task whose diff no board reviewed closes and exports as before, and records written before this review read the same.
-The review needs a project in Git with an approval that named its revision; a task of kind `decision` delivers no diff.
+
+## Start with a local commit
+
+Make a local commit before approving a change you want to review or trace to files.
+A repository just initialized with `git init` has no commit to record; for an empty project, `git commit --allow-empty -m "Initial project baseline"` is enough.
+If the project already contains files, commit the ones you want to use as the starting point.
+No remote is required.
+
+If you approved without a commit, creating one later does not change the recorded approval.
+Make a local baseline commit if needed.
+In your own terminal, withdraw the approval with `openguildkit task revoke ID --by INITIALS --reason "No Git baseline at approval"` and type the task ID when asked.
+If the old approval was shared, [export and commit the withdrawal](decide.md#withdrawing-an-approval).
+Then run `openguildkit task consult ID --reuse-answers` and get a new approval for the remaining work.
+The new approval covers changes relative to the new baseline; it cannot retroactively review changes already in that baseline.
+A task of kind `decision` delivers no diff.
