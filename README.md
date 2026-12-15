@@ -52,8 +52,8 @@ Choisis **Parcours express**, indique quelles données le projet traite et séle
 
 ### 3. Faire un premier essai avec le README
 
-Pour relire les changements et retrouver les fichiers dans l’enregistrement de la décision, crée un premier commit local **avant d’approuver** ta première tâche.
-Si tu pars d’un dossier vide, lance `git init` si nécessaire, puis `git commit --allow-empty -m "Point de départ"`. Aucun dépôt distant n’est nécessaire.
+Pour relire les changements et retrouver les fichiers dans l'enregistrement de la décision, crée un premier commit local **avant d'approuver** ta première tâche.
+Si tu pars d'un dossier vide, lance `git init` si nécessaire, puis `git commit --allow-empty -m "Point de départ"`. Aucun dépôt distant n'est nécessaire.
 [Reprendre une tâche approuvée sans commit](docs/workflow/delivered-diff-review.md#start-with-a-local-commit)
 
 Sur le dernier écran, saisis cette demande (ou clique sur **Essayer avec le README** si le bouton apparaît) :
