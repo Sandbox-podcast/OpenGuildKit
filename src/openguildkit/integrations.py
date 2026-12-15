@@ -16,7 +16,7 @@ SKILL = "skills/openguildkit"
 SKILL_FILES = (
     f"{SKILL}/SKILL.md",
     *(f"{SKILL}/references/{name}.md" for name in (
-        "closing-a-task", "deliberation", "dependency-alerts", "market-dossiers", "setup", "sillage", "storybook",
+        "closing-a-task", "deliberation", "dependency-alerts", "guide-master", "market-dossiers", "setup", "sillage", "storybook",
         "time-and-budget", "tools-and-mcp")),
 )
 
@@ -29,6 +29,7 @@ HOST_FILES = {
     "claude-code": {
         **_skill_files(".claude"),
         "agents/guild-board.md": Path(".claude") / "agents" / "guild-board.md",
+        "agents/guide-master.md": Path(".claude") / "agents" / "guide-master.md",
         "agents/market-analyst.md": Path(".claude") / "agents" / "market-analyst.md",
         "agents/dependency-watch.md": Path(".claude") / "agents" / "dependency-watch.md",
     },

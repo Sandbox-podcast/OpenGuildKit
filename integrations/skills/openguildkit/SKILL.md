@@ -86,6 +86,7 @@ When the user upgrades OpenGuildKit or asks for the latest rules, run `openguild
 Read these references only when their condition holds.
 
 - `references/setup.md`: read it when setting up, resuming, verifying or changing the harness.
+- `references/guide-master.md`: read it when the person asks for Guide Master or their next OpenGuildKit step.
 - `references/deliberation.md`: read it when `openguildkit task deliberate ID` lists objections.
 - `references/time-and-budget.md`: when a deadline or token budget is reported or work stops early.
 - `references/closing-a-task.md`: read it when you fill in the result template, when a check command fails or cannot run, or when the task is of kind `decision` or closes with reservations.

@@ -192,11 +192,11 @@ Commit the generated profile, `.openguildkit/catalog.lock.json`, `.openguildkit/
 
 ## Set up the agent
 
-The wheel ships the agent skill and the subagents (board, market analyst, dependency watch) of the same version.
+The wheel ships the agent skill and the subagents (board, market analyst, dependency watch, Guide Master) of the same version.
 From the project:
 
 ```sh
-openguildkit integrations --host claude-code   # .claude/skills/openguildkit and .claude/agents/ (guild-board, market-analyst, dependency-watch)
+openguildkit integrations --host claude-code   # .claude/skills/openguildkit and .claude/agents/ (guild-board, market-analyst, dependency-watch, guide-master)
 openguildkit integrations --host codex         # .agents/skills/openguildkit
 openguildkit integrations --host gemini-cli    # .agents/skills/openguildkit, the alias of its skills folder
 openguildkit integrations --host other         # .agents/skills/openguildkit, for another agent
