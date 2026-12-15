@@ -394,7 +394,8 @@ def _new(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> N
             raise OgkError("OGK-TASK-008", f"Task ID {args.id} is already used by the exported decision "
                            f"{record.relative_to(root).as_posix()}, a teammate's task or an earlier one: read it "
                            f"with openguildkit task show {args.id}, and choose another ID.")
-        task_id = create_task(state, brief, args.id, args.follows, lane, args.after, requested_by, intent_from(args, lane))
+        intent = intent_from(args, lane, profile.get("checks", []))
+        task_id = create_task(state, brief, args.id, args.follows, lane, args.after, requested_by, intent)
         statuses = {name: read_task(state, name)["status"] for name in dict.fromkeys(args.after or [])}
     print(task_id)
     if statuses:

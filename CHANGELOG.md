@@ -4,6 +4,9 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Group recorded skill trials once instead of rescanning them for each scenario (#776)
+- Plan criterion evidence before implementing an approved task (#772)
+- Optionally require complete and balanced cohorts when comparing skill evaluations (#774)
 - Explain how to record the first local Git commit before approving a change and recover when the approval has no baseline (#777)
 - Resume project-only verification without reconnecting a healthy host (#756)
 - Request fresh confirmation when local host settings changed during Express setup (#757)

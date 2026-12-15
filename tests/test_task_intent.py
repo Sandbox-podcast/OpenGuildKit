@@ -11,7 +11,16 @@ from openguildkit.catalog import load_catalog
 from openguildkit.decisions import check_decision_seal, decision_payload, seal
 from openguildkit.errors import OgkError
 from openguildkit.obligations import projection
-from openguildkit.task_intent import MAX_CRITERIA, MAX_SCOPE, MAX_TEXT, intent_of, new_intent, revised_intent
+from openguildkit.task_intent import (
+    MAX_CRITERIA,
+    MAX_SCOPE,
+    MAX_TEXT,
+    intent_of,
+    new_intent,
+    plan_proofs,
+    require_planned_checks,
+    revised_intent,
+)
 from openguildkit.tasks_closing import revise_task
 from openguildkit.tasks_decide_cli import _intent_policy
 from tests.support import CapturedCli, run_cli
@@ -31,6 +40,58 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(OgkError) as error:
             function(*args)
         self.assertEqual(error.exception.code, code)
+
+    def test_only_configured_checks_and_manual_observations_can_be_planned(self):
+        """Issue #772: reject duplicate, ambiguous or executable input without rewriting the criteria."""
+        criteria = new_intent(None, ["The search succeeds"], [], [])["criteria"]
+        before = deepcopy(criteria)
+        for choices in ([""], ["c1"], ["c1="], ["c1=command:0"], ["c1=command:01"], ["c1=command:2"],
+                        ["c1=run tests"], ["c1=manual", "c1=command:1"], ["c2=manual"], ["c1=manual=other"]):
+            with self.subTest(choices=choices):
+                self.assert_code("OGK-CONTRACT-017", plan_proofs, criteria, choices, ["check"])
+        self.assertEqual(criteria, before)
+
+    def test_planned_check_number_cannot_silently_change_meaning(self):
+        """Issue #772: changing checks before consultation or before consent requires a new plan."""
+        task = legacy_task("approved-task")
+        intent = task["intent"] = new_intent(None, ["The search succeeds"], [], [])
+        commands = ["search tests", "format"]
+        intent["criteria"] = plan_proofs(intent["criteria"], ["c1=command:1"], commands)
+        self.assertNotIn(commands[0], json.dumps(intent))
+        for scope, current in ((commands[::-1], commands[::-1]), (commands, commands[::-1]), ([], commands)):
+            task["consultation"]["scope"]["checks"] = scope
+            self.assert_code("OGK-CONTRACT-018", require_planned_checks, task, {"checks": current})
+        task["consultation"]["scope"]["checks"] = commands
+        require_planned_checks(task, {"checks": commands})
+        task["answers"]["kind"] = "decision"
+        self.assert_code("OGK-CONTRACT-018", require_planned_checks, task, {"checks": commands})
+        before = deepcopy(intent)
+        updated, _, changed = revised_intent(task, {"proof": ["c1=manual"]}, "CM", "Review by hand", AT)
+        self.assertEqual((intent, changed), (before, ["criteria"]))
+        self.assertEqual(updated["history"][0]["criteria"], before["criteria"])
+        self.assertNotIn("command_sha256", updated["criteria"][0])
+        require_planned_checks({**task, "intent": updated}, {"checks": commands})
+
+    def test_legacy_seal_cannot_authorize_a_new_plan(self):
+        """Issue #772: a pre-intent approval cannot cover an appended proof plan."""
+        task = legacy_task("approved-task")
+        task.update(schema_version=2, intent=new_intent(None, ["Decide whether to proceed"], [], []))
+        task["intent"]["criteria"] = plan_proofs(task["intent"]["criteria"], ["c1=manual"], [])
+        self.assert_code("OGK-DECISION-008", check_decision_seal, task)
+
+    def test_decision_handoff_only_asks_for_an_observation(self):
+        """Issue #772: a decision can ask for a human observation but never for implementation or a check."""
+        from openguildkit.handoff import handoff
+
+        task = legacy_task("approved-task")
+        task["answers"]["kind"] = "decision"
+        task.update(schema_version=2, intent=new_intent(None, ["Review the trade-off"], [], []))
+        task["intent"]["criteria"] = plan_proofs(task["intent"]["criteria"], ["c1=manual"], [])
+        output = handoff(task)
+        self.assertIn("manual observation (declared only)", output)
+        self.assertIn("Ask a person to confirm", output)
+        self.assertNotIn("task verify", output)
+        self.assertNotIn("Implement the approved scope", output)
 
     def test_existing_tasks_keep_their_brief_and_approval_seal(self):
         task = legacy_task("approved-task")

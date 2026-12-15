@@ -160,11 +160,18 @@ def _rules(task: Task, profile: Profile, catalog: Catalog, relevance: dict) -> l
             for pack_id, count in counts.items()]
 
 
+def _criterion_evidence(item: dict) -> str:
+    source = item.get("planned_check")
+    if source == "manual":
+        return f"criterion {item['id']} met in task result, manual observation (declared only)"
+    return f"criterion {item['id']} met in task result, verified_by {source or 'a check or a test'}"
+
+
 def _criterion_obligations(task: Task) -> list[dict]:
     """The intent's criteria; a task without one that names an expected outcome reports at least one criterion."""
     criteria = (task.get("intent") or {}).get("criteria", [])
     found = [_obligation(f"criterion:{item['id']}", "criterion", {"kind": "intent", "ref": item["id"]}, item["text"],
-                         [APPROVAL], f"criterion {item['id']} met in task result, verified_by a check or a test")
+                         [APPROVAL], _criterion_evidence(item))
              for item in criteria]
     outcome = task.get("answers", {}).get("outcome")
     if not found and outcome:

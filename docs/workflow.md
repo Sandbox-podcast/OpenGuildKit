@@ -64,6 +64,7 @@ The agent runs the checks, fills the result file and closes the task, and the re
 
 Each page below holds one part of the path, read when the task needs it:
 
+- [Close the loop after a change](workflow/verification-loop.md): plan evidence, verify behaviour and turn recurring mistakes into enforceable checks.
 - [Delivered diff review](workflow/delivered-diff-review.md): each board of the decision reviews the diff between the approved revision and the delivered one.
 - [Evidence changed after it was accepted](workflow/evidence-changed.md): what happens when a file accepted as evidence changes.
 - [Dependencies between tasks](workflow/dependencies-between-tasks.md): a task that waits for another.

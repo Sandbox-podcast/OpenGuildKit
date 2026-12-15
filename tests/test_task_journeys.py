@@ -113,6 +113,74 @@ class JourneyCase(CapturedCli, unittest.TestCase):
 class RoutineJourneyTests(JourneyCase):
     profile = {"personal_data": "no", "packs": []}
 
+    def _plan_guide(self):
+        self.write("manual", "Not evidence")
+        self.run_cli("profile", "set", "light-paths", "docs/**", "--by", "CM", "--reason", "Docs fixes",
+                     typed="docs/**")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Document the example output", "--id", "guide", "--lane", "light",
+                     "--paths", "docs/**", "--criterion", "The example prints 1", "--criterion", "Legible at 320px",
+                     "--proof", "c1=command:1", "--proof", "c2=manual")
+        self.run_cli("task", "consult", "guide")
+        self.run_passes("guide", ["developer-relations-and-docs"])
+        _, prompt = self.run_cli("task", "decide", "guide", "--approve", "--by", "CM", "--reason", "Docs",
+                                 typed="guide")
+        self.assertIn(f"c1: The example prints 1 - command:1: {CHECK}", prompt)
+        self.assertIn("c2: Legible at 320px - manual observation (declared only)", prompt)
+
+    def test_preselected_evidence_is_not_an_observation_or_a_verdict(self):
+        """Issue #772: consent, template, live check, stale proof, human observation and frozen closure."""
+        self._plan_guide()
+
+        def handoff():
+            return self.run_cli("task", "handoff", "guide")[0]
+
+        before = handoff()
+        self.assertIn("command:1 proof is missing; criterion: not reported", before)
+        self.assertIn("ask a person to confirm", before)
+        form = json.loads(self.run_cli("task", "result", "guide", "--template")[0])
+        self.assertIn("a plan, not a result", form["instructions"])
+        machine, manual = form["criteria"]
+        self.assertEqual(machine, {"criterion": "c1", "verified_by": "command:1", "status": "", "evidence": ""})
+        self.assertEqual(manual, {"criterion": "c2", "verified_by": "", "status": "", "evidence": ""})
+        self.write("docs/guide.md", "Example output: 1")
+        self.commit("First draft")
+        self.run_cli("task", "verify", "guide")
+        self.assertIn("command:1 proof is passed; criterion: not reported", handoff())
+        self.assertIn("criterion:c1", self.contract("guide")["remaining"])
+        machine.update(status="not-met", evidence="The command succeeded but the output needs inspection.")
+        self.report("guide", [machine])
+        self.assertIn("command:1 proof is passed; criterion: not-met", handoff())
+        machine.update(status="met", evidence="The example printed 1.")
+        manual.update(status="met", evidence="CM read the example at 320px without scrolling sideways.")
+        self.write("docs/guide.md", "Example output: 1.\n")
+        self.commit("Final draft")
+        self.assertIn("command:1 proof is stale", handoff())
+        self.run_cli("task", "verify", "guide")
+        self.report("guide", [machine, manual])
+        self.assertIn("manual observation (declared only); criterion: met", handoff())
+        self.assertEqual(self.run_cli("task", "complete", "guide")[0].splitlines()[0], "done")
+        self.assertNotIn("Evidence by criterion", handoff())
+        self.run_cli("task", "export", "guide")
+        self.commit("Record the decision")
+        ci = json.loads(self.run_cli("guard", "--ci", "--base", "main", "--json")[0])
+        self.assertTrue(ci["ok"], ci)
+
+    def test_replacing_planned_evidence_needs_renewed_consent(self):
+        """Issue #772: a result cannot remove the approved link or pass off a manual check as automatic."""
+        self._plan_guide()
+        for criterion, source in ((" c1 ", ""), ("c1", "notes.md"), ("c2", "command:1"), (" c2 ", "manual")):
+            entry = {"criterion": criterion, "status": "met", "evidence": "Checked.", "verified_by": source}
+            path = self.write(".openguildkit/work/wrong.json", json.dumps({"criteria": [entry], "checks": []}))
+            _, error = self.run_cli("task", "result", "guide", "--file", path, code=1)
+            self.assertIn("requires the approved proof source", error)
+        self.run_cli("task", "revise", "guide", "--proof", "c1=manual", "--by", "CM", "--reason", "Read by hand",
+                     typed="guide")
+        contract = self.contract("guide")
+        self.assertEqual(contract["status"], "reviewed")
+        self.assertEqual(contract["intent"]["criteria"][0]["planned_check"], "manual")
+        self.assertIn("approval:person", contract["remaining"])
+
     def test_issue_623_a_routine_change_reaches_its_final_check_with_only_its_obligations(self):
         """Issue #623: a routine change under the policy goes to its final check through only what applies to it."""
         self.run_cli("profile", "set", "light-paths", "docs/**", "--by", "CM", "--reason", "Docs fixes",
