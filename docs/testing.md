@@ -15,19 +15,20 @@ PYTHONPATH=src python -m unittest tests.e2e.test_concurrency.LockTests   # one c
 ```
 
 `scripts/run_tests.py` runs each file `discover` finds as `python -m unittest tests.MODULE`, the largest files first, prints the whole output of a file that fails and exits 1 if any does; CI runs it with four processes, three on macOS (#451).
-This page records no duration for it: read the step "Unit and end-to-end tests" of a CI run.
+For suite timing, see the "Unit and end-to-end tests" CI step.
 
 On Windows, set `PYTHONPATH` with `set PYTHONPATH=src` (cmd) or `$env:PYTHONPATH="src"` (PowerShell), or install the project with `python -m pip install -e .` and drop it.
 
 ## How the suite runs the CLI
 
-`tests/support.py` runs the CLI for every test.
-`run_cli` calls `main()` in the test process and returns the exit code and what the command printed, a few tens of milliseconds a command against some 350 ms for a new `python -m openguildkit` process; `CapturedCli` gives a test case `self.run_cli(...)` on its `self.root`, and `copy_initialized_project` sets up a project once per class and gives each test its own copy.
-`tests/test_test_suite.py` fails when more than ten helpers of `tests/` run the CLI themselves instead.
+`tests/support.py` runs the CLI.
+`run_cli` returns the exit code and output of `main()` in tens of milliseconds, versus about 350 ms for a new `python -m openguildkit` process.
+`CapturedCli` supplies `self.run_cli(...)` on `self.root`; `copy_initialized_project` initializes once per class and gives each test a copy.
+`tests/test_test_suite.py` allows at most ten helpers to run the CLI themselves.
 
-A test starts a real process only when it needs one: the person typing at a pseudo-terminal (`CliTestCase.in_terminal`, which captures what the command shows), parallel writers and readers (`tests/e2e/test_concurrency.py`), a hash seed (`tests/test_determinism.py`, one process per seed), the stdio of a tool mock, the `openguildkit ui` server.
-`CatalogTests` in `tests/e2e/test_cli_flow.py` keeps `subprocess_mode = True`, so the `python -m openguildkit` entry point stays tested end to end.
-The example scripts of the field kit, the host rehearsal and the Documentalist replay run their commands through one `run()` function, which their tests replace with the in-process runner.
+Real processes cover pseudo-terminal I/O (`CliTestCase.in_terminal`), parallel reads and writes (`tests/e2e/test_concurrency.py`), one process per hash seed (`tests/test_determinism.py`), mock tool stdio and the `openguildkit ui` server.
+`CatalogTests` (`tests/e2e/test_cli_flow.py`) keeps `subprocess_mode = True` to test `python -m openguildkit`.
+The field kit, host rehearsal and Documentalist replay use a `run()` function that tests swap for the in-process runner.
 
 Child processes get `support.subprocess_environment()`: without `PYTHONDONTWRITEBYTECODE`, which made each of them compile the package again, and with `PYTHONPYCACHEPREFIX` in a temporary folder, so the bytecode stays out of the repository.
 
@@ -37,11 +38,10 @@ Git reads no configuration of the machine during the tests.
 
 ## Kinds of tests
 
-On 26 November 2026, the sixth audit measured 2 141 tests in 515 s in one process, under a load average of 7 to 9 (#451).
-On 22 November 2026, on a laptop (Apple M1 Pro, macOS 26, Python 3.15.2) whose other applications kept the load average between 3.8 and 6.6: 1 218 tests in 279 s, 3 skipped (the time budgets); the one failure of that run, `test_a_component_path_with_spaces_works_in_the_check_shell`, needs a `python` command, which this laptop does not have.
-On the same laptop and the same day, the suite took 636 s for 1 198 tests before #252, and 431 s for 1 202 tests after it.
-A matrix job on GitHub Actions was not timed for this commit.
-Each time below is the sum of its tests in an earlier run with `--durations 0` on the same laptop and the same day (1 205 tests in 283 s, before the last commits of #252's branch).
+26 November 2026 (#451): 2 141 tests in 515 s in one process at load 7–9.
+22 November 2026 (Apple M1 Pro, macOS 26, Python 3.15.2, load 3.8–6.6): 1 218 tests in 279 s, 3 time-budget skips and one failure because `test_a_component_path_with_spaces_works_in_the_check_shell` needs a `python` command.
+On that laptop, #252 took the suite from 1 198 tests in 636 s to 1 202 in 431 s.
+Table totals come from an earlier `--durations 0` run that day (1 205 tests in 283 s, before the final #252 commits), not a GitHub Actions job.
 
 | Kind | Where | What it proves | Time |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ Each time below is the sum of its tests in an earlier run with `--durations 0` o
 | Web interface | `test_webui.py`, `test_error_codes_web.py`, `test_sample_project.py`; in `web/`: `npm test`, `npm run e2e`, `npm run e2e:project` | `test_webui.py`: the local server (host, origin, token, the acts left to a terminal, paths, uploads, concurrency, compression), on Linux, macOS and Windows with the rest of the suite. `test_sample_project.py`: `web/scripts/sample-project.py` prints its usage for `--help` and builds nothing for an argument that starts with a dash. `npm test` (Vitest): the demo's domain rules, the real mode's client and labels, the packaging script; Linux in CI. `npm run e2e` (Playwright, Chrome): the demo's journeys. `npm run e2e:project`: one journey per action of `openguildkit ui` on fresh sample projects, and two sweeps of every route with axe-core (desktop RPG, mobile Pro); both on Linux in CI (`web-e2e`). | 6 s (Python only) |
 | End to end | `tests/e2e/test_cli_flow.py`, `test_admin_guide.py`, `test_board_passes.py`, `test_catalog_lock.py`, `test_export_ci.py`, `test_host_rehearsal.py`, `test_try_the_demo.py` | The CLI on a temporary project, from `init` to the handoff, with the request status example as fixture; the administration guide replayed on two Git repositories; the tour of `docs/try-the-demo.md` replayed on the demo portal, with each answer it quotes checked; `CatalogTests` through `python -m openguildkit`, the approval through a pseudo-terminal. | 31 s |
 | Every command | `tests/test_error_forms.py`, `tests/e2e/test_more_commands.py`, `tests/e2e/test_task_retro.py`, `tests/test_cli_coverage.py`, `tests/test_cli_surface.py`, `tests/test_cli_errors.py`, `tests/test_completion_cli.py` | `task deliberate`, `respond`, `blockers`, `clear`, `waive`, `task retro`, `storybook compose` and `deliverable list` through the CLI. The coverage test walks the `argparse` tree and fails when a command, a group's action or a mode its positional argument selects (`market resume`, `host apply`, `docs share verify`) has no test that invokes it. `test_error_forms.py` holds the forms of errors and warnings: a missing file in words, one form for an unknown identifier, a warning on the error stream. `tests/test_cli_surface.py` reads the parser: every command has a description, no help page passes 80 columns, `--project` is accepted after the command. `tests/test_cli_errors.py` runs an error with and without `OPENGUILDKIT_DEBUG=1`: with it, the Python traceback comes on standard error before the one-line message of the CLI, of the edit hook or of a missing file named in words with its option; without it the output is the one of before, byte for byte. To find where an error comes from, run the command again with `OPENGUILDKIT_DEBUG=1` in front of it. `tests/test_completion_cli.py` has bash and zsh read the scripts of `openguildkit completion`, runs the bash function on typed words, and fails when `docs/cli.md`, which `python scripts/cli_reference.py` writes from the parser, is out of date. | 11 s |
-| Guide Master | `tests/test_guide_cli.py` | Reads a project's setup or next task step without changing files. Covers a person-owned decision, stale approval, blocked prerequisites and the short lane. Its text and JSON share the command output budget. | Targeted |
+| Guide Master | `tests/test_guide_cli.py` | Read-only setup and task advice in text or JSON: human decisions, stale approvals, blocked prerequisites and the short lane. | Targeted |
 | Output budget | `tests/test_command_output_budget.py` (the task path: `test_output_size.py`, `test_task_weight.py`) | Every command prints at most 10 000 bytes on an example project, or at most the ceiling of its listed exception; a command without an example, or without a reason for none, fails. See [Output budget](testing/output-budget.md). | 7 s (alone, 25 November 2026) |
 | Concurrency | `tests/e2e/test_concurrency.py` | Real processes on one project: six `task pass` at once all succeed; parallel `task new`, `pass` and `submit` lose nothing; a duplicate task ID is refused once without overwrite; readers running during writes always see whole records; a writer waits for the lock, gives up after `OPENGUILDKIT_LOCK_TIMEOUT` with the usual message, and read commands never wait. Two clones each approve and export a task, then merge without conflict. | 13 s |
 | Harness onboarding | `tests/test_onboarding.py`, `tests/test_onboarding_record.py`, `tests/e2e/test_onboarding.py`, `tests/e2e/test_onboarding_replay.py`, `tests/e2e/test_onboarding_observations.py`, `web/tests/project/journeys.test.ts`, `web/tests/project/views/setup.test.tsx`, `web/tests/project/views/launch.test.tsx`, `web/tests/project/views/first-steps.test.tsx`, `web/tests/e2e/project.spec.ts` | A draft resumes across processes and browser reloads, changed files invalidate the preview, and an interrupted deployment finishes or is abandoned before any write. A plan that weakens a protection needs a terminal. The page and the CLI find the same steps and blocks on the reference drafts of `tests/fixtures/onboarding/journeys.json`. Each host gets the same profile and files from browser and agent answers. The profile record follows every profile change; the launch page, dashboard and fleet view show the profile in force and time to first check. The Stripe journey needs no mouse. | Targeted |
