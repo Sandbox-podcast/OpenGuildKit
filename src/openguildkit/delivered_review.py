@@ -47,8 +47,10 @@ def require_reviewable(task: Task) -> None:
         raise OgkError("OGK-RESULT-045", "A task of kind decision delivers no change to the project: there is no diff to review.")
     base = (task["decision"].get("base_revision") or {}).get("commit")
     if not base:
-        raise OgkError("OGK-RESULT-046", "The approval names no Git revision (the project was not in Git when it was approved): there "
-                         "is no delivered diff to compare with it.")
+        raise OgkError("OGK-RESULT-046", "There is no Git commit recorded for this approval. A repository without its first commit "
+                         f"has no baseline. Make a first local commit if needed. In your own terminal, withdraw this approval with "
+                         f"openguildkit task revoke {task['id']} --by INITIALS --reason TEXT. Then run openguildkit task consult "
+                         f"{task['id']} --reuse-answers and get a new approval for the remaining work.")
     if not (task.get("result") or {}).get("revision"):
         raise OgkError("OGK-RESULT-009", f"Record the delivered revision first: openguildkit task verify {task['id']} reads it from "
                          f"Git, or task result {task['id']} --file FILE names it.")
