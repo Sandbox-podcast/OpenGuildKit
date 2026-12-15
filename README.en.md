@@ -242,6 +242,8 @@ openguildkit brains --id product
 
 `openguildkit recommend` shows the patterns your project's stack, sector and roles preselect, and the packs they bring. `openguildkit guard --ci` and `openguildkit check` check a pull request in CI ([the board before every change](integrations/README.md#the-board-before-every-change)). `openguildkit ci-check` is the example of a central rule: it evaluates one rule, `export-link-expiry`, read from a policy repository ([example](examples/export-expiry/README.md)).
 
+In the development version, use `openguildkit guide` to see which task to resume or `openguildkit guide TASK` to inspect its state and the next step. Guide Master is read-only: it does not run checks or approve work.
+
 ## Beyond the task
 
 The same CLI follows the work, feeds the boards and answers a security review. Each line shows one command of its page, which says what the command needs and what it prints.

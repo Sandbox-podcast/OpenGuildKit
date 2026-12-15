@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Add the optional read-only Guide Master for local OpenGuildKit tasks (#779)
 - Resume project-only verification without reconnecting a healthy host (#756)
 - Request fresh confirmation when local host settings changed during Express setup (#757)
 - Wait for current installation state before resuming the Express sequence (#768)

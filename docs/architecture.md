@@ -97,6 +97,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `guard_ci.py` | Runs `ci-check`: the decision records of a change, against its base commit, the files it touches and the guard workflow. |
 | `guard_export.py` | Exports an approval decision and its withdrawal as a signed record, and names the conflicts between records. |
 | `guard_records.py` | Checks the decision records a project exports: their shape, their seal, their history and the conflicts between them. |
+| `guide_cli.py` | Read the next OpenGuildKit step without creating work or deciding anything (#779). |
 | `handoff.py` | Writes the implementation handoff of an approved task: what to build, the checks to run and the rules that hold. |
 | `host_coverage.py` | The coverage of each host and surface (hook before an edit, approval commands refused), with the pages read; `host check --matrix` prints it and docs/host-coverage.md carries its table. |
 | `hosts.py` | Writes the settings and hooks a host agent can enforce (Claude Code, Codex, Gemini CLI) and reports which rules stay instructions. |
