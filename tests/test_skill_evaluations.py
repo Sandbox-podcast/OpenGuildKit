@@ -66,3 +66,41 @@ class SkillEvaluationTests(unittest.TestCase):
             rejected = subprocess.run(command, capture_output=True, check=False)
             self.assertEqual(rejected.returncode, 2)
             self.assertIn(b"Duplicate JSON field", rejected.stderr)
+
+
+    def test_strict_requires_complete_balanced_cohort(self):
+        """Issue #774: unequal or missing observations cannot support strict comparison."""
+        script = Path(__file__).resolve().parents[1] / "scripts" / "compare_skill_evaluations.py"
+        scenario = {"show-result": "status appears"}
+        context = {"fixture": "synthetic-project", "repeats": 2}
+        good = {"scenario": "show-result", "check": "status appears", "verdict": "pass"}
+        failure = {**good, "verdict": "fail"}
+        baseline = {"variant": "with-rule", "context": context, "trials": [good, failure]}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cases, left, right = (root / f"{name}.json" for name in ("cases", "left", "right"))
+            command = [sys.executable, str(script), str(cases), str(left), str(right)]
+            left.write_text(json.dumps(baseline), encoding="utf-8")
+            for declared, trial_rows, error in (
+                (scenario, [failure, good], None),
+                (scenario, [good], b"equal trial counts for show-result: 2 vs 1"),
+                (scenario, [good, {**failure, "verdict": None}], b"known verdicts for show-result"),
+                (scenario, [], b"show-result: missing"),
+                (scenario, [good, {**good, "check": "something else"}], b"show-result: different-check"),
+                (scenario, [good, failure, {**good, "scenario": "extra"}], b"undeclared scenarios: extra"),
+                ({}, [], b"at least one declared scenario"),
+            ):
+                with self.subTest(declared=declared, trial_rows=trial_rows, error=error):
+                    candidate = {"variant": "without-rule", "context": context, "trials": trial_rows}
+                    cases.write_text(json.dumps(declared), encoding="utf-8")
+                    right.write_text(json.dumps(candidate), encoding="utf-8")
+                    default = subprocess.check_output(command)
+                    strict = subprocess.run([*command, "--strict"], capture_output=True, check=False)
+                    if error is None:
+                        self.assertEqual(strict.returncode, 0)
+                        self.assertEqual(strict.stdout, default)
+                        self.assertEqual(json.loads(default)["scenarios"][0]["first"]["seconds"]["unknown"], 2)
+                    else:
+                        self.assertEqual(strict.returncode, 2)
+                        self.assertEqual(strict.stdout, b"")
+                        self.assertIn(error, strict.stderr)
