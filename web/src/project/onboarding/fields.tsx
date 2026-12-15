@@ -24,6 +24,7 @@ import {
 } from './copy';
 import {
   keptPatterns,
+  personalDataChoice,
   sectorNorms,
   togglePattern,
   type CatalogNorm,
@@ -231,7 +232,8 @@ export function YesNoField({ q, value, onChange }: FieldProps) {
     { id: 'no', title: 'Non', tip: tips.no },
   ];
   if (q.id === 'personal_data') options.push({ id: 'unsure', title: 'Je ne sais pas', text: 'Compté comme oui.', tip: tips.unsure });
-  return <OptionCards legend={q.id} name={q.id} options={options} value={value as string | undefined} onChange={onChange} columns={3} />;
+  const choice = q.id === 'personal_data' ? personalDataChoice(value) : (value as string | undefined);
+  return <OptionCards legend={q.id} name={q.id} options={options} value={choice} onChange={onChange} columns={3} />;
 }
 
 const CARDS: Record<string, Record<string, { title: string; text: string; scene?: string }>> = {
