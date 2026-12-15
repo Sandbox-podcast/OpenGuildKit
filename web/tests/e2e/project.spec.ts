@@ -1379,7 +1379,7 @@ test('guides the setup of a project with personal data, chapter by chapter, and 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     await expect(page.locator('.onb-top a')).toBeInViewport({ ratio: 1 });
   }
-  await page.getByRole('link', { name: 'Passer, entrer dans le royaume' }).click();
+  await page.getByRole('link', { name: /^(?:Passer, ouvrir l’espace projet|Passer, entrer dans le royaume)$/ }).click();
   await expect(page.locator('.project-chip')).toContainText('Nouveau portail');
 });
 
@@ -1481,7 +1481,7 @@ test('express Claude Code setup applies a declined regulation at the terminal an
   await expect(page.locator('.onb-message')).toContainText(
     'consulte le conseil, puis attends ma décision avant de modifier le code : Show the order status',
   );
-  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).click();
+  await page.getByRole('link', { name: /^(?:Ouvrir l’espace projet|Entrer dans le royaume)$/ }).click();
   await expect(page.locator('.project-chip-name')).toHaveText('Nouvelle boutique');
 });
 
@@ -1573,7 +1573,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await expectInstalled(page, '.agents/skills/openguildkit/SKILL.md', '.codex/hooks.json');
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Préparer ma première demande');
-  await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).press('Enter');
+  await page.getByRole('link', { name: /^(?:Ouvrir l’espace projet|Entrer dans le royaume)$/ }).press('Enter');
   const firstTask = page.locator('.home-next').getByRole('link', { name: 'Nouvelle tâche' });
   await expect(firstTask).toBeVisible();
   await tabTo(page, firstTask);
