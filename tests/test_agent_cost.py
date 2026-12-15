@@ -2,6 +2,7 @@
 
 import io
 import json
+import random
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -102,6 +103,46 @@ class AgentCostTests(unittest.TestCase):
                     inputs, outputs = turns * (turns + 1) // 2, turns * parts
                     self.assertEqual((report["turns"], report["input_tokens"], report["output_tokens"]), (turns, inputs, outputs))
                     self.assertAlmostEqual(report["cost_usd"], (inputs * 3 + outputs * 15) / 1_000_000)
+
+    def test_interleaved_fragments_charge_each_messages_final_usage(self):
+        """Issue #760: arbitrary interleavings of split messages must not bill intermediate readings."""
+        fields = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+        prices = {"model-a": (1, 7, 3, 5), "model-b": (11, 13, 17, 19)}
+        path = self.root / "interleaved.jsonl"
+        for seed in range(32):
+            rng = random.Random(seed)
+            with self.subTest(seed=seed):
+                finals = []
+                fragments = []
+                for index in range(rng.randrange(2, 9)):
+                    message_id = f"msg-{index}"
+                    prefix = "model-a" if index % 2 == 0 else "model-b"
+                    model = f"{prefix}-v1"
+                    final = tuple(rng.randrange(200) for _ in fields)
+                    finals.append((model, final))
+                    # Larger preliminary readings ensure taking maxima in place of the last record fails too.
+                    provisional = [tuple(n + rng.randrange(1, 20) for n in final) for _ in range(rng.randrange(1, 6))]
+                    fragments.append([_assistant(message_id, model, dict(zip(fields, values)))
+                                      for values in reversed([*provisional, final])])
+
+                lines = []
+                pending = list(fragments)
+                while pending:
+                    stream = rng.choice(pending)
+                    lines.append(stream.pop())
+                    if not stream:
+                        pending.remove(stream)
+                _write_lines(path, lines)
+
+                report = agent_cost.summarise(path, rates=prices)
+                totals = dict(zip(fields, map(sum, zip(*(counts for _, counts in finals)))))
+                price = sum(sum(n * rate for n, rate in zip(counts, prices[model.removesuffix("-v1")]))
+                            for model, counts in finals)
+                self.assertEqual(len(finals), report["turns"])
+                self.assertEqual(totals, {field: report[field] for field in fields})
+                self.assertAlmostEqual(price / 1_000_000, report["cost_usd"])
+                self.assertEqual([], report["unpriced_models"])
+                self.assertEqual(0, report["skipped_lines"])
 
     def test_issue_485_a_session_folder_adds_the_subagent_files(self):
         """Issue #485: the files of subagents/*.jsonl are not read, so `subagents` stays 0."""

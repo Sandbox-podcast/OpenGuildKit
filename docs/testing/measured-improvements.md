@@ -59,3 +59,13 @@ Run `scripts/bench_storybook_import.py --proposals` with the original PR head an
 All three output digests matched. The largest fixture ran 16.44x faster for this operation. It is not the import benchmark above or a measure of the whole application.
 
 The follow-up also registers the benchmark in the repository's test map and shortens the testing index to 39,798 bytes, below its unchanged 40,000-byte limit. The benchmark details remain linked from that index.
+
+
+## Follow-up, 15 December 2026
+
+Baseline: `02a9a2353c861ba1054a1428efb16b3c97fcc72b`. Measurements below are workload-specific, not whole-product multipliers.
+
+- **Local symbol lookup (#762).** Seven warmed, paired runs on Windows/Python 3.14 against 201 synthetic TypeScript files (7.57 MB, six absent symbols, one present): 718.6 ms to 62.3 ms median, about 11.5x for the measured lookup. The full CLI consultation measured 1,005.4 to 352.1 ms without Git (2.86x), and 382.5 to 324.5 ms with Git and untracked sources (1.18x). Output was identical on every pair. A present literal still uses the original Unicode-aware whole-word check.
+- **No-bug traceability check (#761).** Instrumentation on the tracked test corpus measured 298 file reads (5,054,889 normalized UTF-8 bytes) before and zero corpus reads afterward. When bugs do need evidence, the one-pass matcher agreed with the previous exact-ID predicate on 3,072 generated lookups. Required evidence and missing-evidence messages are unchanged.
+- **Deadline arithmetic (#763).** If the exact deadline is later than the evaluation instant then the remaining integer display is at least one, because the positive branch returns the maximum of one and the truncated delta. Otherwise the delta is non-positive and truncation toward zero is non-positive. Thus the stop predicate based on the displayed value is equivalent to reaching the deadline, for comparable, known instants. Closed tasks evaluate against their stored completion instant. The previous implementation had a counterexample 400 ms before deadline: truncation produced zero. This argument does not prove that timestamps from other hosts agree.
+- **Benchmark integrity (#755, #767).** The benchmark rejects a nonzero command exit from scenarios specified to succeed. Invalid sample counts now fail before constructing fixtures; zero dependency files remain valid. No timing threshold was relaxed.

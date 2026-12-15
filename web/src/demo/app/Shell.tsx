@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { dispatch, useAppState, useStorageProblem, dismissStorageProblem } from './store';
 import { navigate, useMobileNavigation, useRoute } from '@/shared/router';
 import { routeOf } from '@/demo/app/routes';
-import { PLACES, PLACE_GROUPS, placeCounts, placeOf, type Place } from './places';
+import { PLACES, placeCounts, placeOf, type Place } from './places';
 import { GUIDE } from './guide';
 import { CommandPalette } from './CommandPalette';
 import { cmd } from '@/demo/domain/commands';
@@ -17,11 +17,10 @@ import { notifications, fmtDate } from '@/demo/domain/selectors';
 import { list } from '@/demo/domain/engine';
 import { Icon } from '@/shared/pixel/icons';
 import { SceneArt } from '@/shared/pixel/Sprite';
-import { Badge, Button, Segmented } from '@/shared/ui/core';
+import { Badge, Button } from '@/shared/ui/core';
 import { Dialog, Drawer, Menu, Toasts } from '@/shared/ui/overlay';
 import { ActorLabel, Portrait } from '@/demo/ui/domain';
-import { Brand } from '@/shared/Brand';
-import { NavigationIcon } from '@/shared/NavigationIcon';
+import { ShellHeader, ShellSidebar, StylePicker } from '@/shared/ShellNavigation';
 import { setSingleKeyShortcuts, useShortcuts, useSingleKeyShortcuts } from '@/shared/shortcuts';
 
 function useTicker() {
@@ -60,7 +59,7 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route, '#org-pick-mobile');
+  const navigation = useMobileNavigation(route, '#org-pick-mobile');
   useTicker();
   useMotionPrefs();
   const place = placeOf(route.path);
@@ -91,103 +90,32 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
 
   return (
     <div className={`app mode-${s.prefs.mode} ${s.prefs.guideOpen && s.session.orgId ? 'with-guide' : ''}`}>
-      <a
-        className="skip-link"
-        href="#main"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById('main')?.focus();
-        }}
+      <ShellHeader
+        navigation={navigation}
+        homeLabel="Accueil Open Guild Kit"
+        context={<ContextPickers />}
+        onSearch={() => setPaletteOpen(true)}
       >
-        Aller au contenu
-      </a>
-      <header className="topbar">
-        <button
-          ref={navToggle}
-          className="btn ghost icon nav-toggle"
-          aria-label={navOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'}
-          aria-controls="main-navigation"
-          aria-expanded={navOpen}
-          onClick={toggleNavigation}
-          onKeyDown={onEscape}
-        >
-          <Icon name={navOpen ? 'cross' : 'menu'} />
+        <QuickActions />
+        <button className="btn ghost icon" aria-label={`Notifications (${unread.length} non lue(s))`} onClick={() => setNotifOpen(true)}>
+          <Icon name="bell" />
+          {unread.length > 0 && <span className="badge count danger dot-count">{unread.length}</span>}
         </button>
-        <a href="#/royaume" className="brand-link" aria-label="Accueil Open Guild Kit">
-          <Brand />
-        </a>
-        <ContextPickers />
-        <button className="searchbox" onClick={() => setPaletteOpen(true)} aria-keyshortcuts="Control+K">
-          <Icon name="search" size={16} />
-          <span>Rechercher</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <div className="topbar-actions">
-          <QuickActions />
-          <button className="btn ghost icon" aria-label={`Notifications (${unread.length} non lue(s))`} onClick={() => setNotifOpen(true)}>
-            <Icon name="bell" />
-            {unread.length > 0 && <span className="badge count danger dot-count">{unread.length}</span>}
-          </button>
-          <ModePicker />
-          <IdentityMenu onShortcuts={() => setHelpOpen(true)} />
-        </div>
-      </header>
+        <ModePicker />
+        <IdentityMenu onShortcuts={() => setHelpOpen(true)} />
+      </ShellHeader>
 
-      {navOpen && <div className="nav-scrim" aria-hidden="true" onClick={closeNavigation} />}
-      <nav
-        id="main-navigation"
-        className={`sidebar ${navOpen ? 'open' : ''}`}
-        aria-label={professional ? 'Navigation principale' : 'Lieux du royaume'}
-        onKeyDown={onEscape}
-      >
-        <div className="mobile-context">
-          <ContextPickers mobile />
-        </div>
-        {PLACE_GROUPS.map((group) => (
-          <div className="nav-group" key={group.name}>
-            <p className="nav-group-label">{group.name}</p>
-            <ul className="plain">
-              {group.keys.map((key) => {
-                const p = PLACES.find((candidate) => candidate.key === key)!;
-                const c = counts[p.key];
-                const current = place?.key === p.key;
-                const name = professional ? p.proName : p.name;
-                return (
-                  <li key={p.key}>
-                    <a
-                      href={`#${p.route}`}
-                      aria-current={current ? 'page' : undefined}
-                      className="nav-item"
-                      title={p.role}
-                      onClick={navOpen ? closeNavigation : undefined}
-                    >
-                      {professional ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
-                      <span className="nav-text">
-                        <span className="nav-name">{name}</span>
-                        {!professional && (
-                          <>
-                            {' '}
-                            <span className="nav-role">{p.role}</span>
-                          </>
-                        )}
-                      </span>
-                      {c && (
-                        <>
-                          <span className={`badge count ${c.tone}`} title={`${c.n} ${c.label}`} aria-hidden="true">
-                            {c.n}
-                          </span>
-                          <span className="sr-only">
-                            , {c.n} {c.label}
-                          </span>
-                        </>
-                      )}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+      <ShellSidebar
+        navigation={navigation}
+        pro={professional}
+        current={place}
+        counts={counts}
+        mobileContext={
+          <div className="mobile-context">
+            <ContextPickers mobile />
           </div>
-        ))}
+        }
+      >
         <span className="nav-room-note" role="note">
           <Icon name="dice" size={13} /> Démonstration interactive
         </span>
@@ -196,16 +124,16 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
           aria-label="Parcours de démonstration"
           aria-expanded={s.prefs.guideOpen}
           onClick={() => {
-            if (navOpen) closeNavigation();
+            if (navigation.navOpen) navigation.closeNavigation();
             dispatch(cmd.setPreference, { guideOpen: !s.prefs.guideOpen }, { silent: true });
           }}
         >
           <Icon name="flag" size={16} /> <span className="nav-text">Parcours de démonstration</span>{' '}
           <span className="badge count">{guideDone}/20</span>
         </button>
-      </nav>
+      </ShellSidebar>
 
-      <main id="main" tabIndex={-1} className="main" inert={navOpen}>
+      <main id="main" tabIndex={-1} className="main" inert={navigation.navOpen}>
         <StorageBanner />
         {place && (
           <PlaceHeader
@@ -262,31 +190,7 @@ function PlaceHeader({ place, title, compact }: { place: Place; title: string; c
 
 function ModePicker() {
   const { prefs } = useAppState();
-  const professional = prefs.mode === 'focus';
-  const setMode = (mode: 'explorer' | 'focus') => dispatch(cmd.setPreference, { mode }, { silent: true });
-  return (
-    <div className="appearance-picker">
-      <Segmented
-        label="Style de l'interface"
-        value={prefs.mode}
-        onChange={setMode}
-        options={[
-          { value: 'explorer', label: 'RPG' },
-          { value: 'focus', label: 'Pro' },
-        ]}
-      />
-      <button
-        className="appearance-compact"
-        role="switch"
-        aria-checked={professional}
-        aria-label="Mode Pro"
-        onClick={() => setMode(professional ? 'explorer' : 'focus')}
-      >
-        <span aria-hidden="true">{professional ? 'Pro' : 'RPG'}</span>
-        <span aria-hidden="true" className="appearance-dot" />
-      </button>
-    </div>
-  );
+  return <StylePicker mode={prefs.mode} onChange={(mode) => dispatch(cmd.setPreference, { mode }, { silent: true })} />;
 }
 
 function ContextPickers({ mobile = false }: { mobile?: boolean }) {
