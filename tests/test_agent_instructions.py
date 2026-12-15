@@ -151,6 +151,28 @@ class SkillSizeTests(unittest.TestCase):
 
 
 class AgentProcedureTests(unittest.TestCase):
+    def test_issue_783_requested_intents_find_one_portable_reference(self):
+        """Issue #783: optional guidance routes by the request without expanding scope or permissions."""
+        guide = (REFERENCES / "guide-master.md").read_text(encoding="utf-8")
+        self.assertIn("Choose from the person's current request", guide)
+        self.assertIn("Open a second reference only if they explicitly want both outcomes", guide)
+        self.assertIn("generic template marked as such", guide)
+        for purpose, name, limit, commands in (
+            ("Plan a check or read evidence", "qa-evidence", "not verified",
+             {"guide TASK --json", "task checks TASK"}),
+            ("Define a problem or weigh a decision", "product-decision", "do not record approval",
+             {"guide TASK --json", "task challenge TASK"}),
+            ("Draft a handoff or release announcement", "release-communication", "not approval to send or publish",
+             {"task show TASK --closing"}),
+        ):
+            with self.subTest(reference=name):
+                self.assertRegex(guide, rf"(?m)^\| {purpose} \| \[[^\]]+\]\({name}\.md\) \|$")
+                text = (REFERENCES / f"{name}.md").read_text(encoding="utf-8")
+                self.assertLessEqual(len(text.encode("utf-8")), 1700)
+                self.assertIn(limit, text)
+                self.assertIn("Example:", text)
+                self.assertEqual(set(re.findall(r"`openguildkit ([^`]+)`", text)), commands)
+                self.assertNotRegex(text, r"https?://")
     def test_the_skill_carries_the_limits_of_the_market_and_dependency_agents(self):
         for agent, reference, heading in (("market-analyst", "market-dossiers.md", "# Market dossiers"),
                                           ("dependency-watch", "dependency-alerts.md", "# Dependency alerts")):

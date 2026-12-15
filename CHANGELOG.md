@@ -5,6 +5,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 ## Unreleased
 
 - Preserve local onboarding answers when another session updates the shared draft (#771)
+- Offer portable guidance for explicit QA, product and release requests (#783)
+- Add the optional read-only Guide Master for local OpenGuildKit tasks (#779)
 - Show the next action and outstanding risks before details on Project home, and open new projects in Pro mode (#782)
 - Group recorded skill trials once instead of rescanning them for each scenario (#776)
 - Plan criterion evidence before implementing an approved task (#772)

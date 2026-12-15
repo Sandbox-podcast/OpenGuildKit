@@ -149,7 +149,7 @@ class PartsAloneTests(Harness):
     def test_the_page_names_every_file_integrations_writes_for_claude_code(self):
         self.run_cli("integrations", "--host", "claude-code")
         agents = sorted(path.name for path in (self.root / ".claude" / "agents").glob("*.md"))
-        self.assertEqual(agents, ["dependency-watch.md", "guild-board.md", "market-analyst.md"])
+        self.assertEqual(agents, ["dependency-watch.md", "guide-master.md", "guild-board.md", "market-analyst.md"])
         section = page_bullet("Your skills and subagents.")
         for name in agents:
             self.assertIn(f"`{name}`", section)

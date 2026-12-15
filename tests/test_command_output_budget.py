@@ -118,6 +118,9 @@ EXAMPLES = [
     Example("init", "tools call jira"), Example("init", "tools call jira --json"),
     Example("init", "tools scenario jira"),
     Example("approved", "mcp", sends=TASK_READS, process=True),
+    *(Example(stage, command + suffix) for stage, command in (
+        ("bare", "guide"), ("reviewed", f"guide {TASK}"), ("approved", f"guide {TASK} --project $root"),
+    ) for suffix in ("", " --json")),
     # Deliverables, publishing and the market.
     Example("init", "deliverable list"), Example("init", "deliverable show campaign-brief"),
     Example("approved", "deliverable new campaign-brief --task request-status --output brief.md"),
