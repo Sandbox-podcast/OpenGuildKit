@@ -13,8 +13,8 @@ function draw() {
   frame = 0;
   const box = hero.getBoundingClientRect();
   const half = window.innerHeight / 2;
-  const storyBox = story.getBoundingClientRect();
-  const inView = !projection.hidden && storyBox.top < half * 2 && storyBox.bottom > 0;
+  const storyBox = !projection.hidden && story.getBoundingClientRect();
+  const inView = storyBox && storyBox.top < half * 2 && storyBox.bottom > 0;
   const distances = inView ? chapters.map((chapter) => {
     const rect = chapter.getBoundingClientRect();
     return rect.top + rect.height / 2 - half;
@@ -37,6 +37,7 @@ function draw() {
     chapter.classList.add("current");
     const screenshot = chapter.querySelector("img").cloneNode();
     screenshot.loading = "eager";
+    projection.href = chapter.querySelector(".shot").href;
     projection.replaceChildren(screenshot);
   }
   projection.style.setProperty("--angle", Math.max(-6, Math.min(6, nearest / half * 8)) + "deg");
@@ -65,6 +66,41 @@ function layout() {
 motion.addEventListener("change", layout);
 wide.addEventListener("change", layout);
 layout();
+
+// Native links still open the original screenshots without JS. On a phone,
+// centre each full-size capture on its subject rather than on the sidebar.
+const viewer = document.querySelector("dialog");
+if (viewer.showModal) {
+  const detail = viewer.querySelector(".detail");
+  const scale = viewer.querySelector(".scale");
+  let source;
+  function fit(whole) {
+    detail.classList.toggle("fit", whole);
+    scale.textContent = whole ? "Taille réelle" : "Vue entière";
+    const [x, y] = source.dataset.focus.split(" ").map(Number);
+    detail.scrollLeft = whole ? 0 : x - detail.clientWidth / 2;
+    detail.scrollTop = whole ? 0 : y - detail.clientHeight / 2;
+  }
+  scale.addEventListener("click", () => fit(!detail.classList.contains("fit")));
+  window.addEventListener("popstate", () => {
+    if (viewer.open) viewer.close();
+  });
+  document.querySelectorAll(".shot, .projection").forEach(link => {
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      source = link === projection ? active?.querySelector(".shot") : link;
+      if (!source) return;
+      event.preventDefault();
+      // The projection is a duplicate, so restore focus to the real chapter link.
+      source.focus({preventScroll: true});
+      const image = source.querySelector("img").cloneNode();
+      image.loading = "eager";
+      detail.replaceChildren(image);
+      viewer.showModal();
+      fit(false);
+    });
+  });
+}
 
 const copy = document.querySelector(".command button");
 if (navigator.clipboard?.writeText) {

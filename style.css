@@ -106,9 +106,11 @@ nav a:hover, footer a:hover { color: var(--mint); }
   margin-top: 2rem;
   text-align: center;
 }
+.actions > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; align-self: stretch; }
 .actions .button { display: flex; padding-inline: clamp(.55rem, 1.1vw, 1.45rem); }
 .actions p {
   width: fit-content;
+  align-self: start;
   margin: .5rem auto 0;
   padding-inline: .35rem;
   border-radius: .18rem;
@@ -138,7 +140,7 @@ nav a:hover, footer a:hover { color: var(--mint); }
   transform: translateY(var(--offset, 0)) rotateZ(var(--lean, 5deg));
 }
 figcaption { margin-top: 3.4rem; color: white; text-align: center; font-size: .875rem; }
-figcaption span { background: var(--night); }
+figcaption span { background: var(--night); padding: .2rem .45rem; border-radius: .2rem; }
 
 .walkthrough { padding-block: var(--gap) calc(var(--gap) * .75); }
 .intro, .split { display: grid; align-items: center; grid-template-columns: 56% 37%; gap: 7%; }
@@ -186,8 +188,15 @@ summary {
   font-size: clamp(1.13rem, 1.45vw, 1.42rem);
 }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; color: var(--pine); font-size: 1.5rem; }
-details[open] summary::after { content: "−"; }
+summary::after {
+  content: "";
+  flex: 0 0 .85rem;
+  height: .85rem;
+  color: var(--pine);
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] summary::after { background-size: 100% 2px, 0 0; }
 summary:hover, details[open] summary { color: var(--pine); }
 details a { display: inline-flex; align-items: center; min-height: 44px; margin-block: .5rem 1rem; color: var(--pine); font-weight: 550; }
 .evidence { background: #eef5f1; }
@@ -196,7 +205,10 @@ details a { display: inline-flex; align-items: center; min-height: 44px; margin-
 .start p { color: var(--silver); }
 .start .prerequisites { border-top: 1px solid #35443e; padding-top: 1rem; }
 .prerequisites strong { color: var(--paper); }
-.start .split { grid-template-columns: 43% 46%; gap: 11%; }
+.start .split { grid-template-columns: 43% 46%; gap: 2rem 11%; }
+.start .split > :first-child { align-self: end; }
+.start-help { align-self: start; }
+.instructions { grid-area: 1 / 2 / 3; }
 .guild { display: flex; margin: 0 0 1.75rem -.5rem; }
 .guild img { width: min(5rem, 23%); }
 .instructions li { position: relative; padding-inline-start: 3rem; }
@@ -229,6 +241,40 @@ details a { display: inline-flex; align-items: center; min-height: 44px; margin-
 }
 .command button:hover { background: #19382c; }
 .instructions small { display: block; min-height: 1.5rem; color: var(--mint); }
+.instructions p + a:not(.button) { margin-top: .5rem; }
+dialog:not([open]) { display: none; }
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(96vw, 1440px);
+  max-width: 96vw;
+  max-height: 94vh;
+  max-height: 94dvh;
+  padding: 0;
+  border: none;
+  border-radius: .65rem;
+  background: var(--night);
+}
+html:has(dialog[open]) { overflow: hidden; }
+dialog::backdrop { background: #020508cc; }
+dialog form { display: flex; padding: .8rem 1rem; gap: .75rem; justify-content: flex-end; flex-wrap: wrap; }
+dialog button {
+  min-height: 44px;
+  padding: .4rem .8rem;
+  color: var(--paper);
+  background: transparent;
+  border-radius: .35rem;
+  border: 1px solid var(--silver);
+  font: inherit;
+  font-size: .925rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+dialog button:hover { color: var(--mint); }
+.detail { overflow: auto; overscroll-behavior: contain; }
+.detail:focus-visible { outline-color: var(--pine); outline-offset: -4px; }
+.detail:not(.fit) img { max-width: none; }
+.detail.fit img { margin: auto; max-height: calc(94dvh - 5rem); width: auto; }
 footer .wrap { padding-block: 1.4rem; border-top: 1px solid #35443e; flex-wrap: wrap; }
 footer a:first-child { margin-right: auto; font-weight: 700; }
 
@@ -238,6 +284,7 @@ footer a:first-child { margin-right: auto; font-weight: 700; }
   .follow .chapters li:first-child { padding-top: 5.5rem; }
   .follow .chapters li:last-child { padding-bottom: 5.5rem; }
   .follow .shot img { display: none; }
+  .follow .chapters li[id] { scroll-margin-block-start: max(0px, 42vh - 13rem); }
   .projection {
     position: sticky;
     --extent: min(35.6vw, 36rem, 82vh);
@@ -262,7 +309,13 @@ footer a:first-child { margin-right: auto; font-weight: 700; }
   .intro, .split, .start .split { grid-template-columns: 1fr; gap: 1.5rem; }
   .intro p { max-width: 55ch; }
   .evidence .shot { grid-row: auto; }
-  .instructions { margin-top: 1.25rem; }
+  .start { padding-block: 2.25rem; }
+  .instructions { grid-area: auto; }
+  .instructions li + li { margin-top: 1.25rem; padding-top: 1.25rem; }
+  .instructions li + li::before { top: 1.4rem; }
+  .start-help { border-top: 1px solid #35443e; padding-top: 1.5rem; }
+  .guild { margin-bottom: 1rem; }
+  .guild img { width: 3.5rem; }
 }
 
 @media (max-width: 700px) {
@@ -280,8 +333,12 @@ footer a:first-child { margin-right: auto; font-weight: 700; }
   figcaption { margin-top: 2.15rem; font-size: .8rem; }
   .chapters li { padding-block: 2.1rem; }
   .instructions li { padding-inline-start: 0; }
-  .instructions li::before { position: static; }
-  .instructions h3 { margin-top: .5rem; }
+  .instructions li::before { position: static; float: left; margin-right: .65rem; }
+  .instructions h3 { overflow: hidden; }
+  .instructions h3 + p { margin-top: .6rem; }
+  .instructions .button, .command { margin-top: .85rem; }
+  .instructions .button { width: 100%; }
+  .command button { flex: 1; padding-inline: .5rem; }
   .command { padding-inline: .6rem; }
   .command code { font-size: .875rem; }
   footer .wrap { gap: .35rem 1.25rem; }
