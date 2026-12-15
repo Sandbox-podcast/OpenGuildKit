@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#020508">
+    <title>OpenGuildKit | Les règles de votre équipe pour vos agents IA</title>
+    <meta name="description" content="Cadrez les changements de vos agents de code, examinez les avis métier et conservez vos décisions dans le dépôt. Découvrez un exemple et installez OpenGuildKit.">
+    <link rel="icon" href="assets/favicon.png">
+    <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="tour.js"></script>
+  </head>
+  <body id="haut">
+    <a class="skip" href="#contenu">Aller au contenu</a>
+    <header>
+      <nav class="wrap" aria-label="Navigation principale">
+        <a class="logo" href="#haut" aria-label="OpenGuildKit, accueil">
+          <img src="assets/logo-header.webp" alt="Open Guild Kit" width="108" height="36">
+        </a>
+        <a class="wide" href="#regles">Règles et outils</a>
+        <a class="wide" href="#avis">Avis métier</a>
+        <a class="wide" href="#extensions">Extensions</a>
+        <a href="#installer">Installation</a>
+        <a class="source" href="https://github.com/Sandbox-podcast/OpenGuildKit">GitHub</a>
+      </nav>
+    </header>
+    <main id="contenu">
+      <section class="hero" aria-labelledby="titre">
+        <picture class="scenery" aria-hidden="true">
+          <source media="(max-width: 700px)" srcset="assets/guildhall-mobile.webp">
+          <img src="assets/guildhall.webp" width="1536" height="1024" alt="">
+        </picture>
+        <div class="wrap opening">
+          <div class="proposal">
+            <h1 id="titre">Donnez à vos agents IA <em>les règles de votre équipe.</em></h1>
+            <p>Avec OpenGuildKit, vos développeurs configurent leurs outils, confrontent les avis métier et ajoutent leurs propres contrôles. Votre équipe décide avant que l’agent ne code.</p>
+            <div class="actions">
+              <a class="button" href="#visite">Voir un exemple</a>
+              <a class="quiet" href="#installer">Installer le kit</a>
+            </div>
+          </div>
+          <figure class="showcase">
+            <div class="devices">
+              <img class="desktop" src="assets/02-royaume.png" fetchpriority="high" width="1440" height="900" alt="Le projet Export des données clients signale une question à résoudre sur la durée de disponibilité du fichier.">
+              <img class="phone" src="assets/02-royaume-mobile.png" width="390" height="844" alt="">
+            </div>
+            <figcaption>Atelier Nova, projet de démonstration</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="wrap walkthrough" id="visite" aria-labelledby="cas">
+        <div class="intro">
+          <h2 id="cas">« Ajoute un bouton pour exporter les données clients. »</h2>
+          <p>Qui peut lancer l’export ? Combien de temps le fichier reste-t-il accessible ? Voici comment l’équipe tranche ces questions avant de développer.</p>
+        </div>
+        <div class="story">
+          <ol class="chapters">
+            <li id="regles">
+              <h3>Choisissez vos règles et vos outils</h3>
+              <p>Le parcours guidé tient compte de vos technologies et des données traitées. Vous validez les règles à inscrire dans <code>AGENTS.md</code> et choisissez les outils que l’agent pourra utiliser.</p>
+              <a class="shot" href="assets/04-bibliotheque.png">
+                <img loading="lazy" src="assets/04-bibliotheque.png" width="1440" height="900" alt="Recherche de références OWASP dans la bibliothèque de démonstration.">
+                <span>Agrandir la bibliothèque</span>
+              </a>
+            </li>
+            <li>
+              <h3>Précisez la demande</h3>
+              <p>L’équipe veut permettre à un administrateur d’exporter les données. Quand faudra-t-il supprimer le fichier ? Le tableau de bord rappelle cette question en attente.</p>
+              <a class="shot" href="assets/02-royaume.png">
+                <img loading="lazy" src="assets/02-royaume.png" width="1440" height="900" alt="Le tableau de bord rappelle la question sur la durée de disponibilité de l’export.">
+                <span>Agrandir le projet</span>
+              </a>
+            </li>
+            <li id="avis">
+              <h3>Examinez les avis métier</h3>
+              <p>OpenGuildKit sélectionne les expertises utiles. Votre agent rédige un avis par métier, par exemple sur la confidentialité ou l’architecture. Ces avis ne remplacent pas ceux de vos collègues.</p>
+              <a class="shot" href="assets/03-conseil.png">
+                <img loading="lazy" src="assets/03-conseil.png" width="1440" height="900" alt="Consultation préparée pour l’export, avec six expertises sélectionnées et aucun avis rendu.">
+                <span>Agrandir la consultation</span>
+              </a>
+            </li>
+            <li>
+              <h3>Décidez avant de coder</h3>
+              <p>Vous demandez une correction ou vous approuvez la tâche dans votre terminal. L’agent reçoit alors le périmètre et les contrôles à effectuer. Le dépôt garde la trace de votre décision.</p>
+              <a class="shot" href="assets/08-chroniques.png">
+                <img loading="lazy" src="assets/08-chroniques.png" width="1440" height="900" alt="Historique local des actions du projet fictif Atelier Nova, dont la préparation de la consultation.">
+                <span>Agrandir l’historique</span>
+              </a>
+            </li>
+          </ol>
+          <div class="projection" hidden aria-hidden="true"></div>
+        </div>
+        <p class="note">Captures de la démo Atelier Nova en mode Pro. L’organisation est fictive, les services externes sont simulés. Les rôles affichés et la validation de chaque version sont propres à la démo. <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/web/docs/interface-projet.md">Différences avec un projet réel</a></p>
+      </section>
+      <section class="evidence" aria-labelledby="preuves">
+        <div class="wrap split">
+          <div>
+            <h2 id="preuves">Ce test couvre-t-il encore la dernière version ?</h2>
+            <p>Sur un autre exemple, le contrôle d’accessibilité a réussi sur la version 1. Le composant est passé en version 2 : l’ancienne preuve ne suffit plus.</p>
+            <p>Dans votre dépôt, vous pouvez joindre les résultats des contrôles à la tâche et retrouver la décision depuis les fichiers concernés.</p>
+          </div>
+          <a class="shot" href="assets/07-preuve-a-reevaluer.png">
+            <img loading="lazy" src="assets/07-preuve-a-reevaluer.png" width="1440" height="900" alt="Le contrôle simulé a réussi sur la première version. L’interface indique qu’il reste à réévaluer.">
+            <span>Agrandir la preuve simulée</span>
+          </a>
+        </div>
+      </section>
+      <section class="wrap split extras" id="extensions" aria-labelledby="cap">
+        <div>
+          <h2 id="cap">Ajoutez les pratiques de votre entreprise.</h2>
+          <p>Un éditeur de logiciels de paie et un éditeur de CRM ne posent pas les mêmes questions. Vous pouvez compléter le kit dans votre dépôt.</p>
+        </div>
+        <div>
+          <details open>
+            <summary>Créer une expertise métier</summary>
+            <p>Votre équipe paie vérifie les dates de clôture ? Ajoutez ses questions et les preuves à demander à chaque changement concerné.</p>
+            <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/brains.md#complete-or-add-a-brain-in-a-project">Définir une expertise (en anglais)</a>
+          </details>
+          <details>
+            <summary>Connecter les outils de l’équipe</summary>
+            <p>Consultez les connecteurs MCP proposés pour le projet. Examinez leur configuration avant d’autoriser le branchement dans votre agent.</p>
+            <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/tools.md">Choisir les connecteurs (en anglais)</a>
+          </details>
+          <details>
+            <summary>Réutiliser les règles sur un autre dépôt</summary>
+            <p>Exportez le profil puis importez-le dans le nouveau projet. Les règles suivent, mais les personnes, l’historique et les commandes de vérification restent propres au dépôt.</p>
+            <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/onboarding.md">Importer un profil (en anglais)</a>
+          </details>
+        </div>
+      </section>
+      <section class="start" id="installer" aria-labelledby="debut">
+        <div class="wrap split">
+          <div>
+            <div class="guild" aria-hidden="true">
+              <img loading="lazy" src="assets/architecture-figure.webp" width="80" height="112" alt="">
+              <img loading="lazy" src="assets/engineering-figure.webp" width="80" height="112" alt="">
+              <img loading="lazy" src="assets/privacy-figure.webp" width="80" height="112" alt="">
+              <img loading="lazy" src="assets/quality-figure.webp" width="80" height="112" alt="">
+            </div>
+            <h2 id="debut">Essayez sur un dépôt local.</h2>
+            <p>Gardez votre agent de code : Claude Code, Codex ou Gemini CLI. OpenGuildKit n’appelle aucun modèle lui-même. Vous pouvez aussi démarrer sans agent connecté.</p>
+          </div>
+          <ol class="instructions">
+            <li>
+              <h3>Installez OpenGuildKit</h3>
+              <p>Prévoyez Python 3.11 ou plus récent, avec pipx ou uv. Choisissez une version sur GitHub puis suivez le guide de votre système.</p>
+              <a class="button" href="https://github.com/Sandbox-podcast/OpenGuildKit#démarrage-rapide">Guide d’installation</a>
+            </li>
+            <li>
+              <h3>Ouvrez le parcours guidé</h3>
+              <p>Une fois le kit installé, lancez cette commande depuis le dossier du projet.</p>
+              <div class="command">
+                <code>openguildkit init --web</code>
+                <button type="button" hidden>Copier</button>
+              </div>
+              <small role="status"></small>
+              <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/onboarding.md">Guide de configuration (en anglais)</a>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a href="#haut">OpenGuildKit</a>
+        <a href="https://github.com/Sandbox-podcast/OpenGuildKit#readme">Documentation</a>
+        <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/LICENSE">Licence MIT</a>
+        <a href="https://github.com/Sandbox-podcast/OpenGuildKit/releases">Versions</a>
+        <a href="https://github.com/Sandbox-podcast/OpenGuildKit/issues">Signaler un problème</a>
+      </div>
+    </footer>
+  </body>
+</html>
