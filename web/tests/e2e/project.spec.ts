@@ -1287,13 +1287,13 @@ for (const [express, origin] of [
     await fillName(page, 'Réponses locales');
     await expect(page.getByRole('alert')).toContainText('le brouillon de l’autre session est intact');
     const opened = context.waitForEvent('page');
-    await page.getByRole('link', { name: /Brouillon enregistré/ }).click();
+    await page.getByRole('link', { name: 'Brouillon (nouvel onglet)' }).click();
     const savedTab = await opened;
     await expect(savedTab.getByRole('button', { name: 'Reprendre' })).toBeVisible();
     expect(await savedName(savedTab)).toBe('Version enregistrée');
     await savedTab.close();
 
-    const discard = page.getByRole('button', { name: 'Abandonner mes réponses' });
+    const discard = page.getByRole('button', { name: 'Abandonner', exact: true });
     page.once('dialog', (dialog) => dialog.dismiss());
     await discard.click();
     await expect(page.getByLabel('Nom du projet')).toHaveValue('Réponses locales');

@@ -11,7 +11,7 @@ import { currentSession, terminalCommand } from '../api';
 import { CommandLine } from '../parts';
 import { TOPIC_CARDS, stepTitle } from './copy';
 import type { Provenance } from './draft';
-import { DraftSaveError, ToggleCards } from './fields';
+import { DraftSaveError, ToggleCards, type DraftFailure } from './fields';
 import { ProvenanceList } from './harness';
 import {
   TOPIC_IDS,
@@ -51,7 +51,7 @@ export function Welcome({
   existing: string[];
   provenance: Provenance[];
   source?: string;
-  failure: string | null;
+  failure: DraftFailure | null;
   onImport: (file: File) => void;
 }) {
   const name = currentSession()?.project.name;

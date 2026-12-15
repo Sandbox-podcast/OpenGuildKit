@@ -139,6 +139,15 @@ class OnboardingTests(unittest.TestCase):
         self.rejects("OGK-ONBOARDING-004", "--save", self.upload({"revision": 1, "step": "review"}))
         self.assertEqual(self.cli()["draft"], new["draft"])
 
+    def test_issue_771_a_stale_plan_cannot_install_after_another_draft_save(self):
+        """Issue #771: an approval for an earlier plan cannot install a changed draft."""
+        self.save(express=True, answers={"name": "Earlier", "personal_data": "no", "guard": "observe"})
+        plan = self.cli("--preview")
+        changed = self.cli("--answer", "name", "--value", "Newer", "--revision", "1")
+        self.rejects("OGK-ONBOARDING-014", "--apply", plan["confirm"])
+        self.assertEqual(self.cli()["draft"], changed["draft"])
+        self.assertFalse((self.root / ".openguildkit" / "project.json").exists())
+
     def test_express_plan_names_the_effective_project_and_respects_the_pinned_floor(self):
         """Issue #663: setup must show the detected name and check the organization floor before writing."""
         (self.root / "package.json").write_text('{"name":"detected-portal"}', encoding="utf-8")

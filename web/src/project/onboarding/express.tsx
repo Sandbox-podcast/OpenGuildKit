@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/core';
 import { currentSession, type ApiError } from '../api';
 import { ErrorNotice } from '../parts';
 import { stepCopy, stepTitle } from './copy';
-import { DraftSaveError, FieldProblem } from './fields';
+import { DraftSaveError, FieldProblem, type DraftFailure } from './fields';
 import { SetupSteps } from './harness';
 import type { Step } from './journey';
 import { QuestionTip } from './question';
@@ -71,7 +71,7 @@ export function ExpressPage({
   recommendError?: ApiError;
   onRetry: () => void;
   problem: string | null;
-  draftError: string | null;
+  draftError: DraftFailure | null;
   onSubmit: () => void;
   onBack: () => void;
   onPersonalise: () => void;

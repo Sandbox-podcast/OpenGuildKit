@@ -706,22 +706,24 @@ export function BoardsField({ q, value, onChange }: FieldProps) {
   );
 }
 
-export function DraftSaveError({ error }: { error: string | null }) {
-  if (!error) return null;
+export type DraftFailure = { message: string; conflict: boolean };
+
+export function DraftSaveError({ error }: { error: DraftFailure | null }) {
   return (
-    <p className="onb-problem" role="alert">
-      {error}
-      <a href={window.location.href} target="_blank">
-        Brouillon enregistré (nouvel onglet)
-      </a>
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm('Abandonner ?')) window.location.reload();
-        }}
-      >
-        Abandonner mes réponses
-      </button>
-    </p>
+    error && (
+      <p className="stack" role="alert">
+        {error.message}
+        {error.conflict && (
+          <>
+            <a href={location.href} target="_blank">
+              Brouillon (nouvel onglet)
+            </a>
+            <button type="button" onClick={() => confirm('Abandonner ?') && location.reload()}>
+              Abandonner
+            </button>
+          </>
+        )}
+      </p>
+    )
   );
 }
