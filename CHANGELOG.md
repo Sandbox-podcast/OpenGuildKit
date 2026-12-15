@@ -4,6 +4,13 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Resume Express setup from current project and host evidence, asking again when the host changes (#756, #757, #768)
+- Keep chosen onboarding methods editable and validate equivalent answers and incomplete patterns consistently (#758, #759, #764)
+- Keep every recorded attempt when a scenario is replayed more than once (#765)
+- Check deadlines at their precise instant and preserve fractional inputs (#763)
+- Skip repeated scans for absent local symbols or unnecessary fix evidence (#761, #762)
+- Reject failed benchmark commands and invalid sample counts before recording timings (#755, #767)
+- Share keyboard-accessible navigation across Demo and Project and test interleaved usage accounting (#760, #766)
 - Reject short-status evaluations that change or duplicate the open request (#637)
 - Keep linked Council sections visible when deliberation or blockers arrive late, even if focus does not scroll (#664)
 - Send blocked, unreadable and stale first tasks to recovery and link manual delivery to the approved task (#664)
