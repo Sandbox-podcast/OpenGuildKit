@@ -9,7 +9,7 @@ import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
 import { toast } from '@/shared/ui/toast';
-import { currentSession, run, type ApiError } from '../api';
+import { currentSession, run, ApiError } from '../api';
 import { NORM_FR } from '../labels';
 import { CommandLine, En, ErrorNotice, Q, useDebounced, useKept, useRemembered } from '../parts';
 import { useCli, useQuery } from '../query';
@@ -227,7 +227,12 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           setDraftError(null);
         }
       } catch (error) {
-        if (attempt === saveAttempt.current) setDraftError(error instanceof Error ? error.message : String(error));
+        if (attempt === saveAttempt.current) {
+          const conflict = error instanceof ApiError && error.result?.stderr.includes('[OGK-ONBOARDING-004]');
+          setDraftError(conflict
+            ? 'Tes modifications n’ont pas été enregistrées et le brouillon de l’autre session est intact.'
+            : error instanceof Error ? error.message : String(error));
+        }
         throw error;
       } finally {
         if (attempt === saveAttempt.current) setPersisting(false);

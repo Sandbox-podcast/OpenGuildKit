@@ -4,6 +4,8 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Preserve local onboarding answers when another session updates the shared draft (#771)
+
 - Reject short-status evaluations that change or duplicate the open request (#637)
 - Keep linked Council sections visible when deliberation or blockers arrive late, even if focus does not scroll (#664)
 - Send blocked, unreadable and stale first tasks to recovery and link manual delivery to the approved task (#664)

@@ -1259,6 +1259,50 @@ const proceed = (page: Page) => page.getByRole('button', { name: 'Continuer' }).
 const pick = (page: Page, question: string, choice: string) =>
   page.locator(`[data-question="${question}"] [data-choice="${choice}"]`).click();
 
+for (const [express, origin] of [[true, EXPRESS], [false, EMPTY]] as const) {
+  test(`Issue #771: ${express ? 'Express' : 'custom'} draft conflict preserves the other tab and local answers`, async ({ page, context }) => {
+    const other = await context.newPage();
+    await settingUp(page, origin, 'new-portal');
+    await settingUp(other, origin, 'new-portal');
+    const fillName = async (tab: Page, name: string) => {
+      if (express) {
+        await startExpress(tab, name);
+      } else {
+        await tab.getByRole('button', { name: /Parcours personnalisé/ }).click();
+        await tab.getByRole('button', { name: 'Commencer' }).click();
+        await tab.getByLabel('Nom du projet').fill(name);
+      }
+    };
+    await fillName(other, 'Version enregistrée');
+    const savedName = async (tab: Page) =>
+      (await cli<{ draft: { answers: { name?: string } } }>(tab, ['onboarding', '--json'])).json.draft.answers.name;
+    await expect.poll(() => savedName(other)).toBe('Version enregistrée');
+
+    await fillName(page, 'Réponses locales');
+    await expect(page.getByRole('alert')).toContainText('le brouillon de l’autre session est intact');
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: /Ouvrir le brouillon enregistré/ }).click();
+    const savedTab = await opened;
+    await expect(savedTab.getByRole('button', { name: 'Reprendre' })).toBeVisible();
+    expect(await savedName(savedTab)).toBe('Version enregistrée');
+    await savedTab.close();
+
+    const discard = page.getByRole('button', { name: 'Abandonner les réponses locales' });
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await discard.click();
+    await expect(page.getByLabel('Nom du projet')).toHaveValue('Réponses locales');
+    expect(await savedName(other)).toBe('Version enregistrée');
+    page.once('dialog', (dialog) => dialog.accept());
+    await discard.click();
+    await expect(page.getByRole('button', { name: 'Reprendre' })).toBeVisible();
+
+    await other.close();
+    await page.getByRole('button', { name: 'Effacer mes réponses' }).click();
+    await page.getByRole('group', { name: 'Effacer le brouillon' }).getByRole('button', { name: 'Confirmer l’effacement' }).click();
+    await expect(page.getByRole('button', { name: 'Reprendre' })).toHaveCount(0);
+  });
+}
+
 test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
   await page.setViewportSize({ width: 320, height: 740 });

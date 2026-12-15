@@ -185,7 +185,7 @@ describe('the guided setup of a project without a profile', () => {
       expect(container.textContent).toContain('Draft changed in another session');
       expect(container.textContent).toContain(source.name);
       expect(button(container, 'Effacer mes réponses').disabled).toBe(false);
-      expect(button(container, 'Relire le brouillon').disabled).toBe(false);
+      expect(container.querySelector('a[target="_blank"]')?.textContent).toContain('Ouvrir le brouillon enregistré');
       await click(button(container, 'Reprendre'));
       expect(field(container, 'Nom du projet').value).toBe('Client');
       return;
