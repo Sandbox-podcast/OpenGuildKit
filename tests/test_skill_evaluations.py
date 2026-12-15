@@ -104,3 +104,31 @@ class SkillEvaluationTests(unittest.TestCase):
                         self.assertEqual(strict.returncode, 2)
                         self.assertEqual(strict.stdout, b"")
                         self.assertIn(error, strict.stderr)
+
+
+    def test_many_scenarios_group_trials_in_one_pass(self):
+        """Issue #776: comparing many scenarios must not rescan all trials for each scenario."""
+        from scripts.compare_skill_evaluations import compare
+
+        class CountedTrial(dict):
+            reads = 0
+
+            def __getitem__(self, key):
+                if key == "scenario":
+                    type(self).reads += 1
+                return super().__getitem__(key)
+
+        cases = {f"case-{n:02}": f"check-{n % 4}" for n in range(40)}
+        context = {"fixture": "synthetic-2"}
+        first = {"variant": "with-rule", "context": context, "trials": []}
+        second = {"variant": "without-rule", "context": context, "trials": []}
+        for name, check in reversed(tuple(cases.items())):
+            for index in range(3):
+                trial = {"scenario": name, "check": check, "seconds": index, "verdict": "pass" if index else "fail"}
+                first["trials"].append(CountedTrial(trial))
+                second["trials"].append(CountedTrial({**trial, "verdict": "pass"}))
+        report = compare(cases, first, second, strict=True)
+        self.assertEqual([row["scenario"] for row in report["scenarios"]], sorted(cases))
+        self.assertTrue(all(row["trial_counts"] == [3, 3] for row in report["scenarios"]))
+        self.assertTrue(all(row["first"]["verified"] == 2 and row["second"]["verified"] == 3 for row in report["scenarios"]))
+        self.assertLessEqual(CountedTrial.reads, 3 * (len(first["trials"]) + len(second["trials"])))

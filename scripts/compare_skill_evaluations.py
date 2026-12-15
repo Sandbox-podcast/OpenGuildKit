@@ -78,6 +78,13 @@ def _require_balanced_cohort(rows, outside):
             raise ValueError(f"Strict comparison needs known verdicts for {name}.")
 
 
+def _cohorts(rows):
+    by_scenario: dict[str, list[dict]] = {}
+    for trial in rows:
+        by_scenario.setdefault(trial["scenario"], []).append(trial)
+    return by_scenario
+
+
 def compare(scenarios, first, second, *, strict=False):
     """Compare only scenarios sharing the declared check and the recorded context."""
     if not _same_context(_context(first), _context(second)):
@@ -88,17 +95,17 @@ def compare(scenarios, first, second, *, strict=False):
         raise ValueError("The two variants must have distinct names.")
     if not isinstance(scenarios, dict) or not all(isinstance(check, str) and check.strip() for check in scenarios.values()):
         raise ValueError("Scenarios must map identifiers to explicit checks.")
-    left, right = trials(first, "first"), trials(second, "second")
+    left, right = _cohorts(trials(first, "first")), _cohorts(trials(second, "second"))
     rows = []
     for scenario, check in sorted(scenarios.items()):
-        groups = [[row for row in side if row["scenario"] == scenario] for side in (left, right)]
+        groups = [left.get(scenario, []), right.get(scenario, [])]
         valid = all(row["check"] == check for group in groups for row in group)
         state = "different-check" if not valid else ("comparable" if all(groups) else "missing")
         rows.append({"scenario": scenario, "check": check, "status": state,
                      "first": summary(groups[0]) if groups[0] and valid else None,
                      "second": summary(groups[1]) if groups[1] and valid else None,
                      "trial_counts": [len(group) for group in groups]})
-    outside = sorted({row["scenario"] for row in left + right} - scenarios.keys())
+    outside = sorted((left.keys() | right.keys()) - scenarios.keys())
     if strict:
         _require_balanced_cohort(rows, outside)
     return {"variants": [first["variant"], second["variant"]], "scenarios": rows, "outside_scenarios": outside}
