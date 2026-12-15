@@ -228,6 +228,31 @@ describe('the guided setup of a project without a profile', () => {
     expect(container.textContent).not.toContain(source.name);
   });
 
+  it('Issue #771: returning to the last saved value cannot clear a conflict with another session', async () => {
+    const responses: Record<string, unknown> = { ...commands };
+    await fakeApi(responses);
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, /Parcours express/));
+    await click(button(container, 'Modifier le nom'));
+    const name = field(container, 'Nom du projet');
+    await type(name, 'Alpha');
+    await wait(250);
+    expect(savedDraft.answers.name).toBe('Alpha');
+
+    savedDraft = { ...savedDraft, answers: { ...savedDraft.answers, name: 'Bravo' }, revision: savedDraft.revision + 1 };
+    responses['onboarding --save'] = fails('[OGK-ONBOARDING-004] Draft changed in another session');
+    await type(name, 'Charlie');
+    await wait(250);
+    expect(container.querySelector('[role="alert"] a')).not.toBeNull();
+
+    await type(name, 'Alpha');
+    await wait(250);
+    expect(container.querySelector('[role="alert"] a')).not.toBeNull();
+    expect(container.textContent).not.toContain('Brouillon enregistré dans le projet.');
+    expect(name.value).toBe('Alpha');
+    expect(savedDraft.answers.name).toBe('Bravo');
+  });
+
   it('Issue #771: an uncertain save keeps the local input without offering to abandon it', async () => {
     await fakeApi(commands);
     const send = globalThis.fetch;
