@@ -194,20 +194,20 @@ const SPECS: Spec[] = [
   {
     id: 'boards',
     category: 'advice',
-    label: 'Cerveaux consultés',
+    label: 'Expertises consultées',
     keys: ['board', 'boards'],
-    effects: 'Quels cerveaux conseillent une tâche. Sans choix, tous conseillent.',
-    command: `openguildkit profile add|remove board CERVEAU ${PERSON}`,
+    effects: 'Expertises disponibles pour la revue. Sans sélection, toutes le sont.',
+    command: `openguildkit profile add|remove board ID_EXPERTISE ${PERSON}`,
     link: PROFILE_TAB,
     voids: true,
   },
   {
     id: 'required_boards',
     category: 'advice',
-    label: 'Cerveaux obligatoires',
+    label: 'Expertises obligatoires',
     keys: ['required-board', 'required_boards'],
-    effects: 'Ces cerveaux rejoignent chaque consultation.',
-    command: `openguildkit profile add|remove required-board CERVEAU ${PERSON}`,
+    effects: 'Ces expertises sont requises à chaque consultation.',
+    command: `openguildkit profile add|remove required-board ID_EXPERTISE ${PERSON}`,
     link: PROFILE_TAB,
     voids: true,
   },
@@ -326,11 +326,11 @@ function read(id: string, p: Profile): Reading {
     case 'boards':
       return list(p.boards).length
         ? { state: 'custom', value: p.boards!.join(', ') }
-        : { state: 'default', value: 'Tous les cerveaux conseillent' };
+        : { state: 'default', value: 'Toutes les expertises sont disponibles' };
     case 'required_boards':
       return list(p.required_boards).length
         ? { state: 'active', value: p.required_boards!.join(', ') }
-        : { state: 'default', value: 'Aucun cerveau obligatoire' };
+        : { state: 'default', value: 'Aucune expertise obligatoire' };
     case 'personal_data':
       return p.personal_data === undefined
         ? { state: 'todo', value: 'Pas encore répondu', note: 'La réponse décide des réglementations proposées.' }

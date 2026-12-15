@@ -70,7 +70,7 @@ describe('search of the project', () => {
     await type(field(container, 'Rechercher'), 'security');
     await wait();
     const found = hits(container);
-    expect(found.some((text) => text.endsWith('Cerveau'))).toBe(true);
+    expect(found.some((text) => text.endsWith('Expertise'))).toBe(true);
     expect(container.querySelector('[role="status"]')!.textContent).toBe(`${found.length} résultat${found.length > 1 ? 's' : ''}`);
     await type(field(container, 'Rechercher'), 'owasp');
     await wait();

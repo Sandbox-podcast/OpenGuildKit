@@ -12,14 +12,20 @@ export interface Prefs {
   motion: 'system' | 'reduced';
 }
 const KEY = 'ogk-ui:prefs';
-const read = (): Prefs => {
+export const initialProjectPrefs = (value: string | null): Prefs => {
   try {
-    return { mode: 'explorer', motion: 'system', ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Prefs;
+    const saved = JSON.parse(value ?? 'null') as Partial<Prefs> | null;
+    return { mode: saved?.mode === 'explorer' ? 'explorer' : 'focus', motion: saved?.motion === 'reduced' ? 'reduced' : 'system' };
   } catch {
-    return { mode: 'explorer', motion: 'system' };
+    return { mode: 'focus', motion: 'system' };
   }
 };
-let prefs = read();
+let prefs: Prefs;
+try {
+  prefs = initialProjectPrefs(localStorage.getItem(KEY));
+} catch {
+  prefs = initialProjectPrefs(null);
+}
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
   listeners.add(l);

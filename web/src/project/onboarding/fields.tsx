@@ -678,7 +678,7 @@ export function BoardsField({ q, value, onChange }: FieldProps) {
   return (
     <div className="stack">
       <OptionCards
-        legend="Cerveaux"
+        legend="Expertises"
         name="boards-mode"
         value={choosing ? 'some' : 'all'}
         onChange={(mode) => {
@@ -688,20 +688,20 @@ export function BoardsField({ q, value, onChange }: FieldProps) {
         options={[
           {
             id: 'all',
-            title: 'Tous les cerveaux',
-            text: 'La guilde convoque ceux qu’un changement concerne, y compris ceux ajoutés plus tard.',
+            title: 'Toutes les expertises',
+            text: 'La consultation retient les expertises pertinentes, y compris celles ajoutées plus tard.',
             badge: <Recommended />,
-            tip: 'Un changement de CSS ne réunit pas le juridique : seuls les cerveaux concernés sont convoqués, même s’ils sont tous disponibles.',
+            tip: 'Un changement de CSS ne mobilise pas le juridique si cette expertise n’est pas utile.',
           },
           {
             id: 'some',
             title: 'Je choisis',
-            text: 'Seuls les cerveaux cochés pourront conseiller.',
+            text: 'Seules les expertises cochées pourront être consultées.',
             tip: 'Retirer la sécurité ou le juridique affaiblit une protection : l’installation se confirme alors dans ton terminal.',
           },
         ]}
       />
-      {choosing && <ToggleCards legend="Cerveaux choisis" name="boards" compact options={all} value={selected} onChange={onChange} />}
+      {choosing && <ToggleCards legend="Expertises choisies" name="boards" compact options={all} value={selected} onChange={onChange} />}
     </div>
   );
 }

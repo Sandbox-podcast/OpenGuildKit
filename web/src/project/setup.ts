@@ -34,7 +34,7 @@ const SETUP_PROMPT: Record<string, string> = {
     'Le projet note-t-il, classe-t-il ou décide-t-il pour des personnes, par exemple à l’embauche, pour un crédit, une assurance, une place d’école ou un prix par personne ?',
   patterns: 'Quels autres modèles de projet appliquer ? Sans choix, ceux que présélectionnent la pile, le secteur et les métiers.',
   packs: 'Quels packs de règles ajouter aux packs recommandés et à ceux des modèles choisis ?',
-  boards: 'Quels cerveaux peuvent conseiller ? Sans choix, tous, y compris ceux ajoutés plus tard.',
+  boards: 'Quelles expertises consulter ? Sans sélection, toutes, y compris celles ajoutées plus tard.',
   tools: 'Avec quels outils l’équipe travaille-t-elle : suivi, documentation, CI, messagerie, temps, RH, analyse de sécurité ?',
   host: 'Quel agent hôte l’équipe utilise-t-elle ?',
   guard: 'Quel garde-fou pour les modifications de l’agent ?',

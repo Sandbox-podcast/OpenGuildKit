@@ -113,7 +113,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
         <ModePicker />
       </ShellHeader>
 
-      <ShellSidebar navigation={navigation} pro={pro} current={place} counts={counts} roles={PROJECT_ROLES}>
+      <ShellSidebar navigation={navigation} pro={pro} current={place} counts={counts} roles={PROJECT_ROLES} compact>
         <span className="nav-room-note" role="note">
           <Icon name="shield" size={13} /> OpenGuildKit {session?.version} · 127.0.0.1
         </span>

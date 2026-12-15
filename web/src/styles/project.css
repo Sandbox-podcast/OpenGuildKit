@@ -75,18 +75,6 @@
 .criteria-row > .input:first-child { flex: 2 1 240px; }
 .sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; z-index: 3; border-top: 1px solid var(--border); }
 
-/* Home */
-.todo { display: flex; align-items: center; gap: 10px; }
-.todo.tone-danger { --edge: rgba(242, 140, 114, 0.55); }
-.todo.tone-warning { --edge: rgba(232, 184, 109, 0.5); }
-.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.stat-link { display: block; padding: 10px 12px; background: var(--surface-2); color: inherit; text-decoration: none; }
-.stat-link:hover { background: var(--surface-3); }
-.mode-focus .stat-link { border-radius: 10px; }
-@media (max-width: 900px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.loop-steps { margin: 0; padding-left: 1.3rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 24px; }
-.loop-steps li { font-size: var(--fs-small); }
-@media (max-width: 900px) { .loop-steps { grid-template-columns: 1fr; } }
 table.data.compact td { padding: 6px 8px; }
 .table-wrap { overflow: auto; }
 .table-wrap.tall { max-height: 520px; }
@@ -196,3 +184,14 @@ p.tiny > a[target='_blank'] { display: inline-block; padding: 4px 6px 4px 0; }
 .setting-row p { margin: 4px 0; overflow-wrap: anywhere; }
 .setting-row .btn { white-space: normal; }
 .setting-effects, .setting-review { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+/* Project home has one prominent action and keeps lower-priority context in native disclosures. */
+.home-next { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
+.home-next-copy { flex: 1 1 22rem; overflow-wrap: anywhere; }
+.home-next-task { font-weight: 650; font-size: clamp(1.25rem, 3vw, 2rem); line-height: 1.18; }
+.home-next-actions { display: grid; gap: 8px; flex: 0 0 auto; justify-items: start; }
+.project-home .home-next .btn, :is(.home-section, .sidebar-extra) summary { min-height: 44px; }
+.home-todos > li { border-top: 1px solid var(--border); padding-block: 10px; overflow-wrap: anywhere; }
+.home-section, .sidebar-extra { border-top: 1px solid var(--border); }
+:is(.home-section, .sidebar-extra) summary { cursor: pointer; font-weight: 630; align-content: center; }
+.sidebar-extra summary .badge { margin-inline-start: 6px; }

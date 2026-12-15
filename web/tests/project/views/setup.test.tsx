@@ -746,7 +746,7 @@ describe('the guided setup of a project without a profile', () => {
     await next();
     expect(title(container)).toBe('Relis, puis scelle');
     expect(container.textContent).toContain('Réglages recommandés, gardés sans question');
-    expect(container.textContent).toContain('Gardé : tous les cerveaux, les sources du projet seulement.');
+    expect(container.textContent).toContain('Gardé : toutes les expertises, les sources du projet seulement.');
     await click(button(container, 'Régler'));
     expect(title(container)).toBe('L’agent peut-il consulter des sources publiques ?');
     expect(savedDraft.topics).toEqual(['conseil', 'agent']);

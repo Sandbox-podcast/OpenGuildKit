@@ -69,10 +69,10 @@ const COPY: Record<string, StepCopy> = {
     unsure: 'Aucun pack en plus.',
   },
   boards: {
-    title: 'Quels cerveaux peuvent conseiller ?',
-    detail: 'Un cerveau par discipline : sécurité, produit, juridique, support, finance…',
-    why: 'Pour chaque changement, la guilde convoque seulement les cerveaux qu’il concerne. Les laisser tous disponibles inclut aussi ceux ajoutés plus tard.',
-    unsure: 'Tous les cerveaux.',
+    title: 'Quelles expertises sont disponibles ?',
+    detail: 'Sécurité, produit, juridique, support, finance…',
+    why: 'La consultation retient les expertises pertinentes. Le choix « Toutes » inclut aussi celles ajoutées plus tard.',
+    unsure: 'Toutes les expertises.',
   },
   research: {
     title: 'L’agent peut-il consulter des sources publiques ?',
@@ -240,8 +240,8 @@ export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: s
   },
   conseil: {
     title: 'Le conseil et la recherche',
-    text: 'Choisir les cerveaux qui conseillent, et autoriser ou non la recherche publique.',
-    keeps: 'tous les cerveaux, les sources du projet seulement',
+    text: 'Choisir les expertises et décider si la recherche publique est autorisée.',
+    keeps: 'toutes les expertises, les sources du projet seulement',
   },
   agent: {
     title: 'Le garde-fou de l’agent',
@@ -366,7 +366,7 @@ const STEP_TITLES: Record<string, string> = {
   people_decisions: 'Les décisions sur des personnes',
   patterns: 'Les modèles de travail',
   packs: 'Les packs de règles en plus',
-  boards: 'Les cerveaux du conseil',
+  boards: 'Les expertises du conseil',
   research: 'La recherche publique',
   host: 'L’agent de code',
   guard: 'Le garde-fou',

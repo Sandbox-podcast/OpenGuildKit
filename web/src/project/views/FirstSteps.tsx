@@ -98,7 +98,7 @@ export function firstSteps(signals: ProjectSignals, profile: Profile | null, sha
         ? 'Réponds au questionnaire pour préparer la consultation du Conseil sans agent.'
         : manual
           ? 'Retrouve les consultations et les avis dans le Conseil.'
-          : 'Demande à ton agent de consulter le Conseil : chaque cerveau choisi rend un avis indépendant sur la tâche, avant toute ligne de code.',
+          : 'Demande à ton agent de consulter le Conseil. Il prépare un avis par expertise avant le développement.',
       done: councilDone,
       action: draft ? { label: 'Cadrer la tâche', to: `/conseil/${draft.id}` } : { label: 'Voir le Conseil', to: '/conseil' },
       ...recovery,

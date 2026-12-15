@@ -502,7 +502,8 @@ function QuestRecord({ id, item }: { id: string; item?: TaskListItem }) {
                 {t.consultation ? (
                   <>
                     <p className="small muted">
-                      Consultation {t.consultation.id.slice(0, 8)} · {t.consultation.boards.length} cerveau(x)
+                      Consultation {t.consultation.id.slice(0, 8)} · {t.consultation.boards.length} expertise
+                      {t.consultation.boards.length === 1 ? '' : 's'}
                     </p>
                     <ul className="plain stack tight">
                       {t.consultation.boards.map((b) => {
