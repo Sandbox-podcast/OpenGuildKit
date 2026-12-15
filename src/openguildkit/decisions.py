@@ -442,7 +442,10 @@ def check_decision_seal(task: Task) -> dict:
     if "seal" not in decision:
         raise OgkError("OGK-DECISION-006", f"The approval for {task['id']} has no seal: it was edited by hand or written by a release "
                          f"older than sealed decisions. {reconsult_hint(task['id'])}")
+    planned = any("planned_check" in item for item in (task.get("intent") or {}).get("criteria", []))
     for version in PAYLOAD_VERSIONS:
+        if version < 4 and planned:
+            continue  # Older payloads cannot bind a proof plan to consent.
         if version >= 4 and not isinstance(decision.get("policy"), dict):
             continue  # Approved before the policy was sealed: an earlier version holds it.
         if version < 5 and "approved_scope" in (decision.get("policy") or {}):

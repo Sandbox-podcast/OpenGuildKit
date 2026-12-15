@@ -38,9 +38,13 @@ def _check_proof_state(task: Task, check: dict, outcome: dict, revision: dict | 
     return outcome["status"]
 
 
-def criterion_proofs(task: Task, profile: Profile, root: Path | None, relevance: dict | None = None) -> list[dict]:
-    """The same proof rows read by progress, completion and export."""
+def criterion_proofs(task: Task, profile: Profile, root: Path | None, relevance: dict | None = None,
+                     *, include_planned: bool = False) -> list[dict]:
+    """A handoff can inspect planned checks before a claim. Only reported links count for completion and reuse."""
     links = linked_checks(task)
+    if include_planned and task["status"] == "approved":
+        links.update({item["id"]: item["planned_check"] for item in (task.get("intent") or {}).get("criteria", [])
+                      if item.get("planned_check", "").startswith("command:")})
     if not links:
         return []
     from .results import asked_checks
