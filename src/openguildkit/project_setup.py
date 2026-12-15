@@ -303,6 +303,11 @@ UNSURE = ("unsure", "?")
 UNSURE_ANSWERS = {"personal_data": "yes"}
 
 
+def is_unsure(value: object) -> bool:
+    """Recognize the same uncertain answer in the project plan and in the onboarding draft."""
+    return isinstance(value, str) and value.strip().casefold() in UNSURE
+
+
 def _unsure_text(question: dict) -> str:
     """What an "I don't know" answer applies, said to the person."""
     if question["id"] in UNSURE_ANSWERS:
@@ -329,7 +334,7 @@ def unsure_answers(answers: dict, questions: list[dict]) -> tuple[dict, list[str
     by_id = {question["id"]: question for question in questions}
     answers, notes = dict(answers), []
     for question_id, value in list(answers.items()):
-        if question_id not in by_id or not isinstance(value, str) or value.strip().casefold() not in UNSURE:
+        if question_id not in by_id or not is_unsure(value):
             continue
         question = by_id[question_id]
         if question_id in UNSURE_ANSWERS:

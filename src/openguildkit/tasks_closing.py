@@ -175,7 +175,13 @@ def complete_task(task: Task, profile: Profile, root: Path | None = None, releva
     if not task["consultation"]["scope"].get("checks") and not is_decision_task(task):
         result["closing"]["verification"] = NO_COMMAND
     status = "done-with-reservations" if groups else "done"
-    return _with_wait({**task, "status": status, "completed_at": timestamp(), "result": result})
+    completed = clock.now()
+    closed: Task = {**task, "status": status, "completed_at": completed.isoformat(timespec="seconds"), "result": result}
+    # Keep the existing timestamp format for logs and sorted histories; budgets additionally use the fraction.
+    closed.pop("completed_at_microsecond", None)
+    if completed.microsecond:
+        closed["completed_at_microsecond"] = completed.microsecond
+    return _with_wait(closed)
 
 
 SENSITIVE_GROUP = "Data protection, security or AI rules skipped, failed or declared not applicable as a pack"
@@ -336,7 +342,7 @@ def revoke_approval(task: Task, by: str, reason: str) -> Task:
     decision = {"outcome": "changes-requested", "by": by.strip(), "reason": f"Approval withdrawn: {reason.strip()}",
                 "at": at, "withdraws": task["decision"]["at"]}
     result: Task = {**task, "status": "changes-requested", "decision": decision, "rounds": [*task["rounds"], archived]}
-    for key in (resolution_field("verification"), "result", "waiting_for", "completed_at"):
+    for key in (resolution_field("verification"), "result", "waiting_for", "completed_at", "completed_at_microsecond"):
         as_dict(result).pop(key, None)
     return result
 

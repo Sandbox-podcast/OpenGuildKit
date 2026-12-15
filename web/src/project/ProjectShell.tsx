@@ -4,12 +4,11 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { navigate, useMobileNavigation, useRoute } from '@/shared/router';
-import { Brand } from '@/shared/Brand';
-import { NavigationIcon } from '@/shared/NavigationIcon';
-import { PLACES, PLACE_GROUPS, type Place } from '@/shared/places';
+import { ShellHeader, ShellSidebar, StylePicker } from '@/shared/ShellNavigation';
+import { PLACES, type Place } from '@/shared/places';
 import { Icon } from '@/shared/pixel/icons';
 import { SceneArt } from '@/shared/pixel/Sprite';
-import { Button, Notice, Segmented } from '@/shared/ui/core';
+import { Button, Notice } from '@/shared/ui/core';
 import { Toasts } from '@/shared/ui/overlay';
 import { currentSession } from './api';
 import { invalidate, showActionWarning, useActionWarning } from './query';
@@ -39,30 +38,7 @@ function useMotion() {
 
 function ModePicker() {
   const { mode } = usePrefs();
-  const pro = mode === 'focus';
-  return (
-    <div className="appearance-picker">
-      <Segmented
-        label="Style de l'interface"
-        value={mode}
-        onChange={(m) => setPrefs({ mode: m })}
-        options={[
-          { value: 'explorer', label: 'RPG' },
-          { value: 'focus', label: 'Pro' },
-        ]}
-      />
-      <button
-        className="appearance-compact"
-        role="switch"
-        aria-checked={pro}
-        aria-label="Mode Pro"
-        onClick={() => setPrefs({ mode: pro ? 'explorer' : 'focus' })}
-      >
-        <span aria-hidden="true">{pro ? 'Pro' : 'RPG'}</span>
-        <span aria-hidden="true" className="appearance-dot" />
-      </button>
-    </div>
-  );
+  return <StylePicker mode={mode} onChange={(mode) => setPrefs({ mode })} />;
 }
 
 /** Shell of the setup screen: the project has no profile yet, so it reads nothing. */
@@ -92,7 +68,7 @@ export function ProjectShell({ children }: { children: ReactNode }) {
   const signals = useMemo(() => signalsOf(overview.data), [overview.data]);
   const counts = placeCounts(signals);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { navOpen, navToggle, onEscape, toggleNavigation, closeNavigation } = useMobileNavigation(route, '#main-navigation .nav-item');
+  const navigation = useMobileNavigation(route, '#main-navigation .nav-item');
   const place = placeOf(route.path);
   useMotion();
 
@@ -119,107 +95,31 @@ export function ProjectShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`app project-app mode-${mode}`}>
-      <a
-        className="skip-link"
-        href="#main"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById('main')?.focus();
-        }}
-      >
-        Aller au contenu
-      </a>
-      <header className="topbar">
-        <button
-          ref={navToggle}
-          className="btn ghost icon nav-toggle"
-          aria-label={navOpen ? 'Fermer la navigation' : 'Ouvrir la navigation'}
-          aria-controls="main-navigation"
-          aria-expanded={navOpen}
-          onClick={toggleNavigation}
-          onKeyDown={onEscape}
-        >
-          <Icon name={navOpen ? 'cross' : 'menu'} />
-        </button>
-        <a href="#/royaume" className="brand-link" aria-label="Accueil du projet">
-          <Brand />
-        </a>
-        <div className="project-chip" title={session?.project.root}>
-          <Icon name="crown" size={14} />
-          <span className="project-chip-name">{profile.data?.name ?? session?.project.name}</span>
-          <span className="badge tone-success project-chip-live">Projet réel</span>
-        </div>
-        <button className="searchbox" onClick={() => setSearchOpen(true)} aria-keyshortcuts="Control+K">
-          <Icon name="search" size={16} />
-          <span>Rechercher</span>
-          <kbd>Ctrl K</kbd>
-        </button>
-        <div className="topbar-actions">
-          <Button size="small" variant="ghost" icon="replace" onClick={() => invalidate()} aria-label="Actualiser les données du projet">
-            Actualiser
-          </Button>
-          <ModePicker />
-        </div>
-      </header>
-
-      {navOpen && <div className="nav-scrim" aria-hidden="true" onClick={closeNavigation} />}
-      <nav
-        id="main-navigation"
-        className={`sidebar ${navOpen ? 'open' : ''}`}
-        aria-label={pro ? 'Navigation principale' : 'Lieux du royaume'}
-        onKeyDown={onEscape}
-      >
-        {PLACE_GROUPS.map((group) => (
-          <div className="nav-group" key={group.name}>
-            <p className="nav-group-label">{group.name}</p>
-            <ul className="plain">
-              {group.keys.map((key) => {
-                const p = PLACES.find((c) => c.key === key)!;
-                const c = counts[p.key];
-                const name = placeName(p, pro);
-                const role = PROJECT_ROLES[p.key];
-                return (
-                  <li key={p.key}>
-                    <a
-                      href={`#${p.route}`}
-                      aria-current={place?.key === p.key ? 'page' : undefined}
-                      className="nav-item"
-                      title={role}
-                      onClick={navOpen ? closeNavigation : undefined}
-                    >
-                      {pro ? <NavigationIcon place={p.key} /> : <Icon name={p.icon} size={20} />}
-                      <span className="nav-text">
-                        <span className="nav-name">{name}</span>
-                        {!pro && (
-                          <>
-                            {' '}
-                            <span className="nav-role">{role}</span>
-                          </>
-                        )}
-                      </span>
-                      {c && (
-                        <>
-                          <span className={`badge count ${c.tone}`} title={`${c.n} ${c.label}`} aria-hidden="true">
-                            {c.n}
-                          </span>
-                          <span className="sr-only">
-                            , {c.n} {c.label}
-                          </span>
-                        </>
-                      )}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+      <ShellHeader
+        navigation={navigation}
+        homeLabel="Accueil du projet"
+        context={
+          <div className="project-chip" title={session?.project.root}>
+            <Icon name="crown" size={14} />
+            <span className="project-chip-name">{profile.data?.name ?? session?.project.name}</span>
+            <span className="badge tone-success project-chip-live">Projet réel</span>
           </div>
-        ))}
+        }
+        onSearch={() => setSearchOpen(true)}
+      >
+        <Button size="small" variant="ghost" icon="replace" onClick={() => invalidate()} aria-label="Actualiser les données du projet">
+          Actualiser
+        </Button>
+        <ModePicker />
+      </ShellHeader>
+
+      <ShellSidebar navigation={navigation} pro={pro} current={place} counts={counts} roles={PROJECT_ROLES}>
         <span className="nav-room-note" role="note">
           <Icon name="shield" size={13} /> OpenGuildKit {session?.version} · 127.0.0.1
         </span>
-      </nav>
+      </ShellSidebar>
 
-      <main id="main" tabIndex={-1} className="main" inert={navOpen}>
+      <main id="main" tabIndex={-1} className="main" inert={navigation.navOpen}>
         {overview.error && (
           <div className="notice danger" role="alert">
             <Icon name="warn" size={16} />

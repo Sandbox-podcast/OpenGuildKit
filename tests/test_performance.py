@@ -192,6 +192,18 @@ class BudgetTableTests(unittest.TestCase):
 
 
 class BenchReportTests(unittest.TestCase):
+    def test_only_successful_commands_contribute_timings(self):
+        """Issue #755: guard argument errors (exit 2) counted as fast successful runs."""
+        for args in (("guard", "--ci"), ("guard", "--hook", "pre-edit"), ("check",)):
+            for code in (0, 1, 2, 127):
+                result = subprocess.CompletedProcess(args, code, "", "invalid arguments" if code else "")
+                with self.subTest(args=args, code=code), patch.object(bench.subprocess, "run", return_value=result):
+                    if code:
+                        with self.assertRaisesRegex(RuntimeError, "invalid arguments"):
+                            bench.cli(REPO, *args)
+                    else:
+                        self.assertGreaterEqual(bench.cli(REPO, *args), 0)
+
     def test_the_report_says_whether_the_commands_read_the_catalog_bundle(self):
         """Issue #533: a benchmark of a checkout timed the catalog record files, not the bundle the wheel ships,
         without saying so."""
@@ -598,6 +610,29 @@ class StartupTests(unittest.TestCase):
     def test_the_installed_command_starts_from_the_same_entry_point_as_python_m(self):
         project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(project["project"]["scripts"]["openguildkit"], "openguildkit.__main__:main")
+
+
+class BenchmarkArgumentTests(unittest.TestCase):
+    def test_invalid_counts_never_create_the_benchmark_folder(self):
+        """Issue #767: invalid counts built the projects before failing or silently timed an empty tree."""
+        for repeat, deps, flag in ((0, 0, "--repeat"), (-1, 1, "--repeat"), (1, -1, "--dependencies")):
+            argv = ["bench.py", "--repeat", str(repeat), "--dependencies", str(deps)]
+            with self.subTest(argv=argv), patch.object(bench.tempfile, "mkdtemp", side_effect=AssertionError):
+                with self.assertRaisesRegex(ValueError, flag):
+                    bench.measure(repeat, deps)
+                with patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()) as errors:
+                    with self.assertRaises(SystemExit) as failure:
+                        bench.main()
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn(f"error: {flag}", errors.getvalue())
+
+    def test_default_counts_and_a_single_run_without_dependencies(self):
+        """Issue #767: keep a run with zero dependency files valid."""
+        for args, counts in (([], (5, bench.DEPENDENCY_FILES)), (["--repeat=1", "--dependencies=0"], (1, 0))):
+            with self.subTest(args=args), patch.object(sys, "argv", ["bench.py", "--json", *args]):
+                with patch.object(bench, "measure", return_value={}) as measure, contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(bench.main(), 0)
+                measure.assert_called_once_with(*counts)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 /** Places, their business roles and their navigation counters. */
-import { PLACES, PLACE_GROUPS, type Place } from '@/shared/places';
+import { PLACES, type Place } from '@/shared/places';
 import type { PlaceKey } from '@/shared/pixel/buildings';
 import { kingdomStats, notifications } from '@/demo/domain/selectors';
 import { list } from '@/demo/domain/engine';
@@ -33,4 +33,4 @@ export const placeOf = (path: string) =>
   PLACES.find((p) => path.startsWith(p.route)) ??
   (path.startsWith('/projets') ? PLACES[0] : path.startsWith('/decisions') ? PLACES[3] : undefined);
 
-export { PLACES, PLACE_GROUPS, type Place };
+export { PLACES, type Place };

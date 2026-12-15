@@ -257,8 +257,14 @@ test('mobile et réduction des mouvements', async ({ page }) => {
   await shot(page, '07-mobile-royaume');
   await expect(page.locator('.searchbox')).toHaveAccessibleName(/Rechercher/);
   const menu = page.locator('.nav-toggle');
+  // Issue #766: the shared drawer retains each shell's labels, focus target and active route.
+  await expect(page.locator('.brand-link')).toHaveAccessibleName('Accueil Open Guild Kit');
+  await expect(menu).toHaveAttribute('aria-controls', 'main-navigation');
   await menu.press('Enter');
   await expect(page.locator('#org-pick-mobile')).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#main-navigation [aria-current="page"]')).toHaveAttribute('title', 'Organisation et projets');
+  await expect(page.locator('#main')).toHaveAttribute('inert');
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
   await menu.press('Enter');

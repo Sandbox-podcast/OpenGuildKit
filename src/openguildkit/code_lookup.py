@@ -70,7 +70,7 @@ def _words_in(path: Path, words: set[str]) -> set[str]:
         content = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return set()
-    return {word for word in words if re.search(rf"(?<![\w]){re.escape(word)}(?![\w])", content)}
+    return {word for word in words if word in content and re.search(rf"(?<![\w]){re.escape(word)}(?![\w])", content)}
 
 
 def _git_lookup(root: Path, file_names: set[str], words: set[str]) -> tuple[set[str], set[str]] | None:

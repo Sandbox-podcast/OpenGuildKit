@@ -117,6 +117,7 @@ _RECORD = {
     "lane?": frozenset({short_lane.LANE}),
     "paths?": [str],
     "completed_at?": str,
+    "completed_at_microsecond?": int,
     "profile_fingerprint?": str,
     "answers?": {"*": (str, [str])},
     "consultation?": _CONSULTATION,

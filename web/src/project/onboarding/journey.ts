@@ -116,8 +116,18 @@ export interface Step {
 export const chapterOf = (id: string): ChapterId => CHAPTER_OF[id] ?? 'habitudes';
 export const chapter = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)!;
 
+/** Display the CLI's aliases without changing the saved answer. Only uncertainty accepts spaces and mixed case. */
+export function personalDataChoice(value: unknown) {
+  if (value === true || value === 'yes') return 'yes';
+  if (value === false || value === 'no') return 'no';
+  if (typeof value === 'string' && ['?', 'UNSURE'].includes(value.trim().toUpperCase())) return 'unsure';
+}
+
 /** Personal data answered yes, or unsure, which the CLI treats as the protective yes. */
-export const handlesPersonalData = (answers: Answers) => answers.personal_data === 'yes' || answers.personal_data === 'unsure';
+export const handlesPersonalData = (answers: Answers) => {
+  const choice = personalDataChoice(answers.personal_data);
+  return choice === 'yes' || choice === 'unsure';
+};
 
 /** Whether a question's `when` holds for these answers. Only `personal_data` is known; another condition shows the question. */
 export function applies(question: SetupQuestion, answers: Answers) {
@@ -226,7 +236,7 @@ export function togglePattern(edits: PatternEdits, id: string, preselected: bool
  */
 export function answersFile(answers: Answers, norms: Record<string, NormDraft>, edits: PatternEdits, preselected: string[]) {
   const out: Answers = { ...answers };
-  if (!applies({ id: 'people_decisions', prompt: '', type: 'select', when: { personal_data: true } }, answers)) delete out.people_decisions;
+  if (!handlesPersonalData(answers)) delete out.people_decisions;
   const decided = normAnswers(norms);
   if (Object.keys(decided).length) out.norms = decided;
   if (edits.added.length || edits.removed.length) {

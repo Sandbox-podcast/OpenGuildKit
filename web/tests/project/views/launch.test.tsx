@@ -18,6 +18,105 @@ const deployment = {
 };
 
 describe('the launch after the guided setup (#622)', () => {
+  it.each([true, false])('Issue #757: asks before accepting each changed host snapshot (express: %s)', async (express) => {
+    const snapshot = (phase: string) => ({
+      draft: {
+        express,
+        deployment: {
+          ...deployment,
+          phase,
+          host: 'claude-code',
+          host_check_passed: true,
+          check: phase === 'verified' ? deployment.check : undefined,
+          written: phase === 'installed' ? [] : ['Wrote .claude/settings.json'],
+          probe: undefined,
+        },
+      },
+    });
+    const refusal = (token: string) =>
+      fails(
+        `OpenGuildKit [OGK-ONBOARDING-028]: .claude/settings.json changed since the approved preview, run openguildkit onboarding --connect ${token}`,
+      );
+    const api = await fakeApi({
+      'onboarding --json': snapshot('installed'),
+      'onboarding --connect': refusal('abcdef123456'),
+      'onboarding --connect abcdef123456': refusal('000000000001'),
+      'onboarding --connect 000000000001': snapshot('connected'),
+      'onboarding --verify': snapshot('verified'),
+    });
+    const { container } = await mount(<Launch />);
+    if (!express) await click(button(container, /Installer les réglages/));
+    expect(container.textContent).toContain('.claude/settings.json');
+    expect(api.sent('onboarding --connect')).toEqual(['onboarding --connect --json']);
+    const confirm = () => button(container, /J’ai relu ces réglages/);
+    await click(confirm());
+    expect(container.textContent).toContain('000000000001');
+    expect(api.sent('onboarding --verify')).toEqual([]);
+    await click(confirm());
+    expect(api.sent('onboarding --connect')).toEqual([
+      'onboarding --connect --json',
+      'onboarding --connect abcdef123456 --json',
+      'onboarding --connect 000000000001 --json',
+    ]);
+    if (!express) {
+      await click(button(container, 'Continuer'));
+      await click(button(container, 'Lancer la vérification'));
+    }
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+  });
+
+  it('Issue #757: never treats an unrelated failure as a host approval request', async () => {
+    const api = await fakeApi({
+      'onboarding --json': { draft: { express: true, deployment: { ...deployment, phase: 'installed' } } },
+      'onboarding --connect': fails('OpenGuildKit [OGK-ONBOARDING-017]: openguildkit onboarding --connect abcdef123456'),
+    });
+    const { container } = await mount(<Launch />);
+    expect(container.textContent).not.toContain('J’ai relu ces réglages');
+    await click(button(container, 'Réessayer la configuration'));
+    expect(api.sent('onboarding --connect')).toEqual(['onboarding --connect --json', 'onboarding --connect --json']);
+    expect(api.sent('onboarding --verify')).toEqual([]);
+  });
+
+  it('Issue #756: rechecks a repaired project without reconnecting a healthy host', async () => {
+    const check = { passes: false, message: 'Drift', findings: [{ level: 'error', path: 'AGENTS.md', message: 'Drift' }] };
+    const installed = { ...deployment, phase: 'connected', host_check_passed: true, probe: undefined, controls: [], check };
+    const api = await fakeApi({
+      'onboarding --json': { draft: { express: true, deployment: installed } },
+      'onboarding --verify': { draft: { express: true, deployment: { ...deployment, host_check_passed: true } } },
+    });
+    const { container } = await mount(<Launch />);
+    expect(container.textContent).toContain('AGENTS.md');
+    expect(container.querySelector('#onb-request')).toBeNull();
+    await click(button(container, 'Vérifier de nouveau'));
+    expect(api.sent('onboarding --verify')).toHaveLength(1);
+    expect(api.sent('onboarding --connect')).toEqual([]);
+    expect(container.querySelector('#onb-request')).toBeTruthy();
+  });
+
+  it.each([false, true])('Issue #768: never reconnects from an invalidated installation (failed read: %s)', async (failed) => {
+    const snapshot = (phase: string) => ({ draft: { express: true, deployment: { ...deployment, phase } } });
+    const commands = {
+      'onboarding --json': snapshot('installed') as unknown,
+      'onboarding --connect': fails('Host unavailable'),
+    };
+    const api = await fakeApi(commands);
+    const first = await mount(<Launch />);
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    await first.unmount();
+    invalidate('project');
+    commands['onboarding --json'] = failed ? fails('Read unavailable') : snapshot('ready');
+    const { container } = await mount(<Launch />);
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+    if (failed) {
+      expect(container.textContent).toContain('Read unavailable');
+      commands['onboarding --json'] = snapshot('ready');
+      await click(button(container, 'Relire la configuration'));
+    }
+    expect(container.querySelector('#onb-request')).toBeTruthy();
+    expect(api.sent('onboarding --verify')).toEqual([]);
+    expect(api.sent('onboarding --connect')).toHaveLength(1);
+  });
+
   it('Issue #664: keeps a first request typed before the verified deployment refresh arrives, only for this approval', async () => {
     const snapshot = (phase: string, approval = deployment.approval) => ({
       draft: { express: true, deployment: { ...deployment, host: 'codex', phase, approval } },
