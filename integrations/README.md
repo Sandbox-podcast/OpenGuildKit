@@ -1,26 +1,27 @@
 # Integrations
 
-Any agent that reads `AGENTS.md` and runs shell commands can follow the OpenGuildKit workflow, because `init` writes it there. The files below make the flow smoother in two agents.
+Any agent that reads `AGENTS.md` and runs shell commands can follow the OpenGuildKit workflow, because `init` writes it there. Supported hosts get a reusable skill; Claude Code also gets dedicated subagents.
 
 | File | What it does |
 |---|---|
-| `skills/openguildkit/SKILL.md` | Skill for Claude Code and Codex: task scoping, one pass per board, review, stop for the decision, handoff; under 15 000 bytes, because it is read at every turn |
+| `skills/openguildkit/SKILL.md` | Skill for supported hosts: task scoping, one pass per board, review, stop for the decision, handoff; under 15 000 bytes, because it is read at every turn |
 | `skills/openguildkit/references/*.md` | What only some sessions need, read when `SKILL.md` says so: the setup questionnaire, deliberation, closing a task, market dossiers, dependency alerts, Storybook, tools and MCP servers |
 | `chaosfolk/README.md` | Optional ChaosFolk end-to-end replays: pinned version, `chaosfolk-e2e` pack, CI example and exit codes |
 | `claude-code/agents/guild-board.md` | Claude Code subagent that reviews a task through one board and returns a JSON entry |
 | `claude-code/agents/market-analyst.md` | Claude Code subagent that fills and refreshes a market dossier through `openguildkit market` commands, within the research policy |
+| `claude-code/agents/guide-master.md` | Optional read-only Claude Code adviser. Invoke it explicitly and pass the project guide output; on other hosts use the [Guide Master reference](skills/openguildkit/references/guide-master.md). |
 | `claude-code/agents/dependency-watch.md` | Claude Code subagent that runs the project's scanners, imports their reports into the alert register and opens a task per new confirmed alert |
 | `github/openguildkit-dependency-watch.yml`, `github/openguildkit-market-watch.yml` | Scheduled jobs: import a scanner report, open a task per new confirmed alert and propose the alert register in a pull request (the scanner runs in a read-only job; in guard mode `enforce` the pull request needs a review task's exported decision, and its checks wait for a maintainer's approval because the job's `GITHUB_TOKEN` opened it: [docs/alerts.md](../docs/alerts.md#the-pull-request-and-the-guard)); open an issue per competitor source due for review |
 | `github/openguildkit-org-catalog-update.yml` | Scheduled job: when the organization catalog moved past the commit the lock pins, open a pull request that shows what the new commit brings; a person pins it from that branch ([docs/catalog-format.md](../docs/catalog-format/organization-catalog.md)) |
 | `github/openguildkit-status.yml` | On each push to the default branch: keep `projects . --surfaces --json` as an artifact, which `gh` gathers for a fleet view without clones ([docs/workflow/several-projects.md](../docs/workflow/several-projects.md#a-fleet-without-clones)) |
 
-Both agents use the same `SKILL.md` format (a folder with a `SKILL.md` file and `name` and `description` in the front matter).
+The skill uses the same `SKILL.md` format on each host (a folder with a `SKILL.md` file and `name` and `description` in the front matter).
 
 A team whose agents already have their own instruction files, hooks, subagents or orchestrator can take only some parts: [take only the parts you need](../docs/existing-harness.md) says what each part writes and what it leaves in place.
 
 ## Install from the package
 
-`openguildkit integrations --host claude-code`, `--host codex` or `--host gemini-cli` copies the skill (`SKILL.md` and its `references/` files) and subagent shipped with the installed version into the project (`--user` for your home folder). It keeps files you changed unless you pass `--force`. The copies below are the same files; a test keeps them identical to the packaged ones in `src/openguildkit/agent_files/`.
+`openguildkit integrations --host claude-code`, `--host codex` `--host gemini-cli`, `--host opencode` or `--host other` copies the skill (`SKILL.md` and its `references/` files) into the project (`--user` for your home folder). Only Claude Code also installs the separate subagents. It keeps files you changed unless you pass `--force`. The copies below are the same files; a test keeps them identical to the packaged ones in `src/openguildkit/agent_files/`.
 
 ## Claude Code
 

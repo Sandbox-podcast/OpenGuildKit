@@ -32,7 +32,7 @@ The [documentation index](README.md) has a page for each.
 - **Your Claude Code settings.** `host apply` adds its hooks to the lists of `.claude/settings.json` and its rules to `permissions.deny`. Your hooks and your deny rules stay, in their order.
 - **Your Codex settings.** `host apply` adds its hooks to `.codex/hooks.json` and writes its rules in a file of its own, `.codex/rules/openguildkit.rules`. In `.codex/config.toml` it adds one line, `web_search = "disabled"`, when the research policy is `local-only`, and keeps your keys and your MCP servers.
 - **Your Gemini CLI settings.** `host apply` adds its hooks next to yours and keeps the keys you wrote in `.gemini/settings.json` ([Gemini CLI](../integrations/README.md#gemini-cli)).
-- **Your skills and subagents.** `integrations` keeps a file you changed, and a file of yours that has the name of one of its own, unless you pass `--force`. Its files are the folder `openguildkit` of the skills and, for Claude Code, `guild-board.md`, `market-analyst.md` and `dependency-watch.md`: rename yours to have both.
+- **Your skills and subagents.** `integrations` keeps a file you changed, and a file of yours that has the name of one of its own, unless you pass `--force`. Its files are the folder `openguildkit` of the skills and, for Claude Code, `guild-board.md`, `market-analyst.md`, `dependency-watch.md` and `guide-master.md`: rename yours to have both.
 
 ## What changes, and when
 

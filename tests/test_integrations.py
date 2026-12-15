@@ -36,7 +36,7 @@ class IntegrationTests(CapturedCli, unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(packaged_file(f"skills/{name}"),
                                  (REPO / "integrations/skills" / name).read_text(encoding="utf-8"))
-        for name in ("guild-board", "market-analyst", "dependency-watch"):
+        for name in ("guild-board", "market-analyst", "dependency-watch", "guide-master"):
             self.assertEqual(packaged_file(f"agents/{name}.md"),
                              (REPO / f"integrations/claude-code/agents/{name}.md").read_text(encoding="utf-8"))
 
@@ -52,7 +52,7 @@ class IntegrationTests(CapturedCli, unittest.TestCase):
         self.run_cli("integrations", "--host", "claude-code")
         agents = self.root / ".claude" / "agents"
         self.assertEqual(sorted(path.name for path in agents.glob("*.md")),
-                         ["dependency-watch.md", "guild-board.md", "market-analyst.md"])
+                         ["dependency-watch.md", "guide-master.md", "guild-board.md", "market-analyst.md"])
         analyst = (agents / "market-analyst.md").read_text(encoding="utf-8")
         self.assertIn("name: market-analyst", analyst)
         for words in ("`local-only`", "`public-sources`", "openguildkit market new", "openguildkit market change",
@@ -62,6 +62,50 @@ class IntegrationTests(CapturedCli, unittest.TestCase):
         for words in ("name: dependency-watch", "openguildkit alerts import", "--without-task", "task alerts SLUG --link",
                       "Never run `openguildkit alerts accept`", "only after the task is approved"):
             self.assertIn(words, watch)
+
+    def test_issue_779_guide_is_advisory_in_each_host(self):
+        """Issue #779: Guide Master ships without changing permission or task state."""
+        name = "skills/openguildkit/references/guide-master.md"
+        role = "agents/guide-master.md"
+        with tempfile.TemporaryDirectory() as folder:
+            fixture = Path(folder)
+            for host in HOST_FILES:
+                with self.subTest(host=host):
+                    root = fixture / host
+                    kept = {".openguildkit/project.json": '{"guard":"enforce","research":"local-only"}',
+                            ".openguildkit/tasks/request-status.json": '{"status":"reviewed"}',
+                            ".claude/settings.json": '{"permissions":{"deny":["Bash"]}}',
+                            ".codex/config.toml": 'approval_policy = "never"'}
+                    for relative, content in kept.items():
+                        path = root / relative
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_text(content, encoding="utf-8")
+                    run_cli(root, "integrations", "--host", host)
+                    files = HOST_FILES[host]
+                    guide = (root / files[name]).read_text(encoding="utf-8")
+                    self.assertIn("fictional request portal", guide)
+                    self.assertIn("is not a recorded approval or a passed check", guide)
+                    self.assertNotRegex(guide, r"https?://")
+                    for module in ("qa-evidence", "product-decision", "release-communication"):
+                        reference = f"skills/openguildkit/references/{module}.md"
+                        self.assertEqual((root / files[reference]).read_text(encoding="utf-8"), packaged_file(reference))
+                    self.assertEqual(role in files, host == "claude-code")
+                    if host == "claude-code":
+                        frontmatter = (root / files[role]).read_text(encoding="utf-8").split("---", 2)[1]
+                        fields = dict(line.split(": ", 1) for line in frontmatter.strip().splitlines())
+                        self.assertEqual(set(fields), {"name", "description", "tools"})
+                        self.assertEqual(fields["tools"], "Read, Grep, Glob")
+                        self.assertIn("explicit request", fields["description"])
+                    before = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+                    self.assertIn("unchanged", run_cli(root, "integrations", "--host", host).stdout)
+                    after = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+                    self.assertEqual(after, before)
+                    for relative, content in kept.items():
+                        self.assertEqual((root / relative).read_text(encoding="utf-8"), content)
+                    local_reference = root / files[name]
+                    local_reference.write_text("A team-authored guide.\n", encoding="utf-8")
+                    self.assertIn("kept", run_cli(root, "integrations", "--host", host).stdout)
+                    self.assertEqual(local_reference.read_text(encoding="utf-8"), "A team-authored guide.\n")
 
     def test_install_keeps_modified_files_unless_forced(self):
         output = self.run_cli("integrations", "--host", "claude-code")

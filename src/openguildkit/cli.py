@@ -63,6 +63,14 @@ def _onboarding_parser(commands) -> None:
                       help="Complete the reference check with the value the installed skill gives.")
 
 
+def _getting_started_parsers(commands) -> None:
+    _init_parser(commands)
+    _onboarding_parser(commands)
+    guide = commands.add_parser("guide", help="Show the Guide Master's next step without changing the project.")
+    guide.add_argument("id", nargs="?", metavar="TASK", help="Read the next step for this task.")
+    guide.add_argument("--json", action="store_true", help="Print guidance as JSON.")
+
+
 @cache
 def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentParser:
     """The CLI's argument parser, cached by the set of omitted modules: building it costs more than parsing a command, and the
@@ -102,8 +110,7 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     brains.add_argument("--json", action="store_true", help="Print the board definitions as JSON.")
     brains.add_argument("--check", action="store_true", help="Fail when a brain has no method or no reference.")
     brains.add_argument("--new", metavar="ID", help="Write the skeleton of a project brain in .openguildkit/catalog.")
-    _init_parser(commands)
-    _onboarding_parser(commands)
+    _getting_started_parsers(commands)
     commands.add_parser("sync", help="Update the managed instructions from the project profile.")
     guard = commands.add_parser("guard", help="Say whether an approved task covers the work, for hooks and CI.")
     guard_mode = guard.add_mutually_exclusive_group()
@@ -229,6 +236,7 @@ COMMANDS = {
     "storybook": ("storybook_cli", "profile"),
     "check": ("check_cli", "profile"),
     "ci-check": ("connect_cli", "profile"),
+    "guide": ("guide_cli", "root"),
     "task": ("tasks_cli", "profile"),
 }
 
