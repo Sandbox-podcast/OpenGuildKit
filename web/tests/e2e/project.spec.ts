@@ -1574,7 +1574,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Préparer ma première demande');
   await page.getByRole('link', { name: /^(?:Ouvrir l’espace projet|Entrer dans le royaume)$/ }).press('Enter');
-  const firstTask = page.locator('.home-next').getByRole('link', { name: 'Nouvelle tâche' });
+  const firstTask = page.locator('.home-next').getByRole('link', { name: /^Nouvelle (tâche|quête)$/ });
   await expect(firstTask).toBeVisible();
   await tabTo(page, firstTask);
   await page.keyboard.press('Enter');
