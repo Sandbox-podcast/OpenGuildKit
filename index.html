@@ -8,8 +8,8 @@
     <meta name="description" content="OpenGuildKit est un kit open source pour les éditeurs de logiciels. Fixez les règles du dépôt, examinez les avis préparés par votre agent et validez le périmètre avant le développement.">
     <link rel="icon" href="assets/favicon.png">
     <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="style.css">
-    <script defer src="tour.js"></script>
+    <link rel="stylesheet" href="style.css?v=control-room">
+    <script defer src="tour.js?v=control-room"></script>
   </head>
   <body id="haut">
     <a class="skip" href="#contenu">Aller au contenu</a>
@@ -27,14 +27,11 @@
     </header>
     <main id="contenu" tabindex="-1">
       <section class="hero" aria-labelledby="titre">
-        <picture class="scenery" aria-hidden="true">
-          <source media="(max-width: 700px)" srcset="assets/guildhall-mobile.webp">
-          <img src="assets/guildhall.webp" width="1536" height="1024" alt="">
-        </picture>
         <div class="wrap opening">
           <div class="proposal">
-            <h1 id="titre">Donnez le feu&nbsp;vert <em>avant que vos agents codent.</em></h1>
-            <p>Un kit open source pour les éditeurs de logiciels. Votre agent prépare les avis métier selon les règles du dépôt. Vous validez le périmètre dans votre terminal.</p>
+            <p class="hero-kicker">Un kit open source pour les éditeurs de logiciels</p>
+            <h1 id="titre">Donnez le feu&nbsp;vert <span class="hero-emphasis">avant que vos agents codent.</span></h1>
+            <p>Votre agent prépare les avis métier selon les règles du dépôt. Vous validez le périmètre dans votre terminal.</p>
             <div class="actions">
               <div>
                 <a class="button" href="#visite" aria-describedby="sans-installation">Voir l’exemple guidé</a>
@@ -48,10 +45,16 @@
           </div>
           <figure class="showcase">
             <div class="devices">
-              <img class="desktop" src="assets/02-royaume.webp" fetchpriority="high" width="1440" height="900" alt="Le projet Export des données clients signale une question à résoudre sur la durée de disponibilité du fichier.">
+              <picture>
+                <source media="(max-width: 735px)" srcset="assets/02-royaume-mobile.webp" width="390" height="844">
+                <img class="desktop" src="assets/02-royaume.webp" fetchpriority="high" width="1440" height="900" alt="Le projet Export des données clients signale une question à résoudre sur la durée de disponibilité du fichier.">
+              </picture>
               <img class="phone" src="assets/02-royaume-mobile.webp" width="390" height="844" alt="">
             </div>
-            <figcaption><span>Atelier Nova, projet de démonstration</span></figcaption>
+            <figcaption>
+              <span>Atelier Nova, projet de démonstration</span>
+              <a class="hero-shot" href="assets/02-royaume.webp" data-focus="400 280">Agrandir la capture</a>
+            </figcaption>
           </figure>
         </div>
       </section>
@@ -174,26 +177,21 @@
                 <code>openguildkit init --web</code>
                 <button type="button" hidden>Copier</button>
               </div>
-              <small role="status"></small>
+              <small id="copie-installation" role="status"></small>
               <p>Choisissez le parcours express, relisez le plan et confirmez-le. Branchez votre agent et vérifiez l’installation.</p>
               <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/onboarding.md">Guide de configuration (en anglais)</a>
               <p class="first-try"><strong>Premier essai :</strong> demandez à votre agent d’ajouter au README la commande <code>openguildkit check</code>, qui vérifie la configuration du kit. Examinez les avis avant d’autoriser cette modification.</p>
             </li>
           </ol>
           <div class="start-help">
-            <div class="guild" aria-hidden="true">
-              <img loading="lazy" src="assets/architecture-figure.webp" width="80" height="112" alt="">
-              <img loading="lazy" src="assets/engineering-figure.webp" width="80" height="112" alt="">
-              <img loading="lazy" src="assets/privacy-figure.webp" width="80" height="112" alt="">
-              <img loading="lazy" src="assets/quality-figure.webp" width="80" height="112" alt="">
-            </div>
             <p>Gardez Claude Code, Codex ou Gemini CLI. OpenGuildKit organise la revue et les décisions dans votre dépôt. Votre agent appelle le modèle avec ses accès habituels. Sans agent, vous pouvez préparer et vérifier la configuration localement.</p>
           </div>
         </div>
       </section>
     </main>
-    <dialog aria-label="Détail de la capture" closedby="any">
+    <dialog aria-labelledby="titre-capture" closedby="any">
       <form method="dialog">
+        <p id="titre-capture" hidden>Détail de la capture</p>
         <button type="button" class="scale">Vue entière</button>
         <button autofocus>Fermer</button>
       </form>

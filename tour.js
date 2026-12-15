@@ -1,78 +1,129 @@
-// The static page keeps every caption with its image. On large screens the
-// current screenshot follows the reader instead of scrolling out of view.
+// Each screenshot stays with its caption without script or reduced-motion support.
+// At comfortable desktop sizes the live scroll scene mirrors the active chapter.
 const story = document.querySelector(".story");
-const chapters = Array.from(story.querySelectorAll("li"));
+const chapters = Array.from(story.querySelectorAll(".chapters > li"));
 const projection = story.querySelector(".projection");
 const hero = document.querySelector(".hero");
 const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 const wide = matchMedia("(min-width: 960px) and (min-height: 590px)");
+const heroVariables = ["--turn", "--pitch", "--roll", "--lean", "--offset"];
 let frame = 0;
+let tracking = false;
 let active;
+let heroVisible = false;
+let storyVisible = false;
+
+const visibility = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.target === hero) heroVisible = entry.isIntersecting;
+    if (entry.target === story) storyVisible = entry.isIntersecting;
+  }
+  update();
+}, {rootMargin: "120px 0px"}) : null;
+
+function selectChapter(chapter) {
+  if (!chapter || chapter === active) return;
+  active?.classList.remove("current");
+  active?.removeAttribute("aria-current");
+  active = chapter;
+  chapter.classList.add("current");
+  chapter.setAttribute("aria-current", "step");
+  const source = chapter.querySelector(".shot");
+  const screenshot = source.querySelector("img").cloneNode();
+  screenshot.loading = "eager";
+  screenshot.alt = "";
+  projection.href = source.href;
+  projection.replaceChildren(screenshot);
+}
 
 function draw() {
   frame = 0;
-  const box = hero.getBoundingClientRect();
-  const half = window.innerHeight / 2;
-  const storyBox = !projection.hidden && story.getBoundingClientRect();
-  const inView = storyBox && storyBox.top < half * 2 && storyBox.bottom > 0;
-  const distances = inView ? chapters.map((chapter) => {
-    const rect = chapter.getBoundingClientRect();
-    return rect.top + rect.height / 2 - half;
-  }) : [];
+  if (!tracking) return;
 
-  if (box.bottom > 0) {
-    const depth = 1 - Math.min(1, Math.max(0, -box.top / box.height * 1.65));
-    hero.style.setProperty("--turn", -14 * depth + "deg");
-    hero.style.setProperty("--pitch", 4 * depth + "deg");
-    hero.style.setProperty("--roll", 2 * depth + "deg");
-    hero.style.setProperty("--lean", 5 * depth + "deg");
-    hero.style.setProperty("--offset", (depth - 1) * 12 + "%");
+  // Measure first, then update the two scenes. Offscreen scenes do not read layout.
+  const box = heroVisible && hero.getBoundingClientRect();
+  const half = window.innerHeight / 2;
+  const storyBox = storyVisible && story.getBoundingClientRect();
+  let selected;
+  let distance = Infinity;
+  if (storyBox && storyBox.top < half * 2 && storyBox.bottom > 0) {
+    for (const chapter of chapters) {
+      const rect = chapter.getBoundingClientRect();
+      const position = rect.top + rect.height / 2 - half;
+      if (Math.abs(position) < Math.abs(distance)) {
+        selected = chapter;
+        distance = position;
+      }
+    }
   }
-  if (!inView) return;
-  const nearest = distances.reduce((a, b) => Math.abs(a) < Math.abs(b) ? a : b);
-  const chapter = chapters[distances.indexOf(nearest)];
-  if (active !== chapter) {
-    active?.classList.remove("current");
-    active = chapter;
-    chapter.classList.add("current");
-    const screenshot = chapter.querySelector("img").cloneNode();
-    screenshot.loading = "eager";
-    projection.href = chapter.querySelector(".shot").href;
-    projection.replaceChildren(screenshot);
+
+  if (box && box.bottom > 0) {
+    const depth = 1 - Math.min(1, Math.max(0, -box.top / Math.max(1, box.height) * 1.65));
+    const values = [-9 * depth + "deg", 3 * depth + "deg", depth + "deg", 4 * depth + "deg", (depth - 1) * 5 + "%"];
+    heroVariables.forEach((name, index) => setStyle(hero, name, values[index]));
   }
-  projection.style.setProperty("--angle", Math.max(-6, Math.min(6, nearest / half * 8)) + "deg");
+  if (selected) {
+    selectChapter(selected);
+    setStyle(projection, "--angle", Math.max(-3, Math.min(3, distance / half * 4)) + "deg");
+  }
+}
+
+function setStyle(element, name, value) {
+  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
 }
 
 function update() {
-  if (!frame) frame = requestAnimationFrame(draw);
+  if (tracking && !frame && (heroVisible || storyVisible)) frame = requestAnimationFrame(draw);
 }
 
 function layout() {
   const follow = wide.matches && motion.matches;
+  if (tracking === follow) return;
+  tracking = follow;
   story.classList.toggle("follow", follow);
   projection.hidden = !follow;
-  if (motion.matches) {
+  if (follow) {
+    if (visibility) {
+      visibility.observe(hero);
+      visibility.observe(story);
+    } else {
+      heroVisible = true;
+      storyVisible = true;
+    }
     window.addEventListener("scroll", update, {passive: true});
     window.addEventListener("resize", update);
     update();
   } else {
+    visibility?.disconnect();
+    heroVisible = false;
+    storyVisible = false;
     window.removeEventListener("scroll", update);
     window.removeEventListener("resize", update);
     cancelAnimationFrame(frame);
     frame = 0;
+    for (const name of heroVariables) hero.style.removeProperty(name);
+    projection.style.removeProperty("--angle");
+    projection.removeAttribute("href");
+    projection.replaceChildren();
+    active?.classList.remove("current");
+    active?.removeAttribute("aria-current");
+    active = undefined;
   }
 }
 
 motion.addEventListener("change", layout);
 wide.addEventListener("change", layout);
+story.addEventListener("focusin", event => {
+  if (tracking) selectChapter(event.target.closest(".chapters > li"));
+});
 layout();
 
-// Native links still open the original screenshots without JS. On a phone,
-// centre each full-size capture on its subject rather than on the sidebar.
+// Native links open the original files without script, including with modifiers.
 const viewer = document.querySelector("dialog");
 if (viewer.showModal) {
   const detail = viewer.querySelector(".detail");
   const scale = viewer.querySelector(".scale");
+  const viewerTitle = viewer.querySelector("#titre-capture");
   let source;
   function fit(whole) {
     detail.classList.toggle("fit", whole);
@@ -82,19 +133,23 @@ if (viewer.showModal) {
     detail.scrollTop = whole ? 0 : y - detail.clientHeight / 2;
   }
   scale.addEventListener("click", () => fit(!detail.classList.contains("fit")));
+  viewer.addEventListener("close", () => source?.focus({preventScroll: true}));
   window.addEventListener("popstate", () => {
     if (viewer.open) viewer.close();
   });
-  document.querySelectorAll(".shot, .projection").forEach(link => {
+  document.querySelectorAll(".shot, .projection, .hero-shot").forEach(link => {
     link.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || viewer.open) return;
+      const isHero = link.classList.contains("hero-shot");
       source = link === projection ? active?.querySelector(".shot") : link;
       if (!source) return;
       event.preventDefault();
-      // The projection is a duplicate, so restore focus to the real chapter link.
-      source.focus({preventScroll: true});
-      const image = source.querySelector("img").cloneNode();
+      const original = isHero ? hero.querySelector(".desktop") : source.querySelector("img");
+      const image = original.cloneNode();
+      image.className = "";
       image.loading = "eager";
+      viewerTitle.textContent = isHero ? "Détail du tableau de bord" : source.closest("section").classList.contains("evidence")
+        ? "Détail de la preuve simulée" : source.closest("li").querySelector("h3").textContent;
       detail.replaceChildren(image);
       viewer.showModal();
       fit(false);
@@ -104,7 +159,7 @@ if (viewer.showModal) {
 
 const copy = document.querySelector(".command button");
 if (navigator.clipboard?.writeText) {
-  const status = document.querySelector("[role=status]");
+  const status = document.getElementById("copie-installation");
   copy.hidden = false;
   copy.addEventListener("click", async () => {
     try {
