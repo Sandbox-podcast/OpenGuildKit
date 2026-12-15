@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#020508">
-    <title>OpenGuildKit | Les règles de votre équipe pour vos agents IA</title>
-    <meta name="description" content="Cadrez les changements de vos agents de code, examinez les avis métier et conservez vos décisions dans le dépôt. Découvrez un exemple et installez OpenGuildKit.">
+    <title>OpenGuildKit | Encadrez les changements de vos agents de code</title>
+    <meta name="description" content="OpenGuildKit est un kit open source pour les éditeurs de logiciels. Fixez les règles du dépôt, examinez les avis préparés par votre agent et validez le périmètre avant le développement.">
     <link rel="icon" href="assets/favicon.png">
     <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
@@ -18,8 +18,8 @@
         <a class="logo" href="#haut" aria-label="OpenGuildKit, accueil">
           <img src="assets/logo-header.webp" alt="Open Guild Kit" width="108" height="36">
         </a>
-        <a class="wide" href="#regles">Règles et outils</a>
-        <a class="wide" href="#avis">Avis métier</a>
+        <a class="wide" href="#fonctionnalites">Fonctionnalités</a>
+        <a class="wide" href="#visite">Exemple guidé</a>
         <a class="wide" href="#extensions">Extensions</a>
         <a href="#installer">Installation</a>
         <a class="source" href="https://github.com/Sandbox-podcast/OpenGuildKit">GitHub</a>
@@ -33,8 +33,8 @@
         </picture>
         <div class="wrap opening">
           <div class="proposal">
-            <h1 id="titre">Donnez à vos agents IA <em>les règles de votre équipe.</em></h1>
-            <p>Avec ce kit open source, votre agent de code prépare les avis métier. Vous décidez dans le terminal, avant de lui confier le développement.</p>
+            <h1 id="titre">Donnez le feu&nbsp;vert <em>avant que vos agents codent.</em></h1>
+            <p>Un kit open source pour les éditeurs de logiciels. Votre agent prépare les avis métier selon les règles du dépôt. Vous validez le périmètre dans votre terminal.</p>
             <div class="actions">
               <div>
                 <a class="button" href="#visite" aria-describedby="sans-installation">Voir l’exemple guidé</a>
@@ -55,19 +55,36 @@
           </figure>
         </div>
       </section>
+      <section class="wrap capabilities" id="fonctionnalites" aria-labelledby="fonctions" tabindex="-1">
+        <h2 id="fonctions">De la demande à la pull request</h2>
+        <dl>
+          <div>
+            <dt>Des règles versionnées</dt>
+            <dd>Choisissez les règles adaptées à vos technologies et aux données du projet. Le kit liste ces règles dans <code>AGENTS.md</code> et fixe leur version.</dd>
+          </div>
+          <div>
+            <dt>Une revue avant le code</dt>
+            <dd>OpenGuildKit choisit les métiers concernés, comme la sécurité ou l’équipe qualité. L’agent prépare leurs avis. Vous tranchez dans le terminal avant de lui confier le développement.</dd>
+          </div>
+          <div>
+            <dt>Les preuves dans la pull request</dt>
+            <dd>Joignez à la pull request la décision, les fichiers qu’elle couvre et les résultats des contrôles. L’équipe peut retrouver ce qui a été approuvé et sur quelle version.</dd>
+          </div>
+        </dl>
+      </section>
       <section class="wrap walkthrough" id="visite" aria-labelledby="cas" tabindex="-1">
         <div class="intro">
           <div>
             <p class="eyebrow">Démo Atelier Nova</p>
             <h2 id="cas">« Ajoute un bouton pour exporter les données clients. »</h2>
           </div>
-          <p>Qui peut lancer l’export ? Combien de temps le fichier reste-t-il accessible ? Suivez un projet fictif dans les vrais écrans du kit. L’agent prépare la revue, l’équipe décide.</p>
+          <p>Qui peut exporter les données ? Quand faut-il supprimer le fichier ? Suivez cette demande dans les écrans d’un éditeur de logiciels fictif.</p>
         </div>
         <div class="story">
           <ol class="chapters">
             <li id="regles">
               <h3>Choisissez vos règles et vos outils</h3>
-              <p>Le parcours guidé tient compte de vos technologies et des données traitées. Vous validez les règles à inscrire dans <code>AGENTS.md</code> et choisissez les outils que l’agent pourra utiliser.</p>
+              <p>Avant de traiter la demande, l’équipe choisit ses règles et ses outils. La bibliothèque propose des références à consulter, ici les guides OWASP pour la sécurité de l’application.</p>
               <a class="shot" href="assets/04-bibliotheque.webp" data-focus="680 370">
                 <img loading="lazy" src="assets/04-bibliotheque.webp" width="1440" height="900" alt="Recherche de références OWASP dans la bibliothèque de démonstration.">
                 <span>Agrandir la bibliothèque</span>
@@ -75,7 +92,7 @@
             </li>
             <li>
               <h3>Précisez la demande</h3>
-              <p>L’équipe veut permettre à un administrateur d’exporter les données. Quand faudra-t-il supprimer le fichier ? Le tableau de bord rappelle cette question en attente.</p>
+              <p>L’export sera réservé aux administrateurs. La durée de disponibilité du fichier reste à fixer : elle apparaît comme une question ouverte dans le tableau de bord.</p>
               <a class="shot" href="assets/02-royaume.webp" data-focus="400 280">
                 <img loading="lazy" src="assets/02-royaume.webp" width="1440" height="900" alt="Le tableau de bord rappelle la question sur la durée de disponibilité de l’export.">
                 <span>Agrandir le projet</span>
@@ -83,7 +100,7 @@
             </li>
             <li id="avis">
               <h3>Examinez les avis métier</h3>
-              <p>Ici, OpenGuildKit a retenu six expertises. Le compteur affiche « 0/6 » : la consultation est prête. Votre agent rédigera un avis par métier, à relire avec vos collègues.</p>
+              <p>OpenGuildKit a retenu six expertises. Le compteur « 0/6 » indique que la consultation est prête, sans avis rendu. L’agent préparera ces avis pour aider l’équipe à décider.</p>
               <a class="shot" href="assets/03-conseil.webp" data-focus="675 460">
                 <img loading="lazy" src="assets/03-conseil.webp" width="1440" height="900" alt="Consultation préparée pour l’export, avec six expertises sélectionnées et aucun avis rendu.">
                 <span>Agrandir la consultation</span>
@@ -91,7 +108,7 @@
             </li>
             <li>
               <h3>Décidez avant de coder</h3>
-              <p>L’historique montre la préparation de la consultation. Après lecture des avis, vous demandez une correction ou vous donnez votre accord dans le terminal. L’agent reçoit alors les consignes pour coder.</p>
+              <p>L’historique montre que l’équipe a préparé la consultation. Après lecture des avis, une personne demande une correction ou approuve la tâche dans le terminal. L’approbation donne à l’agent le périmètre et les contrôles à effectuer.</p>
               <a class="shot" href="assets/08-chroniques.webp" data-focus="640 675">
                 <img loading="lazy" src="assets/08-chroniques.webp" width="1440" height="900" alt="Historique local des actions du projet fictif Atelier Nova, dont la préparation de la consultation.">
                 <span>Agrandir l’historique</span>
@@ -106,8 +123,8 @@
         <div class="wrap split">
           <div>
             <h2 id="preuves">Ce test couvre-t-il encore la dernière version ?</h2>
-            <p>Sur un autre exemple, le contrôle d’accessibilité a réussi sur la version 1. Le composant est passé en version 2 : l’ancienne preuve ne suffit plus.</p>
-            <p>Vous pouvez joindre la décision et ses preuves à la pull request. Votre équipe peut ainsi vérifier quelle version du code a été testée.</p>
+            <p>Dans cet autre exemple, le contrôle d’accessibilité a réussi sur la version 1. Après modification du composant, l’écran indique que le résultat doit être réévalué.</p>
+            <p>Avec le contrôle OpenGuildKit configuré dans votre CI, vous pouvez vérifier qu’une décision couvre les fichiers modifiés dans la pull request.</p>
           </div>
           <a class="shot" href="assets/07-preuve-a-reevaluer.webp" data-focus="460 360">
             <img loading="lazy" src="assets/07-preuve-a-reevaluer.webp" width="1440" height="900" alt="Le contrôle simulé a réussi sur la première version. L’interface indique qu’il reste à réévaluer.">
@@ -117,23 +134,23 @@
       </section>
       <section class="wrap split extras" id="extensions" aria-labelledby="cap">
         <div>
-          <h2 id="cap">Ajoutez les pratiques de votre entreprise.</h2>
-          <p>Un éditeur de logiciels de paie et un éditeur de CRM ne posent pas les mêmes questions. Vous pouvez compléter le kit dans votre dépôt.</p>
+          <h2 id="cap">Adaptez le kit à votre équipe</h2>
+          <p>Une équipe paie doit vérifier les dates de clôture. Un éditeur de CRM veut contrôler qui accède aux exports. Définissez les questions que l’agent devra examiner chez vous.</p>
         </div>
         <div>
           <details open>
             <summary>Créer une expertise métier</summary>
-            <p>Votre équipe paie vérifie les dates de clôture ? Ajoutez ses questions et les preuves à demander à chaque changement concerné.</p>
+            <p>Ajoutez vos propres critères de revue et précisez quelles preuves demander quand un changement concerne ce métier.</p>
             <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/brains.md#complete-or-add-a-brain-in-a-project">Définir une expertise (en anglais)</a>
           </details>
           <details>
             <summary>Connecter les outils de l’équipe</summary>
-            <p>Consultez les connecteurs MCP proposés pour le projet. Examinez leur configuration avant d’autoriser le branchement dans votre agent.</p>
+            <p>Choisissez les connecteurs MCP dont votre agent a besoin, par exemple pour lire des tickets, puis examinez leur configuration avant de les brancher.</p>
             <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/tools.md">Choisir les connecteurs (en anglais)</a>
           </details>
           <details>
             <summary>Réutiliser les règles sur un autre dépôt</summary>
-            <p>Exportez le profil puis importez-le dans le nouveau projet. Les règles suivent, mais les personnes, l’historique et les commandes de vérification restent propres au dépôt.</p>
+            <p>Exportez le profil et importez-le dans un autre dépôt. Vous retrouvez les règles communes ; les personnes, l’historique et les commandes de vérification restent propres au projet.</p>
             <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/onboarding.md">Importer un profil (en anglais)</a>
           </details>
         </div>
@@ -141,13 +158,13 @@
       <section class="start" id="installer" aria-labelledby="debut" tabindex="-1">
         <div class="wrap split">
           <div>
-            <h2 id="debut">Configurez votre dépôt.</h2>
+            <h2 id="debut">Essayez sur un dépôt</h2>
             <p class="prerequisites"><strong>Prérequis :</strong> un dépôt local, Python 3.11+ et <code>pipx</code> ou <code>uv</code>.</p>
           </div>
           <ol class="instructions">
             <li>
               <h3>Installez OpenGuildKit</h3>
-              <p>Choisissez une version sur GitHub. Le guide indique comment installer la préversion sous Windows, macOS et Linux.</p>
+              <p>Le guide explique comment installer la préversion <a class="version" href="https://github.com/Sandbox-podcast/OpenGuildKit/releases/tag/v0.18.0">v0.18.0</a> sous Windows, macOS et Linux.</p>
               <a class="button" href="https://github.com/Sandbox-podcast/OpenGuildKit#démarrage-rapide">Ouvrir le guide d’installation</a>
             </li>
             <li>
@@ -158,8 +175,9 @@
                 <button type="button" hidden>Copier</button>
               </div>
               <small role="status"></small>
-              <p>Choisissez « Parcours express ». Relisez le plan avant de le confirmer, puis vérifiez l’installation.</p>
+              <p>Choisissez le parcours express, relisez le plan et confirmez-le. Branchez votre agent et vérifiez l’installation.</p>
               <a href="https://github.com/Sandbox-podcast/OpenGuildKit/blob/main/docs/onboarding.md">Guide de configuration (en anglais)</a>
+              <p class="first-try"><strong>Premier essai :</strong> demandez à votre agent d’ajouter au README la commande <code>openguildkit check</code>, qui vérifie la configuration du kit. Examinez les avis avant d’autoriser cette modification.</p>
             </li>
           </ol>
           <div class="start-help">
@@ -169,7 +187,7 @@
               <img loading="lazy" src="assets/privacy-figure.webp" width="80" height="112" alt="">
               <img loading="lazy" src="assets/quality-figure.webp" width="80" height="112" alt="">
             </div>
-            <p>Vous utilisez déjà Claude Code, Codex ou Gemini CLI ? Gardez votre agent. OpenGuildKit n’appelle aucun modèle lui-même. Vous pouvez aussi démarrer sans agent connecté.</p>
+            <p>Gardez Claude Code, Codex ou Gemini CLI. OpenGuildKit organise la revue et les décisions dans votre dépôt. Votre agent appelle le modèle avec ses accès habituels. Sans agent, vous pouvez préparer et vérifier la configuration localement.</p>
           </div>
         </div>
       </section>

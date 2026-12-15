@@ -27,7 +27,7 @@ a:hover { text-decoration-thickness: .15em; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
 img { display: block; max-width: 100%; height: auto; }
 h1, h2, h3 { font-weight: 650; line-height: 1.06; letter-spacing: -.055em; text-wrap: balance; }
-h1 { font-size: clamp(3rem, 5vw, 5.25rem); }
+h1 { font-size: clamp(3rem, 4.4vw, 4.8rem); }
 h2 { font-size: clamp(2.1rem, 3.75vw, 4rem); }
 h3 { font-size: clamp(1.4rem, 2vw, 1.9rem); letter-spacing: -.04em; line-height: 1.2; }
 p { font-size: clamp(1rem, 1.23vw, 1.15rem); color: var(--copy); text-wrap: pretty; }
@@ -96,7 +96,7 @@ nav a:hover, footer a:hover { color: var(--mint); }
   align-items: center;
   padding-block: clamp(5rem, 8vw, 9.5rem);
 }
-.proposal em { color: var(--mint); font-style: normal; }
+.proposal em { display: block; color: var(--mint); font-style: normal; }
 .proposal > p { max-width: 46ch; margin-top: 1.7rem; font-size: clamp(1.05rem, 1.36vw, 1.3rem); color: #e2eae7; }
 .actions {
   display: grid;
@@ -142,7 +142,12 @@ nav a:hover, footer a:hover { color: var(--mint); }
 figcaption { margin-top: 3.4rem; color: white; text-align: center; font-size: .875rem; }
 figcaption span { background: var(--night); padding: .2rem .45rem; border-radius: .2rem; }
 
-.walkthrough { padding-block: var(--gap) calc(var(--gap) * .75); }
+.capabilities { padding-block: clamp(3rem, 6vw, 5rem); border-bottom: 1px solid #c9d4ce; }
+.capabilities h2 { max-width: 24ch; font-size: clamp(1.9rem, 3.2vw, 3.25rem); }
+.capabilities dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.25rem, 4vw, 4rem); margin: 2rem 0 0; }
+.capabilities dt { font-weight: 650; color: var(--pine); line-height: 1.25; }
+.capabilities dd { margin: .55rem 0 0; color: var(--copy); }
+.walkthrough { padding-block: clamp(3rem, 6vw, 5rem) calc(var(--gap) * .75); }
 .intro, .split { display: grid; align-items: center; grid-template-columns: 56% 37%; gap: 7%; }
 .intro { padding-bottom: 3rem; border-bottom: 1px solid #c9d4ce; }
 .intro p { margin: 0; }
@@ -242,6 +247,9 @@ details a { display: inline-flex; align-items: center; min-height: 44px; margin-
 .command button:hover { background: #19382c; }
 .instructions small { display: block; min-height: 1.5rem; color: var(--mint); }
 .instructions p + a:not(.button) { margin-top: .5rem; }
+.instructions p a.version { display: inline; font: inherit; color: var(--paper); }
+.instructions .first-try { margin-top: 1rem; }
+.instructions .first-try strong { color: var(--paper); }
 dialog:not([open]) { display: none; }
 dialog[open] {
   display: flex;
@@ -320,11 +328,13 @@ footer a:first-child { margin-right: auto; font-weight: 700; }
 
 @media (max-width: 700px) {
   .wide { display: none; }
+  .capabilities dl { grid-template-columns: 1fr; gap: 1.25rem; }
+  .capabilities dl > div + div { border-top: 1px solid #c9d4ce; padding-top: 1.25rem; }
   nav { min-height: 4.5rem; gap: .85rem; }
   nav a, footer a { font-size: .875rem; }
   .logo img { width: 5.9rem; }
   .source { padding-inline: .75rem; }
-  h1 { font-size: clamp(2.3rem, 10.1vw, 3.6rem); line-height: 1.065; }
+  h1 { font-size: clamp(2rem, 9.5vw, 3.6rem); line-height: 1.065; }
   .proposal > p { margin-top: 1.15rem; }
   .actions { margin-top: 1.5rem; }
   .button { padding-inline: 1rem; }
