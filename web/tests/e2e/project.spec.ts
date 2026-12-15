@@ -21,7 +21,7 @@ const GDPR = `http://${HOST}:${PORT + 3}`;
 const EXPRESS = `http://${HOST}:${PORT + 4}`;
 const errors: string[] = [];
 /** How a to-do item names the person who acts, as opposed to the agent. */
-const PERSON = 'Toi';
+const PERSON = /Action humaine|À vérifier/;
 
 const watched = new WeakSet<Page>();
 async function watch(page: Page) {
@@ -74,12 +74,20 @@ test.afterAll(() => {
 
 /* ------------------------------------------------------------------ royaume and quests */
 
-test('opens the project with its counters, map and next actions', async ({ page }) => {
+test('opens in Pro with visible risks, and keeps the optional RPG map and counters', async ({ page }) => {
   await open(page, '/royaume');
+  await expect(page.getByRole('heading', { level: 1, name: 'Projet' })).toBeVisible();
+  await expect(page.locator('.home-next .primary')).toHaveAttribute('href', '#/conseil/request-export#blocages');
+  await expect(page.locator('.home-next a[href="#/quetes?nouvelle=1"]')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Carte du projet' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'RPG', exact: true }).click();
+  await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Royaume' })).toBeVisible();
+  await page.locator('summary').getByText('Carte du projet', { exact: true }).click();
   await expect(page.locator('.project-chip')).toContainText('Projet réel');
   await expect(page.getByRole('region', { name: 'Carte du projet' })).toBeVisible();
   await expect(page.getByText('Lever les points bloquants de request-export')).toBeVisible();
+  await page.locator('summary').getByText('Autres tâches et suivis', { exact: true }).click();
   await expect(page.getByText('Réaliser request-history')).toBeVisible();
   // The name of a place link holds its visible words, then its counter for a screen reader.
   await expect(page.getByRole('navigation').getByRole('link', { name: /^Quêtes Tâches du projet\s*, 1 bloquée$/ })).toBeVisible();
@@ -87,7 +95,7 @@ test('opens the project with its counters, map and next actions', async ({ page 
 
 test('Issue #664: first steps and Council links focus the right section without changing the task ID', async ({ page }) => {
   await open(page, '/royaume');
-  await page.locator('.first-step.current a').click();
+  await page.locator('.home-next .primary').click();
   await expect(page.locator('#blocages')).toBeFocused();
   await expect(page.locator('#blocages')).toBeInViewport();
   await expect(page.locator('.quest-head')).toContainText('request-export');
@@ -107,7 +115,7 @@ test('Issue #664: Council anchor scroll does not depend on implicit focus scroll
     };
   });
   await open(page, '/royaume');
-  await page.locator('.first-step.current a').click();
+  await page.locator('.home-next .primary').click();
   await expect(page.locator('#blocages')).toBeFocused();
   await expect(page.locator('#blocages')).toBeInViewport();
   await expect
@@ -146,7 +154,7 @@ for (const [anchor, late, first, last, control] of [
     });
     const field = control ? page.locator(control).first() : null;
     try {
-      if (anchor === 'blocages') await page.locator('.first-step.current a').click();
+      if (anchor === 'blocages') await page.locator('.home-next .primary').click();
       else await page.evaluate(() => (location.hash = '#/conseil/request-export#decision'));
       await expect(page.getByRole('heading', { name: first })).toBeVisible();
       await expect(page.getByRole('heading', { name: last })).toHaveCount(0);
@@ -194,7 +202,7 @@ test('Issue #664: Council links close an open drawer on the same task and on a c
   };
   await followBlockers();
   await page.evaluate(() => (location.hash = '#/royaume'));
-  await expect(page.locator('.first-step.current a')).toBeVisible();
+  await expect(page.locator('.home-next .primary')).toBeVisible();
   await followBlockers();
 });
 
@@ -543,12 +551,12 @@ test('shows an approval that no longer holds as work for a person, and names the
 
   // The approval no longer holds: a person consults the task again, nothing is left for the agent to build.
   await page.goto('/#/royaume');
-  const todo = page.locator('.todo', { hasText: 'Consulter à nouveau request-history' });
+  const todo = page.locator('.home-next, .home-todos li', { hasText: 'Consulter à nouveau request-history' });
   await expect(todo).toBeVisible();
   await expect(todo).toContainText(PERSON);
   await expect(todo).toContainText('L’approbation de request-history a été donnée sous des règles antérieures (vérifications modifiées)');
   await expect(page.getByText('Réaliser request-history')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Synchroniser' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Synchroniser/ })).toHaveCount(0);
   await page.goto('/#/quetes');
   await expect(page.locator('.task-card', { hasText: 'request-history' })).toContainText('À consulter à nouveau, par une personne');
   await page.goto('/#/conseil');
@@ -586,6 +594,7 @@ test('shows an approval that no longer holds as work for a person, and names the
   await page.goto('/#/royaume');
   await page.reload();
   await page.getByRole('button', { name: 'Synchroniser' }).click();
+  await page.locator('summary').getByText('Autres tâches et suivis', { exact: true }).click();
   await expect(page.getByText('Réaliser request-history')).toBeVisible();
 });
 
@@ -595,7 +604,7 @@ test('shows a task record left in conflict, with the error, on the kingdom and t
   writeFileSync(broken, '{\n<<<<<<< HEAD\n  "id": "broken"\n=======\n  "id": "broken-too"\n>>>>>>> other\n}\n');
   try {
     await page.reload();
-    const todo = page.locator('.todo', { hasText: 'Réparer le fichier de broken' });
+    const todo = page.locator('.home-next, .home-todos li', { hasText: 'Réparer le fichier de broken' });
     await expect(todo).toContainText(PERSON);
     await expect(todo.locator('[lang="en"]')).toContainText(/broken\.json/);
     await page.goto('/#/quetes');
@@ -848,12 +857,19 @@ test('reviews an alert, and hands the dismissal of a critical one to the termina
 test('says a refusal in French by its code, keeps the command copyable, and marks an unknown one English', async ({ page }) => {
   await open(page, '/tour/alertes');
   // The server adds the code of each refusal; the page reads only the code, never the English sentence.
-  let reason = 'alert-status-at-terminal';
-  await page.route('**/api/run', async (route) => {
-    if (route.request().postDataJSON()?.argv?.[0] !== 'alerts') return route.continue();
-    const response = await route.fetch();
-    const body = await response.json();
-    await route.fulfill({ response, json: body.command ? { ...body, reason } : body });
+  await page.evaluate(() => {
+    const fetchReal = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await fetchReal(input, init);
+      const reason = document.documentElement.dataset.testReason;
+      if (!reason || !response.url.endsWith('/api/run') || typeof init?.body !== 'string') return response;
+      if (JSON.parse(init.body).argv?.[0] !== 'alerts') return response;
+      const body = await response.clone().json();
+      return body.command
+        ? new Response(JSON.stringify({ ...body, reason }), { status: response.status, headers: response.headers })
+        : response;
+    };
+    document.documentElement.dataset.testReason = 'alert-status-at-terminal';
   });
   const dismiss = async () => {
     await page.locator('tr', { hasText: 'form-parser' }).getByRole('button', { name: 'Revoir' }).click({ timeout: 15_000 });
@@ -876,13 +892,13 @@ test('says a refusal in French by its code, keeps the command copyable, and mark
   await terminal.getByRole('button', { name: 'J’ai compris' }).click();
   await page.keyboard.press('Escape');
 
-  reason = 'a-code-from-a-newer-server';
+  await page.evaluate(() => (document.documentElement.dataset.testReason = 'a-code-from-a-newer-server'));
   terminal = await dismiss();
   await expect(terminal.locator('p[lang="en"]').first()).not.toBeEmpty();
   await expect(terminal.getByLabel('Commande')).toContainText('alerts set npm:form-parser');
   await terminal.getByRole('button', { name: 'J’ai compris' }).click();
   await page.keyboard.press('Escape');
-  await page.unroute('**/api/run');
+  await page.evaluate(() => delete document.documentElement.dataset.testReason);
 });
 
 test('tells the person to open the new address after the server restarted', async ({ page }) => {
@@ -1217,8 +1233,9 @@ test('turns the single-key shortcuts off, and keeps the choice', async ({ page }
   await page.reload();
   await expect(page.getByLabel(/Raccourcis à une touche/)).not.toBeChecked();
   await page.locator('body').click({ position: { x: 5, y: 300 } });
+  const before = await page.locator('.app').getAttribute('class');
   await page.keyboard.press('m');
-  await expect(page.locator('.app')).toHaveClass(/mode-focus/);
+  await expect(page.locator('.app')).toHaveAttribute('class', before!);
   await page.keyboard.press('g');
   await page.keyboard.press('q');
   await expect(page).toHaveURL(/#\/intendance\/interface/);
@@ -1557,7 +1574,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
   await page.reload();
   await expect(stepTitle(page)).toHaveText('Préparer ma première demande');
   await page.getByRole('link', { name: 'Entrer dans le royaume', exact: true }).press('Enter');
-  const firstTask = page.locator('.first-steps .current').getByRole('link', { name: 'Nouvelle tâche' });
+  const firstTask = page.locator('.home-next').getByRole('link', { name: 'Nouvelle tâche' });
   await expect(firstTask).toBeVisible();
   await tabTo(page, firstTask);
   await page.keyboard.press('Enter');

@@ -269,13 +269,19 @@ for (const [label, viewport, mode] of VARIANTS) {
       localStorage.setItem('ogk-ui:prefs', JSON.stringify({ mode: m, motion: 'reduced' }));
     }, mode);
     if (mode === 'focus') {
-      // Exercise a long interpreter path regardless of where Python is installed for this run.
-      await page.route('**/api/run', async (route) => {
-        if (route.request().postDataJSON()?.argv?.[0] !== 'preview') return route.continue();
-        const response = await route.fetch();
-        const body = await response.json();
-        body.json.checks.push(`"/opt/${'environment'.repeat(12)}/bin/python" -c "print('ok')"`);
-        await route.fulfill({ response, json: body });
+      // Exercise a long interpreter path. Keep the actual request in Chromium: route.fetch uses Node DNS,
+      // which does not resolve the fixture's generated subdomain of .localhost on Windows.
+      await page.addInitScript(() => {
+        const fetchReal = window.fetch;
+        window.fetch = async (input, init) => {
+          const response = await fetchReal(input, init);
+          if (!response.ok || !response.url.endsWith('/api/run') || typeof init?.body !== 'string') return response;
+          if (JSON.parse(init.body).argv?.[0] !== 'preview') return response;
+          const body = await response.clone().json();
+          if (!Array.isArray(body.json?.checks)) return response;
+          body.json.checks.push(`"/opt/${'environment'.repeat(12)}/bin/python" -c "print('ok')"`);
+          return new Response(JSON.stringify(body), { status: response.status, headers: response.headers });
+        };
       });
     }
     const problems: string[] = [];

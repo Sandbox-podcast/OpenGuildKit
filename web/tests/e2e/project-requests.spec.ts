@@ -78,7 +78,7 @@ test('loads the brains for the search only once it is open and has two letters',
   const sent = recordCommands(page);
   await page.goto('/#/royaume');
   await expect(page.locator('.project-chip')).toContainText('Portail support');
-  await expect(page.locator('.todo-list').first()).toBeVisible();
+  await expect(page.locator('.home-next')).toBeVisible();
   await page.waitForTimeout(600);
   expect(count(sent, 'brains --json')).toBe(0);
 
