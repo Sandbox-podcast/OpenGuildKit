@@ -1,0 +1,57 @@
+name: Sync OpenGuildKit roadmap
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+  # Reconcile native dependencies, new project items and missed label events.
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview changes without writing to the project
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  sync:
+    name: Mirror issue priorities and prerequisites
+    if: >-
+      github.repository == 'Sandbox-podcast/OpenGuildKit' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issues' || contains(fromJSON('["P1","P2","P3"]'), github.event.label.name))
+    concurrency:
+      group: openguildkit-roadmap-sync
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment:
+      name: roadmap-sync
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 2026-07-20 v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # 2026-10-22 v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Reconcile the roadmap with the issues
+        env:
+          GH_TOKEN: ${{ secrets.ROADMAP_PROJECT_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Set ROADMAP_PROJECT_TOKEN in the roadmap-sync environment."
+            exit 1
+          fi
+          if [ "$DRY_RUN" = true ]; then
+            python -I scripts/sync_roadmap.py
+          else
+            python -I scripts/sync_roadmap.py --apply
+          fi
