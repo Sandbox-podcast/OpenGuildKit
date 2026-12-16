@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Mirror issue priorities and direct blockers into the OpenGuildKit roadmap with GitHub Actions (#814)
 - Tailor guided setup questions to individuals, teams and enterprises without changing project protections (#803)
 - Preserve local onboarding answers when another session updates the shared draft (#771)
 - Offer portable guidance for explicit QA, product and release requests (#783)
