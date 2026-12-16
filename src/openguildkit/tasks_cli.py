@@ -1,17 +1,10 @@
-"""The `task` command: its parser, `task new`, and the table that runs each action, with a refusal that names the
-command to run next.
-
-add_parser adds the task actions to the CLI's parser and run runs one of them, as tools_cli and the other command
-modules do. Each action reads the task, checks what its status allows, and writes the record under the project
-lock; what only a person may do (approve, withdraw an approval, clear, waive, close over open points) waits for
-them at a terminal. The actions live in tasks_consult_cli, tasks_decide_cli, tasks_close_cli and tasks_list_cli;
-this module keeps the parser, task new and the table that runs the others.
+"""The task parser, task creation and dispatch by action. Only a person at a terminal can approve a task.
 
 Entry: add_parser, run
 Tests: tests/e2e/test_short_lane.py, tests/e2e/test_task_retro.py, tests/test_audit_log.py,
 tests/test_before_delivered_review.py, tests/test_brain_knowledge.py, tests/test_delivered_review.py,
 tests/test_evidence_fingerprints.py, tests/test_next_steps.py, tests/test_performance.py, tests/test_requester.py,
-tests/test_short_lane.py, tests/test_task_dependencies.py, tests/test_task_index.py, tests/test_unhooked_hosts.py
+tests/test_short_lane.py, tests/test_task_dependencies.py, tests/test_task_plan.py, tests/test_task_index.py, tests/test_unhooked_hosts.py
 """
 
 import contextlib
@@ -127,6 +120,8 @@ def add_parser(commands) -> None:
                                              "boards, record the person's decision, then verify, complete and export "
                                              "it.")
     actions = task.add_subparsers(dest="action", required=True)
+    preview = actions.add_parser("preview-plan", help="Validate a local feature plan and print dependency stages as JSON. No task is created or approved.")
+    preview.add_argument("--file", type=Path, required=True, help="Local UTF-8 plan JSON.")
     new = actions.add_parser("new", help="Create a task draft.")
     new.add_argument("brief", nargs="?", help="Short description of the work.")
     new.add_argument("--file", type=Path, help="Read the brief from a UTF-8 Markdown or text file.")
@@ -468,6 +463,11 @@ def run(command: Command) -> int | None:
 
 def _run(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> int | None:
     action = args.action
+    if action == "preview-plan":
+        from .task_plan import preview_plan
+
+        print_json(preview_plan(args.file, profile.get("checks", [])))
+        return None
     if action in ("new", "list", "retro"):  # They come before a task is read.
         {"new": _new, "list": run_list, "retro": run_retro}[action](args, root, state, profile, catalog)
         return None

@@ -19,3 +19,23 @@ A task that waits for an abandoned task ([abandoning a task](decide.md#abandonin
 `task list` adds a `blocked:` line (`blocked` in `--json`), `task list --ready` says it on standard error, and `task show` adds it to the summary, each with the way out: the person abandons the waiting task at their terminal and opens it again without that link.
 The handoff of an approved task that still waits for another starts with `Waits for auth-flow (draft): deliver it first; the order stays the person's decision.`: it blocks nothing.
 In the web interface, the card of a task held back says how many tasks it waits for, and its sheet lists them with their status.
+
+## Preview a feature plan before opening tasks
+
+In an initialized project, save the [CSV proposal](../../tests/fixtures/feature-plan.json) as `orders.json`.
+Run `openguildkit task preview-plan --file orders.json`.
+The command validates the entire proposal and prints JSON.
+It creates no tasks, grants no approval and runs no checks.
+
+The dependency stages are `[["a"], ["b", "c"], ["d"]]`.
+They assume the previous stage finishes.
+The button need not wait for the generator, but the download test needs both.
+The `after` lists explain why.
+Stages describe dependencies only.
+They are not work assignments, authorization or a check against existing task records.
+
+Use distinct task IDs within the proposal.
+Each goal needs a scope, criteria and one proof per criterion, numbered from `c1`.
+A proof can name a manual observation or a configured project check such as `c1=command:1`.
+A missing task or a cycle invalidates the plan.
+Edit the file and preview it again.
