@@ -40,7 +40,7 @@ TOPICS = {
 }
 # Named paths select questions, never policy. The existing express/topics pair remains the
 # only stored representation, so changing paths keeps explicit answers and older drafts readable.
-USAGES = {
+USAGES: dict[str, dict[str, bool | list[str] | None]] = {
     "individual": {"express": True, "topics": []},
     "team": {"express": False, "topics": ["projet", "equipe", "agent", "habitudes"]},
     "enterprise": {"express": False, "topics": None},
