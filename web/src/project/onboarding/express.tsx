@@ -48,6 +48,7 @@ export function ExpressPage({
   draftError,
   onSubmit,
   onBack,
+  onUsage,
   onPersonalise,
   heading,
   form,
@@ -74,6 +75,7 @@ export function ExpressPage({
   draftError: DraftFailure | null;
   onSubmit: () => void;
   onBack: () => void;
+  onUsage: () => void;
   onPersonalise: () => void;
   heading: RefObject<HTMLHeadingElement | null>;
   form: RefObject<HTMLFormElement | null>;
@@ -88,9 +90,12 @@ export function ExpressPage({
       <header className="onb-top">
         <Brand />
         <span className="onb-top-project">
-          Installation express de <strong>{currentSession()?.project.name}</strong>
+          Usage individuel · <strong>{currentSession()?.project.name}</strong>
         </span>
         <span className="grow" />
+        <Button size="small" variant="ghost" onClick={onUsage}>
+          Changer d’usage
+        </Button>
         {!confirming && (
           <Button size="small" variant="ghost" onClick={onPersonalise}>
             Personnaliser des thèmes
@@ -128,8 +133,8 @@ export function ExpressPage({
                 modifiable avant l’installation.
               </p>
               <p className="small">
-                <strong>Tu démarres en solo ?</strong> Ton dépôt local suffit. Le partage en équipe et les connecteurs sont facultatifs.
-                Sans agent, choisis « Un autre agent, ou aucun » pour garder les consignes sans connexion.
+                Ton dépôt local suffit. Le partage en équipe et les connecteurs sont facultatifs. Sans agent, choisis « Un autre agent, ou
+                aucun » pour garder les consignes sans connexion.
               </p>
               {editing ? (
                 field('q:name', nameField)
@@ -187,7 +192,7 @@ export function ExpressPage({
                 );
               })}
               <details className="onb-more onb-kept">
-                <summary>Ce que l’express règle pour toi</summary>
+                <summary>Ce que le dépôt permet de préremplir</summary>
                 <p className="small">
                   Le dépôt aide à choisir les technologies, les outils et les modèles de règles. Le plan reprend aussi les réglages de ton
                   brouillon ou de ton profil d’équipe. Utilise « Personnaliser des thèmes » pour les modifier.
