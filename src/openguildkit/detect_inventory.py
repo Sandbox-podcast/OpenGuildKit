@@ -107,6 +107,7 @@ def _ci_directories(lines: list[str]) -> list[str | None]:
             job, step = number, 0
         if text.startswith("- "):
             step = number
+            text = text[2:].lstrip()  # The first key of a step can be working-directory itself.
         if text.startswith("working-directory:"):
             value = text.partition(":")[2].strip().strip("'\"")
             directories[step or job] = value.removeprefix("./")

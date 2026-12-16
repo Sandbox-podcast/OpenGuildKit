@@ -133,6 +133,34 @@ class LocalInventoryTests(unittest.TestCase):
         self.assertEqual([(c["scope"], c["cwd"]) for c in report["checks"] if c["origin"] == "ci"],
                          [("test:unit", "app"), ("test", "worker"), ("build", None), ("test", ".")])
 
+    def test_ci_step_directory_is_order_independent_and_stays_local_to_the_step(self):
+        """Issue #817: a leading working-directory key must not silently fall back to the job default."""
+        self.write("app/package.json", "{}")
+        self.write("server/package.json", "{}")
+        self.write(".github/workflows/test.yml", """jobs:
+  web:
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - working-directory: ./app
+        run: npm test
+      - working-directory: ${{ matrix.PRIVATE }}
+        run: npm run test:unit
+      - working-directory: ../PRIVATE
+        run: npm run lint
+      - name: inherited
+        run: npm run build
+  api:
+    steps:
+      - working-directory: ${{ inputs.PRIVATE }}
+        run: npm run check
+      - run: npm test
+""")
+        report = self.inventory()
+        self.assertNotIn("PRIVATE", json.dumps(report))
+        self.assertEqual([c["cwd"] for c in report["checks"]], ["app", None, None, "server", None, "."])
+
     def test_hardlinked_and_hidden_inputs_are_ignored_even_without_symlink_privileges(self):
         external = self.root.parent / "other.json"
         external.write_text('{"scripts":{"test":"x"}}', encoding="utf-8")
