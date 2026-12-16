@@ -1,0 +1,10 @@
+{
+  "id": "orders",
+  "request": "Export orders to CSV",
+  "tasks": [
+    {"id": "a", "goal": "Agree columns and access", "scope": ["contract"], "criteria": ["No private fields"], "proofs": ["c1=manual"]},
+    {"id": "b", "goal": "Generate CSV", "scope": ["api"], "criteria": ["Only allowed orders"], "proofs": ["c1=manual"], "after": ["a"]},
+    {"id": "c", "goal": "Add the button", "scope": ["ui"], "criteria": ["Display export errors"], "proofs": ["c1=manual"], "after": ["a"]},
+    {"id": "d", "goal": "Verify download", "scope": ["e2e"], "criteria": ["CSV matches visible orders"], "proofs": ["c1=manual"], "after": ["b", "c"]}
+  ]
+}
