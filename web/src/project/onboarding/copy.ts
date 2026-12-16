@@ -40,9 +40,9 @@ const COPY: Record<string, StepCopy> = {
     unsure: 'Garde la détection : tu pourras corriger le profil plus tard avec openguildkit profile.',
   },
   roles: {
-    title: 'Quels métiers travaillent sur ce projet ?',
-    why: 'Chaque métier suggère des méthodes, par exemple la découverte continue pour le produit.',
-    unsure: 'Aucun métier : la pile et le secteur choisissent seuls les modèles.',
+    title: 'Quels métiers veux-tu associer au projet ?',
+    why: 'L’agent propose des méthodes adaptées aux métiers choisis, par exemple la revue de code.',
+    unsure: 'Aucun métier : les suggestions reposent sur les technologies et le secteur.',
   },
   personal_data: {
     title: 'Le logiciel traite-t-il des données personnelles ?',
@@ -80,7 +80,7 @@ const COPY: Record<string, StepCopy> = {
     unsure: 'Sources du projet seulement.',
   },
   host: {
-    title: 'Quel agent de code utilise l’équipe ?',
+    title: 'Quel agent de code veux-tu utiliser ?',
     why: 'Claude Code, Codex et Gemini CLI proposent des réglages intégrés. OpenCode : Skill sans hook. Autre : intégration manuelle.',
     unsure: 'Tu peux choisir un agent plus tard.',
   },
@@ -91,8 +91,8 @@ const COPY: Record<string, StepCopy> = {
     unsure: 'Observation : un rappel sans blocage sur les outils couverts.',
   },
   tools: {
-    title: 'Avec quels outils l’équipe travaille-t-elle ?',
-    detail: 'Suivi des tickets, documentation, CI, messagerie, analyse de sécurité. Écris les noms que l’équipe utilise.',
+    title: 'Quels outils utilises-tu sur ce projet ?',
+    detail: 'Indique tes outils de suivi des tickets, de documentation, de CI, de messagerie ou de sécurité.',
     why: 'Pour les outils reconnus, openguildkit tools plan propose leurs serveurs MCP.',
     unsure: 'Ceux trouvés dans le dépôt.',
   },
@@ -229,7 +229,7 @@ export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: s
     keeps: 'la détection du dépôt',
   },
   equipe: {
-    title: 'Les métiers de l’équipe',
+    title: 'Les métiers du projet',
     text: 'Choisir les métiers dont l’agent suit la méthode : back-end, produit, design, support…',
     keeps: 'aucun métier, la pile et le secteur choisissent les modèles',
   },
@@ -250,7 +250,7 @@ export const TOPIC_CARDS: Record<string, { title: string; text: string; keeps: s
   },
   habitudes: {
     title: 'Outils, vérifications et règles maison',
-    text: 'Les outils de l’équipe, les commandes de test à lancer, les conventions à suivre.',
+    text: 'Choisir les outils, les commandes de test et les conventions du projet.',
     keeps: 'les outils détectés et les choix du brouillon, dont les vérifications indiquées dans le plan',
   },
 };
@@ -370,7 +370,7 @@ const STEP_TITLES: Record<string, string> = {
   research: 'La recherche publique',
   host: 'L’agent de code',
   guard: 'Le garde-fou',
-  tools: 'Les outils de l’équipe',
+  tools: 'Les outils du projet',
   checks: 'Les vérifications',
   conventions: 'Les règles maison',
 };

@@ -30,6 +30,7 @@ from .hosts import (
 from .integrations import HOST_FILES, VERSION_FILE, install_agent_files, packaged_file
 from .lock import build_lock, installed_catalog, project_catalog, read_lock, write_lock
 from .onboarding_draft import (
+    USAGES,
     answer_draft,
     decorate_questions,
     draft_path,
@@ -89,6 +90,7 @@ def _snapshot(command: Command, draft: dict, questions: list[dict]) -> dict:
             result["recommendations"] = {key: plan[key] for key in ("matched", "suggested", "recommended_packs")}
         if command.args.questions or draft["step"] is None:  # Before the path is chosen, its themes to offer.
             result["topics"] = topic_choices()
+            result["usages"] = USAGES
         if command.args.questions:
             result["questions"] = decorate_questions(questions)
     return result
@@ -473,7 +475,10 @@ def run(command: Command) -> None:
         draft = result["draft"]
         step = result.get("next", {})
         print(f"Setup draft revision {draft['revision']}.")
-        if "question" in step:
+        if not draft["step"] and "usages" in result:
+            print("Who is this for? Choose individual, team or enterprise with --answer usage --value CHOICE "
+                  f"--revision {draft['revision']}.")
+        elif "question" in step:
             print(step["question"]["prompt"])
         elif "norm" in step:
             print(f"Does this rule apply? {step['norm']['id']}")

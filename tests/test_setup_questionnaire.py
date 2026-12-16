@@ -175,6 +175,45 @@ class InitCommandTests(CapturedCli, unittest.TestCase):
         self.init({"name": "X", "stack": ["Python"], "personal_data": "no"})
         self.assertIs(self.profile()["personal_data"], False)
 
+    def test_guided_usage_changes_questions_not_answers_or_approval(self):
+        def answer(field, value, revision, code=0):
+            return self.run_cli("onboarding", "--answer", field, "--value", value, "--revision", str(revision), "--json", code=code)
+
+        paths = {
+            "individual": {"express": True, "topics": []},
+            "team": {"express": False, "topics": ["projet", "equipe", "agent", "habitudes"]},
+            "enterprise": {"express": False, "topics": None},
+        }
+        self.assertEqual(json.loads(self.run_cli("onboarding", "--json")[0])["usages"], paths)
+        self.assertEqual(json.loads(self.run_cli("onboarding", "--questions", "--json")[0])["usages"], paths)
+        for invalid in ("solo", "null", "[]", "true"):
+            self.assertIn("OGK-ONBOARDING-036", answer("usage", invalid, 0, code=1)[1])
+        answer("guard", "enforce", 0)
+        self.assertIn("OGK-ONBOARDING-022", answer("usage", "team", 0, code=1)[1])
+        for revision, (option, path) in enumerate(paths.items(), start=1):
+            state = json.loads(answer("usage", option, revision)[0])
+            draft = state["draft"]
+            self.assertEqual({key: draft[key] for key in path}, path)
+            self.assertEqual(draft["step"], "q:sector" if option == "individual" else "q:name")
+            self.assertEqual(draft["answers"], {"guard": "enforce"})
+            self.assertEqual(state["blocked"], "q:personal_data")
+            self.assertEqual(draft["revision"], revision + 1)
+        self.assertFalse((self.root / ".openguildkit" / "project.json").exists())
+
+    def test_switching_usage_keeps_provenance_even_for_an_empty_import(self):
+        write_json(self.answers, {})
+        saved = self.run_cli("onboarding", "--import", self.answers, "--revision", "0", "--json")[0]
+        draft = json.loads(saved)["draft"]
+        self.assertEqual(draft["source"]["name"], self.answers.name)
+        for option in ("individual", "individual", "team", "enterprise"):
+            result = self.run_cli("onboarding", "--answer", "usage", "--value", option,
+                                  "--revision", str(draft["revision"]), "--json")[0]
+            updated = json.loads(result)["draft"]
+            self.assertEqual(updated["source"], draft["source"])
+            if option == "individual" and draft["express"]:
+                self.assertEqual(updated, draft)
+            draft = updated
+
     def test_setup_defaults_match_the_shared_web_questions(self):
         """Issue #660: both entry points must publish the defaults and conditions the web replays."""
         path = ROOT / "tests" / "fixtures" / "onboarding" / "journeys.json"

@@ -44,7 +44,10 @@ At the root of your repository, run:
 openguildkit init --web
 ```
 
-Choose **Parcours express** (Express setup), say what data the project handles and select your agent. Review the plan before confirming. If you installed **v0.18.0**, continue through **Brancher ton agent** (Connect your agent), then **Vérifier l’installation** (Verify installation). In versions that combine these steps, the wizard checks the configuration after you confirm. If verification fails, fix the problem it reports before continuing. [Setup and resumption](docs/onboarding.md)
+Choose **Individuel** (individual), **Équipe** (team) or **Entreprise** (enterprise) based on who will use the repository. For a first solo trial, choose **Individuel**.
+Say what data the project handles and select your agent. Review the plan before confirming.
+On **v0.18.0**, choose **Parcours express** instead, then **Brancher ton agent** (Connect your agent) and **Vérifier l’installation** (Verify installation).
+If verification fails, fix the problem it reports before continuing. [Setup and resumption](docs/onboarding.md)
 
 ### 3. Make a first README change
 
@@ -116,7 +119,14 @@ In a script or from your agent, `openguildkit init --questions` prints the quest
 
 ### In your browser
 
-Run `openguildkit init --web`, or ask Codex, Claude Code or OpenCode to set up OpenGuildKit. The browser and the agent resume the same draft. The complete path presents one question at a time. In express mode, answer the essential questions on one screen, confirm the plan, then prepare your first request. OpenGuildKit connects the agent and checks the project automatically after confirmation. The last screen offers Git sharing.
+Run `openguildkit init --web` or ask Codex, Claude Code or OpenCode to set up OpenGuildKit.
+The browser and agent share a draft. Changing paths keeps your answers.
+
+- **Individuel**: confirm the sector, data, proposed regulations and agent on one screen in the browser.
+- **Équipe**: also review the technologies, roles, tools, conventions, tests and edit guard.
+- **Entreprise**: also choose patterns, extra packs, review boards and permitted research sources.
+
+The choice changes which questions you see. Repository protections still apply. After you confirm the plan, OpenGuildKit connects the agent and checks the project. Git sharing remains optional.
 
 Read the current step with `openguildkit onboarding --json`. `openguildkit ui` opens the same setup on a project without a profile. [Start or resume onboarding](docs/onboarding.md)
 
