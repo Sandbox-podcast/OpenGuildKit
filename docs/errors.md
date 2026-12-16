@@ -333,7 +333,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_require_choice`: OGK-ONBOARDING-032
 - `_validate_draft_choices`: OGK-ONBOARDING-006, OGK-ONBOARDING-007, OGK-ONBOARDING-008, OGK-ONBOARDING-034
-- `answer_draft`: OGK-ONBOARDING-009, OGK-ONBOARDING-010, OGK-ONBOARDING-011
+- `answer_draft`: OGK-ONBOARDING-009, OGK-ONBOARDING-010, OGK-ONBOARDING-011, OGK-ONBOARDING-036
 - `draft_path`: OGK-ONBOARDING-001
 - `edit_draft`: OGK-ONBOARDING-003, OGK-ONBOARDING-004, OGK-ONBOARDING-005
 - `read_draft`: OGK-ONBOARDING-002
