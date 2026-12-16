@@ -83,6 +83,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository, simulate a new version of it and find the proof of its deployment; only the owners the team file names read that inventory (#629). |
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
+| `detect_inventory.py` | Collects local project evidence and suggested checks without invoking project tools. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |
 | `detect_native.py` | Proposes CMake and Meson builds, and C and C++ only where their build files name them. |
 | `doc_links.py` | The https address of a documentation page for a message that cites it, at the tag of the installed version (`main` for a source checkout). |
