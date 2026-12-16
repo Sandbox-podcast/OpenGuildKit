@@ -32,6 +32,30 @@ The draft uses the usual task contract and records the source digest in its rati
 same import with the same task ID leaves the draft unchanged. A different source revision requires
 explicit task revision. Imported criteria are pending work and carry no execution evidence.
 
+## Proposed feature plans
+
+[Issue #788](https://github.com/Sandbox-podcast/OpenGuildKit/issues/788) describes a plan that groups several task contracts under one request. The host proposes a draft with stable plan and task IDs, dependencies, expected results, criteria, checks and suggested agents. The person can edit the proposal before approval. The CLI validates and stores it locally. A host without delegation can take ready tasks in sequence.
+
+### Validate the proposal
+
+Validate the whole dependency graph before writing task records. Reject duplicate IDs, missing dependencies and cycles with the task IDs involved. Keep a draft separate from executable tasks. Repeating the same save with the same plan ID and content returns the same revision. A different proposal against an older revision is refused with the current revision to review.
+
+The first delivery can validate and preview a local proposal using synthetic fixtures. It should show stable task IDs, scope, assignments, the parallel groups and the reasons that hold work back. An assignment names an available host capability when one exists. Selection by the person overrides the suggestion.
+
+### Approve and hand off work
+
+Resolve obligations from the trusted project profile and board findings. Present the plan, per-task obligations and remaining blockers together. A terminal approval binds the revision, resolved scopes and policy. A shared decision can satisfy only those obligations it explicitly covers. A required role signature or unresolved blocker still applies to the relevant task.
+
+Publish approved task contracts with the existing dependency semantics. Validate all records before making them visible to the host. A retry of an interrupted publication must reuse the same IDs and expose ready work only after the approved revision is fully recorded. The host rereads readiness before dispatch and passes the task scope, controls and approved revision to each assignee. Report proposed assignments separately from confirmed handoffs.
+
+For amendments, show changed scope, criteria, dependencies and applicable controls. Preserve previous approvals and evidence with their original revision. Require approval of the amended scope before it can run. Keep existing single-task records and approvals readable through their current paths.
+
+### Verify the grouped result
+
+CLI and Quêtes should read the same progress projection. Report the plan revision, task readiness, assignees, blockers and links to current evidence. Completion requires both the outcomes of the relevant tasks and the end-to-end checks for the original request.
+
+Use the CSV export example from #788. First approve the column and access contract. The export and button tasks can become ready after that contract is complete, and the download test waits for both. Run the same fixture with several available agents and with a single agent. Also cover an invalid dependency, an interrupted retry and a scope amendment after approval.
+
 ## One audit per feature
 
 [Issue #624](https://github.com/Sandbox-podcast/OpenGuildKit/issues/624) uses review angles within a single audit. The policy supplies required angles and human approvals. The agent can add relevant skills in the same session and must record what it used. An audit records each finding, its angle, evidence IDs and unresolved objections. One evidence ID can support findings from multiple angles. An absent required angle remains visible and blocks completion under an enforcing policy.
