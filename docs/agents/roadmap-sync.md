@@ -5,6 +5,7 @@ The [project](https://github.com/orgs/Sandbox-podcast/projects/1/views/1) mirror
 - Exactly one of P1, P2 and P3 sets the priority. Removing the label clears the field. Conflicting or unsupported priorities leave the selection unchanged and fail the run.
 - **Prérequis RFC** lists direct blockers in numeric order, including closed issues. Remove the relationship to remove the reference. An empty list becomes **Aucun**. A visible private blocker leaves the field unchanged and fails the run without publishing its details.
 - The workflow reads all pages of project items. It only updates unarchived issues from this repository already in the project. It never adds issues, changes dates or edits issue relationships. Incomplete label or dependency lists abort the scan before any writes.
+- If an unarchived item has no visible content, the workflow reports a partial sync and exits with an error. It counts unreadable items without logging their identifiers and still updates visible issues.
 
 ## Set up or renew access
 

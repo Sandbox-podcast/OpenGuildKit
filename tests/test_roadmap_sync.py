@@ -111,6 +111,18 @@ class RoadmapSyncTests(unittest.TestCase):
         self.assertEqual(sync.run(apply=True), 0)
         self.write.assert_not_called()
 
+    def test_hidden_content_makes_a_mixed_page_partial_without_disclosing_item_ids(self):
+        """Issue #814: an unreadable project item could make a partial scan appear complete."""
+        hidden = {"id": "redacted-id", "isArchived": False, "content": None}
+        archived = dict(hidden, isArchived=True)
+        self.graphql.return_value = page(item(labels=("P2",)), hidden, archived)
+        self.assertEqual(sync.run(apply=True), 1)
+        self.write.assert_called_once_with("item788", "P", {"singleSelectOptionId": "p2"})
+        self.assertIn("1 issue,", self.log.getvalue())
+        self.assertIn("Partial sync", self.log.getvalue())
+        self.assertIn("1 unreadable", self.log.getvalue())
+        self.assertNotIn(hidden["id"], self.log.getvalue())
+
     def test_private_blockers_are_not_disclosed_in_the_project_or_logs(self):
         row = item(blockers=(987654,))
         row["content"]["blockedBy"]["nodes"][0]["repository"] = {

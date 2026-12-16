@@ -151,12 +151,17 @@ def run(apply=False):
     fields = {}
     pending = []
     warnings = []
-    count = links = 0
+    count = links = unreadable = 0
     for priority_id, dependencies_id, options, items in pages():
         fields.update({priority_id: "priority", dependencies_id: "prerequisites"})
         for item in items:
-            issue = item["content"]
-            if item["isArchived"] or not issue or issue["__typename"] != "Issue":
+            if item["isArchived"]:
+                continue
+            issue = item.get("content")
+            if not issue:
+                unreadable += 1
+                continue
+            if issue["__typename"] != "Issue":
                 continue
             repo = issue["repository"]
             if repo["nameWithOwner"] != REPOSITORY or repo["visibility"] != "PUBLIC":
@@ -165,9 +170,13 @@ def run(apply=False):
             count += 1
             links += sum(1 for link in issue["blockedBy"]["nodes"]
                          if link["repository"] and link["repository"]["visibility"] == "PUBLIC")
-    if not count:
+    if unreadable:
+        noun = "item" if unreadable == 1 else "items"
+        warnings.append(f"Partial sync. {unreadable} unreadable project {noun}. Check issue read permissions.")
+    elif not count:
         raise RuntimeError("No OpenGuildKit issues visible. Check issue read permissions.")
-    print(f"{count} issues, {links} blockers, {len(pending)} field changes, {len(warnings)} warnings.")
+    print(f"{count} {'issue' if count == 1 else 'issues'}, {links} blockers, "
+          f"{len(pending)} field changes, {len(warnings)} warnings.")
     for warning in warnings:
         print(warning, file=sys.stderr)
     for index, (number, item_id, field_id, value) in enumerate(pending):
