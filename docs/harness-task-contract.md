@@ -40,11 +40,13 @@ explicit task revision. Imported criteria are pending work and carry no executio
 
 Validate the whole dependency graph before writing task records. Reject duplicate IDs, missing dependencies and cycles with the task IDs involved. Keep a draft separate from executable tasks. Repeating the same save with the same plan ID and content returns the same revision. A different proposal against an older revision is refused with the current revision to review.
 
-The first delivery can validate and preview a local proposal using synthetic fixtures. It should show stable task IDs, scope, assignments, the parallel groups and the reasons that hold work back. An assignment names an available host capability when one exists. Selection by the person overrides the suggestion.
+The first delivery validates and previews a local proposal without creating a plan or task record. The CSV fixture must always produce the same preview for the same input. Duplicate IDs, unknown references and cycles each produce a diagnostic and leave the task store untouched. It should show stable task IDs, scope, assignments, the parallel groups and the reasons that hold work back. An assignment names an available host capability when one exists. Selection by the person overrides the suggestion.
 
 ### Approve and hand off work
 
 Resolve obligations from the trusted project profile and board findings. Present the plan, per-task obligations and remaining blockers together. A terminal approval binds the revision, resolved scopes and policy. A shared decision can satisfy only those obligations it explicitly covers. A required role signature or unresolved blocker still applies to the relevant task.
+
+When two people approve different revisions concurrently, each approval references one exact revision. Only the current approved revision may be published, and publication must never combine task records or approvals across revisions.
 
 Publish approved task contracts with the existing dependency semantics. Validate all records before making them visible to the host. A retry of an interrupted publication must reuse the same IDs and expose ready work only after the approved revision is fully recorded. The host rereads readiness before dispatch and passes the task scope, controls and approved revision to each assignee. Report proposed assignments separately from confirmed handoffs.
 
