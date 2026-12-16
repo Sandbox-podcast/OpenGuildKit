@@ -48,7 +48,10 @@ Pour installer la roue manuellement avec `pipx install` ou `uv tool install`, su
 openguildkit init --web
 ```
 
-Choisis **Parcours express**, indique quelles données le projet traite et sélectionne ton agent. Relis le plan avant de le confirmer. Si tu as installé **v0.18.0**, passe ensuite par **Brancher ton agent**, puis **Vérifier l'installation**. Sur les versions qui enchaînent ces étapes, l'assistant vérifie la configuration après confirmation. Si la vérification échoue, corrige le point indiqué avant de continuer. [Configuration et reprise](docs/onboarding.md)
+Choisis **Individuel**, **Équipe** ou **Entreprise** selon qui utilisera le dépôt. Pour un premier essai en solo, choisis **Individuel**.
+Indique quelles données le projet traite et sélectionne ton agent. Relis le plan avant de le confirmer.
+Sur **v0.18.0**, choisis **Parcours express** à la place, puis **Brancher ton agent** et **Vérifier l'installation**.
+Si la vérification échoue, corrige le point indiqué avant de continuer. [Configuration et reprise](docs/onboarding.md)
 
 ### 3. Faire un premier essai avec le README
 
@@ -170,7 +173,14 @@ Dans un script ou depuis ton agent, `openguildkit init --questions` imprime le q
 
 ### Dans ton navigateur
 
-Lance `openguildkit init --web`, ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit. Le navigateur et l'agent reprennent le même brouillon. Le parcours complet présente une question à la fois. En mode express, réponds aux questions essentielles sur un écran, confirme le plan, puis prépare ta première demande. OpenGuildKit branche l'agent et vérifie le projet automatiquement après confirmation. Le partage Git est proposé sur le dernier écran.
+Lance `openguildkit init --web` ou demande à Codex, Claude Code ou OpenCode de configurer OpenGuildKit.
+Le navigateur et l'agent reprennent le même brouillon. Tu peux changer de parcours sans perdre tes réponses.
+
+- **Individuel** : confirme le secteur, les données, les règles proposées et ton agent sur un seul écran dans le navigateur.
+- **Équipe** : précise aussi les technologies, les métiers, les outils, les conventions, les tests et le contrôle des modifications.
+- **Entreprise** : choisis en plus les modèles de règles, les packs, les spécialistes à consulter et les sources de recherche autorisées.
+
+Le choix adapte les questions. Les protections du dépôt restent en vigueur. Après confirmation du plan, OpenGuildKit branche l'agent et vérifie le projet. Le partage Git reste facultatif.
 
 Pour lire l'étape enregistrée, utilise `openguildkit onboarding --json`. `openguildkit ui` ouvre le même assistant sur un projet sans profil. [Configurer ou reprendre le projet](docs/onboarding.md)
 

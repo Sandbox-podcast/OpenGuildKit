@@ -1,5 +1,5 @@
 /**
- * The guided setup of a project without a profile (#559, #622): a welcome that offers the express path or a
+ * Guided setup for a project without a profile: choose the intended usage or a
  * personalised one, then the questions of `init --questions` (on one screen for express, one per screen for the themes a
  * personalised setup chose), each with why it is asked and what each answer changes, and a preview. The CLI keeps the
  * draft for the web and agents.
@@ -42,6 +42,8 @@ import {
   type SetupQuestion,
   type Step,
   type Topics,
+  type Usage,
+  type UsagePaths,
 } from './journey';
 import { useDraftWriter, type SetupState } from './draft';
 import { LivePanel, NormStep, roomImage } from './panels';
@@ -58,7 +60,7 @@ const settledNorms = (norms: Record<string, NormDraft>) =>
 const SHAPING = new Set(['sector', 'stack', 'components', 'roles', 'personal_data', 'people_decisions']);
 
 export function Onboarding() {
-  const questions = useCli<SetupState>(['onboarding', '--questions', '--json']);
+  const questions = useCli<SetupState & { usages: UsagePaths }>(['onboarding', '--questions', '--json']);
   return (
     <Q q={questions} label="Lecture du questionnaire d’installation">
       {(state) =>
@@ -134,7 +136,7 @@ function ResumeInstall({ approval }: { approval: string }) {
 
 const normTitle = (id: string, norms: { id: string; title: string }[]) => NORM_FR[id] ?? norms.find((n) => n.id === id)?.title ?? id;
 
-function Journey({ state, questions }: { state: SetupState; questions: SetupQuestion[] }) {
+function Journey({ state, questions }: { state: SetupState & { usages: UsagePaths }; questions: SetupQuestion[] }) {
   const root = currentSession()?.project.root ?? '';
   const [saved, setSaved] = useState<Draft | null>(() => (state.draft.revision ? state.draft : loadDraft(root)));
   const [own, setOwn] = useState<Answers>(saved?.answers ?? {});
@@ -256,7 +258,10 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
   // A new step takes the focus to its title, so a screen reader announces it and Tab starts from it.
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    if (picking || stepKey === null) return;
+    if (picking || stepKey === null) {
+      document.querySelector<HTMLElement>('.onb-welcome-title')?.focus();
+      return;
+    }
     const input = document.querySelector<HTMLInputElement>('.onb-stage [data-autofocus]');
     (input ?? heading.current)?.focus();
   }, [stepKey, picking, express]);
@@ -322,15 +327,31 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     const following = steps[index + 1];
     if (following) go(following.key, { answers: { ...own, [q.id]: value } });
   };
-  const startExpress = () => {
-    setExpress(true);
-    go(buildSteps(questions, proposed, answers, true, topics)[0]!.key, { express: true });
+  // Keep the draft and the same approval gates. A new scope always starts at its first applicable question.
+  const startUsage = (id: Usage) => {
+    const path = state.usages[id];
+    setExpress(path.express);
+    setTopics(path.topics);
+    go(buildSteps(questions, proposed, answers, path.express, path.topics)[0]!.key, path);
   };
+  const path = express
+    ? 'individuel'
+    : topics === null
+      ? 'complet'
+      : JSON.stringify(topics) === JSON.stringify(state.usages.team.topics)
+        ? 'équipe'
+        : 'personnalisé';
+  const changeUsage = () => go(null);
   // A new personalised path starts at its first question; a change of themes goes to the first question it adds, or
   // stays where the person was.
-  const startTopics = (chosen: ChapterId[]) => {
+  const startTopics = (chosen: ChapterId[], targetChapter?: ChapterId) => {
     const following = buildSteps(questions, proposed, answers, false, chosen);
-    const added = following.find((s) => s.kind === 'question' && !steps.some((x) => x.key === s.key));
+    const added = following.find(
+      (s) =>
+        s.kind === 'question' &&
+        (!targetChapter || (s.chapter === targetChapter && s.key !== 'q:name')) &&
+        !steps.some((x) => x.key === s.key),
+    );
     const target = stepKey === null ? following[0]! : (added ?? following.find((s) => s.key === stepKey) ?? following[0]!);
     setExpress(false);
     setTopics(chosen);
@@ -371,7 +392,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         initial={topics ?? (!express && draft.step ? TOPIC_IDS : [])}
         count={(chosen) => buildSteps(questions, proposed, answers, false, chosen).length - 1}
         onStart={startTopics}
-        onExpress={startExpress}
+        onExpress={() => startUsage('individual')}
         onBack={() => setPicking(false)}
       />
     );
@@ -382,10 +403,10 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
     const resume = saved?.step ? (steps.find((s) => s.key === saved.step) ?? steps.find((s) => s.key === state.next?.key)) : undefined;
     return (
       <Welcome
-        express={express}
+        path={path}
         questions={questions}
         resume={express && resume && resume.kind !== 'review' && blocked >= 0 ? steps[blocked] : resume}
-        onExpress={startExpress}
+        onUsage={startUsage}
         onPersonalise={() => setPicking(true)}
         onResume={(key) => go(key)}
         busy={persisting}
@@ -429,9 +450,8 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
       <p role="status">Recherche des règles applicables…</p>
     ) : (
       <Review
-        custom={TOPIC_IDS.filter(
-          (id) =>
-            topicQuestions(questions, id).some((q) => q.id in own) || (id === 'regles' && (edits.added.length || edits.removed.length)),
+        retained={TOPIC_IDS.flatMap((id) =>
+          topicQuestions(questions, id).filter((q) => q.id in own || (q.id === 'patterns' && (edits.added.length || edits.removed.length))),
         )}
         steps={steps}
         answers={answers}
@@ -447,7 +467,12 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
           components: `${(Array.isArray(answers.components) ? answers.components : detectedComponents(questions)).length} composant(s)${'components' in own ? ', corrigés' : ', détectés'}`,
         }}
         kept={TOPIC_IDS.filter((id) => topicQuestions(questions, id).length > 0 && (express || (topics !== null && !topics.includes(id))))}
-        onTopic={(id) => startTopics(TOPIC_IDS.filter((t) => t === id || (!express && (topics ?? TOPIC_IDS).includes(t))))}
+        onTopic={(id) =>
+          startTopics(
+            TOPIC_IDS.filter((t) => t === id || (!express && (topics ?? TOPIC_IDS).includes(t))),
+            id,
+          )
+        }
         onGo={go}
         onAnswer={set}
         onInstall={(confirmation) => void install(confirmation)}
@@ -522,6 +547,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
         }
         review={review}
         confirming={confirming}
+        onUsage={changeUsage}
         question={field}
         norm={(item) => (
           <section aria-labelledby={`express-${item.norm}`}>
@@ -566,7 +592,15 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
 
   return (
     <div className="onb">
-      <TopBar topics={topics} onTopics={() => setPicking(true)} onExpress={startExpress} index={index} total={steps.length} />
+      <TopBar
+        topics={topics}
+        path={path}
+        onUsage={changeUsage}
+        onTopics={() => setPicking(true)}
+        onExpress={() => startUsage('individual')}
+        index={index}
+        total={steps.length}
+      />
       <div className={`onb-body ${step.kind === 'review' ? 'onb-reviewing' : ''}`}>
         {step.kind !== 'review' && livePanel}
         <Rail chapters={active} steps={steps} current={step} answers={answers} norms={norms} onGo={go} />
@@ -605,7 +639,7 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
               {step.kind === 'norm' && (
                 <>
                   <p className="onb-detail">
-                    Ton profil suggère ces règles. Choisis les consignes utiles à l’équipe, sans présumer des obligations du projet.
+                    Ton profil suggère ces règles. Choisis les consignes utiles, sans présumer des obligations du projet.
                   </p>
                   {normStep(step)}
                 </>
@@ -651,12 +685,16 @@ function Journey({ state, questions }: { state: SetupState; questions: SetupQues
 }
 
 function TopBar({
+  path,
+  onUsage,
   topics,
   onTopics,
   onExpress,
   index,
   total,
 }: {
+  path: string;
+  onUsage: () => void;
   topics: Topics;
   onTopics: () => void;
   onExpress: () => void;
@@ -669,16 +707,21 @@ function TopBar({
     <header className="onb-top">
       <Brand />
       <span className="onb-top-project">
-        Installation de <strong>{name}</strong> · parcours personnalisé,{' '}
+        Installation de <strong>{name}</strong> · parcours {path},{' '}
         {topics === null ? 'tous les thèmes' : `${topics.length} thème${topics.length > 1 ? 's' : ''}`}
       </span>
       <span className="grow" />
       <Button size="small" variant="ghost" onClick={onTopics}>
         Changer les thèmes
       </Button>
-      <Button size="small" variant="ghost" onClick={onExpress}>
-        Passer en express
+      <Button size="small" variant="ghost" onClick={onUsage}>
+        Changer d’usage
       </Button>
+      {path === 'personnalisé' && (
+        <Button size="small" variant="ghost" onClick={onExpress}>
+          Passer en express
+        </Button>
+      )}
       <div
         className="onb-progress"
         role="progressbar"
