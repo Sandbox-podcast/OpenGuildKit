@@ -4,9 +4,11 @@ Entry: check_fingerprint, criterion_proofs, proof_problems, reusable_checks
 Tests: tests/test_task_journeys.py
 """
 
+import re
 from pathlib import Path
 
 from .decisions import git_revision
+from .project import STATE_DIR
 from .records import Profile, Task
 from .storage import canonical_sha256, file_sha256
 
@@ -60,7 +62,7 @@ def criterion_proofs(task: Task, profile: Profile, root: Path | None, relevance:
     for criterion, check_id in links.items():
         check, outcome = checks.get(check_id), outcomes.get(check_id) or {}
         state = _check_proof_state(task, check, outcome, candidate) if check else "unavailable"
-        if state == "passed" and root is not None and not _proof_journal_holds(root, outcome):
+        if state == "passed" and root is not None and not _proof_journal_holds(root, task, outcome):
             state = "stale"
         stamp = outcome.get("revision") or {}
         proof = {"criterion": criterion, "check": check_id, "status": state,
@@ -83,12 +85,66 @@ def proof_problems(task: Task, profile: Profile, root: Path | None, relevance: d
     return problems
 
 
-def _proof_journal_holds(root: Path, outcome: dict) -> bool:
-    evidence = root / outcome["evidence"]
-    try:
-        return file_sha256(evidence) == outcome["sha256"]
-    except OSError:
+def _journal_ref(task: Task, outcome: dict) -> str | None:
+    """Only the journal task verify writes for this exact task and command is its artifact."""
+    name = outcome["check"].replace(":", "-").replace("/", "-")
+    ref = f"{STATE_DIR}/tasks/{task['id']}-checks/{name}.log"
+    return ref if outcome.get("evidence") == ref and outcome.get("journal") is True else None
+
+
+def _proof_journal_holds(root: Path, task: Task, outcome: dict) -> bool:
+    ref = _journal_ref(task, outcome)
+    if not ref:
         return False
+    evidence = root / ref
+    try:
+        return evidence.resolve() == root.resolve() / ref and file_sha256(evidence) == outcome["sha256"]
+    except (OSError, RuntimeError):
+        return False
+
+
+def _criterion_run(task: Task, outcome: dict, proof: dict) -> dict:
+    """Separate what happened on that run from whether the proof still applies today."""
+    ref = _journal_ref(task, outcome)
+    digest = outcome.get("sha256")
+    if (not ref or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest)
+            or outcome.get("cannot_run") or outcome.get("status") not in {"passed", "failed"}
+            or proof.get("sha256") != digest or proof.get("check_fingerprint") != outcome.get("check_fingerprint")
+            or proof.get("revision") != (outcome.get("revision") or {}).get("commit")):
+        return {}
+    context = outcome.get("observation")
+    context = context if isinstance(context, dict) else {}
+    environment = context.get("environment")
+    platform = environment.get("platform") if isinstance(environment, dict) else None
+    return {"kind": "execution", "verdict": outcome["status"], "revision": proof.get("revision"),
+            "check_fingerprint": proof.get("check_fingerprint"),
+            "artifact": {"kind": "check-log", "ref": ref, "sha256": digest},
+            "author": "task verify", "at": context.get("at"),
+            "environment": {"platform": platform} if isinstance(platform, str) else None,
+            "doubles": None, "limits": ["local-command-only", "test-doubles-unknown"]}
+
+
+def criterion_verification(task: Task, criteria: list[dict], proofs: list[dict]) -> dict[str, dict]:
+    """A read-only view, not a second completion policy. Never publish commands, log contents or free text."""
+    result = task.get("result") or {}
+    reported = {item["criterion"]: item for item in result.get("criteria", [])}
+    outcomes = {item["check"]: item for item in result.get("checks", [])}
+    by_id = {proof["criterion"]: proof for proof in proofs}
+    rows = {}
+    for item in criteria:
+        key = item["id"]
+        claim = reported.get(key, {})
+        source = claim.get("verified_by") or item.get("planned_check")
+        kind = "identified" if source and source != "manual" else "declaration" if claim else "missing"
+        proof = by_id.get(key, {})
+        row = {"kind": kind, "claim": claim.get("status"), "source": source, "verdict": None,
+               "status": proof.get("status", "missing")}
+        if proof and proof.get("check") == source and source in outcomes:
+            row.update(_criterion_run(task, outcomes[source], proof))
+        if row["status"] == "passed" and row["verdict"] != "passed":
+            row["status"] = "missing"
+        rows[key] = row
+    return rows
 
 
 def reusable_checks(task: Task, profile: Profile, root: Path, relevance: dict | None) -> set[str]:
