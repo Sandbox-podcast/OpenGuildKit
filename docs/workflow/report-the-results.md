@@ -100,6 +100,30 @@ Each report that gives `packs` replaces the earlier pack answers, and a pack who
 A criterion can name `verified_by`: a check command such as `command:1` or a test file of the project.
 The output counts the met criteria tied to a check or a test, those tied to a check command that has not passed (the exported record says so too), and those only declared, and warns when a met criterion's evidence says it was not run.
 
+## Read the evidence for one criterion
+
+Run `task obligations ID --json` to read `intent.criteria[].verification` without running a project check.
+Keep the task ID and criterion ID together.
+For a CSV export, three claims can all say `met` but have different support:
+
+| kind | Example | verdict |
+|---|---|---|
+| missing | Nothing reported or identified yet | null |
+| declaration | Someone reported that the download works | null |
+| identified | A button test file or a planned command was named | null |
+| execution | `task verify` checked the rows of an example CSV | passed or failed |
+
+`claim` is the reported answer, not the command verdict.
+`status` says whether the proof holds: a historical `passed` verdict can be `stale`.
+Use the task's obligations to decide what remains; a successful command does not approve an unreported criterion.
+Closing freezes the verdict for that revision.
+An execution identifies the command by `source` and `check_fingerprint`, not by copying its arguments.
+Its artifact is the check journal (project reference and SHA-256), not a fingerprint of a distributed product.
+The local runner is the author, not the person who approved the task.
+The timestamp and runner platform are null when an older record lacks them.
+Unknown test doubles are null, not an assertion that real services ran.
+A local check alone says nothing about a deployment or test coverage.
+
 ## Named evidence belongs to its owner
 
 A rule can name evidence kept outside the code, such as the record of processing activities or the DPIA decision of the GDPR pack.

@@ -110,6 +110,101 @@ class JourneyCase(CapturedCli, unittest.TestCase):
         return self.run_cli("task", "result", task_id, "--file", path)
 
 
+class CsvEvidenceTests(JourneyCase):
+    profile = {"personal_data": "no", "packs": [], "checks": [f'"{sys.executable}" tests/check_csv.py']}
+
+    def _csv_task(self):
+        self.run_cli("profile", "set", "light-paths", "docs/**", "--by", "CM", "--reason", "Export example",
+                     typed="docs/**")
+        self.write("tests/button.py", "raise AssertionError('The button test must not run')\n")
+        self.write("tests/check_csv.py", "import csv\nwith open('docs/export.csv') as f:\n"
+                   "    rows = list(csv.reader(f))\nraise SystemExit(rows != [['id'], ['42']])\n")
+        self.on_a_branch()
+        self.run_cli("task", "new", "Document a CSV export", "--id", "csv", "--lane", "light",
+                     "--paths", "docs/**", "--criterion", "The download works", "--criterion", "The button is visible",
+                     "--criterion", "The CSV includes row 42", "--proof", "c3=command:1")
+        self.run_cli("task", "consult", "csv")
+        self.run_passes("csv", ["developer-relations-and-docs"])
+        self.run_cli("task", "decide", "csv", "--approve", "--by", "CM", "--reason", "Fixture", typed="csv")
+        self.write("docs/export.csv", "id\n")
+        self.commit("Export missing a record")
+        self.report("csv", [{"criterion": "c1", "status": "met", "evidence": "Declared downloaded."},
+                            {"criterion": "c2", "status": "met", "evidence": "Test located only.",
+                             "verified_by": "tests/button.py"},
+                            {"criterion": "c3", "status": "met", "evidence": "Check the CSV rows.",
+                             "verified_by": "command:1"}])
+
+    def _read_evidence(self):
+        record = self.root / ".openguildkit/tasks/csv.json"
+        before = record.read_bytes()
+        view = self.contract("csv")
+        self.assertEqual(before, record.read_bytes())
+        self.assertEqual(view["task"], "csv")
+        return [row["verification"] for row in view["intent"]["criteria"]]
+
+    def test_csv_distinguishes_claim_test_and_run(self):
+        """Issue #818: a located test is not a recorded execution and a claim cannot mask a failed check."""
+        self._csv_task()
+        manual, button, rows = self._read_evidence()
+        self.assertEqual([manual["kind"], button["kind"], rows["kind"]], ["declaration", "identified", "identified"])
+        self.assertEqual(button["source"], "tests/button.py")
+        self.assertIsNone(button["verdict"])
+        self.assertIsNone(rows["verdict"])
+        self.run_cli("task", "verify", "csv", code=1)
+        failed = self._read_evidence()[2]
+        self.assertEqual((failed["kind"], failed["claim"], failed["verdict"]), ("execution", "met", "failed"))
+        self.assertEqual(failed["revision"], self.git("rev-parse", "HEAD"))
+        self.assertEqual(failed["environment"]["platform"], sys.platform)
+        self.assertEqual(failed["author"], "task verify")
+        self.assertTrue(failed["at"])
+        self.assertIsNone(failed["doubles"])
+        self.assertTrue(failed["limits"])
+        self.assertNotIn("tests/check_csv.py", json.dumps(failed))
+        self.assertNotIn("Check the CSV rows.", json.dumps(failed))
+        self.write("docs/export.csv", "id\n42\n")
+        self.commit("Include the missing row")
+        self.assertEqual(self._read_evidence()[2]["status"], "stale")
+        self.run_cli("task", "verify", "csv")
+        current = self._read_evidence()[2]
+        self.assertEqual((current["verdict"], current["status"]), ("passed", "passed"))
+        self.assertEqual(current["artifact"]["kind"], "check-log")
+        self.assertEqual(current["artifact"]["sha256"], self.contract("csv")["criterion_proofs"][0]["sha256"])
+        self.assertEqual(self._read_evidence()[2], current)
+        self.run_cli("task", "verify", "csv")
+        self.assertEqual(self._read_evidence()[2], current)
+        (self.root / current["artifact"]["ref"]).unlink()
+        self.assertEqual(self._read_evidence()[2]["status"], "stale")
+        self.assertIn("criterion:c3", self.contract("csv")["remaining"])
+
+
+    def test_legacy_record_and_mismatched_reference(self):
+        """Issue #818: do not infer an old platform from the reader or trust another check's journal."""
+        self._csv_task()
+        self.write("docs/export.csv", "id\n42\n")
+        self.commit("Include the missing row")
+        self.run_cli("task", "verify", "csv")
+        path = self.root / ".openguildkit/tasks/csv.json"
+        task = json.loads(path.read_bytes())
+        check = next(item for item in task["result"]["checks"] if item["check"] == "command:1")
+        check.pop("observation")
+        self.write(".openguildkit/tasks/csv.json", json.dumps(task))
+        legacy = self._read_evidence()[2]
+        self.assertEqual((legacy["kind"], legacy["status"]), ("execution", "passed"))
+        self.assertIsNone(legacy["at"])
+        self.assertIsNone(legacy["environment"])
+
+        # Even a byte-identical copy is not the log for this task.
+        other = ".openguildkit/tasks/other-checks/command-1.log"
+        self.write(other, (self.root / check["evidence"]).read_text(encoding="utf-8"))
+        check["evidence"] = other
+        self.write(".openguildkit/tasks/csv.json", json.dumps(task))
+        mismatch = self._read_evidence()[2]
+        self.assertEqual((mismatch["kind"], mismatch["status"]), ("identified", "stale"))
+        self.assertIsNone(mismatch["verdict"])
+        self.assertIn("criterion:c3", self.contract("csv")["remaining"])
+        self.assertIn("proof is stale", self.run_cli("task", "complete", "csv", code=1)[1])
+
+
 class RoutineJourneyTests(JourneyCase):
     profile = {"personal_data": "no", "packs": []}
 
