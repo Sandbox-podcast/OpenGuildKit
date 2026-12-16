@@ -1,5 +1,7 @@
 # Proposed coordination and execution servers
 
+For: maintainers designing optional self-hosted services.
+
 [Issue #802](https://github.com/Sandbox-podcast/OpenGuildKit/issues/802) proposes optional self-hosted coordination. [Issue #804](https://github.com/Sandbox-podcast/OpenGuildKit/issues/804) proposes an optional executor for approved repository work. Treat these as separate installations and grants. An organization can coordinate shared work while all development runs in local clones. A project can also continue using the local CLI and UI independently.
 
 ### Coordination and migration
