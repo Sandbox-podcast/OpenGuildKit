@@ -2,13 +2,13 @@
 
 For: maintainers designing the test lab, benchmark comparisons and delivery workflows.
 
-Reuse the task contract and its evidence links across the five workflows below. A check records what ran, against which revision or artifact, under which conditions and with what result. Each workflow decides which evidence satisfies its own criteria. Missing, stale, interrupted and failed checks remain distinct. The CLI, web and CI should project from the same records.
+Use the first evidence slice of [issue #793](https://github.com/Sandbox-podcast/OpenGuildKit/issues/793) as the common record for a criterion, revision, artifact digest, environment and verdict. The five workflows below define additional checks and acceptance rules. A check records what ran, against which revision or artifact, under which conditions and with what result. Each workflow decides which evidence satisfies its own criteria. Missing, stale, interrupted and failed checks remain distinct. The CLI, web and CI should project from the same records.
 
 ## Test lab
 
 [Issue #807](https://github.com/Sandbox-podcast/OpenGuildKit/issues/807) requires reservations across machines and their peripherals. Grant a requested set atomically or report the unavailable part. Bind measurements to the active reservation and its generation. On disconnect, mark the run interrupted and require cleanup and requalification before another use. Match requirements to reported hardware and software capabilities. A simulator can satisfy only a criterion that allows simulation.
 
-A campaign counts distinct authorized reports for each platform and configuration. Store the environment fingerprints it depends on so a driver change can invalidate the relevant cases without hiding earlier results. Test concurrent reservations and disconnect with simulated resources. Record one real campaign separately, including configurations that could not be exercised.
+A campaign counts distinct authorized participants for each platform and configuration. Three Windows reports from one participant occupy one of three required places. Preserve each attempt and its evidence without counting retries as additional participants. Store the environment fingerprints it depends on so a driver change can invalidate the relevant cases without hiding earlier results. Test concurrent reservations and disconnect with simulated resources. Record one real campaign separately, including configurations that could not be exercised.
 
 ## Benchmarks
 
@@ -30,6 +30,6 @@ Compare web captures using a stable element and viewport. Record a missing eleme
 
 ## Release and deployment
 
-[Issue #811](https://github.com/Sandbox-podcast/OpenGuildKit/issues/811) tracks announcement, build, deployment and production verification independently. Bind verification to the actual artifact at each distribution channel. Check fresh installation and upgrade as separate scenarios. For waves that span repositories, enforce the approved dependency order, stop dependent waves on failure and show which targets were untouched.
+[Issue #811](https://github.com/Sandbox-podcast/OpenGuildKit/issues/811) tracks announcement, build, deployment and production verification independently. Bind verification to the actual artifact at each distribution channel. Check fresh installation and upgrade as separate scenarios. In the acceptance fixture, two mirrors advertise the same version but one serves a different digest. Only the channel serving the verified artifact may be marked delivered. For waves that span repositories, enforce the approved dependency order, stop dependent waves on failure and show which targets were untouched.
 
 Use a test environment to exercise rollback. Recheck restored version and data before marking recovery complete. Deduplicate CI events before starting work. A dry run lists intended state changes without creating tags or changing environments. The same record can verify an offline release against the digest and tests of the file actually delivered.
