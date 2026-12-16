@@ -167,6 +167,17 @@ Notes on what was not run or not read go to standard error.
 
 ## Project checks
 
+Before setup, use `openguildkit --project PATH detect --inventory` (optionally `--json`) to inspect local evidence only.
+This view lists recognized manifests, instructions, CI definitions, tests and possible module matches by file name, not proof of coverage.
+It keeps named check scripts (including `test:unit` without `test`), conventional checks and simple standalone README and CI commands separate so disagreements stay visible.
+Working directories are hints, not a workflow evaluation: the scan recognizes simple GitHub Actions defaults and overrides and reports an unresolved path as unknown.
+Review each proposed working directory and command, including any lifecycle scripts, before choosing a check.
+No checks are selected or run, no GitHub data is fetched and nothing is saved.
+
+The scan uses the same depth limit as `detect`, omits links, dependencies and most hidden directories, and skips unreadable or oversized command inputs.
+It reads up to five recent HEAD positions from a local Git reflog when available, not complete history.
+Without `--inventory`, `detect` continues to report the stack.
+
 `init` proposes the test command each component of the repository shows: `npm test` for a `test` script in `package.json` (not the `npm init` placeholder), and `npm run lint` too when it has a `lint` script, `python -m pytest` when the Python manifests name pytest, `python -m unittest discover -s tests` for a `tests/test_*.py` folder without pytest,
 `python -m unittest discover` for `test_*.py` files in the component's own folder, `go test ./...`, `cargo test`, `mvn test` (or `./mvnw test`), `gradle test` (or `./gradlew test`) and `dotnet test`.
 A command of a component outside the root runs from its folder, as in `cd apps/web && npm test`.

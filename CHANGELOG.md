@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Inspect local sources and suggested checks with their evidence before setup using `detect --inventory` (#817)
 - Preview the dependency stages and criteria of a local plan without creating or approving tasks (#788)
 - Separate a criterion claim, test reference and observed local check in task obligations JSON (#818)
 - Tailor guided setup questions to individuals, teams and enterprises without changing project protections (#803)
