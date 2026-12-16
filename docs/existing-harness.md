@@ -111,7 +111,7 @@ The project remains usable in local mode. Two proposed entry points share discov
 
 [Issue #795](https://github.com/Sandbox-podcast/OpenGuildKit/issues/795) starts from a local checkout or a repository selected by the person. Build a reviewable inventory from available files, tests, history and tickets. Label each claim with its source and show unavailable sources. An existing CSV endpoint and an open ticket for its missing button should produce a partial feature linked to that ticket.
 
-Keep proposed roadmap, backlog and audit entries in a draft. Match imported entries by source ID and keep human corrections on refresh. Preview changed evidence, additions and removals before accepting a new snapshot. Apply only the entries the person selects. A detected test command requires separate confirmation before execution. Abandoning the draft leaves repository files and external systems untouched.
+Keep proposed roadmap, backlog and audit entries in a draft. Match imported entries by source ID and keep human corrections on refresh. Preview changed evidence, additions and removals before accepting a new snapshot. Apply only the entries the person selects. A detected test command requires separate confirmation before execution. The first inventory runs locally without a shared registry or organization permissions. In the acceptance test, include a detected command and an unavailable source, then discard the preview. Assert that the command did not run, no repository file changed and nothing was sent externally. The preview identifies the unknown source before it is discarded.
 
 ### Join a configured project
 
