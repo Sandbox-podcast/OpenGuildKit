@@ -79,7 +79,7 @@ These proposals share task identity and evidence. The CLI and web should read th
 
 ### Agent activity
 
-[Issue #792](https://github.com/Sandbox-podcast/OpenGuildKit/issues/792) distinguishes an assignment from an observed start. Retain the source, observation time and event ID for each activity record. Replayed events update the same record and never increase totals twice. Track observed progress separately from verification evidence. A disconnected host leaves the last observation visible and current activity unknown. Show measured usage at its recorded scope. Only estimate cost when the rate and currency are available. A task-level usage total cannot be apportioned to individual agents without individual observations.
+[Issue #792](https://github.com/Sandbox-podcast/OpenGuildKit/issues/792) distinguishes an assignment from an observed start. Retain the source, observation time and event ID for each activity record. Replaying the same event ID and payload leaves totals unchanged. The same ID with conflicting payloads is an inconsistency to report. Preserve the accepted observation and flag the conflict for review. Track observed progress separately from verification evidence. A disconnected host leaves the last observation visible and current activity unknown. Show measured usage at its recorded scope. Only estimate cost when the rate and currency are available. A task-level usage total cannot be apportioned to individual agents without individual observations.
 
 ### Project audit
 
@@ -91,4 +91,4 @@ These proposals share task identity and evidence. The CLI and web should read th
 
 ### Acceptance fixture
 
-Use one project with the CSV plan and another empty project. In the CSV fixture, A and B complete, C runs separately and D waits on B and C. Attach a shared task to two features, replay an agent event, make an audit report unavailable and add one task in an approved amendment. Check for one count per task, unchanged usage after replay, an unverified finding and a visible change from 2/4 to 2/5. Then move a feature to another version and verify that both version totals update. Browser journeys should cover keyboard access, revision comparison, filtered source links and publication status.
+Use one project with the CSV plan and another empty project. An empty scope shows that there are no tasks to count and does not display a delivery percentage. In the CSV fixture, A and B complete, C runs separately and D waits on B and C. Attach a shared task to two features, replay an agent event, make an audit report unavailable and add one task in an approved amendment. Check for one count per task, unchanged usage after replay, an unverified finding and a visible change from 2/4 to 2/5. Then move a feature to another version and verify that both version totals update. Browser journeys should cover keyboard access, revision comparison, filtered source links and publication status.
