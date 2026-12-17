@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Compare offline benchmark samples with project thresholds and report independent CI blockers with `evidence benchmark` (#808)
 - Inspect local sources and suggested checks with their evidence before setup using `detect --inventory` (#817)
 - Mirror issue priorities and direct blockers into the OpenGuildKit roadmap with GitHub Actions (#814)
 - Preview the dependency stages and criteria of a local plan without creating or approving tasks (#788)

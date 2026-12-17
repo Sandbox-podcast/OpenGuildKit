@@ -236,6 +236,8 @@ EXAMPLES = [
     # The audit log: the events rebuilt from the records, and a file that is not a log.
     Example("exported", "audit export"), Example("exported", "audit verify $example/brief.md", code=1),
     Example("exported", "evidence export --output pack"), Example("evidenced", "evidence verify pack"),
+    Example("init", "evidence benchmark --policy $fixtures/bench-policy.json --baseline $fixtures/bench-base.json "
+            "--candidate $fixtures/bench-candidate.json", code=1),
     # Several projects at once: this one, its parent folder with the other runs, and a search across them.
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),

@@ -1,0 +1,8 @@
+{
+  "minimum_samples": 2,
+  "metrics": {
+    "rate": {"unit": "tokens/s", "direction": "higher", "tolerance_percent": 5, "severity": "block"},
+    "accuracy": {"unit": "%", "direction": "higher", "limit": 95, "severity": "block"},
+    "vram": {"unit": "GiB", "direction": "lower", "limit": 8, "severity": "block"}
+  }
+}
