@@ -22,7 +22,7 @@ def add_roadmap(actions) -> None:
     parser.add_argument("--compare", type=Path, help="Earlier task roadmap JSON report for this project.")
 
 
-def _identifier(value: object) -> str:
+def _roadmap_id(value: object) -> str:
     if not isinstance(value, str):
         raise OgkError("OGK-TASK-154", "Use string IDs for features, versions and tasks.")
     validate_task_id(value)
@@ -35,12 +35,12 @@ def _links(data: dict) -> dict:
         raise OgkError("OGK-TASK-155", "Supply a features object keyed by feature ID.")
     links = {}
     for key, row in features.items():
-        _identifier(key)
+        _roadmap_id(key)
         if (not isinstance(row, dict) or row.keys() - {"tasks", "version"}
                 or not isinstance(row.get("tasks"), list)):
             raise OgkError("OGK-TASK-156", f"Supply a tasks array and optional version for feature {key}.")
-        version = _identifier(row["version"]) if "version" in row else None
-        links[key] = {"version": version, "tasks": sorted({_identifier(t) for t in row["tasks"]})}
+        version = _roadmap_id(row["version"]) if "version" in row else None
+        links[key] = {"version": version, "tasks": sorted({_roadmap_id(t) for t in row["tasks"]})}
     return links
 
 
