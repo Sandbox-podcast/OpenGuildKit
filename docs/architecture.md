@@ -83,6 +83,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `deployment_inventory.py` | Compare a versioned team profile with the configuration observed in each repository, simulate a new version of it and find the proof of its deployment; only the owners the team file names read that inventory (#629). |
 | `detect.py` | Proposes components, technologies and versions from the repository's manifests, without running a package manager. |
 | `detect_gradle.py` | Proposes the components a Gradle build declares: Android and Kotlin plugins, Ktor from the build files or the version catalog, and the modules of the settings. |
+| `detect_inventory.py` | Collects local project evidence and suggested checks without invoking project tools. |
 | `detect_manifest.py` | A component that detection proposes, and the bounded read of the manifest it comes from. |
 | `detect_native.py` | Proposes CMake and Meson builds, and C and C++ only where their build files name them. |
 | `doc_links.py` | The https address of a documentation page for a message that cites it, at the tag of the installed version (`main` for a source checkout). |
@@ -167,12 +168,13 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `task_files.py` | Finds and reads a task record: its file, its check, and the records kept between the requests of the web page. |
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |
 | `task_intent.py` | The intent of a task, which a person or the agent proposes: its goal (the brief), why, the acceptance criteria with the IDs the CLI gives and never gives again, the proposed scope and the onboarding decisions it invokes. |
+| `task_plan.py` | Preview a local proposal without changing any task. |
 | `task_waits.py` | Sort a repository's open tasks by what holds them, a person, the environment, a check or a budget, with what each run measured and the source of each measure; the team inventory of `projects --team-profile` reads it (#629). |
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
 | `tasks_blockers.py` | Blockers of an approved task: clearing one with evidence, waiving one within the project's policy, and the waivers that expired. |
 | `tasks_budget.py` | The time and budget of a task as task progress shows them, from what task observe and task stop record (#627). |
-| `tasks_cli.py` | The `task` command: its parser, `task new`, and the table that runs each action, with a refusal that names the command to run next. |
+| `tasks_cli.py` | The task parser, task creation and dispatch by action. Only a person at a terminal can approve a task. |
 | `tasks_close_cli.py` | The task actions after the approval: checks, verify, result, complete, runs, export, handoff, diff-review, and the declarations that a check cannot run. |
 | `tasks_closing.py` | Deciding and closing a task: the decision and its withdrawal, the abandonment of a task, authorizations of external actions, the result, evidence handed to a follow-up task, and the points left open. |
 | `tasks_command.py` | The one argument of every task action that acts on a task: the command line, the project, its profile and catalog, and the task record. |

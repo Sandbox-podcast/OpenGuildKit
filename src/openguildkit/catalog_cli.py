@@ -353,12 +353,26 @@ def _recommendations(command: Command) -> None:
     print_recommendations(plan, args.json)
 
 
+def _run_detection(command: Command) -> None:
+    if not command.args.inventory:
+        command.read("catalog")
+        print_detection(detect_stack(command.root), command.args.json)
+        return
+    from .detect_inventory import inventory_lines, local_inventory
+
+    report = local_inventory(command.root)
+    if command.args.json:
+        print_json(report)
+    else:
+        print("\n".join(inventory_lines(report)))
+
+
 HANDLERS = {
     "catalog": lambda command: print_catalog(command.catalog, command.args.json),
     "references": lambda command: print_references(command.args, command.state, command.catalog),
     "patterns": lambda command: print_patterns(command.args, command.catalog["patterns"]),
     "brains": _brains,
-    "detect": lambda command: print_detection(detect_stack(command.root), command.args.json),
+    "detect": _run_detection,
     "preview": _preview,
     "recommend": _recommendations,
     "update": lambda command: update_catalog(command.args, command.root, command.state),

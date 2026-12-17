@@ -595,7 +595,8 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_validated_task`: OGK-TASK-022, OGK-TASK-023
 - `read_task`: OGK-TASK-021
-- `task_path`: OGK-TASK-019, OGK-TASK-020, OGK-TASK-110
+- `task_path`: OGK-TASK-110
+- `validate_task_id`: OGK-TASK-019, OGK-TASK-020
 
 ### task_intent.py
 
@@ -608,6 +609,14 @@ The register holds the message of each code as the code writes it and the tests 
 - `require_full_lane`: OGK-CONTRACT-011
 - `require_planned_checks`: OGK-CONTRACT-018
 - `revised_intent`: OGK-CONTRACT-007, OGK-CONTRACT-008, OGK-CONTRACT-009
+
+### task_plan.py
+
+- `_plan_task`: OGK-CONTRACT-021, OGK-CONTRACT-022
+- `_proposal_id`: OGK-CONTRACT-020
+- `_stages`: OGK-CONTRACT-023, OGK-CONTRACT-024
+- `_strings`: OGK-CONTRACT-019
+- `preview_plan`: OGK-CONTRACT-025, OGK-CONTRACT-026
 
 ### tasks.py
 
