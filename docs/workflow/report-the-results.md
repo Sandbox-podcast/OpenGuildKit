@@ -168,6 +168,11 @@ Notes on what was not run or not read go to standard error.
 ## Project checks
 
 Before setup, use `openguildkit --project PATH detect --inventory` (optionally `--json`) to inspect local evidence only.
+To set a suggestion aside across scans, copy its exact source, working directory and command into a local file such as `{"defer":[{"source":"app/package.json","cwd":"app","command":"npm run test:legacy"}]}`.
+Run `openguildkit detect --defer-from decisions.json --json` from the project root.
+The report separates `checks` and `deferred`, with provenance for both, and counts unmatched decisions.
+Remove an entry to restore a suggestion. A new source or directory needs its own entry. An unknown directory always remains visible.
+Only supply decisions for this project. The file identifies command names and paths, so review script body changes separately. No command runs or becomes approved.
 This view lists recognized manifests, instructions, CI definitions, tests and possible module matches by file name, not proof of coverage.
 It keeps named check scripts (including `test:unit` without `test`), conventional checks and simple standalone README and CI commands separate so disagreements stay visible.
 Working directories are hints, not a workflow evaluation: the scan recognizes simple GitHub Actions defaults and overrides and reports an unresolved path as unknown.
