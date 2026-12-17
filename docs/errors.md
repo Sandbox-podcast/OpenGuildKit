@@ -612,7 +612,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### task_plan.py
 
-- `_plan_task`: OGK-CONTRACT-021, OGK-CONTRACT-022
+- `_plan_task`: OGK-CONTRACT-021, OGK-CONTRACT-022, OGK-CONTRACT-027
 - `_proposal_id`: OGK-CONTRACT-020
 - `_stages`: OGK-CONTRACT-023, OGK-CONTRACT-024
 - `_strings`: OGK-CONTRACT-019
