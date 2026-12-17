@@ -161,6 +161,22 @@ def unshared_evidence(root: Path, cited: dict[str, list[str]]) -> list[tuple[str
     return issues
 
 
+def add_listing(actions) -> None:
+    from .tasks_record import STATUSES
+
+    listing = actions.add_parser("list", help="List the project's tasks with their status and next open point.")
+    listing.add_argument("--status", choices=list(STATUSES), help="Only tasks in this status; it lists abandoned ones.")
+    listing.add_argument("--owner", help="Only tasks whose current decision this person took: the approval, the "
+                                         "change request or the withdrawal of an approval.")
+    listing.add_argument("--since", help="Created on or after YYYY-MM-DD.")
+    listing.add_argument("--until", help="Created on or before YYYY-MM-DD.")
+    listing.add_argument("--ready", action="store_true",
+                         help="Only open tasks whose dependencies (task new --after) are all done.")
+    listing.add_argument("--json", action="store_true", help="Print the tasks as JSON.")
+    listing.add_argument("--decisions", action="store_true",
+                         help="List the decisions exported to .openguildkit/decisions, teammates' included.")
+
+
 def run_list(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> None:
     """The project's tasks with their status and next open point, or the exported decisions."""
     if args.decisions:

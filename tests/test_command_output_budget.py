@@ -172,6 +172,7 @@ EXAMPLES = [
     Example("proposed", "storybook generate"), Example("proposed", "storybook generate --json"),
     # The task, from its brief to its closing.
     Example("init", "task preview-plan --file $fixtures/feature-plan.json"),
+    Example("init", "task roadmap --file $fixtures/roadmap.json"),
     Example("init", "task new 'Show customers their request status' --id status"),
     Example("init", "task new 'Show customers their request status' --id asked --requested-by 'Camille Martin'"),
     Example("draft", "task list"), Example("draft", "task list --json"), Example("done", "task list --decisions"),

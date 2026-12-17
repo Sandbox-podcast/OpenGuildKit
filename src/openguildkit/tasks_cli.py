@@ -27,6 +27,7 @@ from .retro import DEFAULT_MINIMUM
 from .sensitive import redact_credentials
 from .storage import print_json, project_lock
 from .task_files import read_task, task_path
+from .task_roadmap import add_roadmap, run_roadmap
 from .tasks import create_task, waiting_for, waits_line
 from .tasks_budget import budget_option, observe_options, run_observe, run_stop, stop_options
 from .tasks_close_cli import (
@@ -70,8 +71,7 @@ from .tasks_decide_cli import (
 )
 from .tasks_domains import domains_options, run_domains
 from .tasks_environment import report_options, run_report_environment
-from .tasks_list_cli import run_list, run_obligations, run_retro, run_show, show_exported
-from .tasks_record import STATUSES
+from .tasks_list_cli import add_listing, run_list, run_obligations, run_retro, run_show, show_exported
 from .tasks_status import state_refusal
 from .tasks_suggestions import board_change_options, suggestion_options
 from .workflow import TaskStateError
@@ -120,6 +120,7 @@ def add_parser(commands) -> None:
                                              "boards, record the person's decision, then verify, complete and export "
                                              "it.")
     actions = task.add_subparsers(dest="action", required=True)
+    add_roadmap(actions)
     preview = actions.add_parser("preview-plan", help="Validate a local feature plan and print dependency stages as JSON. No task is created or approved.")
     preview.add_argument("--file", type=Path, required=True, help="Local UTF-8 plan JSON.")
     new = actions.add_parser("new", help="Create a task draft.")
@@ -140,17 +141,7 @@ def add_parser(commands) -> None:
                      help="With --lane light: the folders or files the task may change, inside the profile's "
                           "light_paths. Write the brief first.")
     add_intent_options(new, "--criterion")
-    listing = actions.add_parser("list", help="List the project's tasks with their status and next open point.")
-    listing.add_argument("--status", choices=list(STATUSES), help="Only tasks in this status; it lists abandoned ones.")
-    listing.add_argument("--owner", help="Only tasks whose current decision this person took: the approval, the "
-                                         "change request or the withdrawal of an approval.")
-    listing.add_argument("--since", help="Created on or after YYYY-MM-DD.")
-    listing.add_argument("--until", help="Created on or before YYYY-MM-DD.")
-    listing.add_argument("--ready", action="store_true",
-                         help="Only open tasks whose dependencies (task new --after) are all done.")
-    listing.add_argument("--json", action="store_true", help="Print the tasks as JSON.")
-    listing.add_argument("--decisions", action="store_true",
-                         help="List the decisions exported to .openguildkit/decisions, teammates' included.")
+    add_listing(actions)
     retro = actions.add_parser("retro", help="Read what a closed task, or every closed task, left to learn: rules set "
                                              "aside, boards that said nothing, reservations, waived blockers. "
                                              "It writes nothing.")
@@ -468,8 +459,9 @@ def _run(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> i
 
         print_json(preview_plan(args.file, profile.get("checks", [])))
         return None
-    if action in ("new", "list", "retro"):  # They come before a task is read.
-        {"new": _new, "list": run_list, "retro": run_retro}[action](args, root, state, profile, catalog)
+    if action in ("new", "list", "retro", "roadmap"):  # They come before a task is read.
+        handlers = {"new": _new, "list": run_list, "retro": run_retro, "roadmap": run_roadmap}
+        handlers[action](args, root, state, profile, catalog)
         return None
     record = state / DECISIONS_DIR / f"{args.id}.json"
     if not task_path(state, args.id).is_file() and record.is_file():
