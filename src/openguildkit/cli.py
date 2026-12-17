@@ -63,6 +63,13 @@ def _onboarding_parser(commands) -> None:
                       help="Complete the reference check with the value the installed skill gives.")
 
 
+def _detect_parser(commands) -> None:
+    detect = commands.add_parser("detect", help="Propose components and technologies from the repository's manifests.")
+    detect.add_argument("--inventory", action="store_true", help="List local sources and unrun checks instead.")
+    detect.add_argument("--defer-from", type=Path, help="Show matching inventory checks separately using a local JSON file. Implies --inventory.")
+    detect.add_argument("--json", action="store_true", help="Print the detection or inventory report as JSON.")
+
+
 def _getting_started_parsers(commands) -> None:
     _init_parser(commands)
     _onboarding_parser(commands)
@@ -100,10 +107,7 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     preview = commands.add_parser("preview", help="Show the rule packs, their origin and scope before writing them.")
     preview.add_argument("--answers", type=Path, help="Preview setup answers instead of the saved profile.")
     preview.add_argument("--json", action="store_true", help="Print the plan as JSON.")
-    detect = commands.add_parser("detect", help="Propose components and technologies from the repository's manifests.")
-    detect.add_argument("--inventory", action="store_true", help="List local sources and unrun checks instead.")
-    detect.add_argument("--defer-from", type=Path, help="Show matching inventory checks separately using a local JSON file. Implies --inventory.")
-    detect.add_argument("--json", action="store_true", help="Print the detection or inventory report as JSON.")
+    _detect_parser(commands)
     recommend = commands.add_parser("recommend", help="Preview patterns for a project context.")
     recommend.add_argument("--answers", type=Path, help="Read sector, stack and roles from a JSON file.")
     recommend.add_argument("--json", action="store_true", help="Print matches and suggestions as JSON.")
