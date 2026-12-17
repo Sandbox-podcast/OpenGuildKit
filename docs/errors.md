@@ -46,7 +46,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_metric_rule`: OGK-BENCH-001
 - `_run_summary`: OGK-BENCH-002, OGK-BENCH-003
-- `compare_runs`: OGK-BENCH-004
+- `compare_benchmark_runs`: OGK-BENCH-004
 
 ### board_brief.py
 

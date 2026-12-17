@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from openguildkit.benchmark import compare_runs
+from openguildkit.benchmark import compare_benchmark_runs
 from openguildkit.errors import OgkError
 from tests.support import run_cli
 
@@ -18,7 +18,7 @@ class BenchmarkTests(unittest.TestCase):
         self.policy, self.base, self.new = (json.loads(p.read_text(encoding="utf-8")) for p in self.paths)
 
     def report(self):
-        return compare_runs(self.policy, self.base, self.new)
+        return compare_benchmark_runs(self.policy, self.base, self.new)
 
     def test_gate(self):
         """Issue #808: a faster candidate cannot override accuracy and memory failures."""

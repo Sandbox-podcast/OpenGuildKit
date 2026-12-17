@@ -45,7 +45,7 @@ HANDSHAKE = ({"jsonrpc": "2.0", "id": 1, "method": "initialize",
               "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
              {"jsonrpc": "2.0", "method": "notifications/initialized"})
 LISTING = HANDSHAKE + ({"jsonrpc": "2.0", "id": 2, "method": "tools/list"},)
-# The project server's task tools, after the listing: what an agent reads to know where a task stands.
+# Project server task tools.
 TASK_READS = LISTING + tuple(
     {"jsonrpc": "2.0", "id": 3 + index, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
@@ -165,7 +165,7 @@ EXAMPLES = [
                          "--library $fixtures/storybook/company-package.json"),
     Example("storybook", "storybook import --company-index $fixtures/storybook/company-index.json "
                          "--library $fixtures/storybook/company-package.json --json"),
-    # The source folder is the project's own: a relative `src` would be read from the folder the tests run in.
+    # Read the source folder from the project.
     Example("storybook", "storybook extract --src $root/src"),
     Example("storybook", "storybook extract --src $root/src --json"),
     Example("extracted", "storybook propose"), Example("extracted", "storybook propose --json"),

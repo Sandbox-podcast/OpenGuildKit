@@ -58,9 +58,9 @@ def add_parser(commands) -> None:
 def run(command: Command) -> int:
     args, root, state = command.args, command.root, command.state
     if args.evidence_action == "benchmark":
-        from .benchmark import compare_runs
+        from .benchmark import compare_benchmark_runs
 
-        report = compare_runs(read_json(root / args.policy), read_json(root / args.baseline), read_json(root / args.candidate))
+        report = compare_benchmark_runs(read_json(root / args.policy), read_json(root / args.baseline), read_json(root / args.candidate))
         print_json(report)
         return int(report["verdict"] not in ("passed", "warning"))
     if args.evidence_action == "verify":

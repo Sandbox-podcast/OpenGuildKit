@@ -1,6 +1,6 @@
 """Compare offline benchmark samples against explicit project thresholds without executing a benchmark.
 
-Entry: compare_runs
+Entry: compare_benchmark_runs
 Tests: tests/test_benchmark.py
 """
 
@@ -68,7 +68,7 @@ def _metric_result(rule: dict, base: dict, candidate: dict, minimum: int) -> dic
             "counts": counts, "baseline": old, "candidate": new, "change_percent": change}
 
 
-def compare_runs(policy: dict, baseline: dict, candidate: dict) -> dict:
+def compare_benchmark_runs(policy: dict, baseline: dict, candidate: dict) -> dict:
     """Return all findings, including independent failures on the same candidate."""
     if (policy.keys() != {"minimum_samples", "metrics"} or type(policy["minimum_samples"]) is not int
             or policy["minimum_samples"] < 1 or not isinstance(policy["metrics"], dict) or not policy["metrics"]):
