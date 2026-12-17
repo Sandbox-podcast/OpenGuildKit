@@ -102,6 +102,7 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     preview.add_argument("--json", action="store_true", help="Print the plan as JSON.")
     detect = commands.add_parser("detect", help="Propose components and technologies from the repository's manifests.")
     detect.add_argument("--inventory", action="store_true", help="List local sources and unrun checks instead.")
+    detect.add_argument("--defer-from", type=Path, help="Show matching inventory checks separately using a local JSON file. Implies --inventory.")
     detect.add_argument("--json", action="store_true", help="Print the detection or inventory report as JSON.")
     recommend = commands.add_parser("recommend", help="Preview patterns for a project context.")
     recommend.add_argument("--answers", type=Path, help="Read sector, stack and roles from a JSON file.")
