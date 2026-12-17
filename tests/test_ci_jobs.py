@@ -281,26 +281,64 @@ class CiLogTest(unittest.TestCase):
     def step(self, name: str) -> dict:
         return next(step for step in steps(self.job) if step.get("name") == name)
 
-    def test_the_catalog_check_prints_nothing_and_still_fails_on_a_bad_catalog(self):
-        step = self.step("Validate the catalog")
-        self.assertEqual(step["shell"], "bash", "PowerShell, the default on Windows, has no /dev/null")
-        bash = shutil.which("bash")
-        if os.name == "nt" or not bash:
-            self.skipTest("The step is run with bash, as on the GitHub runner.")
-        directory = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, directory)
-        fake = directory / "openguildkit"
-        fake.write_text('#!/bin/sh\nyes \'{"id": "pack"}\' | head -n 12000\n[ "$FAKE_FAILS" = 1 ] && '
-                        'echo "catalog problem" >&2 && exit 3\nexit 0\n', encoding="utf-8")
-        fake.chmod(0o755)
-        environment = {**os.environ, "PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"}
-        passed = subprocess.run([bash, "-e", "-c", step["run"]], env=environment, capture_output=True, text=True,
-                                check=False)
-        self.assertEqual((passed.returncode, passed.stdout), (0, ""))
-        failed = subprocess.run([bash, "-e", "-c", step["run"]], env={**environment, "FAKE_FAILS": "1"},
+    def fixture(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="checkout checks ")))
+        module = directory / "src" / "openguildkit"
+        module.mkdir(parents=True)
+        (module / "__main__.py").write_text(
+            'import os, sys\n'
+            'print("catalog payload\\n" * 12000)\n'
+            'if sys.argv[1] == os.environ.get("CHECKOUT_TEST_FAILURE"):\n'
+            '    print("catalog problem", file=sys.stderr)\n'
+            '    sys.exit(3)\n'
+            'print(sys.argv[1], file=sys.stderr)\n',
+            encoding="utf-8",
+        )
+        for name in ("scripts/check_checkout.py", ".claude/hooks/on-stop.py"):
+            target = directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        return directory
+
+    def test_the_shared_catalog_checks_hide_the_payload_and_report_failures(self):
+        step = self.step("Validate the checkout")
+        self.assertEqual(step["run"], "python scripts/check_checkout.py")
+        directory = self.fixture()
+        command = [sys.executable, str(directory / "scripts" / "check_checkout.py")]
+        env = {**os.environ, "CHECKOUT_TEST_FAILURE": ""}
+        passed = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(passed.returncode, 0)
+        self.assertNotIn("catalog payload", passed.stdout)
+        self.assertEqual(passed.stderr.splitlines(), ["catalog", "references", "patterns", "brains"])
+        failed = subprocess.run(command, env={**env, "CHECKOUT_TEST_FAILURE": "catalog"},
                                 capture_output=True, text=True, check=False)
-        self.assertEqual((failed.returncode, failed.stdout), (3, ""))
-        self.assertIn("catalog problem", failed.stderr, "the reason of a failure stays in the log")
+        self.assertEqual((failed.returncode, failed.stdout), (1, ""))
+        self.assertIn("catalog problem", failed.stderr)
+        self.assertIn("catalog --json exited with 3", failed.stderr)
+        self.assertIn("brains", failed.stderr)
+
+    def test_stop_hook_runs_the_same_script_and_blocks_only_the_first_failed_stop(self):
+        settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        hook = settings["hooks"]["Stop"][0]["hooks"][0]
+        self.assertEqual(hook["command"], "python")
+        directory = self.fixture()
+        arguments = [arg.replace("${CLAUDE_PROJECT_DIR}", str(directory)) for arg in hook["args"]]
+        for remote, opt_in, failure, active, expected in (
+            ("false", "", "brains", False, 0),
+            ("true", "", "", False, 0),
+            ("true", "", "brains", False, 2),
+            ("false", "1", "brains", True, 1),
+        ):
+            with self.subTest(remote=remote, opt_in=opt_in, failure=failure, active=active):
+                env = {**os.environ, "CLAUDE_CODE_REMOTE": remote, "OGK_CLAUDE_STOP_CHECK": opt_in,
+                       "CHECKOUT_TEST_FAILURE": failure}
+                result = subprocess.run([sys.executable, *arguments], env=env, capture_output=True, text=True,
+                                        input=json.dumps({"stop_hook_active": active}), check=False)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("brains --check exited with 3", result.stderr)
+                else:
+                    self.assertNotIn("exited with", result.stderr)
 
     def test_issue_451_the_tests_run_one_process_per_file_with_fewer_on_macos(self):
         """Issue #451: the suite ran in one process; each test file now gets its own, four at once, three on macOS."""

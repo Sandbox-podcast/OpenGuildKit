@@ -11,3 +11,8 @@ __pycache__/
 /src/openguildkit/registry/catalog.bundle.json
 /.pytest_cache/
 /link-report/
+
+# Personal Claude Code settings and worktrees
+/.claude/settings.local.json
+/.claude/worktrees/
+/CLAUDE.local.md
