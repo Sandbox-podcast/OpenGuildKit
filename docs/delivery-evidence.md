@@ -30,6 +30,8 @@ Compare web captures using a stable element and viewport. Record a missing eleme
 
 ## Release and deployment
 
+The [criterion proof](workflow/report-the-results.md) shipped in PR #819 hashes the check journal. Delivery also requires a measured digest of the bytes served to the recipient. In the release fixture, a valid journal without that measured digest leaves the channel unverified.
+
 [Issue #811](https://github.com/Sandbox-podcast/OpenGuildKit/issues/811) tracks announcement, build, deployment and production verification independently. Bind verification to the actual artifact at each distribution channel. Check fresh installation and upgrade as separate scenarios. In the acceptance fixture, two mirrors advertise the same version but one serves a different digest. Only the channel serving the verified artifact may be marked delivered. For waves that span repositories, enforce the approved dependency order, stop dependent waves on failure and show which targets were untouched.
 
 Use a test environment to exercise rollback. Recheck restored version and data before marking recovery complete. Deduplicate CI events before starting work. A dry run lists intended state changes without creating tags or changing environments. The same record can verify an offline release against the digest and tests of the file actually delivered.
