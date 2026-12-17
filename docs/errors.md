@@ -194,6 +194,11 @@ The register holds the message of each code as the code writes it and the tests 
 - `_verify`: OGK-EVIDENCE-003, OGK-EVIDENCE-006
 - `run`: OGK-EVIDENCE-001, OGK-EVIDENCE-004
 
+### evidence_impact.py
+
+- `_impact_graph`: OGK-EVIDENCE-014, OGK-EVIDENCE-015, OGK-EVIDENCE-016
+- `_impact_node`: OGK-EVIDENCE-009, OGK-EVIDENCE-010, OGK-EVIDENCE-011, OGK-EVIDENCE-012, OGK-EVIDENCE-013
+
 ### feature_audit.py
 
 - `_audit_angle`: OGK-AUDIT-014, OGK-AUDIT-015

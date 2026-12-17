@@ -42,6 +42,9 @@ def add_parser(commands) -> None:
         "evidence", help="Gather the decisions, signatures and settings of a period into a dossier for an auditor, and "
                          "check that it was not changed. States no conformity.")
     actions = evidence.add_subparsers(dest="evidence_action", required=True)
+    impact = actions.add_parser("impact", help="Compare local requirement and media manifests. Print JSON without publishing.")
+    impact.add_argument("--previous", type=Path, required=True, help="Previous JSON manifest.")
+    impact.add_argument("--current", type=Path, required=True, help="Current JSON manifest.")
     export = actions.add_parser("export", help="Write the dossier into a new folder of the project. Reads the project.")
     export.add_argument("--output", type=Path, required=True, metavar="DOSSIER",
                         help="New or empty folder inside the project, outside .openguildkit/.")
@@ -58,6 +61,12 @@ def add_parser(commands) -> None:
 
 def run(command: Command) -> int:
     args, root, state = command.args, command.root, command.state
+    if args.evidence_action == "impact":
+        from .evidence_impact import impact_report
+
+        impact = impact_report(read_json(root / args.previous), read_json(root / args.current))
+        print_json(impact)
+        return int(bool(impact["review"] or impact["removed"]))
     if args.evidence_action == "compare":
         return _compare(root, args.sha256, args.channel, args.json)
     if args.evidence_action == "verify":

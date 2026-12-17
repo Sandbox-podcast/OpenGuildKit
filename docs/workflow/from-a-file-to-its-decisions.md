@@ -34,3 +34,13 @@ Run `openguildkit evidence compare --sha256 DIGEST --channel primary downloads/a
 Each local file receives a result of `match`, `mismatch` or `unavailable`. A missing, unreadable or symbolic link file cannot pass.
 Exit status 1 blocks a batch with any unsuccessful channel while retaining results for all channels.
 The comparison establishes byte identity only. It cannot authenticate the reference, prove deployment or transfer an installation result to a rebuilt package.
+
+## Find affected scenarios and media
+
+Use the [sample manifest](../../tests/fixtures/impact-manifest.json) as a template. Keep each item's ID stable across edits.
+Record one criterion or the SHA-256 of one file per item. Refresh hashes from the actual bytes whenever a file is replaced.
+List direct inputs under `depends`. Optional `ticket` and `location` strings describe the source.
+Run `openguildkit evidence impact --previous before.json --current after.json` with paths relative to the project root.
+The report shows field changes, moved sections and immediate causes for each affected derivative. A retained ID without a new ticket displays the previous reference for this comparison.
+Exit 1 indicates changes requiring review, removals or invalid input. A location change alone leaves the content unchanged.
+The command reads only the two manifests. It does not inspect the files they describe, contact a tracker, certify approvals or publish anything.
