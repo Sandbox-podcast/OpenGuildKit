@@ -246,7 +246,7 @@
     {"path": "tests/fixtures/alerts/pip-audit.json", "tests": ["tests/test_alert_resolution.py", "tests/test_alerts.py", "tests/test_command_output_budget.py", "tests/test_dependency_watch.py", "tests/test_evidence.py", "tests/test_projects.py"], "generated": "fixture"},
     {"path": "tests/fixtures/feature-plan.json", "tests": ["tests/test_command_output_budget.py", "tests/test_task_plan.py"], "generated": "fixture"},
     {"path": "tests/fixtures/onboarding/journeys.json", "tests": ["tests/test_ci_jobs.py", "tests/test_onboarding.py", "tests/test_release.py", "tests/test_setup_questionnaire.py"], "generated": "fixture"},
-    {"path": "tests/fixtures/roadmap.json", "tests": ["tests/test_command_output_budget.py", "tests/test_product_docs.py", "tests/test_roadmap_sync.py", "tests/test_task_roadmap.py"], "generated": "fixture"},
+    {"path": "tests/fixtures/roadmap.json", "tests": ["tests/test_command_output_budget.py", "tests/test_next_steps.py", "tests/test_product_docs.py", "tests/test_roadmap_sync.py", "tests/test_task_roadmap.py"], "generated": "fixture"},
     {"path": "tests/fixtures/storybook/company-index.json", "tests": ["tests/test_command_output_budget.py", "tests/test_storybook.py"], "generated": "fixture"},
     {"path": "tests/fixtures/storybook/company-package.json", "tests": ["tests/test_command_output_budget.py", "tests/test_storybook.py"], "generated": "fixture"},
     {"path": "tests/fixtures/storybook/project-index.json", "tests": ["tests/test_command_output_budget.py", "tests/test_storybook.py"], "generated": "fixture"},
