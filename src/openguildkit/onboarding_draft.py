@@ -38,6 +38,13 @@ TOPICS = {
     "habitudes": "The team's tools, project checks and conventions. Left out: the tools the repository shows, no "
                  "check and no convention.",
 }
+# Named paths select questions, never policy. The existing express/topics pair remains the
+# only stored representation, so changing paths keeps explicit answers and older drafts readable.
+USAGES: dict[str, dict[str, bool | list[str] | None]] = {
+    "individual": {"express": True, "topics": []},
+    "team": {"express": False, "topics": ["projet", "equipe", "agent", "habitudes"]},
+    "enterprise": {"express": False, "topics": None},
+}
 DRAFT_FILE = "onboarding.json"
 _FIELDS = ("answers", "norms", "edits", "express", "step", "topics")
 _SHAPING = ("sector", "stack", "components", "roles", "personal_data", "people_decisions")
@@ -326,6 +333,10 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
         if not isinstance(entry, dict) or entry.get("answer") not in ("yes", "no"):
             raise OgkError("OGK-ONBOARDING-010", 'Answer yes or pass {"answer":"no","by":"INITIALS","reason":"WHY"}.')
         update["norms"] = {**draft["norms"], norm_id: entry}
+    elif key == "usage":
+        if not isinstance(value, str) or value not in USAGES:
+            raise OgkError("OGK-ONBOARDING-036", f"Choose a usage: {', '.join(USAGES)}.")
+        update = USAGES[value]
     elif key == "express":
         update["express"] = value
     elif key == "topics":  # Choosing the chapters is the personalised path; null chooses every chapter.
@@ -341,7 +352,9 @@ def answer_draft(draft: dict, key: str, value: Any, questions: list[dict], catal
     changed = edit_draft(draft, update, draft["revision"])
     plan = recommendations(changed, questions, catalog)
     answered = key if key.startswith("norm:") else f"q:{key}"
-    if key not in ("resolutions", "express", "topics"):
+    if key == "usage":  # An explicit switch starts at the first visible question, without resetting imported provenance.
+        changed["step"] = onboarding_steps(changed, questions, plan, catalog)[0]["key"]
+    elif key not in ("resolutions", "express", "topics"):
         changed["step"] = _cursor(draft["step"], answered, changed, questions, plan, catalog)
     elif key != "resolutions":  # The path can hide the saved step: keep the draft on the step the snapshot resumes at.
         changed["step"] = next_onboarding_step(changed, questions, plan, catalog)["key"]

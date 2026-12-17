@@ -52,8 +52,8 @@ export const CHAPTERS: Chapter[] = [
   },
   { id: 'regles', title: 'Les règles', lead: 'Les modèles de travail et les packs de règles que l’agent suivra.', room: 'forge' },
   { id: 'conseil', title: 'Le conseil', lead: 'Les expertises de revue et les sources autorisées.', room: 'conseil' },
-  { id: 'agent', title: 'Ton agent', lead: 'L’agent de code de l’équipe, et le garde-fou qui le tient.', room: 'tour' },
-  { id: 'habitudes', title: 'Les habitudes', lead: 'Les outils, les vérifications et les conventions de l’équipe.', room: 'intendance' },
+  { id: 'agent', title: 'Ton agent', lead: 'Ton agent de code et les contrôles sur ses modifications.', room: 'tour' },
+  { id: 'habitudes', title: 'Les habitudes', lead: 'Les outils, les vérifications et les conventions du projet.', room: 'intendance' },
   {
     id: 'sceau',
     title: 'Le sceau',
@@ -92,6 +92,8 @@ const ESSENTIAL = new Set(['name', 'sector', 'personal_data', 'people_decisions'
  */
 export const TOPIC_IDS: ChapterId[] = ['projet', 'equipe', 'regles', 'conseil', 'agent', 'habitudes'];
 export type Topics = ChapterId[] | null;
+export type Usage = 'individual' | 'team' | 'enterprise';
+export type UsagePaths = Record<Usage, { express: boolean; topics: Topics }>;
 
 const essential = (q: SetupQuestion) => q.essential ?? ESSENTIAL.has(q.id);
 

@@ -1,12 +1,10 @@
 /**
- * The first screens of the guided setup: the welcome, which offers the express path or a personalised one, and the
- * choice of the themes a personalised setup sets itself; the others keep their recommended defaults.
+ * The first screens of the guided setup: choose who the project is for, or customise its optional chapters.
  */
 import { useState } from 'react';
 import { Brand } from '@/shared/Brand';
 import { Button } from '@/shared/ui/core';
 import { Icon } from '@/shared/pixel/icons';
-import { Recommended } from '@/shared/ui/tip';
 import { currentSession, terminalCommand } from '../api';
 import { CommandLine } from '../parts';
 import { TOPIC_CARDS, stepTitle } from './copy';
@@ -21,15 +19,27 @@ import {
   type ChapterId,
   type SetupQuestion,
   type Step,
+  type Usage,
 } from './journey';
 import { roomImage } from './panels';
 
-/** The welcome: what the setup does, the two paths and how long each takes, and how to resume or import. */
+const PATHS = [
+  { id: 'individual', icon: 'user', title: 'Individuel', text: 'Mon projet et mon agent, sur un seul écran.' },
+  { id: 'team', icon: 'guild', title: 'Équipe', text: 'Nos métiers, nos outils et nos tests en commun.' },
+  {
+    id: 'enterprise',
+    icon: 'council',
+    title: 'Entreprise',
+    text: 'En plus, les règles partagées, les expertises et les sources autorisées.',
+  },
+] as const;
+
+/** New setups start with usage; returning users can resume or adjust the scope of questions. */
 export function Welcome({
   resume,
   questions,
-  express,
-  onExpress,
+  path,
+  onUsage,
   onPersonalise,
   onResume,
   onRestart,
@@ -42,8 +52,8 @@ export function Welcome({
 }: {
   resume: Step | undefined;
   questions: SetupQuestion[];
-  express: boolean;
-  onExpress: () => void;
+  path: string;
+  onUsage: (id: Usage) => void;
   onPersonalise: () => void;
   onResume: (key: string) => void;
   onRestart: () => void;
@@ -81,33 +91,12 @@ export function Welcome({
               </div>
             )}
           </div>
-          <ol className="onb-entry-route" aria-label="Du dépôt à l’agent">
-            <li>
-              <Icon name="eye" size={18} />
-              <div>
-                <strong>Dépôt</strong>
-                <span>Projet ouvert localement</span>
-              </div>
-            </li>
-            <li>
-              <Icon name="scroll" size={18} />
-              <div>
-                <strong>Règles</strong>
-                <span>{resume ? 'Brouillon à reprendre' : 'À choisir selon le projet'}</span>
-              </div>
-            </li>
-            <li>
-              <Icon name="tower" size={18} />
-              <div>
-                <strong>Agent</strong>
-                <span>Intégration après validation</span>
-              </div>
-            </li>
-          </ol>
         </header>
         <div className="onb-entry-content">
-          <h1 className="onb-welcome-title">Configurer le harnais</h1>
-          <p className="onb-welcome-lead">Définis les consignes de ton agent, ses outils et les contrôles à prévoir pour ce projet.</p>
+          <h1 className="onb-welcome-title" tabIndex={-1}>
+            Pour qui configures-tu OpenGuildKit ?
+          </h1>
+          <p className="onb-welcome-lead">Tu pourras ajuster chaque réglage avant de valider le plan.</p>
           {source && (
             <p className="small">
               Le brouillon reprend le profil d’équipe <strong>{source}</strong>.
@@ -118,7 +107,7 @@ export function Welcome({
             <div className="onb-resume">
               <Icon name="history" size={16} />
               <span className="grow">
-                Tu avais commencé le parcours {express ? 'express' : 'personnalisé'}.<br />
+                Tu avais commencé le parcours {path}.<br />
                 <strong>{resume.kind === 'review' ? 'Vérifier le plan' : stepTitle(resume)}</strong>
               </span>
               <Button variant="primary" disabled={busy} onClick={() => onResume(resume.key)}>
@@ -149,22 +138,23 @@ export function Welcome({
               )}
             </div>
           )}
-          <h2 className="onb-welcome-choose">{resume ? 'Changer de parcours' : 'Choisis ton parcours'}</h2>
-          <div className="onb-welcome-paths">
-            <button type="button" className="onb-path" disabled={busy} onClick={onExpress}>
-              <strong>
-                Parcours express <Recommended />
-              </strong>
-              <span>Confirme l’essentiel sur un seul écran, puis vérifie le plan.</span>
-            </button>
-            <button type="button" className="onb-path" disabled={busy} onClick={onPersonalise}>
-              <strong>Parcours personnalisé</strong>
-              <span>Choisis les réglages à affiner et avance étape par étape.</span>
-            </button>
+          <div className="onb-welcome-paths" role="group" aria-label="Usage du projet">
+            {PATHS.map(({ id, icon, title, text }) => (
+              <button type="button" className="onb-path" key={id} disabled={busy} onClick={() => onUsage(id)}>
+                <Icon name={icon} size={20} />
+                <strong>{title}</strong>
+                <span>{text}</span>
+              </button>
+            ))}
           </div>
-          <p className="small muted onb-welcome-later">
-            Changer de parcours conserve tes réponses. Le plan indique quels fichiers de configuration seront modifiés après ton accord.
-          </p>
+          <div className="row onb-welcome-later">
+            <Button size="small" variant="ghost" disabled={busy} onClick={onPersonalise}>
+              Personnaliser
+            </Button>
+            <span className="small muted">
+              {resume ? 'Changer d’usage conserve tes réponses.' : 'Choisis toi-même les thèmes à régler.'}
+            </span>
+          </div>
           {provenance.length > 0 ? (
             <ProvenanceList items={provenance} />
           ) : (
@@ -192,12 +182,9 @@ export function Welcome({
           </details>
           <details className="onb-more onb-terminal">
             <summary>Tu préfères le terminal ou ton agent ?</summary>
-            <p className="small">Les mêmes questions, dans ton terminal :</p>
+            <p className="small">Toutes les questions dans ton terminal :</p>
             <CommandLine command={terminalCommand(['init'])} label="Commande d’installation" />
-            <p className="small">
-              Avec la Skill OpenGuildKit (<code>openguildkit integrations --host claude-code</code>), ton agent pose les mêmes questions
-              dans la conversation : demande-lui d’installer OpenGuildKit dans ce projet.
-            </p>
+            <p className="small">Avec la skill OpenGuildKit, demande à ton agent de configurer le projet.</p>
           </details>
         </div>
       </main>
@@ -243,7 +230,9 @@ export function TopicPicker({
       <div className="onb-welcome-art" style={{ backgroundImage: `url(${roomImage('guilde')})` }} aria-hidden />
       <main className="onb-welcome-card onb-topics" id="main">
         <p className="onb-counter tiny muted">Parcours personnalisé</p>
-        <h1 className="onb-welcome-title">Que veux-tu régler toi-même ?</h1>
+        <h1 className="onb-welcome-title" tabIndex={-1}>
+          Que veux-tu régler toi-même ?
+        </h1>
         <p className="onb-welcome-lead">
           Tu valideras le projet, les données, les règles proposées et ton agent. Coche seulement les options à affiner. Tu pourras revoir
           chaque choix dans le plan.

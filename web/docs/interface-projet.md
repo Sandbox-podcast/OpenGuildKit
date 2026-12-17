@@ -34,7 +34,15 @@ Les préférences de la page (style RPG ou Pro, mouvement réduit, raccourcis à
 
 Dans un projet sans `.openguildkit/project.json`, la page ouvre le parcours d’accueil (`#/installation`, ou directement `openguildkit init --web`). Le brouillon appartient au projet et se reprend depuis le navigateur ou un agent.
 
-Le **parcours express** tient en trois étapes :
+Le premier choix indique qui utilisera la configuration :
+
+- **Individuel** : l’essentiel sur un seul écran.
+- **Équipe** : les questions essentielles et les réglages à partager (technologies, métiers, garde-fou, outils, conventions et vérifications).
+- **Entreprise** : toutes les questions utiles au projet, dont les modèles, les packs de règles, les spécialistes et la recherche publique.
+
+Changer de parcours conserve les réponses déjà saisies ou importées. Les réglages du dépôt restent à vérifier dans le plan.
+
+Le parcours **Individuel** (express) tient en trois étapes :
 
 1. Confirmer le projet, le secteur, les données et le choix d’agent. Les commandes de test restent facultatives. Les références proposées guident les consignes de l’agent, sans conclure à la conformité. Pour écarter des règles, indiquer qui décide et pourquoi.
 2. Relire le plan, les fichiers à créer ou à modifier et les contrôles prévus. Résoudre les conflits avant de confirmer l’installation. Si le plan affaiblit une protection, le valider depuis le terminal avec la commande affichée.

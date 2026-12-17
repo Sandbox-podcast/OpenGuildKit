@@ -13,6 +13,11 @@ afterEach(async () => {
   savedDraft = emptyDraft();
 });
 
+const usages = {
+  individual: { express: true, topics: [] },
+  team: { express: false, topics: ['projet', 'equipe', 'agent', 'habitudes'] },
+  enterprise: { express: false, topics: null },
+};
 const questions = [
   { id: 'name', prompt: 'Project name', type: 'text', default: 'portal' },
   { id: 'sector', prompt: 'Sector', type: 'select', default: 'general', choices: [{ id: 'general', label: 'General' }] },
@@ -122,7 +127,7 @@ const emptyDraft = () => ({
 });
 let savedDraft = emptyDraft();
 const commands = {
-  'onboarding --questions': () => ({ questions, draft: savedDraft, initialized: false }),
+  'onboarding --questions': () => ({ usages, questions, draft: savedDraft, initialized: false }),
   'onboarding --save': (_argv: string[], uploads: Record<string, string>) => {
     savedDraft = { ...savedDraft, ...JSON.parse(uploads['draft.json'] ?? '{}'), revision: savedDraft.revision + 1 };
     return { draft: savedDraft, initialized: false };
@@ -184,14 +189,36 @@ describe('the guided setup of a project without a profile', () => {
     expect(edits).toEqual({ added: [], removed: ['nextjs-react'] });
   });
 
-  it('welcomes the person and offers the express path, recommended, and a personalised one', async () => {
+  it('offers three usages before asking any project questions', async () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    expect(title(container)).toBe('Configurer le harnais');
-    expect(container.textContent).toContain('quels fichiers de configuration seront modifiés après ton accord');
-    expect(button(container, /Parcours express/).textContent).toContain('Recommandé');
-    expect(button(container, /Parcours personnalisé/)).toBeTruthy();
+    expect(title(container)).toBe('Pour qui configures-tu OpenGuildKit ?');
+    expect([...container.querySelectorAll('.onb-path strong')].map((x) => x.textContent)).toEqual(['Individuel', 'Équipe', 'Entreprise']);
+    expect(container.querySelector('[data-question]')).toBeNull();
+    expect(savedDraft.revision).toBe(0);
+    expect(button(container, 'Personnaliser')).toBeTruthy();
+  });
+
+  it('changes the actual questions without erasing answers or applying a plan', async () => {
+    vi.useFakeTimers();
+    const api = await fakeApi(commands);
+    const { container } = await mount(<Onboarding />);
+    await click(button(container, /Entreprise/));
+    expect(container.textContent).toContain('Le conseil');
+    await type(field(container, 'Nom du projet'), 'Portail');
+    await click(button(container, 'Changer d’usage'));
+    await click(button(container, /Équipe/));
+    expect(container.textContent).not.toContain('Le conseil');
+    expect(field(container, 'Nom du projet').value).toBe('Portail');
+    expect(savedDraft.topics).toEqual(usages.team.topics);
+    await click(button(container, 'Changer d’usage'));
+    await click(button(container, /Individuel/));
+    expect(savedDraft.express).toBe(true);
+    expect(container.textContent).toContain('Portail');
+    expect(container.querySelector('[data-question="guard"]')).toBeNull();
+    expect(container.querySelector('[data-question="personal_data"]')).not.toBeNull();
+    expect(api.sent('onboarding --apply')).toEqual([]);
   });
 
   it.each([true, false])('Issue #660: clears the imported profile label only after an acknowledged reset (saved: %s)', async (saved) => {
@@ -200,7 +227,7 @@ describe('the guided setup of a project without a profile', () => {
     const imported = { ...emptyDraft(), revision: 1, step: 'q:name', answers: { name: 'Client', host: 'claude-code' }, source };
     const api = await fakeApi({
       ...commands,
-      'onboarding --questions': { questions, draft: imported, initialized: false },
+      'onboarding --questions': { usages, questions, draft: imported, initialized: false },
       'onboarding --save': saved ? commands['onboarding --save'] : fails('Draft changed in another session'),
     });
     const { container } = await mount(<Onboarding />);
@@ -223,7 +250,7 @@ describe('the guided setup of a project without a profile', () => {
     }
     expect(savedDraft.answers).toEqual({});
     expect(container.textContent).not.toContain(source.name);
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     await click(button(container, 'Retour'));
     expect(container.textContent).not.toContain(source.name);
   });
@@ -232,7 +259,7 @@ describe('the guided setup of a project without a profile', () => {
     const responses: Record<string, unknown> = { ...commands };
     await fakeApi(responses);
     const { container } = await mount(<Onboarding />);
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     await click(button(container, 'Modifier le nom'));
     const name = field(container, 'Nom du projet');
     await type(name, 'Alpha');
@@ -262,7 +289,7 @@ describe('the guided setup of a project without a profile', () => {
       return send(input, init);
     });
     const { container } = await mount(<Onboarding />);
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     await click(button(container, 'Modifier le nom'));
     const name = field(container, 'Nom du projet');
     await type(name, 'Réponses locales');
@@ -279,7 +306,7 @@ describe('the guided setup of a project without a profile', () => {
     const cache = 'ogk:onboarding:/tmp/portal';
     const imported = { ...emptyDraft(), revision: 2, step: 'q:name', answers: { name: 'Client' } };
     window.localStorage.setItem(cache, JSON.stringify(imported));
-    await fakeApi({ ...commands, 'onboarding --questions': { questions, draft: imported, initialized: false } });
+    await fakeApi({ ...commands, 'onboarding --questions': { usages, questions, draft: imported, initialized: false } });
     const send = globalThis.fetch;
     let refuse!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => (refuse = resolve));
@@ -300,7 +327,7 @@ describe('the guided setup of a project without a profile', () => {
     expect(writes).toBe(1);
     expect(window.localStorage.getItem(cache)).toBe(JSON.stringify(imported));
     expect(button(container, 'Reprendre').disabled).toBe(true);
-    expect(button(container, /Parcours express/).disabled).toBe(true);
+    expect(button(container, /Individuel/).disabled).toBe(true);
     expect(container.querySelector<HTMLInputElement>('#onb-team-profile')?.disabled).toBe(true);
     await act(async () => refuse(new Response(JSON.stringify({ error: 'Conflict' }), { status: 409 })));
     await wait(500);
@@ -321,7 +348,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     expect(container.textContent).toContain('Ton dépôt local suffit');
     expect(container.textContent).toContain('Le partage en équipe et les connecteurs sont facultatifs');
     expect(container.textContent).toContain('sans connexion');
@@ -338,7 +365,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi({ ...commands, 'onboarding --preview': { ...plan, host, guard, hook_available: false, controls: [] } });
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     expect(container.querySelector('[aria-current="step"]')?.textContent).toContain('Configuration');
     await choose(container, 'personal_data', 'no');
     await wait(450);
@@ -355,7 +382,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Personnaliser'));
     await click(button(container, 'Commencer'));
     await wait(450);
     await click(button(container, 'Continuer'));
@@ -368,10 +395,13 @@ describe('the guided setup of a project without a profile', () => {
   it('Issue #663: does not label a missing agent as an unsupported integration', async () => {
     vi.useFakeTimers();
     const missingHost = questions.map((q) => (q.id === 'host' ? { ...q, default: null } : q));
-    await fakeApi({ ...commands, 'onboarding --questions': () => ({ questions: missingHost, draft: savedDraft, initialized: false }) });
+    await fakeApi({
+      ...commands,
+      'onboarding --questions': () => ({ usages, questions: missingHost, draft: savedDraft, initialized: false }),
+    });
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     const panel = container.querySelector('.onb-live')!;
     expect(panel.textContent).toContain('Agent à choisir');
     await choose(container, 'host', 'claude-code');
@@ -386,7 +416,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     const panel = container.querySelector('.onb-live')!;
     await choose(container, 'personal_data', 'yes');
     await wait(450);
@@ -413,7 +443,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     await click(button(container, 'Modifier le nom'));
     const name = field(container, 'Nom du projet');
     await type(name, '');
@@ -455,7 +485,7 @@ describe('the guided setup of a project without a profile', () => {
     });
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     await choose(container, 'personal_data', 'no');
     await wait(450);
     await click(button(container, 'Voir le plan'));
@@ -473,11 +503,11 @@ describe('the guided setup of a project without a profile', () => {
     const stack = { id: 'stack', type: 'list', default: [], prompt: 'Stack' };
     const api = await fakeApi({
       ...commands,
-      'onboarding --questions': () => ({ questions: [...questions, stack], draft: savedDraft, initialized: false }),
+      'onboarding --questions': () => ({ usages, questions: [...questions, stack], draft: savedDraft, initialized: false }),
     });
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     expect(container.textContent).toContain('Aucune technologie détectée');
     expect(container.textContent).toContain('« Personnaliser des thèmes », puis « Technologies et composants »');
     await click(button(container, 'Personnaliser des thèmes'));
@@ -490,12 +520,12 @@ describe('the guided setup of a project without a profile', () => {
     const checks = { id: 'checks', type: 'list', default: [], proposed: [{ command: 'npm test', evidence: 'package.json' }] };
     const api = await fakeApi({
       ...commands,
-      'onboarding --questions': () => ({ questions: [...questions, checks, components], draft: savedDraft, initialized: false }),
+      'onboarding --questions': () => ({ usages, questions: [...questions, checks, components], draft: savedDraft, initialized: false }),
       'onboarding --preview': () => ({ ...plan, checks: savedDraft.answers.checks, organization_policy: 'a'.repeat(40), guard: 'observe' }),
     });
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     expect(container.textContent).toContain('Technologies détectées : React 19');
     expect(container.textContent).not.toContain('Aucune technologie détectée');
     const input = container.querySelector<HTMLInputElement>('[data-question="checks-proposed"] input')!;
@@ -517,7 +547,7 @@ describe('the guided setup of a project without a profile', () => {
     const api = await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     expect(title(container)).toBe('Configurer le harnais');
     const preview = () => click(button(container, 'Voir le plan'));
     expect(container.textContent).toContain('Nom du projet · portal');
@@ -574,7 +604,7 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const first = await mount(<Onboarding />);
     await wait();
-    await click(button(first.container, /Parcours personnalisé/));
+    await click(button(first.container, 'Personnaliser'));
     await click(button(first.container, 'Commencer'));
     await type(field(first.container, 'Nom du projet'), 'Portail repris');
     await wait(250);
@@ -608,7 +638,7 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Personnaliser'));
     await click(button(container, 'Commencer'));
     const next = () => click(button(container, 'Continuer'));
     await type(field(container, 'Nom du projet'), '   ');
@@ -684,7 +714,7 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Personnaliser'));
     await click(button(container, 'Commencer'));
     await click(button(container, 'Continuer'));
     expect(container.textContent).toContain('Pourquoi on te le demande.');
@@ -697,7 +727,7 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours express/));
+    await click(button(container, /Individuel/));
     const tip = container.querySelector<HTMLButtonElement>('[data-question="personal_data"] [aria-label="Ce que change : Oui"]')!;
     const bubble = document.getElementById(tip.getAttribute('aria-describedby')!)!;
     expect(bubble.getAttribute('role')).toBe('tooltip');
@@ -720,7 +750,7 @@ describe('the guided setup of a project without a profile', () => {
     await fakeApi(commands);
     const { container } = await mount(<Onboarding />);
     await wait();
-    await click(button(container, /Parcours personnalisé/));
+    await click(button(container, 'Personnaliser'));
     expect(title(container)).toBe('Que veux-tu régler toi-même ?');
     // Only the themes this questionnaire holds, none checked: the essential questions alone.
     expect([...container.querySelectorAll('[data-question="topics"] input')].map((i) => (i as HTMLInputElement).value)).toEqual([
@@ -739,7 +769,7 @@ describe('the guided setup of a project without a profile', () => {
     await choose(container, 'personal_data', 'no');
     await wait(400);
     await next();
-    expect(title(container)).toBe('Quel agent de code utilise l’équipe ?');
+    expect(title(container)).toBe('Quel agent de code veux-tu utiliser ?');
     await next();
     expect(title(container)).toBe('Quel garde-fou pour l’agent ?');
     expect(container.querySelector('[data-choice="observe"]')?.textContent).toContain('Recommandé');

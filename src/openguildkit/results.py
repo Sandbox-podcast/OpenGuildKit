@@ -15,6 +15,7 @@ Tests: tests/test_results.py
 import hashlib
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path, PurePosixPath
 
@@ -199,9 +200,11 @@ def run_command_checks(root: Path, state: Path, task: Task, profile: Profile, re
         else:
             continue
         if check["kind"] == "command" and needs_proof:
+            from .clock import timestamp
             from .criterion_proof import check_fingerprint
 
             outcome["check_fingerprint"] = check_fingerprint(task, check)
+            outcome["observation"] = {"at": timestamp(), "environment": {"platform": sys.platform}}
         results.append(_stamp(outcome, revision, journal=journal))
     return results
 

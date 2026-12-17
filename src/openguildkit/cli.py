@@ -101,7 +101,8 @@ def command_parser(left_out: frozenset[str] = frozenset()) -> argparse.ArgumentP
     preview.add_argument("--answers", type=Path, help="Preview setup answers instead of the saved profile.")
     preview.add_argument("--json", action="store_true", help="Print the plan as JSON.")
     detect = commands.add_parser("detect", help="Propose components and technologies from the repository's manifests.")
-    detect.add_argument("--json", action="store_true", help="Print the components and their evidence as JSON.")
+    detect.add_argument("--inventory", action="store_true", help="List local sources and unrun checks instead.")
+    detect.add_argument("--json", action="store_true", help="Print the detection or inventory report as JSON.")
     recommend = commands.add_parser("recommend", help="Preview patterns for a project context.")
     recommend.add_argument("--answers", type=Path, help="Read sector, stack and roles from a JSON file.")
     recommend.add_argument("--json", action="store_true", help="Print matches and suggestions as JSON.")
@@ -220,7 +221,8 @@ COMMANDS = {
     "org-catalog": ("org_catalog_cli", "root"),  # Before the catalog in force, which an unreadable copy stops.
     "evidence": ("evidence_cli", "root"),
     "ui": ("connect_cli", "root"),
-    **dict.fromkeys(("references", "patterns", "brains", "detect", "preview", "recommend", "catalog", "update"),
+    "detect": ("catalog_cli", "root"),
+    **dict.fromkeys(("references", "patterns", "brains", "preview", "recommend", "catalog", "update"),
                     ("catalog_cli", "catalog")),
     "integrations": ("connect_cli", "catalog"),
     "profile": ("profile_cli", "catalog"),

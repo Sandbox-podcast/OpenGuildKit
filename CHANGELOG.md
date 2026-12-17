@@ -4,6 +4,11 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Inspect local sources and suggested checks with their evidence before setup using `detect --inventory` (#817)
+- Mirror issue priorities and direct blockers into the OpenGuildKit roadmap with GitHub Actions (#814)
+- Preview the dependency stages and criteria of a local plan without creating or approving tasks (#788)
+- Separate a criterion claim, test reference and observed local check in task obligations JSON (#818)
+- Tailor guided setup questions to individuals, teams and enterprises without changing project protections (#803)
 - Preserve local onboarding answers when another session updates the shared draft (#771)
 - Offer portable guidance for explicit QA, product and release requests (#783)
 - Add the optional read-only Guide Master for local OpenGuildKit tasks (#779)

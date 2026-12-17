@@ -14,7 +14,7 @@ import type { RulePlan } from '../types';
 import { GUARD_CARDS, HOST_CARDS, RESEARCH_CARDS, TOPIC_CARDS, reasonText, stepCopy } from './copy';
 import type { HostControl } from './draft';
 import { ControlGroups, HumanActions, WeakeningNotice } from './harness';
-import { CHAPTERS, type Answers, type ChapterId, type SetupQuestion, type Step } from './journey';
+import { CHAPTERS, chapterOf, type Answers, type ChapterId, type SetupQuestion, type Step } from './journey';
 
 /** `preview --json`: the plan with the patterns and laws it brings. */
 type Plan = RulePlan & {
@@ -76,7 +76,7 @@ export function Review({
   blocked,
   summaries,
   kept,
-  custom,
+  retained,
   onTopic,
   onGo,
   onAnswer,
@@ -96,7 +96,7 @@ export function Review({
   summaries: Record<string, string>;
   /** The themes the path did not ask, which keep their recommended settings. */
   kept: ChapterId[];
-  custom: ChapterId[];
+  retained: SetupQuestion[];
   /** Asks a kept theme's questions after all. */
   onTopic: (id: ChapterId) => void;
   onGo: (key: string) => void;
@@ -106,6 +106,7 @@ export function Review({
   error: ApiError | null;
   express: boolean;
 }) {
+  const preserved = retained.filter((q) => kept.includes(q.chapter ?? chapterOf(q.id)));
   const plan = useQuery<Plan | null>(
     blocked ? null : `onboarding-plan:${file}`,
     useCallback(async () => {
@@ -129,14 +130,23 @@ export function Review({
         </p>
       )}
       {plan.data && !plan.error && <Impact plan={plan.data} />}
-      <details className="onb-more onb-answers" open={!express || !!plan.error}>
+      <details className="onb-more onb-answers" open={!express || !!plan.error || preserved.length > 0}>
         <summary>Tes réponses · revoir ou modifier</summary>
         <div className="onb-recap">
           {CHAPTERS.filter((c) => c.id !== 'sceau').map((c) => (
             <RecapCard key={c.id} id={c.id} steps={steps} answers={answers} norms={norms} summaries={summaries} onGo={onGo} />
           ))}
         </div>
-        {kept.length > 0 && <KeptTopics kept={kept} custom={custom} onTopic={onTopic} />}
+        {kept.length > 0 && (
+          <KeptTopics
+            kept={kept}
+            custom={preserved.map((q) => ({
+              topic: q.chapter ?? chapterOf(q.id),
+              value: shortTitle(q) + ' : ' + (summaries[q.id] ?? answerText(q, answers[q.id])),
+            }))}
+            onTopic={onTopic}
+          />
+        )}
       </details>
 
       <section aria-labelledby="onb-plan">
@@ -380,11 +390,19 @@ function RecapCard({
 }
 
 /** The themes left to their recommended settings, each with what it keeps and a way to set it after all. */
-function KeptTopics({ kept, custom, onTopic }: { kept: ChapterId[]; custom: ChapterId[]; onTopic: (id: ChapterId) => void }) {
+function KeptTopics({
+  kept,
+  custom,
+  onTopic,
+}: {
+  kept: ChapterId[];
+  custom: { topic: ChapterId; value: string }[];
+  onTopic: (id: ChapterId) => void;
+}) {
   return (
     <article className="onb-recap-card onb-kept-topics" aria-labelledby="onb-kept-topics">
       <h3 id="onb-kept-topics">
-        {kept.some((id) => custom.includes(id)) ? 'Réglages conservés dans le brouillon' : 'Réglages recommandés, gardés sans question'}
+        {custom.length > 0 ? 'Réglages conservés dans le brouillon' : 'Réglages recommandés, gardés sans question'}
       </h3>
       <p className="tiny muted">
         Tu peux régler un thème maintenant, ou plus tard avec <code>openguildkit profile</code>.
@@ -395,7 +413,10 @@ function KeptTopics({ kept, custom, onTopic }: { kept: ChapterId[]; custom: Chap
             <span className="grow">
               <strong>{TOPIC_CARDS[id]!.title}</strong>
               <span className="tiny muted block">
-                {custom.includes(id) ? 'Tes choix sont conservés. Ouvre le thème pour les revoir.' : `Gardé : ${TOPIC_CARDS[id]!.keeps}.`}
+                {custom
+                  .filter((q) => q.topic === id)
+                  .map((q) => q.value)
+                  .join(' · ') || `Gardé : ${TOPIC_CARDS[id]!.keeps}.`}
               </span>
             </span>
             <Button size="small" variant="ghost" icon="edit" onClick={() => onTopic(id)} aria-label={`Régler : ${TOPIC_CARDS[id]!.title}`}>

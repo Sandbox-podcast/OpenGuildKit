@@ -43,7 +43,7 @@ def _npm_scripts(directory: Path, names: set[str]) -> dict:
     return scripts if isinstance(scripts, dict) else {}
 
 
-def _npm_script(scripts: dict, name: str) -> str | None:
+def npm_script(scripts: dict, name: str) -> str | None:
     """A script of package.json, or None when it is missing or is the npm init placeholder."""
     script = scripts.get(name)
     if not isinstance(script, str) or not script.strip() or "no test specified" in script:
@@ -72,7 +72,7 @@ def _command(directory: Path, names: set[str], scripts: dict) -> tuple[str, str]
 
     names are the files the folder holds, and scripts those of its package.json, both read once per folder.
     """
-    if _npm_script(scripts, "test"):
+    if npm_script(scripts, "test"):
         return "npm test", "a test script in package.json"
     python = _python_test(directory, names)
     if python:
@@ -152,7 +152,7 @@ def propose_checks(root: Path, detected: dict, listings: dict[str, set[str]] | N
             names = listings[path] if path in listings else listings.setdefault(path, _file_names(root / path))
             scripts = _npm_scripts(root / path, names)
             found = [_command(root / path, names, scripts)]
-            if _npm_script(scripts, "lint"):
+            if npm_script(scripts, "lint"):
                 found.append(("npm run lint", "a lint script in package.json"))
             checks[path] = found
         return checks[path]
