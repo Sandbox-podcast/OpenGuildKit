@@ -9,7 +9,7 @@
 ## Verify
 
 - Run `python scripts/check_checkout.py` for the shared catalog checks and `python scripts/check_fast.py` for the changed files. Use `--all` to run the entire selected plan. CI runs `python scripts/run_tests.py --jobs 4` and the platform and packaging checks.
-- For web, coordinator, generated-file and pre-push checks, see `docs/agents/operating.md`. When the change affects a user journey, exercise it through the CLI, browser or host and record what happened.
+- Use Node 22.12 or 24 for web checks. For web, coordinator, generated-file and pre-push checks, see `docs/agents/operating.md`. When the change affects a user journey, exercise it through the CLI, browser or host and record what happened.
 
 ## Repository conventions
 
