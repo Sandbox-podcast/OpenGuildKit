@@ -1265,7 +1265,7 @@ const settingUp = async (page: Page, origin: string, folder: string) => {
   await watch(page);
   await page.goto(`${origin}/`);
   await expect(page).toHaveURL(/#\/installation/);
-  await expect(page.getByRole('heading', { name: 'Configurer le harnais' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pour qui configures-tu OpenGuildKit ?' })).toBeVisible();
   await expect(page.locator('.onb-deposit').getByText(folder, { exact: true })).toBeVisible();
 };
 const savedProfile = async (page: Page) =>
@@ -1275,6 +1275,55 @@ const stepTitle = (page: Page) => page.locator('.onb-title');
 const proceed = (page: Page) => page.getByRole('button', { name: 'Continuer' }).click();
 const pick = (page: Page, question: string, choice: string) =>
   page.locator(`[data-question="${question}"] [data-choice="${choice}"]`).click();
+
+async function clearSetup(page: Page) {
+  await page.getByRole('button', { name: 'Effacer mes réponses' }).click();
+  await page.getByRole('group', { name: 'Effacer le brouillon' }).getByRole('button', { name: 'Confirmer l’effacement' }).click();
+  await expect(page.getByRole('button', { name: 'Reprendre' })).toHaveCount(0);
+}
+
+test('adapts setup to team, company and individual use without losing a guard choice', async ({ page }) => {
+  await settingUp(page, EMPTY, 'new-portal');
+  await expect(page.locator('[data-question]')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Équipe/ }).press('Enter');
+  const chapters = page.getByRole('navigation', { name: 'Chapitres de l’installation' });
+  await expect(chapters.getByRole('button', { name: 'Ton équipe' })).toBeVisible();
+  await expect(chapters.getByRole('button', { name: 'Les habitudes' })).toBeVisible();
+  await expect(chapters.getByRole('button', { name: 'Les règles' })).toHaveCount(0);
+  await expect(chapters.getByRole('button', { name: 'Le conseil' })).toHaveCount(0);
+  await page.getByLabel('Nom du projet').fill('Atelier commun');
+  await expect(page.getByText('Brouillon enregistré dans le projet.', { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Reprendre' }).click();
+  await expect(page.getByLabel('Nom du projet')).toHaveValue('Atelier commun');
+  await expect(chapters.getByRole('button', { name: 'Ton équipe' })).toBeVisible();
+  await expect(chapters.getByRole('button', { name: 'Le conseil' })).toHaveCount(0);
+
+  const change = page.getByRole('button', { name: 'Changer d’usage' });
+  await change.click();
+  await page.getByRole('button', { name: /^Entreprise/ }).click();
+  await expect(chapters.getByRole('button', { name: 'Les règles' })).toBeVisible();
+  await expect(chapters.getByRole('button', { name: 'Le conseil' })).toBeVisible();
+  await chapters.getByRole('button', { name: 'Ton agent' }).click();
+  await pick(page, 'host', 'codex');
+  await proceed(page);
+  await pick(page, 'guard', 'enforce');
+  await change.click();
+  await page.getByRole('button', { name: /^Individuel/ }).click();
+  await expect(page.getByText('Nom du projet · Atelier commun')).toBeVisible();
+  await expect(chapters).toHaveCount(0);
+  await expect(page.locator('[data-question="host"] input:checked')).toHaveValue('codex');
+  await expect(page.locator('[data-question="roles"], [data-question="guard"], [data-question="research"]')).toHaveCount(0);
+  await pick(page, 'personal_data', 'no');
+  await page.getByRole('button', { name: 'Voir le plan' }).click();
+  await expect(page.getByRole('heading', { name: 'Réglages conservés dans le brouillon' })).toBeVisible();
+  await page.getByRole('button', { name: /^Régler : Le garde-fou/ }).click();
+  await expect(page.locator('[data-question="guard"] input:checked')).toHaveValue('enforce');
+  await expect(page.getByText('Brouillon enregistré dans le projet.', { exact: true })).toBeVisible();
+  expect((await cli<{ initialized: boolean }>(page, ['onboarding', '--json'])).json.initialized).toBe(false);
+  await page.reload();
+  await clearSetup(page);
+});
 
 for (const [express, origin] of [
   [true, EXPRESS],
@@ -1291,7 +1340,7 @@ for (const [express, origin] of [
       if (express) {
         await startExpress(tab, name);
       } else {
-        await tab.getByRole('button', { name: /Parcours personnalisé/ }).click();
+        await tab.getByRole('button', { name: /^Personnaliser/ }).click();
         await tab.getByRole('button', { name: 'Commencer' }).click();
         await tab.getByLabel('Nom du projet').fill(name);
       }
@@ -1320,16 +1369,14 @@ for (const [express, origin] of [
     await expect(page.getByRole('button', { name: 'Reprendre' })).toBeVisible();
 
     await other.close();
-    await page.getByRole('button', { name: 'Effacer mes réponses' }).click();
-    await page.getByRole('group', { name: 'Effacer le brouillon' }).getByRole('button', { name: 'Confirmer l’effacement' }).click();
-    await expect(page.getByRole('button', { name: 'Reprendre' })).toHaveCount(0);
+    await clearSetup(page);
   });
 }
 
 test('guides the setup of a project with personal data, chapter by chapter, and installs once the plan is shown', async ({ page }) => {
   await settingUp(page, EMPTY, 'new-portal');
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.getByRole('button', { name: /Parcours personnalisé/ }).click();
+  await page.getByRole('button', { name: /^Personnaliser/ }).click();
   await expect(page.getByRole('heading', { name: 'Que veux-tu régler toi-même ?' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Thèmes à régler' })).toBeVisible();
   // A clipped container can hide the primary action even when the document itself does not overflow.
@@ -1587,10 +1634,12 @@ async function checkHarnessPreview(page: Page) {
 test('express Codex setup resumes at the keyboard and reaches the first task without sharing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await settingUp(page, EXPRESS, 'new-portal');
-  // Issue #663: both choices belong in the initial viewport, even with repository evidence to display.
-  await expect(page.getByRole('button', { name: /Parcours express/ })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: /Parcours personnalisé/ })).toBeInViewport({ ratio: 1 });
-  await page.getByRole('button', { name: /Parcours express/ }).press('Enter');
+  // Issue #663: all three choices belong in the first viewport even with repository evidence to display.
+  for (const name of [/^Individuel/, /^Équipe/, /^Entreprise/]) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await tabTo(page, page.getByRole('button', { name: /^Individuel/ }));
+  await page.keyboard.press('Enter');
   await expect(page.getByLabel('Nom du projet')).toHaveCount(0);
   const submit = page.getByRole('button', { name: 'Voir le plan' });
   await expect(submit).toBeEnabled();
@@ -1632,7 +1681,7 @@ test('express Codex setup resumes at the keyboard and reaches the first task wit
 });
 
 async function startExpress(page: Page, name: string) {
-  await page.getByRole('button', { name: /Parcours express/ }).click();
+  await page.getByRole('button', { name: /^Individuel/ }).click();
   await expect(page.getByText('Étape 1 sur 3')).toBeVisible();
   await page.getByRole('button', { name: 'Modifier le nom' }).click();
   await page.getByLabel('Nom du projet').fill(name);

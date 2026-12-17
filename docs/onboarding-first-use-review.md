@@ -4,13 +4,44 @@ For: maintainers validating setup and first use on a test repository.
 
 Baseline: `1cdf7481`, including the Express and Personalised paths shipped in #655. The [installation audit](installation-parameters.md) and its [parameter matrix](installation-parameters-matrix.md) record the current defaults and the changes proposed in #662. The screen text below remains a design to test against that audit.
 
+## Questions by usage
+
+Check these 17 fields against `openguildkit onboarding --questions --json` on a fresh repository.
+“Ask” means part of the guided path, not a required answer. “Keep” means no dedicated step.
+An earlier answer takes precedence over a default when changing paths. Review it before applying.
+
+| Field | Individual | Team | Enterprise | Fresh draft or condition |
+| --- | --- | --- | --- | --- |
+| `name` | Edit if needed | Ask | Ask | Manifest or folder name. A blank name blocks review. |
+| `sector` | Ask | Ask | Ask | General unless changed. Sector influences regulations. |
+| `stack` | Keep | Ask | Ask | Only when no components are detected. |
+| `components` | Keep | Ask | Ask | When detected, review these instead of the stack. |
+| `roles` | Keep | Ask | Ask | No roles selected. |
+| `personal_data` | Ask | Ask | Ask | Required. Uncertainty counts as yes. |
+| `people_decisions` | Ask | Ask | Ask | Only for yes or uncertain personal data. Defaults to no. |
+| `norms` | Ask | Ask | Ask | Each proposed regulation needs a decision. A refusal needs a name and a reason. |
+| `patterns` | Keep | Keep | Ask | Omit to use recommendations. An explicit empty list would clear them. |
+| `packs` | Keep | Keep | Ask | No extra packs beyond the recommended ones. |
+| `boards` | Keep | Keep | Ask | Empty selection allows all boards to advise. |
+| `research` | Keep | Keep | Ask | Project sources only. |
+| `host` | Ask | Ask | Ask | Detection is a hint. The default is another agent or none. |
+| `guard` | Keep | Ask | Ask | Observe: warn rather than block where supported. |
+| `tools` | Keep | Ask | Ask | Detected tool names. No automatic connection. |
+| `conventions` | Keep | Ask | Ask | None added. |
+| `checks` | Optional in browser | Ask | Ask | No suggested command selected automatically. |
+
+Replay each path with no personal data, then with an uncertain answer and a detected component.
+Keep sector and host constant. Verify that only the second run asks about decisions affecting people and that each proposed regulation still needs an answer.
+Change from Enterprise to Individual after choosing public research. The plan must still require terminal confirmation.
+Repeat with a pinned organization policy: no usage choice can relax its minimums.
+
 ## Installation paths (#663)
 
 | Screen | Proposed French copy and action | Check during replay |
 | --- | --- | --- |
-| Start | « Parcours express » and « Parcours personnalisé ». When a draft exists, show « Reprendre » with its last saved step. | Start clean, interrupt after answering, then resume from a different entry point. Keep the saved answers and revision. |
-| Express | Group project identity and detected environment in one screen. Review the sector and personal-data answer, then confirm the agent. Show each detected value and allow correction. | Count required decisions separately from field edits. If a legal or project-specific answer is still needed, show why before advancing. |
-| Personalised | « Choisir les thèmes à régler ». « Un thème non coché garde les réglages recommandés, que tu verras dans le plan. » Show the effective value in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
+| Start | « Individuel », « Équipe » and « Entreprise ». When a draft exists, show « Reprendre » with its last saved step. | Start clean, interrupt after answering, then resume from a different entry point. Keep the saved answers and revision. |
+| Individual (express) | Group project identity and detected environment in one screen. Review the sector and personal-data answer, then confirm the agent. Show each detected value and allow correction. | Count required decisions separately from field edits. If a legal or project-specific answer is still needed, show why before advancing. |
+| Custom themes | Pick the settings to review. Show defaults and any retained answers in the final plan. | Keep one theme on its defaults and change another. The CLI and web should converge on the same resulting profile and plan. |
 | Review | « Vérifier le plan ». For an existing repository, show what was found and what the plan will change. For an imported profile, show what comes from the team. | Review the plan before any project write. If a protection would be weakened, verify that the browser hands the command to the person's terminal. |
 
 ## Decisions after the audit (#660, #663)
@@ -65,7 +96,7 @@ Record the Git commit, OS, Python and browser or host version, fixture, and whet
 | Scenario | Replay on the same fixture |
 | --- | --- |
 | Fresh repository, no connector | Complete Express and run the first useful action. |
-| Existing repository, expert | Choose Personalised and compare detected rules and host configuration with the plan. |
+| Existing repository, expert | Choose Enterprise and compare detected rules and host configuration with the plan. |
 | Team profile | Import the exported fixture profile, verify its provenance and compare plans for identical inputs on each host. |
 | Interrupted installation | Stop after a saved answer and resume through another entry point. |
 | Recoverable error | Create a safe mismatch in a fixture host file, diagnose it and retry the reported stage. |

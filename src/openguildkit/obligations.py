@@ -342,17 +342,21 @@ def projection(task: Task, profile: Profile, catalog: Catalog, *, problem: dict 
                changed: list[str] | None = None, root: Path | None = None) -> dict:
     """What task obligations prints, and what the web and the skill read: the intent, each obligation with its status
     and the evidence that satisfies it, what remains, what blocks and why, what is to renew, and the next command."""
-    from .criterion_proof import criterion_proofs
+    from .criterion_proof import criterion_proofs, criterion_verification, linked_checks
     from .tasks_status import next_command
 
     relevance = relevance_now(task, profile, catalog, changed)
     obligations = resolve(task, profile, catalog, relevance)
-    proofs = criterion_proofs(task, profile, root, relevance)
+    observations = criterion_proofs(task, profile, root, relevance, include_planned=True)
+    links = linked_checks(task)
+    proofs = [row for row in observations if row["criterion"] in links]
     _statuses(task, profile, obligations, relevance, problem, proofs)
     intent = intent_of(task)
+    verification = criterion_verification(task, intent["criteria"], observations)
     by_id = {item["id"]: item for item in obligations}
     intent["criteria"] = [
-        {**criterion, "status": by_id[f"criterion:{criterion['id']}"]["detail"]} for criterion in intent["criteria"]
+        {**criterion, "status": by_id[f"criterion:{criterion['id']}"]["detail"],
+         "verification": verification[criterion["id"]]} for criterion in intent["criteria"]
     ]
     blocked = [{"obligation": item["id"], "reason": item["detail"]} for item in obligations if item["status"] == "blocked"]
     outcome = _outcome(task)

@@ -1,6 +1,6 @@
 """Finds and reads a task record: its file, its check, and the records kept between the requests of the web page.
 
-Entry: task_path, KeptRecords, keeping_records, read_task
+Entry: validate_task_id, task_path, KeptRecords, keeping_records, read_task
 Tests: tests/test_approval_lifecycle.py, tests/test_before_delivered_review.py, tests/test_blocker_clearances.py,
 tests/test_blockers.py, tests/test_clock.py, tests/test_closing_points.py, tests/test_deliberation.py,
 tests/test_delivered_review.py, tests/test_evidence_fingerprints.py, tests/test_requester.py, tests/test_retro.py,
@@ -28,11 +28,15 @@ WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {
 }
 
 
-def task_path(state: Path, task_id: str) -> Path:
+def validate_task_id(task_id: str) -> None:
     if task_id in WINDOWS_RESERVED_NAMES:
         raise OgkError("OGK-TASK-019", f"{task_id} is a reserved file name on Windows. Choose another task ID.")
     if len(task_id) > 64 or not ID_PATTERN.fullmatch(task_id):
         raise OgkError("OGK-TASK-020", "Use a task ID of up to 64 lowercase letters, digits and separating hyphens.")
+
+
+def task_path(state: Path, task_id: str) -> Path:
+    validate_task_id(task_id)
     path = state / "tasks" / f"{task_id}.json"
     if path.resolve() != path:
         raise OgkError("OGK-TASK-110", f"Task records must stay inside their project: {path}")

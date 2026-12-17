@@ -100,6 +100,30 @@ Each report that gives `packs` replaces the earlier pack answers, and a pack who
 A criterion can name `verified_by`: a check command such as `command:1` or a test file of the project.
 The output counts the met criteria tied to a check or a test, those tied to a check command that has not passed (the exported record says so too), and those only declared, and warns when a met criterion's evidence says it was not run.
 
+## Read the evidence for one criterion
+
+Run `task obligations ID --json` to read `intent.criteria[].verification` without running a project check.
+Keep the task ID and criterion ID together.
+For a CSV export, three claims can all say `met` but have different support:
+
+| kind | Example | verdict |
+|---|---|---|
+| missing | Nothing reported or identified yet | null |
+| declaration | Someone reported that the download works | null |
+| identified | A button test file or a planned command was named | null |
+| execution | `task verify` checked the rows of an example CSV | passed or failed |
+
+`claim` is the reported answer, not the command verdict.
+`status` says whether the proof holds: a historical `passed` verdict can be `stale`.
+Use the task's obligations to decide what remains; a successful command does not approve an unreported criterion.
+Closing freezes the verdict for that revision.
+An execution identifies the command by `source` and `check_fingerprint`, not by copying its arguments.
+Its artifact is the check journal (project reference and SHA-256), not a fingerprint of a distributed product.
+The local runner is the author, not the person who approved the task.
+The timestamp and runner platform are null when an older record lacks them.
+Unknown test doubles are null, not an assertion that real services ran.
+A local check alone says nothing about a deployment or test coverage.
+
 ## Named evidence belongs to its owner
 
 A rule can name evidence kept outside the code, such as the record of processing activities or the DPIA decision of the GDPR pack.
@@ -142,6 +166,17 @@ Notes on what was not run or not read go to standard error.
 `task export` adds the evidence supplied and who confirmed it, the evidence declared not applicable, the pack answers, the warnings, the deferred evidence, the criteria with what verified them and the open points.
 
 ## Project checks
+
+Before setup, use `openguildkit --project PATH detect --inventory` (optionally `--json`) to inspect local evidence only.
+This view lists recognized manifests, instructions, CI definitions, tests and possible module matches by file name, not proof of coverage.
+It keeps named check scripts (including `test:unit` without `test`), conventional checks and simple standalone README and CI commands separate so disagreements stay visible.
+Working directories are hints, not a workflow evaluation: the scan recognizes simple GitHub Actions defaults and overrides and reports an unresolved path as unknown.
+Review each proposed working directory and command, including any lifecycle scripts, before choosing a check.
+No checks are selected or run, no GitHub data is fetched and nothing is saved.
+
+The scan uses the same depth limit as `detect`, omits links, dependencies and most hidden directories, and skips unreadable or oversized command inputs.
+It reads up to five recent HEAD positions from a local Git reflog when available, not complete history.
+Without `--inventory`, `detect` continues to report the stack.
 
 `init` proposes the test command each component of the repository shows: `npm test` for a `test` script in `package.json` (not the `npm init` placeholder), and `npm run lint` too when it has a `lint` script, `python -m pytest` when the Python manifests name pytest, `python -m unittest discover -s tests` for a `tests/test_*.py` folder without pytest,
 `python -m unittest discover` for `test_*.py` files in the component's own folder, `go test ./...`, `cargo test`, `mvn test` (or `./mvnw test`), `gradle test` (or `./gradlew test`) and `dotnet test`.

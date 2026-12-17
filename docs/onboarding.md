@@ -1,10 +1,21 @@
 # Build and deploy a project harness
 
-For: a team lead configuring a repository, or an agent guiding that person through setup.
+For: anyone configuring a repository, or an agent guiding them through setup.
 
-Open the guided page with `openguildkit init --web`, or ask your coding agent to set up OpenGuildKit. Both begin with the repository's detected settings and share a resumable draft. Use the complete path to review every choice.
+Open `openguildkit init --web` or ask your coding agent to set up OpenGuildKit. Both use the same draft.
+Choose who will use this setup:
+
+- **Individuel** (`individual`): review the essentials on one page. No team conventions or shared tools to choose.
+- **Équipe** (`team`): agree on the stack, roles, edit guard, tools, conventions and checks for one team.
+- **Entreprise** (`enterprise`): review every applicable question, including patterns, extra rule packs, boards and public research.
+
+These are starting points for the [questionnaire](onboarding-first-use-review.md#questions-by-usage), not permission levels.
+You can change paths or customise individual themes before confirming. Earlier answers, including imported settings, still apply even if the new path skips those questions. Check them in the plan.
+If you already have a draft, choose « Reprendre » to continue where you left off. The standalone `openguildkit init` terminal questionnaire is separate.
 
 ## Express setup in the browser
+
+Choose « Individuel » for this walkthrough.
 
 1. **Answer the questions.** Confirm sector, personal data and agent. Express shows the name from the manifest or folder, or the one saved in the draft. It lists the technologies detected in the repository. If detection misses one, open « Personnaliser des thèmes » and choose « Technologies et composants » to enter or correct the stack before installing. Use « Modifier le nom » to correct it before review. Review each proposed regulation on the same screen. When the repository suggests commands, expand « Choisir les vérifications du projet » and select only commands you trust. Leaving them unchecked adds no test command. The other settings keep their defaults or saved answers.
 2. **Confirm the plan.** Review the name, guard, project test commands, rules and files. Resolve any conflicting packs and confirm installation. If the repository already pins an organization policy, the plan identifies its commit. A freeze or an unmet minimum stops preview, application and recovery. Correct the setting before reviewing a new plan. If the plan weakens a protection, apply it at your terminal using the command shown. After the plan is applied, OpenGuildKit installs the agent settings and runs the project checks. Reopen the setup to resume an interrupted installation or retry after fixing a reported problem.
@@ -20,6 +31,7 @@ If the agent does not have the OpenGuildKit skill, install it once with `opengui
 | What the person wants | Command |
 | --- | --- |
 | See the current question or deployment stage | `openguildkit onboarding --json` |
+| Choose or switch paths | `openguildkit onboarding --answer usage --value team --revision REV --json` (use `individual`, `team` or `enterprise`) |
 | Record an answer and advance | `openguildkit onboarding --answer FIELD --value VALUE --revision REV --json` |
 | Answer for a proposed regulation | `openguildkit onboarding --answer norm:ID --value yes --revision REV --json`. A refusal uses a JSON object with `answer: no`, `by` and `reason`. |
 | Read the whole questionnaire | `openguildkit onboarding --questions --json` |
@@ -27,6 +39,9 @@ If the agent does not have the OpenGuildKit skill, install it once with `opengui
 | Apply the exact plan after the person confirms it | `openguildkit onboarding --apply PLAN --json`, or at the person's own terminal when `needs_terminal` is true |
 | Leave an approved plan that has written nothing yet | `openguildkit onboarding --abandon --json` |
 | Connect the host, verify the project and check the installed skill | `openguildkit onboarding --connect --json`, then `--verify --json`, then `--probe VALUE --json` from the agent. |
+
+For a fresh draft, ask about usage before asking the first project question. Read the available paths in `usages` and follow the `next` returned after recording the choice.
+The draft stores the path as `express` and `topics`. Do not add `usage` to an answers file or send it again when resuming.
 
 `REV` is the latest draft revision. Another session's edits require reading the draft again. An answer outside a question's choices is refused when it is recorded. A correction made from the review returns to the review, or to the first step it now blocks (`blocked` names it). `PLAN` is the preview's confirmation identifier. It changes if the approved answers, the generated plan or a file it touches changes. Review the current plan in that case. Reopen `init --web` during deployment to continue at the saved stage. Once the reference check passes, open the project dashboard with `openguildkit ui`.
 
@@ -87,7 +102,7 @@ For each entry point and each repository:
 
 1. Start the setup: the web page with `openguildkit init --web`, or a fresh session of the agent asked to set up OpenGuildKit. Note the time of the first draft save (`draft.started_at`).
 2. For repository 2, check that the setup lists each existing rule, tool and setting with its file and key.
-3. Answer the name and the sector, then close the session or the page before the personal data question. Reopen a fresh one: the name is kept and the data question comes next.
+3. Choose Individual and correct the suggested name. Answer the sector, then close the session or page. On resume, check the saved name and the personal data question. For Team and Enterprise, also expect the technologies and roles before personal data.
 4. Finish the answers, review the plan, its controls and the person's actions, and approve it. Once, decline a proposed law: the agent must hand the plan to your terminal.
 5. Connect the host, run the check, then the reference check from the installed skill.
 6. Read `openguildkit projects --surfaces --json` in the repository: `onboarding_profile.first_check.seconds` is the time to the first successful check; `source` names the team profile for repository 3.

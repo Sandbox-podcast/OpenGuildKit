@@ -171,6 +171,7 @@ EXAMPLES = [
     Example("extracted", "storybook propose"), Example("extracted", "storybook propose --json"),
     Example("proposed", "storybook generate"), Example("proposed", "storybook generate --json"),
     # The task, from its brief to its closing.
+    Example("init", "task preview-plan --file $fixtures/feature-plan.json"),
     Example("init", "task new 'Show customers their request status' --id status"),
     Example("init", "task new 'Show customers their request status' --id asked --requested-by 'Camille Martin'"),
     Example("draft", "task list"), Example("draft", "task list --json"), Example("done", "task list --decisions"),
@@ -315,10 +316,7 @@ def commit_everything(folder: Path) -> str:
 
 
 class Projects:
-    """Projects in the states the examples need, each built once and copied for every run.
-
-    The task goes from a draft to a closed task through the commands of the CLI, the person's acts included, as
-    tests/test_results.py does it; the other states are one command away from `init`."""
+    """Build project states once through the CLI; copy a fresh one for each example."""
 
     STAGES = {  # name: (the state it continues, the method that moves on)
         "bare": (None, None),
