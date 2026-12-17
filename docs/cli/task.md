@@ -12,6 +12,7 @@ Take a task from the request to its closing: frame it, consult the boards, recor
 
 Validate a local feature plan and print dependency stages as JSON. No task is created or approved.
 
+- `--compare PATH`: Compare with an earlier proposal JSON file.
 - `--file FILE`: Local UTF-8 plan JSON.
 
 ### task new

@@ -40,6 +40,27 @@ class PlanTests(ApprovalCase):
         self.assertEqual(first, self.preview()[0])
         self.assertEqual(before, records())
 
+    def test_review_scope_change(self):
+        """Issue #788: a broader scope must be visible against the original revision."""
+        original = self.root / "original.json"
+        write_json(original, self.plan)
+        before = original.read_bytes()
+
+        def compare():
+            write_json(self.path, self.plan)
+            return json.loads(self.run_cli("task", "preview-plan", "--file", self.path, "--compare", original)[0])
+
+        self.rows.reverse()
+        self.assertTrue(compare()["comparison"]["same_revision"])
+        self.rows[2]["scope"].append("admin")
+        result = compare()
+        diff = result["comparison"]
+        self.assertFalse(diff["same_revision"])
+        self.assertNotEqual(result["revision"], diff["previous_revision"])
+        self.assertEqual(diff["changed"]["b"]["intent"]["after"]["scope"], ["api", "admin"])
+        self.assertFalse(result["authorized"])
+        self.assertEqual(original.read_bytes(), before)
+
     def test_failures_identify_the_bad_links_and_never_publish_the_good_prefix(self):
         original = self.rows[-1]
         for changes, code, name in (

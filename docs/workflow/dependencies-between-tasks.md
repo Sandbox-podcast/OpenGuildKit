@@ -24,6 +24,9 @@ In the web interface, the card of a task held back says how many tasks it waits 
 
 In an initialized project, save the [CSV proposal](../../tests/fixtures/feature-plan.json) as `orders.json`.
 Run `openguildkit task preview-plan --file orders.json`.
+Add `--compare previous.json` to validate both proposals under the current profile and see added, removed and changed tasks.
+The SHA-256 revision covers the normalized plan including its ID and request, independent of task order and repeated dependency edges.
+Keep the original proposal for comparison. A matching digest grants no approval or permission to start.
 The command validates the entire proposal and prints JSON.
 It creates no tasks, grants no approval and runs no checks.
 
