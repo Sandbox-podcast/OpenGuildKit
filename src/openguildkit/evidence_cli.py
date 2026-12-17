@@ -28,7 +28,7 @@ from .lock import LOCK_FILE, package_version, project_catalog
 from .project import STATE_DIR, load_profile
 from .project_rules import Fingerprints
 from .records import Catalog, Profile
-from .storage import file_sha256, json_text, read_json, write_text
+from .storage import file_sha256, json_text, print_json, read_json, write_text
 
 DOSSIER_FILES = ("alerts.jsonl", "controls.json", "decisions.jsonl", "profile-changes.jsonl", "signers-history.jsonl")
 MANIFEST = "MANIFEST.json"
@@ -49,10 +49,17 @@ def add_parser(commands) -> None:
     export.add_argument("--until", help="Last day of the period, YYYY-MM-DD (UTC).")
     verify = actions.add_parser("verify", help="Recompute the manifest of a dossier: exit 1 when a file changed.")
     verify.add_argument("dossier", type=Path, help="The folder `evidence export` wrote, from the project root unless absolute.")
+    compare = actions.add_parser("compare", help="Compare local channel files with the SHA-256 of a tested package.")
+    compare.add_argument("--sha256", required=True, help="Expected package digest from an independent trusted record.")
+    compare.add_argument("--channel", nargs=2, action="append", required=True, metavar=("NAME", "FILE"),
+                         help="Channel and downloaded file, relative to the project root or absolute. Repeat per channel.")
+    compare.add_argument("--json", action="store_true", help="Print all channel results as JSON.")
 
 
 def run(command: Command) -> int:
     args, root, state = command.args, command.root, command.state
+    if args.evidence_action == "compare":
+        return _compare(root, args.sha256, args.channel, args.json)
     if args.evidence_action == "verify":
         return _verify(args.dossier if args.dossier.is_absolute() else root / args.dossier)
     since, until = _day(args.since, "--since"), _day(args.until, "--until")
@@ -88,6 +95,37 @@ def run(command: Command) -> int:
     for note in notes:
         print(f"Note: {note}")
     return 0
+
+
+def _package_digest(path: Path) -> str | None:
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
+def _compare(root: Path, expected: str, channels: list[list[str]], as_json: bool) -> int:
+    """A matching file establishes byte identity only, independent of delivery or deployment."""
+    if not re.fullmatch(r"[a-fA-F0-9]{64}", expected):
+        raise OgkError("OGK-EVIDENCE-007", "Supply the tested package SHA-256 as 64 hexadecimal digits.")
+    names = {name for name, _ in channels}
+    if len(names) != len(channels) or not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", n) for n in names):
+        raise OgkError("OGK-EVIDENCE-008", "Use distinct channel names of 1 to 64 letters, digits, dots, dashes or underscores starting with a letter or digit.")
+    rows = []
+    for name, file in channels:
+        actual = _package_digest(root / file)
+        status = "unavailable" if actual is None else "match" if actual == expected.lower() else "mismatch"
+        rows.append({"channel": name, "sha256": actual, "status": status})
+    if as_json:
+        print_json({"expected_sha256": expected.lower(), "channels": rows})
+    else:
+        print(f"Expected package SHA-256: {expected.lower()}")
+        for row in rows:
+            print(f"{row['channel']}: {row['status']} {row['sha256'] or '-'}")
+    return int(any(row["status"] != "match" for row in rows))
 
 
 def _day(value: str | None, option: str) -> str | None:
