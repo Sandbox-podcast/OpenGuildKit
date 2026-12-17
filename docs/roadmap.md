@@ -64,3 +64,31 @@ Open an issue to discuss or claim an item.
 An item moves to "Next" when someone volunteers to own it and a steward of the domain agrees with the scope (see [GOVERNANCE.md](../GOVERNANCE.md)).
 Schema changes go through an RFC issue first.
 Open issues track the work in progress.
+
+## Proposed project views
+
+These proposals share task identity and evidence. The CLI and web should read the same records. The project keeps working when a host or evidence source is unavailable. The first implementation should use a local CSV export fixture from [feature planning #788](https://github.com/Sandbox-podcast/OpenGuildKit/issues/788) and add a view only when its input records can explain every displayed value.
+
+### Roadmap
+
+[Issue #789](https://github.com/Sandbox-podcast/OpenGuildKit/issues/789) adds initiatives, features, versions and dated milestones. Use stable IDs for these records and refer to task IDs from features. A roadmap edit moves the relationship without recreating the task or changing its approval. A version totals the union of its task IDs. Show closed with reservations separately and keep the published version status independent of progress. Include undated work in a planning queue and make list and timeline views offer the same edit and filter controls at the keyboard.
+
+### Plan and schedule
+
+[Issue #790](https://github.com/Sandbox-podcast/OpenGuildKit/issues/790) uses the dependency graph and readiness from the existing workflow. Show dependency readiness separately from the permission to start under the approved plan. Calculate a dependency-only lower bound using the longest path through an acyclic graph. With durations A=1, B=3, C=2 and D=1, two available agents and no nonworking days, the fixture yields five days via A, B and D. If one agent is assigned to both B and C, flag the overlap and avoid presenting the lower bound as a delivery date. Missing estimates leave the graph readable and dates unavailable. Compare a draft schedule against the approved revision before saving changes.
+
+### Agent activity
+
+[Issue #792](https://github.com/Sandbox-podcast/OpenGuildKit/issues/792) distinguishes an assignment from an observed start. Retain the source, observation time and event ID for each activity record. Replaying the same event ID and payload leaves totals unchanged. The same ID with conflicting payloads is an inconsistency to report. Preserve the accepted observation and flag the conflict for review. Track observed progress separately from verification evidence. A disconnected host leaves the last observation visible and current activity unknown. Show measured usage at its recorded scope. Only estimate cost when the rate and currency are available. A task-level usage total cannot be apportioned to individual agents without individual observations.
+
+### Project audit
+
+[Issue #793](https://github.com/Sandbox-podcast/OpenGuildKit/issues/793) proposes a defensive summary of configured checks, project diagnostics and evidence. Record the scope, sources, revision and collection time. Distinguish missing, unreadable and stale evidence from a check failure. A passing test run alone yields no coverage percentage. Compare findings only across comparable scopes and sources. A vanished source marks a finding unverified until there is evidence of correction. Link a proposed corrective task to its finding and show the current verification on return. Keep evidence references and report limits in the export.
+
+### Delivery indicators
+
+[Issue #794](https://github.com/Sandbox-podcast/OpenGuildKit/issues/794) counts distinct tasks against the approved plan revision. An added task changes the denominator and shows which version introduced it. Derive throughput from completed tasks per period and median lead time from their opening and closing times. Each count links to its source tasks and carries its units, date and calculation. Forecasts show the observed period and assumptions or explain why the sample is insufficient. Risks link to their underlying blocker or alert. Give each chart a keyboard-accessible table.
+
+### Acceptance fixture
+
+Use one project with the CSV plan and another empty project. An empty scope shows that there are no tasks to count and does not display a delivery percentage. In the CSV fixture, A and B complete, C runs separately and D waits on B and C. Attach a shared task to two features, replay an agent event, make an audit report unavailable and add one task in an approved amendment. Check for one count per task, unchanged usage after replay, an unverified finding and a visible change from 2/4 to 2/5. Then move a feature to another version and verify that both version totals update. Browser journeys should cover keyboard access, revision comparison, filtered source links and publication status.
