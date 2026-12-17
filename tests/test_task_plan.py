@@ -43,7 +43,7 @@ class PlanTests(ApprovalCase):
     def test_critical_path_and_agent_overlap(self):
         """Issue #790: estimate from actual edges, never from a global stage barrier."""
         self.assertIsNone(json.loads(self.preview()[0])["schedule"]["minimum_days"])
-        for task, days in zip(self.rows, (1, 3, 2, 1)):
+        for task, days in zip(self.rows, (1, 3, 2, 1), strict=True):
             task["days"] = days
         self.rows[1]["agent"] = "dev"
         self.rows[2]["agent"] = "qa"
