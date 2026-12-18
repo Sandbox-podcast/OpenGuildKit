@@ -77,13 +77,14 @@ def compare_benchmark_runs(policy: dict, baseline: dict, candidate: dict) -> dic
         _metric_rule(rule)
     for run in (baseline, candidate):
         _run_summary(run)
+    left, right = baseline["protocol"], candidate["protocol"]
     report: dict = {"baseline": baseline["revision"], "candidate": candidate["revision"],
                     "inputs": {name: canonical_sha256(value) for name, value in
                                (("policy", policy), ("baseline", baseline), ("candidate", candidate))},
+                    "protocols": {"baseline": dict(left), "candidate": dict(right)},
                     "method": "arithmetic mean", "metrics": {}, "blockers": [], "warnings": []}
     if not baseline["complete"] or not candidate["complete"]:
         return {**report, "verdict": "incomplete"}
-    left, right = baseline["protocol"], candidate["protocol"]
     if left != right:
         changed = sorted(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
         return {**report, "verdict": "incompatible", "changed_conditions": changed}

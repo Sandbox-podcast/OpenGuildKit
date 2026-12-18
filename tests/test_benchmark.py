@@ -44,6 +44,23 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(self.report()["verdict"], "incomplete")
         self.assertEqual(self.report()["metrics"], {})
 
+    def test_report_identifies_measurements_and_simulations(self):
+        """Issue #808: every verdict carries the protocol of both inputs."""
+        self.new["metrics"] = self.base["metrics"]
+        for mode in ("simulation", "measurement"):
+            self.base["protocol"]["mode"] = self.new["protocol"]["mode"] = mode
+            report = self.report()
+            self.assertEqual(report["verdict"], "passed")
+            self.assertEqual(report["protocols"], {
+                "baseline": self.base["protocol"], "candidate": self.new["protocol"]})
+        self.new["protocol"]["mode"] = "simulation"
+        for complete, verdict in ((True, "incompatible"), (False, "incomplete")):
+            self.new["complete"] = complete
+            report = self.report()
+            self.assertEqual(report["verdict"], verdict)
+            self.assertEqual(report["protocols"]["baseline"]["mode"], "measurement")
+            self.assertEqual(report["protocols"]["candidate"]["mode"], "simulation")
+
     def test_absence_and_units(self):
         self.new["metrics"]["rate"]["samples"] = [91]
         del self.new["metrics"]["accuracy"]
