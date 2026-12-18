@@ -4,6 +4,7 @@
 
 # CI workflows and approvals are oversight an agent does not change on its own: a person reviews them (pack agent-native-engineering).
 /.github/ @loukan42
+/.github/workflows/ @loukan42
 /.claude/ @loukan42
 /REVIEW.md @loukan42
 /scripts/check*.py @loukan42

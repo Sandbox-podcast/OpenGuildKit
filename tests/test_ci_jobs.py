@@ -285,6 +285,7 @@ class CiLogTest(unittest.TestCase):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="checkout checks ")))
         module = directory / "src" / "openguildkit"
         module.mkdir(parents=True)
+        (module / "__init__.py").touch()
         (module / "__main__.py").write_text(
             'import os, sys\n'
             'print("catalog payload\\n" * 12000)\n'
