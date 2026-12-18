@@ -28,7 +28,7 @@ from .lock import LOCK_FILE, package_version, project_catalog
 from .project import STATE_DIR, load_profile
 from .project_rules import Fingerprints
 from .records import Catalog, Profile
-from .storage import file_sha256, json_text, read_json, write_text
+from .storage import file_sha256, json_text, print_json, read_json, write_text
 
 DOSSIER_FILES = ("alerts.jsonl", "controls.json", "decisions.jsonl", "profile-changes.jsonl", "signers-history.jsonl")
 MANIFEST = "MANIFEST.json"
@@ -42,6 +42,10 @@ def add_parser(commands) -> None:
         "evidence", help="Gather the decisions, signatures and settings of a period into a dossier for an auditor, and "
                          "check that it was not changed. States no conformity.")
     actions = evidence.add_subparsers(dest="evidence_action", required=True)
+    bench = actions.add_parser("benchmark", help="Compare two local benchmark reports as JSON without running the bench.")
+    bench.add_argument("--policy", type=Path, required=True, help="Local metric rules and minimum sample count.")
+    bench.add_argument("--baseline", type=Path, required=True, help="Reference JSON samples.")
+    bench.add_argument("--candidate", type=Path, required=True, help="Candidate JSON samples.")
     export = actions.add_parser("export", help="Write the dossier into a new folder of the project. Reads the project.")
     export.add_argument("--output", type=Path, required=True, metavar="DOSSIER",
                         help="New or empty folder inside the project, outside .openguildkit/.")
@@ -53,6 +57,12 @@ def add_parser(commands) -> None:
 
 def run(command: Command) -> int:
     args, root, state = command.args, command.root, command.state
+    if args.evidence_action == "benchmark":
+        from .benchmark import compare_benchmark_runs
+
+        report = compare_benchmark_runs(read_json(root / args.policy), read_json(root / args.baseline), read_json(root / args.candidate))
+        print_json(report)
+        return int(report["verdict"] not in ("passed", "warning"))
     if args.evidence_action == "verify":
         return _verify(args.dossier if args.dossier.is_absolute() else root / args.dossier)
     since, until = _day(args.since, "--since"), _day(args.until, "--until")
