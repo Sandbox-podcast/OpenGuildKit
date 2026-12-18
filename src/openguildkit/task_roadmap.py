@@ -74,7 +74,16 @@ def _previous(path: Path) -> dict:
     return report
 
 
-def _change(previous: dict, current: dict) -> dict:
+def _version_moves(previous: dict, current: dict) -> dict:
+    moves = {}
+    for key in sorted(previous.keys() & current.keys()):
+        old, new = previous[key].get("version"), current[key].get("version")
+        if old != new:
+            moves[key] = {"from": old, "to": new}
+    return moves
+
+
+def _change(previous: dict, current: dict, links: dict) -> dict:
     old = previous["snapshot"]["statuses"]
     baseline = _count(set(old), old)
     before, after = baseline["percent"], _count(set(current), current)["percent"]
@@ -83,6 +92,7 @@ def _change(previous: dict, current: dict) -> dict:
             "previous": baseline, "added": sorted(current.keys() - old.keys()),
             "removed": sorted(old.keys() - current.keys()),
             "changed": {k: {"from": old[k], "to": current[k]} for k in sorted(common) if old[k] != current[k]},
+            "version_moves": _version_moves(previous["snapshot"]["links"], links),
             "percentage_points": round(after - before, 2) if before is not None and after is not None else None}
 
 
@@ -104,7 +114,7 @@ def roadmap(data: dict, local: dict, compare: Path | None = None) -> dict:
               "unplanned": sorted(k for k, row in links.items() if row["version"] is None),
               "overall": _count(set(statuses), statuses)}
     if compare:
-        report["comparison"] = _change(_previous(compare), statuses)
+        report["comparison"] = _change(_previous(compare), statuses, links)
     return report
 
 

@@ -29,7 +29,12 @@ class RoadmapTests(ApprovalCase):
                                                remaining=["c", "d"], reservations=["b"], unavailable=[]))
         generator = self.data["features"]["generator"]
         generator["version"] = "v2"
-        moved = roadmap(self.data, self.local)
+        previous = self.root / "previous.json"
+        write_json(previous, first)
+        moved = roadmap(self.data, self.local, previous)
+        self.assertEqual(moved["comparison"]["version_moves"], {"generator": {"from": "v1", "to": "v2"}})
+        self.assertEqual(moved["comparison"]["changed"], {})
+        self.assertEqual(moved["comparison"]["percentage_points"], 0)
         self.assertEqual(moved["versions"]["v1"]["tasks"], list("bcd"))
         self.assertEqual(moved["versions"]["v1"]["done"], 1)
         self.assertEqual(moved["versions"]["v2"]["percent"], 100)
@@ -68,6 +73,7 @@ class RoadmapTests(ApprovalCase):
         current = self.report("--compare", previous)
         self.assertEqual(current["unplanned"], ["button"])
         self.assertEqual(current["comparison"]["percentage_points"], 0)
+        self.assertEqual(current["comparison"]["version_moves"], {"button": {"from": "v1", "to": None}})
         self.assertEqual(current["versions"]["v1"]["tasks"], ["a", "b"])
         self.assertEqual(records, {p: p.read_bytes() for p in self.state.rglob("*") if p.is_file()})
         self.data = {"features": {}}
