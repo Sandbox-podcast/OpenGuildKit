@@ -4,7 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
-- Compare offline benchmark samples with project thresholds and report independent CI blockers with `evidence benchmark` (#808)
+- Compare offline benchmark samples with project thresholds without rounding the comparisons and report independent CI blockers with `evidence benchmark` (#808)
 - Share checkout checks between pull request CI and the Claude Code Stop hook for contributors (#827)
 - Keep inventory checks in the right folder when CI jobs use different indentation or matrix lists (#795)
 - Inspect local sources and suggested checks with their evidence before setup using `detect --inventory` (#817)

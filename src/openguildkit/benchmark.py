@@ -4,8 +4,7 @@ Entry: compare_benchmark_runs
 Tests: tests/test_benchmark.py
 """
 
-import math
-from statistics import mean
+from fractions import Fraction
 
 from .errors import OgkError
 from .storage import canonical_sha256
@@ -42,6 +41,10 @@ def _run_summary(run: dict) -> None:
             raise OgkError("OGK-BENCH-003", "Supply a unit and a list of finite numeric samples for each series.")
 
 
+def _report_mean(value: Fraction) -> int | float:
+    return value.numerator if value.denominator == 1 else float(value)
+
+
 def _metric_result(rule: dict, base: dict, candidate: dict, minimum: int) -> dict:
     if not base or not candidate:
         return {"status": "missing"}
@@ -50,10 +53,9 @@ def _metric_result(rule: dict, base: dict, candidate: dict, minimum: int) -> dic
     counts = [len(series["samples"]) for series in (base, candidate)]
     if min(counts) < minimum:
         return {"status": "insufficient", "counts": counts}
-    old, new = (mean(series["samples"]) for series in (base, candidate))
+    old, new = (sum(map(Fraction, series["samples"])) / count
+                for series, count in zip((base, candidate), counts))
     change = 100 * (new - old) / abs(old) if old else None
-    if change is not None and not math.isfinite(change):
-        change = None
     sign = 1 if rule["direction"] == "higher" else -1
     failures = []
     if "limit" in rule and sign * (new - rule["limit"]) < 0:
@@ -64,8 +66,12 @@ def _metric_result(rule: dict, base: dict, candidate: dict, minimum: int) -> dic
         elif sign * change < -rule["tolerance_percent"]:
             failures.append("tolerance_percent")
     trend = "stable" if old == new else "improved" if sign * (new - old) > 0 else "regressed"
+    try:
+        display_change = float(change) if change is not None else None
+    except OverflowError:
+        display_change = None
     return {"status": "outside" if failures else "within", "failures": failures, "trend": trend,
-            "counts": counts, "baseline": old, "candidate": new, "change_percent": change}
+            "counts": counts, "baseline": _report_mean(old), "candidate": _report_mean(new), "change_percent": display_change}
 
 
 def compare_benchmark_runs(policy: dict, baseline: dict, candidate: dict) -> dict:

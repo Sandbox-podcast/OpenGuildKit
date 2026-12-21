@@ -61,6 +61,17 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(report["protocols"]["baseline"]["mode"], "measurement")
             self.assertEqual(report["protocols"]["candidate"]["mode"], "simulation")
 
+    def test_large_integer_mean_preserves_limit(self):
+        """Issue #808: large integer samples must be compared without rounding."""
+        limit = 2**53 + 1
+        self.policy["metrics"] = {"rate": dict(unit="items", direction="higher", limit=limit, severity="block")}
+        self.base["metrics"] = {"rate": dict(unit="items", samples=[limit, limit])}
+        self.new["metrics"] = {"rate": dict(unit="items", samples=[limit - 1, limit + 1])}
+        self.assertEqual(self.report()["verdict"], "passed")
+        self.assertEqual(self.report()["metrics"]["rate"]["candidate"], limit)
+        self.new["metrics"]["rate"]["samples"] = [limit - 1, limit]
+        self.assertEqual(self.report()["verdict"], "blocked")
+
     def test_absence_and_units(self):
         self.new["metrics"]["rate"]["samples"] = [91]
         del self.new["metrics"]["accuracy"]
