@@ -95,24 +95,38 @@ def _declared_scripts(data: bytes, source: str) -> list[tuple[str, str]] | None:
 
 
 def _ci_directories(lines: list[str]) -> list[str | None]:
-    """Recognize literal workflow, job and step working-directory hints. Never substitute expressions."""
-    job = step = depth = 0
+    """Recognize literal workflow, job and step hints, regardless of indentation width or key order."""
+    parents: list[tuple[int, str, int]] = []
     contexts = []
     directories = {}
     for number, line in enumerate(lines, 1):
         text = line.lstrip()
-        indent = len(line) - len(text)
-        if text == "jobs:":
-            depth = indent + 2
-        elif depth and indent == depth and re.fullmatch(r"[\w-]+:", text):
-            job, step = number, 0
-        if text.startswith("- "):
-            step = number
-            text = text[2:].lstrip()  # The first key of a step can be working-directory itself.
-        if text.startswith("working-directory:"):
-            value = text.partition(":")[2].strip().strip("'\"")
-            directories[step or job] = value.removeprefix("./")
+        if not text or text.startswith("#"):
+            contexts.append((0, 0))
+            continue
+        # A YAML list can begin at the same indentation as its key (steps:\n- run: ...).
+        # Put its marker between the parent key and any fields in the list item.
+        listed = text == "-" or text.startswith("- ")
+        depth = 2 * (len(line) - len(text)) + int(listed)
+        while parents and depth <= parents[-1][0]:
+            parents.pop()
+        if listed:
+            parents.append((depth, "-", number))
+            text = text[1:].lstrip()
+        job = parents[1][2] if len(parents) >= 2 and parents[0][1] == "jobs" else 0
+        start = 2 if job else 0
+        scope = parents[start:start + 2]
+        keys = [key for _, key, _ in scope]
+        step = scope[1][2] if keys == ["steps", "-"] else 0
         contexts.append((job, step))
+        key, sep, value = text.partition(":")
+        if not sep:
+            continue
+        value = value.strip()
+        if key == "working-directory" and len(parents) == start + 2 and (step or keys == ["defaults", "run"]):
+            directories[step or job] = value.strip("'\"").removeprefix("./")
+        if not value or value.startswith(("#", "|", ">")):
+            parents.append((2 * (len(line) - len(text)), key, number))
     return [directories.get(step or job, directories.get(job, directories.get(0, "."))) for job, step in contexts]
 
 
