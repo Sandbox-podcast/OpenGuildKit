@@ -72,6 +72,14 @@ class BenchmarkTests(unittest.TestCase):
         self.new["metrics"]["rate"]["samples"] = [limit - 1, limit]
         self.assertEqual(self.report()["verdict"], "blocked")
 
+    def test_float_limit_preserves_fractional_mean(self):
+        """Issue #808: float thresholds must preserve exact benchmark comparisons."""
+        limit = 2**53
+        self.policy["metrics"] = {"rate": dict(unit="items", direction="higher", limit=float(limit), severity="block")}
+        self.base["metrics"] = {"rate": dict(unit="items", samples=[limit, limit])}
+        self.new["metrics"] = {"rate": dict(unit="items", samples=[limit - 1, limit])}
+        self.assertEqual(self.report()["verdict"], "blocked")
+
     def test_absence_and_units(self):
         self.new["metrics"]["rate"]["samples"] = [91]
         del self.new["metrics"]["accuracy"]

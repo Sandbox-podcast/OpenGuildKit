@@ -53,17 +53,17 @@ def _metric_result(rule: dict, base: dict, candidate: dict, minimum: int) -> dic
     counts = [len(series["samples"]) for series in (base, candidate)]
     if min(counts) < minimum:
         return {"status": "insufficient", "counts": counts}
-    old, new = (sum(map(Fraction, series["samples"])) / count
+    old, new = (sum(map(Fraction, series["samples"]), Fraction(0)) / count
                 for series, count in zip((base, candidate), counts))
     change = 100 * (new - old) / abs(old) if old else None
     sign = 1 if rule["direction"] == "higher" else -1
     failures = []
-    if "limit" in rule and sign * (new - rule["limit"]) < 0:
+    if "limit" in rule and sign * (new - Fraction(rule["limit"])) < 0:
         failures.append("limit")
     if "tolerance_percent" in rule:
         if change is None:
             failures.append("undefined_relative_change")
-        elif sign * change < -rule["tolerance_percent"]:
+        elif sign * change < -Fraction(rule["tolerance_percent"]):
             failures.append("tolerance_percent")
     trend = "stable" if old == new else "improved" if sign * (new - old) > 0 else "regressed"
     try:
