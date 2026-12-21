@@ -157,6 +157,7 @@
     {"module": "src/openguildkit/workstation.py", "role": "Reads the workstation policy file that an administrator deploys (`/etc/openguildkit/config.json` and its equivalents), for the guard hook and the audit log.", "entry": ["policy", "audit_setting", "no_profile_answer"], "tests": ["tests/test_audit_log.py", "tests/test_managed_settings.py"], "doc": "docs/audit-log.md"}
   ],
   "paths": [
+    {"path": ".claude/", "tests": ["tests/test_ci_jobs.py"]},
     {"path": ".git-blame-ignore-revs", "tests": ["tests/test_blame_ignore.py", "tests/test_release.py"]},
     {"path": ".gitattributes", "tests": ["tests/test_install_script.py"]},
     {"path": ".github/", "tests": ["tests/test_release.py", "tests/test_workflows.py", "tests/test_release_jobs.py", "tests/test_ci_jobs.py"]},
@@ -176,6 +177,7 @@
     {"path": "LICENSE", "tests": ["tests/test_release.py"]},
     {"path": "README.en.md", "tests": ["tests/test_entry_pages.py", "tests/test_release.py"]},
     {"path": "README.md", "tests": ["tests/test_entry_pages.py", "tests/test_release.py"]},
+    {"path": "REVIEW.md", "tests": ["tests/test_agent_native.py"]},
     {"path": "SECURITY.md", "tests": ["tests/test_doc_pages.py", "tests/test_personal_data_doc.py", "tests/test_release.py"]},
     {"path": "assets/", "tests": ["tests/test_entry_pages.py"]},
     {"path": "docs/", "tests": ["tests/test_doc_examples.py", "tests/test_product_docs.py"]},
@@ -202,6 +204,7 @@
     {"path": "scripts/build_compliance.py", "tests": ["tests/test_controls.py"]},
     {"path": "scripts/build_errors.py", "tests": ["tests/test_error_codes.py"]},
     {"path": "scripts/build_map.py", "tests": ["tests/test_agent_native.py", "tests/test_repo_map.py"]},
+    {"path": "scripts/check_checkout.py", "tests": ["tests/test_ci_jobs.py"]},
     {"path": "scripts/check_fast.py", "tests": ["tests/test_agent_native.py", "tests/test_python_floor.py"]},
     {"path": "scripts/check_fix_trace.py", "tests": ["tests/test_agent_native.py"]},
     {"path": "scripts/check_links.py", "tests": ["tests/test_check_links.py"]},

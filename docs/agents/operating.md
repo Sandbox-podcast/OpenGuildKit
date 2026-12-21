@@ -8,6 +8,7 @@ Run these from a clean checkout of your branch. Each one has failed a pull reque
 
 | Command | What it protects |
 |---|---|
+| `python scripts/check_checkout.py` | The catalog, reference library, pattern library and brain catalog, via the same entry point as the CI test jobs. |
 | `python scripts/check_fast.py` | The tests that `docs/agents/map.json` attaches to the files you changed. |
 | `python scripts/run_tests.py --jobs 4` | The whole suite, as CI runs it: one process per test file, about 150 s. |
 | `python scripts/lint_ratchet.py` | Ruff and mypy never get worse: a count may go down, never up. It refuses other tool versions than `pyproject.toml` names. |
@@ -20,6 +21,18 @@ Run these from a clean checkout of your branch. Each one has failed a pull reque
 | `PR_TITLE="..." PR_BODY="$(cat body.md)" python scripts/check_pr_text.py --base origin/main`, then `check_oracle.py` and `check_fix_trace.py` with the same `PR_BODY` | The `conventions` job: the text of the pull request and its commits, the assertions a change removes, and the test and ledger line of a bug it closes. |
 
 Limits that fail a test rather than a review: 40,000 bytes per code file (`tests/byte_budget.json` lists the ceilings of larger ones), the CLI's command modules (`cli.py`, `init_cli.py`, `catalog_cli.py`, `check_cli.py`, `docs_cli.py`) under 400 lines, a `tasks*.py` module at 500 at most, functions under the thresholds of `tests/test_architecture.py`, a `CHANGELOG.md` line of 400 characters that ends with `(#N)`, a line of 400 characters or one sentence in `docs/workflow/`, and a docstring that opens each new module of `src/`.
+
+For the source CLI, set `PYTHONPATH=src` and run `python -m openguildkit --help`. Set `OPENGUILDKIT_DEBUG=1` for a traceback. For one test module, use `PYTHONPATH=src python -m unittest tests.test_guard`. The web checks use the Node version from `.nvmrc` and dependencies installed with `npm ci --ignore-scripts`.
+
+## Claude Code sessions
+
+The shared settings deny common destructive commands in Bash and PowerShell and keep Claude's file tools off local dotenv files. Use `/permissions` to review accumulated personal allows, especially broad Git commands. Keep Auto mode at the host default where available. Command rules match tool calls and command text. For unattended local Bash sessions, enable the [Claude Code sandbox](https://code.claude.com/docs/en/sandboxing) with `allowUnsandboxedCommands` set to `false` on a supported host. On Windows, use WSL with sandbox prerequisites or a disposable environment. Keep real credentials outside that workspace.
+
+The Stop hook runs the shared checkout checks in standalone Claude Code cloud sessions that load repository hooks. Set `OGK_CLAUDE_STOP_CHECK=1` in the environment that launches Claude to try it locally, with Python 3.11 or later available as `python`. It allows one continuation per stop sequence on a check failure. CI remains the merge gate and runs the full matrix. Use `/verify` to replay the affected journey before opening a PR and `/code-review` for a fresh read of the diff. The repository's [review instructions](../../REVIEW.md) identify findings worth investigating.
+
+For a long session, give it one task with observable acceptance criteria and an isolated checkout. Start from the setup used by CI. Use test data and grant only the hosts, connectors and credentials the task needs. Claude Projects cloud threads do not load these project hooks or permission rules, so apply access limits in the environment and make the verification commands explicit in the task. When splitting work, give each session its own branch and give the integrating session the acceptance checks for the combined diff.
+
+Hosted Code Review can use `REVIEW.md` after the maintainer enables the Claude GitHub App and sets a budget. Keep human approval and required `contribution-checks` on `main`. The ruleset currently requires an approval and leaves code-owner approval optional. A second eligible maintainer would let code-owner approval apply to the sole code owner's own PRs.
 
 ## What failed after a merge, and why
 

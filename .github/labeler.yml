@@ -24,6 +24,7 @@ tooling:
           - 'packaging/**'
           - 'pyproject.toml'
           - '.github/**'
+          - '.claude/**'
 web:
   - changed-files:
       - any-glob-to-any-file: 'web/**'
