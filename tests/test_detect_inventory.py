@@ -161,6 +161,66 @@ class LocalInventoryTests(unittest.TestCase):
         self.assertNotIn("PRIVATE", json.dumps(report))
         self.assertEqual([c["cwd"] for c in report["checks"]], ["app", None, None, "server", None, "."])
 
+    def test_inventory_directory_defaults_are_scoped_by_job_and_step(self):
+        """Issue #795: workflow and job defaults were lost after lists or four-space indentation."""
+        self.write("app/package.json", "{}")
+        self.write("api/package.json", "{}")
+        self.write("docs/package.json", "{}")
+        self.write(".github/workflows/test.yml", """on:
+    push:
+        branches:
+            - main
+defaults:
+    run:
+        working-directory: app
+jobs:
+    backend:
+        strategy:
+            matrix:
+                version:
+                    - 22
+                    - 24
+        defaults:
+            run:
+                working-directory: api
+        steps:
+            - run: npm run build
+            - run: npm test
+              working-directory: ./docs
+    frontend:
+        steps:
+            - run: npm run lint
+            - run: npm run check
+              working-directory: ${{ matrix.PRIVATE }}
+""")
+        report = self.inventory()
+        self.assertNotIn("PRIVATE", json.dumps(report))
+        self.assertEqual([c["cwd"] for c in report["checks"]], ["api", "docs", "app", None])
+
+    def test_inventory_directory_defaults_can_follow_steps_and_ignore_action_inputs(self):
+        self.write("app/package.json", "{}")
+        self.write("api/package.json", "{}")
+        self.write(".github/workflows/test.yml", """jobs:
+  web:
+    steps:
+    - run: npm run build
+    - uses: actions/example@v1
+      with:
+        working-directory: api
+    # Defaults apply to the job even when specified later.
+    - run: npm test
+    defaults:
+      run:
+        working-directory: app
+  next:
+    steps:
+    - run: npm run lint
+defaults:
+  run:
+    working-directory: api
+""")
+        self.assertEqual([c["cwd"] for c in self.inventory()["checks"]], ["app", "app", "api"])
+
     def test_hardlinked_and_hidden_inputs_are_ignored_even_without_symlink_privileges(self):
         external = self.root.parent / "other.json"
         external.write_text('{"scripts":{"test":"x"}}', encoding="utf-8")
