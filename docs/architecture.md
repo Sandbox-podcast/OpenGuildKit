@@ -2,8 +2,7 @@
 
 For: a developer or a security architect who reads how the catalog, the CLI and the host agent fit together.
 
-OpenGuildKit has three parts: a **knowledge catalog** (JSON data), a **CLI** that turns the catalog and a project profile into instructions, consultation requests and handoffs for a host agent, and a **local web interface** over the same CLI.
-None of them does AI work itself.
+OpenGuildKit combines a JSON catalog, a CLI that prepares instructions and handoffs for host agents, and a local web interface over that CLI. The host agent performs the AI work.
 
 ## Components
 
@@ -276,8 +275,7 @@ sequenceDiagram
 
 ## Design decisions
 
-**No AI calls in the CLI.** Companies already chose an agent, a model provider and a data policy.
-OpenGuildKit works inside those choices instead of adding another provider, another API key and another data flow.
+**No AI calls in the CLI.** The host agent uses its existing provider and data policy.
 The CLI itself opens no network connection, with one exception a person asks for: `docs share verify` reads one space's reader settings from the Documentalist address given with `--portal`, with a password typed at the terminal ([sharing](documentation.md#compare-the-register-with-a-portal)).
 It is a small Python package without dependencies that a security team can read in full.
 What the host agent sends to its provider is governed by that agent's settings, not by OpenGuildKit.

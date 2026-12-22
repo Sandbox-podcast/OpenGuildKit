@@ -5,7 +5,7 @@ For: a developer who runs or adds tests.
 The test suite uses `unittest` from the standard library and runs offline.
 CI runs the standard suite on Linux, macOS and Windows with Python 3.11 and 3.15, four of the six combinations on a pull request (hosted macOS runners are scarce: [CONTRIBUTING.md](../CONTRIBUTING.md#open-a-pull-request) says what to do when one never comes).
 A separate job runs the timed performance tests once per operating system on Python 3.15.
-A published release is checked by `.github/workflows/release-check.yml`, not on each pull request: it installs the files attached to the release on Linux, macOS and Windows and upgrades a v0.16.1 project to it ([GOVERNANCE.md](../GOVERNANCE.md#releases), step 7).
+On publication, `.github/workflows/release-check.yml` tests release artifacts and a v0.16.1 upgrade on all three platforms ([release procedure](../GOVERNANCE.md#releases), step 7).
 
 ```bash
 python scripts/run_tests.py --jobs 4                          # everything, one process per test file, four at once
@@ -14,10 +14,9 @@ PYTHONPATH=src python -m unittest tests.test_robustness      # one kind
 PYTHONPATH=src python -m unittest tests.e2e.test_concurrency.LockTests   # one class
 ```
 
-`scripts/run_tests.py` runs each file `discover` finds as `python -m unittest tests.MODULE`, the largest files first, prints the whole output of a file that fails and exits 1 if any does; CI runs it with four processes, three on macOS (#451).
-For suite timing, see the "Unit and end-to-end tests" CI step.
+`scripts/run_tests.py` runs discovered modules in separate processes, largest first, and prints failures. CI uses four processes, three on macOS (#451).
 
-On Windows, set `PYTHONPATH` with `set PYTHONPATH=src` (cmd) or `$env:PYTHONPATH="src"` (PowerShell), or install the project with `python -m pip install -e .` and drop it.
+On Windows, set `PYTHONPATH` to `src` or install with `python -m pip install -e .`.
 
 ## How the suite runs the CLI
 
