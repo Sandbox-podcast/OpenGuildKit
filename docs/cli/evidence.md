@@ -16,6 +16,13 @@ Compare two local benchmark reports as JSON without running the bench.
 - `--baseline PATH`: Reference JSON samples.
 - `--candidate PATH`: Candidate JSON samples.
 
+### evidence impact
+
+Compare local requirement and media manifests. Print JSON without publishing.
+
+- `--previous PATH`: Previous JSON manifest.
+- `--current PATH`: Current JSON manifest.
+
 ### evidence export
 
 Write the dossier into a new folder of the project. Reads the project.
@@ -29,3 +36,11 @@ Write the dossier into a new folder of the project. Reads the project.
 Recompute the manifest of a dossier: exit 1 when a file changed.
 
 - `DOSSIER`: The folder `evidence export` wrote, from the project root unless absolute.
+
+### evidence compare
+
+Compare local channel files with the SHA-256 of a tested package.
+
+- `--sha256 SHA256`: Expected package digest from an independent trusted record.
+- `--channel NAME FILE`: Channel and downloaded file, relative to the project root or absolute. Repeat per channel.
+- `--json`: Print all channel results as JSON.

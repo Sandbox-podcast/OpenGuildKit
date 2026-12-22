@@ -221,27 +221,24 @@ EXAMPLES = [
     Example("resulted", "task complete request-status --by CM", typed=TASK),
     Example("done", "task show request-status --closing"),
     Example("done", "task export request-status"), Example("done", "task export request-status --json"),
-    # The boards' review of the delivered diff, in a project in Git.
     Example("delivered", "task diff-review request-status"),
     Example("delivered", "task diff-review request-status --json"),
     Example("delivered", "task diff-review request-status --board security"),
     Example("delivered", "task diff-review request-status --board security --json"),
     Example("delivered", "task diff-review request-status --submit $root/findings.json"),
-    # The retrospective of one task, and of the project once the same findings come back in several tasks.
     Example("done", "task retro request-status"), Example("done", "task retro request-status --json"),
     Example("recurring", "task retro --all"), Example("recurring", "task retro --all --json"),
     Example("recurring", "task retro --all --draft-rules drafts"),
-    # From a file to the decisions that cover it.
     Example("exported", "trace README.md"), Example("exported", "trace README.md --json"),
     # The audit log: the events rebuilt from the records, and a file that is not a log.
     Example("exported", "audit export"), Example("exported", "audit verify $example/brief.md", code=1),
     Example("exported", "evidence export --output pack"), Example("evidenced", "evidence verify pack"),
     Example("init", "evidence benchmark --policy $fixtures/bench-policy.json --baseline $fixtures/bench-base.json "
             "--candidate $fixtures/bench-candidate.json", code=1),
-    # Several projects at once: this one, its parent folder with the other runs, and a search across them.
+    Example("init", "evidence impact --previous $fixtures/impact-manifest.json --current $fixtures/impact-manifest.json"),
+    Example("init", "evidence compare --sha256 " + "0" * 64 + " --channel mirror absent.bin --json", code=1),
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),
-    # The team inventory, read by an owner the team file names (#629), and a new version simulated.
     Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM"),
     Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM --json"),
     Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM --simulate"),
