@@ -352,3 +352,5 @@ Otherwise the consultation tells the agent to stay with local project material.
 - **New host agent:** anything that reads `AGENTS.md` and can run shell commands works.
   The [integrations](../integrations) folder has a skill for Claude Code, Codex and Gemini CLI.
 - **CI:** run `openguildkit check` to fail a build when `AGENTS.md` drifts from the profile.
+
+See [Proposed coordination and execution servers](server-architecture.md) for the optional shared services.
