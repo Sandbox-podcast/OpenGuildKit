@@ -3,7 +3,18 @@
 * @loukan42
 
 # CI workflows and approvals are oversight an agent does not change on its own: a person reviews them (pack agent-native-engineering).
+/.github/ @loukan42
 /.github/workflows/ @loukan42
+/.claude/ @loukan42
+/REVIEW.md @loukan42
+/scripts/check*.py @loukan42
+/scripts/run_tests.py @loukan42
+/scripts/lint* @loukan42
+/docs/agents/map.json @loukan42
+/tests/ @loukan42
+/web/tests/ @loukan42
+/web/package.json @loukan42
+/pyproject.toml @loukan42
 
 # Domain stewards are added below with the paths of their domain once named, for example:
 # /src/openguildkit/registry/packs/security-*.json @security-steward-login
