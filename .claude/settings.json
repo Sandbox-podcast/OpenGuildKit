@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/.claude/settings.local.json)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -fd *)",
+      "Bash(git clean -fdx *)",
+      "Bash(git push --mirror *)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh release create *)",
+      "Bash(gh release delete *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean -fd *)",
+      "PowerShell(git clean -fdx *)",
+      "PowerShell(git push --mirror *)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push * --force *)",
+      "PowerShell(gh repo delete *)",
+      "PowerShell(gh release create *)",
+      "PowerShell(gh release delete *)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.py"
+            ],
+            "timeout": 40
+          }
+        ]
+      }
+    ]
+  }
+}
