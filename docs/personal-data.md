@@ -109,6 +109,8 @@ People write those files in the repositories they choose; the same advice holds:
 
 ### Fields named like a person that hold none
 
+The `affected_by` field in an evidence impact report lists IDs of changed manifest items.
+
 `resolved_by` in `alerts.json` is the scanner report that resolved an alert, and `seen_by` lists scanners.
 The `verified_by` of a result criterion, in the task and in the exported record, is a check command or a test file.
 A named evidence's `owner_role`, and the `waiting_for` it fills, name a role from the catalog.

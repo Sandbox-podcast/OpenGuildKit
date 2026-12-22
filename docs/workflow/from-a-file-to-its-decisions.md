@@ -25,3 +25,22 @@ The path is read from the current folder inside the project, from the project ro
 Whatever it finds, it ends with exit code 0 (a refused path gives 1): what it finds is for a person to read, and `guard --ci` is the check that fails a pull request.
 
 For an auditor, `openguildkit evidence export --output DOSSIER` gathers the exported decisions of a period with the state of their seals and signatures, and `evidence verify DOSSIER` checks that no file changed ([compliance](../compliance.md#the-evidence-dossier)).
+
+### Compare downloaded packages
+
+Record the SHA-256 of the package used for the installation test separately from the commit and the test log.
+Keep this reference in a trusted record outside the mirrors being checked.
+Run `openguildkit evidence compare --sha256 DIGEST --channel primary downloads/a.bin --channel mirror downloads/b.bin --json` with that digest.
+Each local file receives a result of `match`, `mismatch` or `unavailable`. A missing, unreadable or symbolic link file cannot pass.
+Exit status 1 blocks a batch with any unsuccessful channel while retaining results for all channels.
+The comparison establishes byte identity only. It cannot authenticate the reference, prove deployment or transfer an installation result to a rebuilt package.
+
+## Find affected scenarios and media
+
+Use the [sample manifest](../../tests/fixtures/impact-manifest.json) as a template. Keep each item's ID stable across edits.
+Record one criterion or the SHA-256 of one file per item. Refresh hashes from the actual bytes whenever a file is replaced.
+List direct inputs under `depends`. Optional `ticket` and `location` strings describe the source.
+Run `openguildkit evidence impact --previous before.json --current after.json` with paths relative to the project root.
+The report shows field changes, moved sections and immediate causes for each affected derivative. A retained ID without a new ticket displays the previous reference for this comparison.
+Exit 1 indicates changes requiring review, removals or invalid input. A location change alone leaves the content unchanged.
+The command reads only the two manifests. It does not inspect the files they describe, contact a tracker, certify approvals or publish anything.
