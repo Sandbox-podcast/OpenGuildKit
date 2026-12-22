@@ -29,6 +29,39 @@ def lines(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
+class ChannelTests(unittest.TestCase):
+    def test_channel_bytes(self):
+        """Issue #811: equal version labels can hide a missing or different file."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("source", "mirror"):
+                (root / name).mkdir()
+                (root / name / "v1.bin").write_bytes(b"tested")
+            expected = hashlib.sha256(b"tested").hexdigest()
+            args = ("evidence", "compare", "--sha256", expected.upper(), "--channel", "one", "source/v1.bin",
+                    "--channel", "two", "mirror/v1.bin")
+            self.assertIn("two: match", run_cli(root, *args).stdout)
+            (root / "mirror/v1.bin").write_bytes(b"rebuilt")
+            result = run_cli(root, *args, "--channel", "three", "absent", "--json", expect=1)
+            rows = json.loads(result.stdout)["channels"]
+            self.assertEqual([row["status"] for row in rows], ["match", "mismatch", "unavailable"])
+            self.assertEqual(rows[1]["sha256"], hashlib.sha256(b"rebuilt").hexdigest())
+            self.assertIsNone(rows[2]["sha256"])
+            self.assertFalse((root / ".openguildkit").exists())
+
+    def test_package_identity(self):
+        """Issue #793: a journal digest cannot establish identity of a different package."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "pkg").write_bytes(b"binary")
+            digest = hashlib.sha256(b"test log").hexdigest()
+            command = ("evidence", "compare", "--channel", "local", "pkg", "--sha256")
+            self.assertIn("mismatch", run_cli(root, *command, digest, expect=1).stdout)
+            self.assertIn("OGK-EVIDENCE-007", run_cli(root, *command, "bad", expect=1).stderr)
+            duplicate = run_cli(root, *command, digest, "--channel", "local", "other", expect=1)
+            self.assertIn("OGK-EVIDENCE-008", duplicate.stderr)
+
+
 @unittest.skipIf(shutil.which("git") is None, "needs git")
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
