@@ -45,7 +45,7 @@ HANDSHAKE = ({"jsonrpc": "2.0", "id": 1, "method": "initialize",
               "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
              {"jsonrpc": "2.0", "method": "notifications/initialized"})
 LISTING = HANDSHAKE + ({"jsonrpc": "2.0", "id": 2, "method": "tools/list"},)
-# The project server's task tools, after the listing: what an agent reads to know where a task stands.
+# Project server task tools.
 TASK_READS = LISTING + tuple(
     {"jsonrpc": "2.0", "id": 3 + index, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
     for index, (name, arguments) in enumerate((("task_list", {}), ("task_next", {"task_id": TASK}),
@@ -165,7 +165,7 @@ EXAMPLES = [
                          "--library $fixtures/storybook/company-package.json"),
     Example("storybook", "storybook import --company-index $fixtures/storybook/company-index.json "
                          "--library $fixtures/storybook/company-package.json --json"),
-    # The source folder is the project's own: a relative `src` would be read from the folder the tests run in.
+    # Read the source folder from the project.
     Example("storybook", "storybook extract --src $root/src"),
     Example("storybook", "storybook extract --src $root/src --json"),
     Example("extracted", "storybook propose"), Example("extracted", "storybook propose --json"),
@@ -236,6 +236,8 @@ EXAMPLES = [
     # The audit log: the events rebuilt from the records, and a file that is not a log.
     Example("exported", "audit export"), Example("exported", "audit verify $example/brief.md", code=1),
     Example("exported", "evidence export --output pack"), Example("evidenced", "evidence verify pack"),
+    Example("init", "evidence impact --previous $fixtures/impact-manifest.json --current $fixtures/impact-manifest.json"),
+    Example("init", "evidence compare --sha256 " + "0" * 64 + " --channel mirror absent.bin --json", code=1),
     # Several projects at once: this one, its parent folder with the other runs, and a search across them.
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),
