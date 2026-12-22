@@ -41,19 +41,8 @@ jobs:
       - name: Install
         run: python -m pip install -e .
 
-      - name: Validate the catalog
-        # Its JSON is 12,000 lines: only a failure, through the exit code and standard error, is worth the log.
-        shell: bash
-        run: openguildkit catalog --json > /dev/null
-
-      - name: Validate the reference library
-        run: openguildkit references
-
-      - name: Validate the pattern library
-        run: openguildkit patterns
-
-      - name: Validate the brain catalog
-        run: openguildkit brains --check
+      - name: Validate the checkout
+        run: python scripts/check_checkout.py
 
       - name: Unit and end-to-end tests
         # One process per test file, several at once, and only the output of a failed file (#451).
@@ -233,17 +222,8 @@ jobs:
       - name: Install
         run: python -m pip install -e .
 
-      - name: Validate the catalog
-        run: openguildkit catalog --json > /dev/null
-
-      - name: Validate the reference library
-        run: openguildkit references
-
-      - name: Validate the pattern library
-        run: openguildkit patterns
-
-      - name: Validate the brain catalog
-        run: openguildkit brains --check
+      - name: Validate the checkout
+        run: python scripts/check_checkout.py
 
       - name: Unit and end-to-end tests
         # macOS runners have three processors (#451).
