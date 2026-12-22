@@ -1,0 +1,11 @@
+{
+  "items": {
+    "generator": {"criterion": "Export allowed columns only"},
+    "button": {"criterion": "Download CSV", "ticket": "#42", "location": "section-2"},
+    "master": {"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    "short-a": {"sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "depends": ["master"]},
+    "short-b": {"sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "depends": ["master"]},
+    "thumbnail": {"sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+    "kit": {"sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "depends": ["short-a", "short-b", "thumbnail"]}
+  }
+}
