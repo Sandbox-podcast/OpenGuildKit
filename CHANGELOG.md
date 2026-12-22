@@ -4,6 +4,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 
 ## Unreleased
 
+- Compare local manifests with `evidence impact` to identify changed criteria and assets that depend on replaced files (#810)
 - Compare local copies from multiple channels with the tested package SHA-256 using `evidence compare` (#811)
 - Share checkout checks between pull request CI and the Claude Code Stop hook for contributors (#827)
 - Keep inventory checks in the right folder when CI jobs use different indentation or matrix lists (#795)
