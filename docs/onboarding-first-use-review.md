@@ -107,4 +107,14 @@ Use the [setup guide](onboarding.md) for the manual protocol. The automated base
 
 ## Observed baseline
 
+### Windows replay on 2026-12-17 (#753)
+
+On the branch based on `1e181716` with the plan comparison changes, Python 3.12.7 ran both `tests.e2e.test_onboarding` cases in 50.030 seconds. This measures the test runner only.
+
+`python examples/host-validation/rehearse.py` completed scoped passes for product, engineering, QA, marketing and security. The security objection to product remained open (zero resolved). The agent could not clear it. Evidence was insufficient and approval remained false. The Windows replay stopped before a terminal decision. No completion or closure is credited.
+
+The local Codex CLI reported 0.153.4. Claude Code and OpenCode were absent from PATH. The replay used prepared inputs and launched no host. It contributes zero of the twelve live comparison sessions and cannot establish that a host lacks delegation. Browser observation, first-use timing, the README change and the unaided return to a deferred setting still require a participant.
+
+### Earlier baseline
+
 The two CLI end-to-end tests passed on Windows with Python 3.12.7 in 58.870 seconds total. Their scripted fixtures exercise Codex, Claude Code, OpenCode and Gemini CLI configuration, draft resumption between entry points, and team profile reuse. They use host fixtures and do not launch live agents. No user timing, first useful result, or live terminal approval was measured by these tests.

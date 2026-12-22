@@ -122,6 +122,7 @@ def add_parser(commands) -> None:
     actions = task.add_subparsers(dest="action", required=True)
     add_roadmap(actions)
     preview = actions.add_parser("preview-plan", help="Validate a local feature plan and print dependency stages as JSON. No task is created or approved.")
+    preview.add_argument("--compare", type=Path, help="Compare with an earlier proposal JSON file.")
     preview.add_argument("--file", type=Path, required=True, help="Local UTF-8 plan JSON.")
     new = actions.add_parser("new", help="Create a task draft.")
     new.add_argument("brief", nargs="?", help="Short description of the work.")
@@ -457,7 +458,7 @@ def _run(args, root: Path, state: Path, profile: Profile, catalog: Catalog) -> i
     if action == "preview-plan":
         from .task_plan import preview_plan
 
-        print_json(preview_plan(args.file, profile.get("checks", [])))
+        print_json(preview_plan(args.file, profile.get("checks", []), args.compare))
         return None
     if action in ("new", "list", "retro", "roadmap"):  # They come before a task is read.
         handlers = {"new": _new, "list": run_list, "retro": run_retro, "roadmap": run_roadmap}

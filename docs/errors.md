@@ -175,6 +175,10 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_json_manifest`: OGK-CORE-002
 
+### detect_inventory.py
+
+- `defer_checks`: OGK-CATALOG-111
+
 ### docs_cli.py
 
 - `_share_add`: OGK-DOCS-027
@@ -618,7 +622,7 @@ The register holds the message of each code as the code writes it and the tests 
 
 ### task_plan.py
 
-- `_plan_task`: OGK-CONTRACT-021, OGK-CONTRACT-022
+- `_plan_task`: OGK-CONTRACT-021, OGK-CONTRACT-022, OGK-CONTRACT-027
 - `_proposal_id`: OGK-CONTRACT-020
 - `_stages`: OGK-CONTRACT-023, OGK-CONTRACT-024
 - `_strings`: OGK-CONTRACT-019

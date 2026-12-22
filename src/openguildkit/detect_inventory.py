@@ -10,9 +10,10 @@ from pathlib import Path
 
 from .detect import MAX_DEPTH, walk
 from .detect_manifest import MAX_MANIFEST_BYTES
+from .errors import OgkError
 from .project_checks import MANIFESTS, PYTHON_MANIFESTS, npm_script
 from .sensitive import looks_like_credential
-from .storage import parse_json
+from .storage import parse_json, read_json
 
 _MANIFESTS = {*MANIFESTS, *PYTHON_MANIFESTS, "composer.json", "Gemfile", "project.godot", "Makefile",
               "CMakeLists.txt", "meson.build", "pubspec.yaml", "Package.swift", "mix.exs", "Dockerfile"}
@@ -217,6 +218,26 @@ def local_inventory(root: Path) -> dict:
     return {"sources": sources, "checks": checks, "unreadable": unreadable, "history": _local_history(root)}
 
 
+def defer_checks(report: dict, path: Path) -> dict:
+    """Keep unknown directories visible. Only render evidence from this scan."""
+    data = read_json(path)
+    fields = ("source", "cwd", "command")
+    rows = data.get("defer")
+    if data.keys() != {"defer"} or not isinstance(rows, list) or not all(
+        isinstance(row, dict) and row.keys() == set(fields)
+        and all(isinstance(row[k], str) and row[k].strip() for k in fields) for row in rows
+    ):
+        raise OgkError("OGK-CATALOG-111", "Supply a defer list with source, cwd and command strings for each check.")
+    decisions = {tuple(row[k] for k in fields) for row in rows}
+    active: list[dict] = []
+    deferred: list[dict] = []
+    for check in report["checks"]:
+        key = tuple(check[k] for k in fields)
+        (deferred if key in decisions else active).append(check)
+    matched = {tuple(check[k] for k in fields) for check in deferred}
+    return {**report, "checks": active, "deferred": deferred, "unmatched_decisions": len(decisions - matched)}
+
+
 def inventory_lines(report: dict) -> list[str]:
     lines = ["Local inventory. No checks selected or run. Confirm working directories and commands before use."]
     for item in report["sources"]:
@@ -228,6 +249,11 @@ def inventory_lines(report: dict) -> list[str]:
     for check in report["checks"]:
         lines.append(f"Not run: {check['command']} (in {check['cwd'] or 'unknown directory'}; {check['confidence']}) "
                      f"[{check['source']}: {check['reason']}]")
+    if "deferred" in report:
+        lines.append(f"Deferred: {len(report['deferred'])}. Unmatched decisions: {report['unmatched_decisions']}.")
+        for check in report["deferred"]:
+            lines.append(f"Deferred, not run: {check['command']} (in {check['cwd']}) "
+                         f"[{check['source']}: {check['reason']}]")
     history = report["history"]
     lines.append(f"Recent local HEAD positions ({history['status']}) [{history['source']}]: "
                  + ", ".join(history["recent_heads"]))
