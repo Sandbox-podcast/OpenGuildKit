@@ -26,6 +26,46 @@ class LocalInventoryTests(unittest.TestCase):
     def inventory(self, **kwargs):
         return json.loads(run_cli(self.root, "detect", "--inventory", "--json", **kwargs).stdout)
 
+    def test_deferred_commands_are_scoped_reversible_and_never_run(self):
+        """Issue #795: restore one of seventeen legacy checks without transferring exclusions."""
+        scripts = {f"test:legacy{i}": "echo PRIVATE > ran" for i in range(22)}
+        manifest = self.write("app/package.json", json.dumps({"scripts": scripts}))
+        checks = self.inventory()["checks"]
+        self.assertEqual(len(checks), 22)
+        rows = [{k: c[k] for k in ("source", "cwd", "command")} for c in checks[:17]]
+        path = self.root.parent / "decisions.json"
+
+        def scan():
+            path.write_text(json.dumps({"defer": rows}), encoding="utf-8")
+            return json.loads(run_cli(self.root, "detect", "--defer-from", path, "--json").stdout)
+
+        first = scan()
+        self.assertEqual(first["checks"], checks[17:])
+        self.assertEqual(first["deferred"], checks[:17])
+        rows.pop()
+        second = scan()
+        self.assertEqual(second["checks"], checks[16:])
+        self.assertEqual(second["deferred"], checks[:16])
+        self.assertEqual(second, scan())
+        text = run_cli(self.root, "detect", "--defer-from", path).stdout
+        self.assertIn("Deferred: 16. Unmatched decisions: 0.", text)
+        self.assertNotIn("PRIVATE", text)
+        self.assertFalse((manifest.parent / "ran").exists())
+        self.write("other/package.json", manifest.read_text(encoding="utf-8"))
+        manifest.unlink()
+        moved = scan()
+        self.assertEqual(moved["unmatched_decisions"], 16)
+        self.assertEqual(len(moved["checks"]), 22)
+        self.assertFalse(moved["deferred"])
+        self.assertFalse((self.root / ".openguildkit").exists())
+
+    def test_invalid_decisions_never_hide_unknown_directories(self):
+        """Issue #795: incomplete decisions must fail before showing a filtered report."""
+        path = self.write("decisions.json", '{"defer":[{"source":"README.md","cwd":null,"command":"pytest"}]}')
+        result = run_cli(self.root, "detect", "--defer-from", path, expect=1)
+        self.assertIn("OGK-CATALOG-111", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_existing_csv_project_reports_disagreement_without_run_selection_or_write(self):
         self.write("README.md", "Export CSV\n$ npm run test:browser\n")
         self.write("AGENTS.md", "Do not repeat or execute this: PRIVATE")

@@ -24,6 +24,15 @@ In the web interface, the card of a task held back says how many tasks it waits 
 
 In an initialized project, save the [CSV proposal](../../tests/fixtures/feature-plan.json) as `orders.json`.
 Run `openguildkit task preview-plan --file orders.json`.
+Add `--compare previous.json` to validate both proposals under the current profile and see added, removed and changed tasks.
+The SHA-256 revision covers the normalized plan including its ID and request, independent of task order and repeated dependency edges.
+Keep the original proposal for comparison. A matching digest grants no approval or permission to start.
+
+An optional positive integer `days` estimates a task. An optional `agent` uses the same ID rules as a task.
+Both affect the revision. The comparison includes the previous minimum duration.
+The schedule lists direct dependents even when estimates are missing. In that case the duration, intervals, critical path and overlaps stay unknown.
+With complete estimates, intervals start at day zero and exclude their end. Each task follows its latest prerequisite, regardless of unrelated work in the same stage.
+The minimum assumes parallel capacity and no days off. One longest path is shown. Overlaps flag competing assignments with a witness pair for each conflicting start, without moving tasks or authorizing work.
 The command validates the entire proposal and prints JSON.
 It creates no tasks, grants no approval and runs no checks.
 
@@ -39,3 +48,16 @@ Each goal needs a scope, criteria and one proof per criterion, numbered from `c1
 A proof can name a manual observation or a configured project check such as `c1=command:1`.
 A missing task or a cycle invalidates the plan.
 Edit the file and preview it again.
+
+## Track feature progress
+
+Copy [the CSV roadmap](../../tests/fixtures/roadmap.json) and replace the example IDs with your own.
+Run `openguildkit task roadmap --file roadmap.json` in the project. Omit a feature's version to keep it in the unplanned list.
+Each group counts distinct task IDs. A task in two versions counts once overall.
+Only local closures count, including those with reservations, listed separately. Missing and unreadable tasks stay in the denominator.
+Use `task show ID` to investigate a remaining task. A completed version makes no claim of publication.
+
+Save the JSON output as UTF-8 outside the project. Compare later with `openguildkit task roadmap --file roadmap.json --compare week-one.json`.
+Use an earlier plain report from the same project. Its revision hashes the date, links and task statuses. This detects accidental edits and cannot authenticate the author or project.
+The comparison recomputes the original totals and shows added IDs, removed IDs, status changes and the difference in percentage points.
+An empty group has no percentage. Editing a link never grants approval or changes task records.

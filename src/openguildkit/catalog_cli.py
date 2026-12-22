@@ -354,13 +354,15 @@ def _recommendations(command: Command) -> None:
 
 
 def _run_detection(command: Command) -> None:
-    if not command.args.inventory:
+    if not (command.args.inventory or command.args.defer_from):
         command.read("catalog")
         print_detection(detect_stack(command.root), command.args.json)
         return
-    from .detect_inventory import inventory_lines, local_inventory
+    from .detect_inventory import defer_checks, inventory_lines, local_inventory
 
     report = local_inventory(command.root)
+    if command.args.defer_from:
+        report = defer_checks(report, command.args.defer_from)
     if command.args.json:
         print_json(report)
     else:

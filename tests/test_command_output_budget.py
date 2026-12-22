@@ -172,6 +172,7 @@ EXAMPLES = [
     Example("proposed", "storybook generate"), Example("proposed", "storybook generate --json"),
     # The task, from its brief to its closing.
     Example("init", "task preview-plan --file $fixtures/feature-plan.json"),
+    Example("init", "task roadmap --file $fixtures/roadmap.json"),
     Example("init", "task new 'Show customers their request status' --id status"),
     Example("init", "task new 'Show customers their request status' --id asked --requested-by 'Camille Martin'"),
     Example("draft", "task list"), Example("draft", "task list --json"), Example("done", "task list --decisions"),
@@ -233,10 +234,10 @@ EXAMPLES = [
     # The audit log: the events rebuilt from the records, and a file that is not a log.
     Example("exported", "audit export"), Example("exported", "audit verify $example/brief.md", code=1),
     Example("exported", "evidence export --output pack"), Example("evidenced", "evidence verify pack"),
-    Example("init", "evidence benchmark --policy $fixtures/bench-policy.json --baseline $fixtures/bench-base.json "
-            "--candidate $fixtures/bench-candidate.json", code=1),
     Example("init", "evidence impact --previous $fixtures/impact-manifest.json --current $fixtures/impact-manifest.json"),
     Example("init", "evidence compare --sha256 " + "0" * 64 + " --channel mirror absent.bin --json", code=1),
+    Example("init", "evidence benchmark --policy $fixtures/bench-policy.json --baseline $fixtures/bench-base.json "
+            "--candidate $fixtures/bench-candidate.json", code=1),
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),
     Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM"),
