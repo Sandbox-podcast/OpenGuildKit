@@ -5,7 +5,7 @@ For: a developer who runs or adds tests.
 The test suite uses `unittest` from the standard library and runs offline.
 CI runs the standard suite on Linux, macOS and Windows with Python 3.11 and 3.15, four of the six combinations on a pull request (hosted macOS runners are scarce: [CONTRIBUTING.md](../CONTRIBUTING.md#open-a-pull-request) says what to do when one never comes).
 A separate job runs the timed performance tests once per operating system on Python 3.15.
-On publication, `.github/workflows/release-check.yml` tests release artifacts and a v0.16.1 upgrade on all three platforms ([release procedure](../GOVERNANCE.md#releases)).
+On publication, `.github/workflows/release-check.yml` tests release artifacts and a v0.16.1 upgrade on all three platforms ([release procedure](../GOVERNANCE.md#releases), step 7).
 
 ```bash
 python scripts/run_tests.py --jobs 4                          # everything, one process per test file, four at once
