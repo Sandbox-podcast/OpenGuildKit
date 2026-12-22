@@ -102,3 +102,39 @@ In `enforce` it exits with 2 and prints the reason on standard error when no app
 
 Add packs and boards of your own in `.openguildkit/catalog/` ([catalog format](catalog-format.md)), or pin your organization's catalog, read from a local Git copy at the commit a person chose ([organization catalog](catalog-format/organization-catalog.md)).
 They pass the same validation as the bundled records, and a pack cannot take the ID of a bundled pack; a board of yours with the ID of a bundled board completes it.
+
+## Proposed paths for an existing project
+
+The project remains usable in local mode. Two proposed entry points share discovery but save different records. Both begin with a read-only inspection. The CLI and web read the same progress and evidence when a session resumes.
+
+### Take over a project
+
+The local CLI inventory shipped in [PR #820](https://github.com/Sandbox-podcast/OpenGuildKit/pull/820). Run [`openguildkit detect --inventory`](cli/detect.md) to list local sources and candidate checks without executing them. Ticket creation, source imports and the web workflow below are proposed.
+
+[Issue #795](https://github.com/Sandbox-podcast/OpenGuildKit/issues/795) starts from a local checkout or a repository selected by the person. Build a reviewable inventory from available files, tests, history and tickets. Label each claim with its source and show unavailable sources. An existing CSV endpoint and an open ticket for its missing button should produce a partial feature linked to that ticket.
+
+Keep proposed roadmap, backlog and audit entries in a draft. Match imported entries by source ID and keep human corrections on refresh. Preview changed evidence, additions and removals before accepting a new snapshot. Apply only the entries the person selects. A detected test command requires separate confirmation before execution. The first inventory runs locally without a shared registry or organization permissions. In the acceptance test, include a detected command and an unavailable source, then discard the preview. Assert that the command did not run, no repository file changed and nothing was sent externally. The preview identifies the unknown source before it is discarded.
+
+### Join a configured project
+
+[Issue #796](https://github.com/Sandbox-podcast/OpenGuildKit/issues/796) starts from the team's existing project policy. Read it and report prerequisites for the selected role. Persist this person's progress separately from the team profile. Recheck a missing tool after manual correction and preserve prior approvals. Explain connector results by cause, including untested, missing configuration, expired authentication, insufficient rights and service unavailable. Never record credential values.
+
+Keep setup, application tests and the first contribution as separate milestones. Suggest ready work from the available shared source and filter out reserved and blocked tasks. If the source is unavailable, preparation can continue locally and shared availability remains unknown. Export only the progress and blockers the project authorizes the team to see.
+
+### Coordinate shared work
+
+[Issue #798](https://github.com/Sandbox-podcast/OpenGuildKit/issues/798) requires an authoritative reservation for each shared task. Each backend must demonstrate that competing requests cannot both succeed. Bind each claim to the task, person, agent session and a unique request ID. Retrying an unanswered request looks up that ID. A replacement claim receives a new generation, and writes from earlier generations cannot release or close it. Keep recoverable work and handoff history distinct from current ownership.
+
+Use separate worktrees for independent work and surface possible overlap as an advisory. Check task prerequisites before offering a start. During a network interruption, preserve local work and label shared ownership unknown. Reconcile proposals after reconnection while preserving both versions of a conflict for review.
+
+### Resolve identity and policy
+
+[Issue #799](https://github.com/Sandbox-podcast/OpenGuildKit/issues/799) distinguishes the authenticated person, project role and agent delegation. A display name is audit metadata. Resolve permissions against the project and environment at each protected operation, including the CLI and CI. The simulator calls the same evaluator with proposed inputs. A delegation cannot exceed its issuer's grant and expires or is revoked with the applicable authority. Count distinct eligible people for multi-person decisions. Record the reason for refusals and keep credentials out of audit records.
+
+Use a common receipt for accepted and refused operations. It records actor, acting session, scope, decision and policy revision. If current authorization is required and the authority is unavailable, keep the operation pending. Local actions allowed by the local project policy continue as usual.
+
+### Add an organization portfolio
+
+[Issue #800](https://github.com/Sandbox-podcast/OpenGuildKit/issues/800) adds project and repository references above the local project. Scope identities, policies and evidence to the organization and project. Filter permissions before calculating search results, counts and exports. A policy rollout moves from simulation to one project and then to a wider group, with rollback evidence. Show the expected policy, observed installation and latest verification separately. Report missing observations and distinguish them from failures.
+
+Use an acceptance fixture with two organizations, two departments and three projects in one organization. Verify isolation, restricted exports, policy rollout and restore, and a cross-project blocker with authorized source links. In separate two-clone fixtures, exercise both reservation backends, lost replies and stale sessions. Add a configured clone for join and an incomplete CSV feature for takeover. Before deployment, verify backup and restoration for a self-hosted instance and repeat the local-only workflow without that instance.
