@@ -1,0 +1,6 @@
+{
+  "features": {
+    "generator": {"version": "v1", "tasks": ["a", "b"]},
+    "button": {"version": "v1", "tasks": ["b", "c", "d"]}
+  }
+}

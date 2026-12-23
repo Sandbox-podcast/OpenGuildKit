@@ -170,6 +170,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `task_index.py` | Each task's status without parsing every record, so the edit hook reads only the tasks that can cover an edit, and task list skips the records it does not list and lists closed tasks from the line it kept. |
 | `task_intent.py` | The intent of a task, which a person or the agent proposes: its goal (the brief), why, the acceptance criteria with the IDs the CLI gives and never gives again, the proposed scope and the onboarding decisions it invokes. |
 | `task_plan.py` | Preview a local proposal without changing any task. |
+| `task_roadmap.py` | Report unique local task counts for features and versions and explain changes between snapshots. |
 | `task_waits.py` | Sort a repository's open tasks by what holds them, a person, the environment, a check or a budget, with what each run measured and the source of each measure; the team inventory of `projects --team-profile` reads it (#629). |
 | `tasks.py` | Writes and creates task records, lists the tasks and follows the tasks each one waits for; `task_files.py` reads them. |
 | `tasks_approval.py` | What changed in the rules since an approval, the scope it covered, and the messages for a task already decided or a stale review; `approval_check.py` says whether it holds. |
@@ -274,8 +275,7 @@ sequenceDiagram
 
 ## Design decisions
 
-**No AI calls in the CLI.** Companies already chose an agent, a model provider and a data policy.
-OpenGuildKit works inside those choices instead of adding another provider, another API key and another data flow.
+**No AI calls in the CLI.** The host agent uses its existing provider and data policy.
 The CLI itself opens no network connection, with one exception a person asks for: `docs share verify` reads one space's reader settings from the Documentalist address given with `--portal`, with a password typed at the terminal ([sharing](documentation.md#compare-the-register-with-a-portal)).
 It is a small Python package without dependencies that a security team can read in full.
 What the host agent sends to its provider is governed by that agent's settings, not by OpenGuildKit.

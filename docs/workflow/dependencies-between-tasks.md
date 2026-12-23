@@ -48,3 +48,16 @@ Each goal needs a scope, criteria and one proof per criterion, numbered from `c1
 A proof can name a manual observation or a configured project check such as `c1=command:1`.
 A missing task or a cycle invalidates the plan.
 Edit the file and preview it again.
+
+## Track feature progress
+
+Copy [the CSV roadmap](../../tests/fixtures/roadmap.json) and replace the example IDs with your own.
+Run `openguildkit task roadmap --file roadmap.json` in the project. Omit a feature's version to keep it in the unplanned list.
+Each group counts distinct task IDs. A task in two versions counts once overall.
+Only local closures count, including those with reservations, listed separately. Missing and unreadable tasks stay in the denominator.
+Use `task show ID` to investigate a remaining task. A completed version makes no claim of publication.
+
+Save the JSON output as UTF-8 outside the project. Compare later with `openguildkit task roadmap --file roadmap.json --compare week-one.json`.
+Use an earlier plain report from the same project. Its revision hashes the date, links and task statuses. This detects accidental edits and cannot authenticate the author or project.
+The comparison recomputes the original totals and shows added IDs, removed IDs, status changes and the difference in percentage points.
+An empty group has no percentage. Editing a link never grants approval or changes task records.

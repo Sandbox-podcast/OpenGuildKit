@@ -7,6 +7,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Preview a critical path and overlapping agent assignments from task estimates before scheduling work (#790)
 - Compare local plan revisions and inspect changed task scopes with `task preview-plan --compare` (#788)
 - Set aside inventory checks by source, directory and command with `detect --defer-from` and review them separately on later scans (#795)
+- Count unique local tasks by feature and version and compare snapshots with `task roadmap` (#789)
 - Compare local manifests with `evidence impact` to identify changed criteria and assets that depend on replaced files (#810)
 - Compare local copies from multiple channels with the tested package SHA-256 using `evidence compare` (#811)
 - Share checkout checks between pull request CI and the Claude Code Stop hook for contributors (#827)

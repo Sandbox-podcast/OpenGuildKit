@@ -628,6 +628,12 @@ The register holds the message of each code as the code writes it and the tests 
 - `_strings`: OGK-CONTRACT-019
 - `preview_plan`: OGK-CONTRACT-025, OGK-CONTRACT-026
 
+### task_roadmap.py
+
+- `_links`: OGK-TASK-155, OGK-TASK-156
+- `_previous`: OGK-TASK-157, OGK-TASK-158, OGK-TASK-159
+- `_roadmap_id`: OGK-TASK-154
+
 ### tasks.py
 
 - `_period_day`: OGK-TASK-006
