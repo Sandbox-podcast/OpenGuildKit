@@ -175,6 +175,10 @@ The register holds the message of each code as the code writes it and the tests 
 
 - `_json_manifest`: OGK-CORE-002
 
+### detect_inventory.py
+
+- `defer_checks`: OGK-CATALOG-111
+
 ### docs_cli.py
 
 - `_share_add`: OGK-DOCS-027
