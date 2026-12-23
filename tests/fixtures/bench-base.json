@@ -1,0 +1,10 @@
+{
+  "revision": "sample-1",
+  "protocol": {"bench": "decode-1", "gpu": "A", "mode": "simulation", "dataset": "fictional", "seed": "42"},
+  "complete": true,
+  "metrics": {
+    "rate": {"unit": "tokens/s", "samples": [84, 86]},
+    "accuracy": {"unit": "%", "samples": [96, 96]},
+    "vram": {"unit": "GiB", "samples": [7, 7]}
+  }
+}

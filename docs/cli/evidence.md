@@ -15,6 +15,14 @@ Compare local requirement and media manifests. Print JSON without publishing.
 - `--previous PATH`: Previous JSON manifest.
 - `--current PATH`: Current JSON manifest.
 
+### evidence benchmark
+
+Compare two local benchmark reports as JSON without running the bench.
+
+- `--policy PATH`: Local metric rules and minimum sample count.
+- `--baseline PATH`: Reference JSON samples.
+- `--candidate PATH`: Candidate JSON samples.
+
 ### evidence export
 
 Write the dossier into a new folder of the project. Reads the project.

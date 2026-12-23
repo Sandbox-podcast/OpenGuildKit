@@ -42,6 +42,12 @@ The register holds the message of each code as the code writes it and the tests 
 - `_bad`: OGK-AUDIT-005
 - `log_path`: OGK-AUDIT-002
 
+### benchmark.py
+
+- `_metric_rule`: OGK-BENCH-001
+- `_run_summary`: OGK-BENCH-002, OGK-BENCH-003
+- `compare_benchmark_runs`: OGK-BENCH-004
+
 ### board_brief.py
 
 - `board_brief`: OGK-BOARD-018

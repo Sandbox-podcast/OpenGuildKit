@@ -44,3 +44,23 @@ Run `openguildkit evidence impact --previous before.json --current after.json` w
 The report shows field changes, moved sections and immediate causes for each affected derivative. A retained ID without a new ticket displays the previous reference for this comparison.
 Exit 1 indicates changes requiring review, removals or invalid input. A location change alone leaves the content unchanged.
 The command reads only the two manifests. It does not inspect the files they describe, contact a tracker, certify approvals or publish anything.
+
+## Compare offline benchmark samples
+
+From the checkout, run the following simulation. It exits 1 because both accuracy and memory violate blocking limits despite a 20% throughput gain.
+
+```sh
+openguildkit evidence benchmark --policy tests/fixtures/bench-policy.json --baseline tests/fixtures/bench-base.json --candidate tests/fixtures/bench-candidate.json
+```
+
+Choose the policy before collecting samples. Each report supplies a revision, a completion flag, a protocol of fixed nonempty strings and metric series with units and samples.
+Include the required bench version (`bench`) and `mode` (`simulation` or `measurement`), plus hardware, driver, dataset, seed and workload when relevant.
+Use one entry per independent repetition. The command compares complete files without appending to a database or launching the bench.
+Keep the original reports, policy and JSON verdict together. The input hashes identify the normalized data and cannot establish provenance.
+
+The arithmetic mean of each series is compared in the declared unit. For a lower-is-better metric the limit is a ceiling. For higher-is-better it is a floor.
+Relative change is 100 times the difference divided by the absolute baseline mean. A zero baseline cannot satisfy a relative tolerance.
+The tolerance allows a deterioration up to the stated percentage. Absolute and relative rules both apply when present.
+The output lists all affected metrics. Missing or insufficient samples and incompatible units follow each rule's severity.
+Use `block` for required checks, `warn` for warnings and `info` to report only. Only measures named in the policy are assessed.
+An interrupted run, unequal protocols, no evaluable metric or a blocking finding returns exit 1. Warnings alone return 0 when a metric can be evaluated.

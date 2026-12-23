@@ -2,8 +2,7 @@
 
 For: a developer or a security architect who reads how the catalog, the CLI and the host agent fit together.
 
-OpenGuildKit has three parts: a **knowledge catalog** (JSON data), a **CLI** that turns the catalog and a project profile into instructions, consultation requests and handoffs for a host agent, and a **local web interface** over the same CLI.
-None of them does AI work itself.
+OpenGuildKit combines a JSON catalog, a CLI that prepares instructions and handoffs for host agents, and a local web interface over that CLI. The host agent performs the AI work.
 
 ## Components
 
@@ -57,6 +56,7 @@ For those it answers with the command to type ([interface d'un projet réel](../
 | `approved_scope.py` | Resolve an approval's file scope and classify changes for hooks, completion and CI. |
 | `audit_cli.py` | The `audit` commands: verify the chain of the audit log, and export its events for a SIEM. |
 | `audit_log.py` | The audit log: one JSON event per line, chained by SHA-256, off by default, in a folder the guard protects; verifies the chain and rebuilds events from the records. |
+| `benchmark.py` | Compare offline benchmark samples against explicit project thresholds without executing a benchmark. |
 | `board_brief.py` | Writes the brief of one board's pass: its part of the scope, the rules of its packs that concern the task, and its reading list. |
 | `board_entries.py` | Checks the review entry a board returns: its findings, its evidence, its challenge and its warnings. |
 | `brains.py` | Assembles what a brain knows: its specialists' methods, packs and references. |

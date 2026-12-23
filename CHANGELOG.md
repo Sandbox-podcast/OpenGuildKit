@@ -10,6 +10,7 @@ What changes for a team that uses OpenGuildKit, version by version. Versions fol
 - Count unique local tasks by feature and version and compare snapshots with `task roadmap` (#789)
 - Compare local manifests with `evidence impact` to identify changed criteria and assets that depend on replaced files (#810)
 - Compare local copies from multiple channels with the tested package SHA-256 using `evidence compare` (#811)
+- Compare offline benchmark samples with project thresholds without rounding the comparisons and report independent CI blockers with `evidence benchmark` (#808)
 - Share checkout checks between pull request CI and the Claude Code Stop hook for contributors (#827)
 - Keep inventory checks in the right folder when CI jobs use different indentation or matrix lists (#795)
 - Inspect local sources and suggested checks with their evidence before setup using `detect --inventory` (#817)

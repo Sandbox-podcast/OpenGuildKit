@@ -236,6 +236,8 @@ EXAMPLES = [
     Example("exported", "evidence export --output pack"), Example("evidenced", "evidence verify pack"),
     Example("init", "evidence impact --previous $fixtures/impact-manifest.json --current $fixtures/impact-manifest.json"),
     Example("init", "evidence compare --sha256 " + "0" * 64 + " --channel mirror absent.bin --json", code=1),
+    Example("init", "evidence benchmark --policy $fixtures/bench-policy.json --baseline $fixtures/bench-base.json "
+            "--candidate $fixtures/bench-candidate.json", code=1),
     Example("done", "projects $root"), Example("done", "projects $root --json"),
     Example("done", "projects $root --search status"),
     Example("done", "projects $root --team-profile $fixtures/team/team-profile.json --as CM"),
