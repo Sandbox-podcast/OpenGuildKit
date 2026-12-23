@@ -4,6 +4,8 @@ Entry: preview_plan
 Tests: tests/test_task_plan.py
 """
 
+import hashlib
+import json
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
@@ -63,7 +65,7 @@ def _stages(tasks: dict[str, dict]) -> list[list[str]]:
     return stages
 
 
-def preview_plan(path: Path, checks: list[str]) -> dict:
+def preview_plan(path: Path, checks: list[str], compare: Path | None = None) -> dict:
     """Dependency stages assume previous stages finish. They confer no authorization."""
     plan = read_json(path)
     if (plan.keys() != {"id", "request", "tasks"} or not isinstance(plan["request"], str)
@@ -78,5 +80,30 @@ def preview_plan(path: Path, checks: list[str]) -> dict:
             raise OgkError("OGK-CONTRACT-026", f"Duplicate task ID: {task['id']}.")
         tasks[task["id"]] = task
     stages = _stages(tasks)
-    return {"id": plan_id, "request": request, "status": "preview", "authorized": False,
-            "stages": stages, "tasks": [tasks[name] for stage in stages for name in stage]}
+    canonical = json.dumps([plan_id, request, tasks], sort_keys=True, separators=(",", ":"))
+    revision = hashlib.sha256(canonical.encode()).hexdigest()
+    result: dict = {"revision": revision, "id": plan_id, "request": request, "status": "preview",
+                    "authorized": False, "stages": stages,
+                    "tasks": [tasks[name] for stage in stages for name in stage]}
+    if compare:
+        result["comparison"] = compare_plans(result, preview_plan(compare, checks))
+    return result
+
+
+def compare_plans(current: dict, previous: dict) -> dict:
+    """Compare validated proposals without treating either file as a decision."""
+    old = {task["id"]: task for task in previous["tasks"]}
+    new = {task["id"]: task for task in current["tasks"]}
+    changes = {}
+    for key in sorted(old.keys() & new.keys()):
+        fields = {}
+        for field in ("goal", "after", "intent"):
+            before, after = old[key][field], new[key][field]
+            if before != after:
+                fields[field] = {"before": before, "after": after}
+        if fields:
+            changes[key] = fields
+    return {"previous_revision": previous["revision"], "same_revision": current["revision"] == previous["revision"],
+            "previous_id": previous["id"], "previous_request": previous["request"],
+            "added": sorted(new.keys() - old.keys()), "removed": sorted(old.keys() - new.keys()),
+            "changed": changes}
