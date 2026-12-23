@@ -27,6 +27,12 @@ Run `openguildkit task preview-plan --file orders.json`.
 Add `--compare previous.json` to validate both proposals under the current profile and see added, removed and changed tasks.
 The SHA-256 revision covers the normalized plan including its ID and request, independent of task order and repeated dependency edges.
 Keep the original proposal for comparison. A matching digest grants no approval or permission to start.
+
+An optional positive integer `days` estimates a task. An optional `agent` uses the same ID rules as a task.
+Both affect the revision. The comparison includes the previous minimum duration.
+The schedule lists direct dependents even when estimates are missing. In that case the duration, intervals, critical path and overlaps stay unknown.
+With complete estimates, intervals start at day zero and exclude their end. Each task follows its latest prerequisite, regardless of unrelated work in the same stage.
+The minimum assumes parallel capacity and no days off. One longest path is shown. Overlaps flag competing assignments with a witness pair for each conflicting start, without moving tasks or authorizing work.
 The command validates the entire proposal and prints JSON.
 It creates no tasks, grants no approval and runs no checks.
 

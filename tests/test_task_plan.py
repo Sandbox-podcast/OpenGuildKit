@@ -40,6 +40,38 @@ class PlanTests(ApprovalCase):
         self.assertEqual(first, self.preview()[0])
         self.assertEqual(before, records())
 
+    def test_critical_path_and_agent_overlap(self):
+        """Issue #790: estimate from actual edges, never from a global stage barrier."""
+        self.assertIsNone(json.loads(self.preview()[0])["schedule"]["minimum_days"])
+        for task, days in zip(self.rows, (1, 3, 2, 1), strict=True):
+            task["days"] = days
+        self.rows[1]["agent"] = "dev"
+        self.rows[2]["agent"] = "qa"
+        first = json.loads(self.preview()[0])
+        schedule = first["schedule"]
+        self.assertEqual(schedule["minimum_days"], 5)
+        self.assertEqual(schedule["critical_path"], ["a", "b", "d"])
+        self.assertEqual(schedule["overlaps"], [])
+        self.assertFalse(first["authorized"])
+        previous = self.root / "previous.json"
+        write_json(previous, self.plan)
+        self.rows[2]["agent"] = "dev"
+        self.rows[1]["days"] = 4
+        self.rows.append(dict(self.rows[-1], id="e", after=["c"]))
+        self.preview()
+        result = preview_plan(self.path, [], previous)
+        self.assertEqual(result["comparison"]["previous_minimum_days"], 5)
+        self.assertFalse(result["comparison"]["same_revision"])
+        schedule = result["schedule"]
+        self.assertEqual(schedule["minimum_days"], 6)
+        self.assertEqual(schedule["dependents"]["c"], ["d", "e"])
+        self.assertEqual(schedule["intervals"]["e"]["start"], 3)
+        self.assertEqual(schedule["intervals"]["d"]["start"], 5)
+        self.assertEqual(schedule["overlaps"], [{"agent": "dev", "tasks": ["b", "c"]}])
+        for bad in (False, 0, -1, "1", 1.5):
+            self.rows[0]["days"] = bad
+            self.assertIn("OGK-CONTRACT-027", self.preview(1)[1])
+
     def test_review_scope_change(self):
         """Issue #788: a broader scope must be visible against the original revision."""
         original = self.root / "original.json"
